@@ -20,7 +20,7 @@ const VideoPlayer = React.memo(({ videoTrack, audioTrack, uid, userName, isLocal
     const videoRef = useRef<HTMLDivElement>(null);
     const containerRef = useRef<HTMLDivElement>(null);
     const hasPlayedRef = useRef(false);
-    const animationFrameRef = useRef<number>();
+    const animationFrameRef = useRef<number | null>(null);
 
     // Audio Visualization Loop (Direct DOM Update)
     useEffect(() => {

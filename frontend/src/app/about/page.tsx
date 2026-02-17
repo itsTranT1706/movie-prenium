@@ -2,7 +2,7 @@
 'use client';
 
 import Link from "next/link";
-import { NavigationLink } from "@/components/ui/navigation-link";
+import { NavigationLink } from "@/shared/components/ui/navigation-link";
 import { Play, Star, Zap, Monitor, Film, TrendingUp, Users, Smartphone } from "lucide-react";
 
 // Metadata moved to layout or parent since this is now a client component
