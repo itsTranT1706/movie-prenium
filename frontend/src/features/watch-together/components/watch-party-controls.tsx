@@ -17,7 +17,7 @@ import { Grid } from '@giphy/react-components';
 
 const gf = new GiphyFetch('asDqhAHzyHownQyFDeIXnUNXok1USLZ4');
 
-const GiphyPicker = ({ onSelect, onClose }: { onSelect: (gif: any) => void; onClose: () => void }) => {
+const GiphyPicker = ({ onSelect, onClose }: { onSelect: (gif: any, e: any) => void; onClose: () => void }) => {
     const [term, setTerm] = useState('');
     const fetchGifs = (offset: number) => {
         return term ? gf.search(term, { offset, limit: 10 }) : gf.trending({ offset, limit: 10 });
