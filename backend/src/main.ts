@@ -27,6 +27,12 @@ async function bootstrap() {
     credentials: true,
   });
 
+  // Health check endpoint (no prefix, for Render wake-up)
+  const httpAdapter = app.getHttpAdapter();
+  httpAdapter.get('/health', (req, res) => {
+    res.status(200).json({ status: 'ok', timestamp: new Date().toISOString() });
+  });
+
   // API prefix (RESTful versioning)
   app.setGlobalPrefix('api/v1');
 
