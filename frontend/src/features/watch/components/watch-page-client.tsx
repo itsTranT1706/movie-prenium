@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
-import { Heart, Plus, Star, Calendar, Clock, Users } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Heart, Plus, Star, Calendar, Clock, Users, Loader2 } from 'lucide-react';
 import { NavigationLink, ExpandableText } from '@/shared/components/ui';
 import { toast } from 'sonner';
 import { RoomCreationModal } from '@/features/watch-together/components/room-creation-modal';
@@ -55,9 +55,8 @@ export function WatchPageClient({
     const requireAuth = useRequireAuth();
     const playerRef = useRef<HTMLDivElement>(null);
     const isDesktop = useMediaQuery('(min-width: 1024px)');
-
-    // Auto-scroll to player on mount
-
+    const [isFavorite, setIsFavorite] = useState(false);
+    const [isLoadingFavorite, setIsLoadingFavorite] = useState(false);
 
     // Find the current server and episode
     const currentServer = seasons.find(s => s.id === currentServerId) || seasons[0];
@@ -141,16 +140,6 @@ export function WatchPageClient({
         const trackHistory = async () => {
             if (isAuthenticated && movie?.id) {
                 try {
-                    // console.log('🎬 Tracking watch history:', {
-                    //     movieId: movie.id,
-                    //     episodeNumber,
-                    //     serverName: currentServer?.name,
-                    //     currentServerId,
-                    //     isAuthenticated,
-                    //     user,
-                    //     movie
-                    // });
-
                     // Send movie data to ensure it exists in database
                     const movieData = {
                         externalId: movie.externalId || movie.id,
@@ -165,68 +154,84 @@ export function WatchPageClient({
                         genres: movie.genres || [],
                     };
 
-                    // console.log('📦 Movie data being sent:', movieData);
-
-                    const result = await apiClient.addWatchHistory(
+                    await apiClient.addWatchHistory(
                         movie.id,
                         episodeNumber,
                         movieData,
                         currentServerId, // Pass server ID to ensure correct URL generation for Continue Watching
                         formatServerName(currentServer?.name) // Pass friendly display name
                     );
-                    // console.log('✅ Watch history tracked:', result);
                 } catch (err) {
                     console.error('❌ Failed to track watch history:', err);
                 }
-            } else {
-                // console.log('⏸️ Not tracking:', { isAuthenticated, movieId: movie?.id });
             }
         };
 
         trackHistory();
     }, [isAuthenticated, movie?.id, episodeNumber, user]);
 
-    const handleAddToFavorites = async () => {
-        // console.log('handleAddToFavorites called!', { movieId: movie.id, externalId: movie.externalId, movie });
-
-        requireAuth(async () => {
+    // Check favorite status on mount
+    useEffect(() => {
+        const checkFavoriteStatus = async () => {
+            if (!isAuthenticated) return;
             try {
-                // console.log('Auth passed, calling API...');
-                const apiClient = (await import('@/lib/api/client')).default;
-                // console.log('API client loaded:', apiClient);
+                // Check if movie is in favorites
+                const response = await apiClient.getFavorites();
+                // Fix TS error: explicit cast and array check
+                const data = (response as any)?.data || response;
+                const favoriteMovies = Array.isArray(data) ? data : [];
 
-                // Use externalId if available, otherwise use id
+                const movieId = movie.externalId || movie.id;
+                const isFav = favoriteMovies.some((fav: any) =>
+                    fav.movieId === movieId ||
+                    fav.movie?.id === movieId ||
+                    fav.movie?.externalId === movieId
+                );
+                setIsFavorite(isFav);
+            } catch (error) {
+                console.error('Failed to check favorite status:', error);
+            }
+        };
+
+        checkFavoriteStatus();
+    }, [isAuthenticated, movie.id, movie.externalId]);
+
+    const handleToggleFavorite = async () => {
+        requireAuth(async () => {
+            if (isLoadingFavorite) return;
+
+            try {
+                setIsLoadingFavorite(true);
                 const movieId = movie.externalId || movie.id;
 
-                // Prepare movie data to send to backend
-                const movieData = {
-                    title: movie.title,
-                    originalTitle: movie.originalTitle,
-                    mediaType: movie.mediaType || 'movie',
-                    description: movie.description,
-                    posterUrl: movie.posterUrl,
-                    backdropUrl: movie.backdropUrl,
-                    trailerUrl: movie.trailerUrl,
-                    releaseDate: movie.releaseDate,
-                    duration: movie.duration,
-                    rating: movie.rating,
-                    genres: movie.genres || [],
-                    provider: 'tmdb',
-                };
-
-                // console.log('Calling addFavorite with movieId:', movieId, 'and movieData:', movieData);
-                const result = await apiClient.addFavorite(movieId, movieData);
-                // console.log('Add favorite result:', result);
-
-                toast.success('Đã thêm vào yêu thích!');
-            } catch (error: any) {
-                console.error('Add to favorites error:', error);
-
-                if (error?.message?.includes('already in favorites')) {
-                    toast.info('Phim đã có trong danh sách yêu thích');
+                if (isFavorite) {
+                    await apiClient.removeFavorite(movieId);
+                    setIsFavorite(false);
+                    toast.success('Đã xóa khỏi danh sách yêu thích');
                 } else {
-                    toast.error('Không thể thêm vào yêu thích');
+                    const movieData = {
+                        title: movie.title,
+                        originalTitle: movie.originalTitle,
+                        mediaType: movie.mediaType || 'movie',
+                        description: movie.description,
+                        posterUrl: movie.posterUrl,
+                        backdropUrl: movie.backdropUrl,
+                        trailerUrl: movie.trailerUrl,
+                        releaseDate: movie.releaseDate,
+                        duration: movie.duration,
+                        rating: movie.rating,
+                        genres: movie.genres || [],
+                        provider: 'tmdb',
+                    };
+                    await apiClient.addFavorite(movieId, movieData);
+                    setIsFavorite(true);
+                    toast.success('Đã thêm vào danh sách yêu thích');
                 }
+            } catch (error: any) {
+                console.error('Toggle favorite error:', error);
+                toast.error('Có lỗi xảy ra, vui lòng thử lại');
+            } finally {
+                setIsLoadingFavorite(false);
             }
         }, 'Vui lòng đăng nhập để thêm vào yêu thích');
     };
@@ -257,17 +262,6 @@ export function WatchPageClient({
 
             {/* Desktop Layout */}
             <div className="hidden lg:block min-h-screen bg-[#0a0a0a] pt-16">
-                {/* Breadcrumb */}
-                <div className="w-full flex justify-center px-4 md:px-12">
-                    <div className="w-full py-1">
-                        <NavigationLink href={`/movies/${movie.externalId || movie.id}`} className="inline-flex items-center gap-2 text-gray-400 hover:text-white transition-colors">
-                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-                            </svg>
-                            <span className="text-sm">Thông tin phim {movie.title}</span>
-                        </NavigationLink>
-                    </div>
-                </div>
 
                 {/* Video Player Section */}
                 <div className="relative bg-[#0a0a0a] pb-8 pt-4">
@@ -311,6 +305,17 @@ export function WatchPageClient({
                                 </div>
 
                                 <div className="flex-1">
+                                    <div className="mb-2">
+                                        <NavigationLink
+                                            href={`/movies/${movie.externalId || movie.id}`}
+                                            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white/10 hover:bg-white/20 rounded-full text-xs font-medium text-gray-300 hover:text-white transition-colors"
+                                        >
+                                            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                                            </svg>
+                                            <span>Thông tin phim</span>
+                                        </NavigationLink>
+                                    </div>
                                     <h1 className="text-2xl lg:text-3xl font-black text-white mb-2">{movie.title}</h1>
                                     {movie.originalTitle && movie.originalTitle !== movie.title && (
                                         <p className="text-gray-400 text-sm mb-3">{movie.originalTitle}</p>
@@ -377,33 +382,6 @@ export function WatchPageClient({
                                             </div>
                                         )}
 
-                                        {/* Modifying this to work with the existing modal pattern is tricky because RoomCreationModal uses a trigger prop. 
-                                           Let's adjust the approach to conditionally render the modal or intercept the click. 
-                                           The RoomCreationModal takes a 'trigger' prop which is a ReactNode. 
-                                           If we want to intercept the click, we should probably wrap the modal or change how it triggers.
-                                           
-                                           Actually, looking at RoomCreationModal usage:
-                                           It renders a Dialog and the trigger opens it.
-                                           
-                                           Better approach: 
-                                           Render the button. On click, check auth. If auth, programmatically open or conditional render?
-                                           RoomCreationModal likely puts the onClick on the trigger.
-                                           
-                                           Let's see if we can just wrap the button in a div that captures capture phase? No, dialog trigger clone element.
-                                           
-                                           Alternative:
-                                           Create a wrapper component or just conditionally render the functionality.
-                                           
-                                           If I render:
-                                           {user ? (
-                                              <RoomCreationModal ... trigger={<Button ... />} />
-                                           ) : (
-                                              <Button onClick={() => toast...} ... />
-                                           )}
-                                           
-                                           This is the cleanest way.
-                                        */}
-
                                         {user ? (
                                             <RoomCreationModal
                                                 movieId={movie.externalId || movie.id}
@@ -426,8 +404,21 @@ export function WatchPageClient({
                                                 <Users className="w-5 h-5" />
                                             </button>
                                         )}
-                                        <button onClick={handleAddToFavorites} className="w-10 h-10 flex items-center justify-center bg-white/10 hover:bg-white/20 text-white rounded-full transition-colors" title="Thêm vào yêu thích">
-                                            <Heart className="w-5 h-5" />
+
+                                        <button
+                                            onClick={handleToggleFavorite}
+                                            disabled={isLoadingFavorite}
+                                            className={`w-10 h-10 flex items-center justify-center rounded-full transition-all ${isFavorite
+                                                ? 'bg-red-600 text-white hover:bg-red-700'
+                                                : 'bg-white/10 hover:bg-white/20 text-white'
+                                                }`}
+                                            title={isFavorite ? "Bỏ yêu thích" : "Thêm vào yêu thích"}
+                                        >
+                                            {isLoadingFavorite ? (
+                                                <Loader2 className="w-5 h-5 animate-spin" />
+                                            ) : (
+                                                <Heart className={`w-5 h-5 ${isFavorite ? 'fill-current' : ''}`} />
+                                            )}
                                         </button>
                                         <button onClick={handleAddToList} className="w-10 h-10 flex items-center justify-center bg-white/10 hover:bg-white/20 text-white rounded-full transition-colors" title="Thêm vào danh sách">
                                             <Plus className="w-5 h-5" />
