@@ -25,7 +25,7 @@ export default async function MovieDetailPage({ params }: { params: Promise<{ id
 
     // Build servers and episodes from movie sources data
     // Each source represents a different streaming server (VIP #1, VIP #2, etc.)
-    const seasons = [];
+    const seasons: any[] = [];
     if (movie.sources && movie.sources.length > 0) {
         movie.sources.forEach((source: any, sourceIndex: number) => {
             if (source.episodes && source.episodes.length > 0) {
@@ -43,15 +43,7 @@ export default async function MovieDetailPage({ params }: { params: Promise<{ id
         });
     }
 
-    // Fallback if no sources
-    if (seasons.length === 0) {
-        seasons.push({
-            id: 'server1',
-            number: 1,
-            name: 'Server 1',
-            episodes: [{ id: 'e1', number: 1, title: movie.title }],
-        });
-    }
+    // Fallback if no sources removed to allow empty state handling in client component
 
     // Sample comments data
     const comments = [

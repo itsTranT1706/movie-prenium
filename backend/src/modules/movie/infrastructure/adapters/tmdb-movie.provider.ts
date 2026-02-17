@@ -77,14 +77,35 @@ export class TMDBMovieProvider implements MovieProviderPort {
      * Get popular movies with retry logic
      * First 6 movies are enriched with logo data for Hero Banner
      */
-    async getPopularMovies(page = 1): Promise<Movie[]> {
-        this.logger.log(`Getting popular movies, page: ${page}`);
+    async getPopularMovies(page = 1, mediaType: 'movie' | 'tv' = 'movie'): Promise<Movie[]> {
+        this.logger.log(`Getting popular ${mediaType}s, page: ${page}`);
 
         const maxRetries = 3;
         let lastError: Error | null = null;
 
         for (let attempt = 1; attempt <= maxRetries; attempt++) {
             try {
+                if (mediaType === 'tv') {
+                    const response = await this.tmdbClient.getPopularTVShows(page);
+                    if (!response || !response.results || response.results.length === 0) {
+                        // Retry logic similar to movies could go here if needed, but for now just returning
+                        // or we can reuse the generic retry structure if we refactor.
+                        // For simplicity and consistency with existing code structure:
+                        if (response && response.results) {
+                            return response.results.map((tvShow) => this.mapTVShowToMovie(tvShow));
+                        }
+                    }
+                    // If we are here, it means response was empty or invalid, maybe trigger retry?
+                    // But let's stick to the existing structure for 'movie' first and adapt.
+                    // Actually, let's keep it simple: return immediately for TV for now unless we want full parity with existing complex retry logic.
+                    // The existing logic was specifically handling "Enrich first 6 movies...".
+                    // Let's implement basic fetch for TV.
+                    if (response?.results) {
+                        return response.results.map((tvShow) => this.mapTVShowToMovie(tvShow));
+                    }
+                    return [];
+                }
+
                 const response = await this.tmdbClient.getPopularMovies(page);
 
                 if (!response || !response.results || response.results.length === 0) {
@@ -120,7 +141,7 @@ export class TMDBMovieProvider implements MovieProviderPort {
                 return movies;
             } catch (error) {
                 lastError = error as Error;
-                this.logger.error(`Failed to get popular movies (attempt ${attempt}/${maxRetries}): ${error}`);
+                this.logger.error(`Failed to get popular ${mediaType}s (attempt ${attempt}/${maxRetries}): ${error}`);
 
                 if (attempt < maxRetries) {
                     await this.delay(1000 * attempt); // Wait before retry
@@ -128,7 +149,7 @@ export class TMDBMovieProvider implements MovieProviderPort {
             }
         }
 
-        this.logger.error(`All retries failed for popular movies: ${lastError?.message}`);
+        this.logger.error(`All retries failed for popular ${mediaType}s: ${lastError?.message}`);
         return [];
     }
 
@@ -168,18 +189,23 @@ export class TMDBMovieProvider implements MovieProviderPort {
     /**
      * Get top rated movies
      */
-    async getTopRatedMovies(page = 1): Promise<Movie[]> {
-        this.logger.log(`Getting top rated movies, page: ${page}`);
+    async getTopRatedMovies(page = 1, mediaType: 'movie' | 'tv' = 'movie'): Promise<Movie[]> {
+        this.logger.log(`Getting top rated ${mediaType}s, page: ${page}`);
 
         try {
+            if (mediaType === 'tv') {
+                const response = await this.tmdbClient.getTopRatedTVShows(page);
+                return response.results.map((tvShow) => this.mapTVShowToMovie(tvShow));
+            }
+
             const response = await this.tmdbClient.getTopRatedMovies(page);
-            // Enrich first 6 movies with logos on page 1
+            // Enrich first 6 movies with logos on page 1 (only for movies for now)
             if (page === 1) {
                 return this.enrichWithLogos(response.results, 10);
             }
             return response.results.map((movie) => this.mapToMovie(movie));
         } catch (error) {
-            this.logger.error(`Failed to get top rated movies: ${error}`);
+            this.logger.error(`Failed to get top rated ${mediaType}s: ${error}`);
             return [];
         }
     }

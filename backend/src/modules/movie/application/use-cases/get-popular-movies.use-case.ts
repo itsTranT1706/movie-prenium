@@ -13,16 +13,16 @@ export class GetPopularMoviesUseCase {
         private readonly movieRepository: MovieRepositoryPort,
     ) { }
 
-    async execute(page = 1): Promise<Result<Movie[]>> {
+    async execute(page = 1, mediaType: 'movie' | 'tv' = 'movie'): Promise<Result<Movie[]>> {
         try {
             // Fetch movies from injected MOVIE_PROVIDER (will be TMDB)
-            const movies = await this.movieProvider.getPopularMovies(page);
-            
+            const movies = await this.movieProvider.getPopularMovies(page, mediaType);
+
             // If API returns empty, try to get from cache
             if (!movies || movies.length === 0) {
                 this.logger.warn(`No movies from provider, attempting to get from cache`);
                 const cachedMovies = await this.movieRepository.findAll();
-                
+
                 if (cachedMovies && cachedMovies.length > 0) {
                     this.logger.log(`Returning ${cachedMovies.length} movies from cache`);
                     // Return cached movies sorted by rating
@@ -30,14 +30,14 @@ export class GetPopularMoviesUseCase {
                         .filter(m => m.rating && m.rating > 0)
                         .sort((a, b) => (b.rating || 0) - (a.rating || 0))
                         .slice(0, 20); // Return top 20
-                    
+
                     return Result.ok(sortedMovies);
                 }
-                
+
                 this.logger.error('No movies available from provider or cache');
                 return Result.fail(new Error('Unable to fetch movies'));
             }
-            
+
             // Cache movies with smart merge strategy
             // The repository will preserve existing trailerUrl if new data doesn't have it
             // This allows list API to cache basic info while detail API adds trailer later
@@ -49,7 +49,7 @@ export class GetPopularMoviesUseCase {
             return Result.ok(movies);
         } catch (error) {
             this.logger.error(`Error in GetPopularMoviesUseCase: ${error}`);
-            
+
             // Try to return cached movies as fallback
             try {
                 const cachedMovies = await this.movieRepository.findAll();
@@ -60,7 +60,7 @@ export class GetPopularMoviesUseCase {
             } catch (cacheError) {
                 this.logger.error(`Failed to get cached movies: ${cacheError}`);
             }
-            
+
             return Result.fail(error as Error);
         }
     }

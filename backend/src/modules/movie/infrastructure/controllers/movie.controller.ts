@@ -127,9 +127,10 @@ export class MovieController {
     @Get('popular')
     async getPopularMovies(
         @Query('page') page = 1,
-        @Query('limit') limit = 24
+        @Query('limit') limit = 24,
+        @Query('mediaType') mediaType: 'movie' | 'tv' = 'movie',
     ) {
-        const result = await this.getPopularMoviesUseCase.execute(Number(page));
+        const result = await this.getPopularMoviesUseCase.execute(Number(page), mediaType);
 
         if (result.isFailure) {
             throw new HttpException(
@@ -158,8 +159,11 @@ export class MovieController {
     }
 
     @Get('top-rated')
-    async getTopRatedMovies(@Query('page') page = 1) {
-        const result = await this.getTopRatedMoviesUseCase.execute(Number(page));
+    async getTopRatedMovies(
+        @Query('page') page = 1,
+        @Query('mediaType') mediaType: 'movie' | 'tv' = 'movie',
+    ) {
+        const result = await this.getTopRatedMoviesUseCase.execute(Number(page), mediaType);
 
         if (result.isFailure) {
             throw new HttpException(

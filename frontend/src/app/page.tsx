@@ -13,8 +13,10 @@ import {
   TrendingSectionSkeleton,
   Top10MoviesSkeleton,
   MovieRowSkeleton,
+  TopTVShowsWrapper,
+  PopularTVShowsWrapper,
 } from '@/features/home';
-import { MovieRow, ShortsCarousel } from '@/features/movies';
+import { MovieRow } from '@/features/movies';
 import { LazySection } from '@/shared/components/ui';
 import { serverApi } from '@/shared/lib/api/server';
 
@@ -186,6 +188,17 @@ export default async function HomePage() {
         {/* Top 10 Movies - Lazy loaded */}
         <LazySection minHeight="400px" sectionKey="top10" loader={<Top10MoviesSkeleton />}>
           <Top10MoviesWrapper />
+        </LazySection>
+
+        {/* Top TV Shows - Lazy loaded */}
+        {/* Reusing MovieRowSkeleton as it is a simple row */}
+        <LazySection minHeight="350px" sectionKey="top-tv" loader={<MovieRowSkeleton />}>
+          <TopTVShowsWrapper />
+        </LazySection>
+
+        {/* Popular TV Shows - Lazy loaded */}
+        <LazySection minHeight="350px" sectionKey="popular-tv" loader={<MovieRowSkeleton />}>
+          <PopularTVShowsWrapper />
         </LazySection>
 
         {/* Upcoming Movies - Lazy loaded */}

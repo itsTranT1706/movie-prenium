@@ -1,9 +1,10 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { Heart, Plus, Star, Calendar, Clock } from 'lucide-react';
+import { Heart, Plus, Star, Calendar, Clock, Users } from 'lucide-react';
 import { NavigationLink, ExpandableText } from '@/shared/components/ui';
 import { toast } from 'sonner';
+import { RoomCreationModal } from '@/features/watch-together/components/room-creation-modal';
 import { CommentSection } from '@/features/comments';
 import { EpisodeSelector } from './episode-selector';
 import { CurvedVideoPlayer } from './curved-video-player';
@@ -362,6 +363,75 @@ export function WatchPageClient({
 
                                 <div className="flex-shrink-0 flex flex-col items-end gap-4">
                                     <div className="flex gap-2">
+                                        <button
+                                            onClick={() => {
+                                                if (!user) {
+                                                    toast.error('Vui lòng đăng nhập để tạo phòng xem chung');
+                                                    return;
+                                                }
+                                            }}
+                                            className="w-10 h-10 flex items-center justify-center bg-white/10 hover:bg-white/20 text-white rounded-full transition-colors"
+                                            title="Xem cùng nhau"
+                                        >
+                                            <Users className="w-5 h-5" />
+                                        </button>
+
+                                        {user && (
+                                            <div className="hidden">
+                                                <RoomCreationModal
+                                                    movieId={movie.externalId || movie.id}
+                                                    movieTitle={movie.title}
+                                                    trigger={<button id="open-room-creation" />}
+                                                />
+                                            </div>
+                                        )}
+
+                                        {/* Modifying this to work with the existing modal pattern is tricky because RoomCreationModal uses a trigger prop. 
+                                           Let's adjust the approach to conditionally render the modal or intercept the click. 
+                                           The RoomCreationModal takes a 'trigger' prop which is a ReactNode. 
+                                           If we want to intercept the click, we should probably wrap the modal or change how it triggers.
+                                           
+                                           Actually, looking at RoomCreationModal usage:
+                                           It renders a Dialog and the trigger opens it.
+                                           
+                                           Better approach: 
+                                           Render the button. On click, check auth. If auth, programmatically open or conditional render?
+                                           RoomCreationModal likely puts the onClick on the trigger.
+                                           
+                                           Let's see if we can just wrap the button in a div that captures capture phase? No, dialog trigger clone element.
+                                           
+                                           Alternative:
+                                           Create a wrapper component or just conditionally render the functionality.
+                                           
+                                           If I render:
+                                           {user ? (
+                                              <RoomCreationModal ... trigger={<Button ... />} />
+                                           ) : (
+                                              <Button onClick={() => toast...} ... />
+                                           )}
+                                           
+                                           This is the cleanest way.
+                                        */}
+
+                                        {user ? (
+                                            <RoomCreationModal
+                                                movieId={movie.externalId || movie.id}
+                                                movieTitle={movie.title}
+                                                trigger={
+                                                    <button className="w-10 h-10 flex items-center justify-center bg-white/10 hover:bg-white/20 text-white rounded-full transition-colors" title="Xem cùng nhau">
+                                                        <Users className="w-5 h-5" />
+                                                    </button>
+                                                }
+                                            />
+                                        ) : (
+                                            <button
+                                                onClick={() => toast.error('Vui lòng đăng nhập để tạo phòng xem chung')}
+                                                className="w-10 h-10 flex items-center justify-center bg-white/10 hover:bg-white/20 text-white rounded-full transition-colors"
+                                                title="Xem cùng nhau"
+                                            >
+                                                <Users className="w-5 h-5" />
+                                            </button>
+                                        )}
                                         <button onClick={handleAddToFavorites} className="w-10 h-10 flex items-center justify-center bg-white/10 hover:bg-white/20 text-white rounded-full transition-colors" title="Thêm vào yêu thích">
                                             <Heart className="w-5 h-5" />
                                         </button>

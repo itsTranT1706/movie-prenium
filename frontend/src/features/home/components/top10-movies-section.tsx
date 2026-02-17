@@ -282,14 +282,9 @@ export default function Top10MoviesSection({
                                                         />
 
                                                         {/* Badges - Top Left */}
-                                                        <div className="absolute top-2 left-2 flex flex-col gap-1 z-10">
-                                                            {movie.isNew && (
-                                                                <span className="px-2 py-0.5 bg-red-600 text-white text-[10px] font-bold rounded shadow-md w-fit">
-                                                                    NEW
-                                                                </span>
-                                                            )}
+                                                        <div className="absolute top-0 left-0 flex flex-col items-start z-10">
                                                             {movie.quality && (
-                                                                <span className="px-1.5 py-[2px] border border-white/30 bg-black/40 backdrop-blur-md text-white text-[9px] font-bold tracking-wider rounded-[3px] shadow-sm uppercase w-fit">
+                                                                <span className="px-2 py-1 bg-black/60 backdrop-blur-md text-white text-[10px] font-bold tracking-wider rounded-br-2xl shadow-sm uppercase border-r border-b border-white/10 w-fit">
                                                                     {movie.quality}
                                                                 </span>
                                                             )}

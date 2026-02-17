@@ -4,6 +4,7 @@ import { MovieService, movieService, FavoriteService, favoriteService, WatchHist
 import { UserService, userService } from '@/features/profile/api';
 import { CommentService, commentService } from '@/features/comments/api';
 import { StreamingService, streamingService } from '@/features/watch/api';
+import { watchTogetherService } from '@/features/watch-together/api/watch-together.service';
 import RecommendationService, { recommendationService } from './recommendation.service';
 
 // Shared token management across all services
@@ -77,6 +78,10 @@ export const apiClient = {
     updateComment: commentService.updateComment.bind(commentService),
     deleteComment: commentService.deleteComment.bind(commentService),
     voteComment: commentService.voteComment.bind(commentService),
+
+    // Watch Together
+    createRoom: watchTogetherService.createRoom.bind(watchTogetherService),
+    getRoom: watchTogetherService.getRoom.bind(watchTogetherService),
 };
 
 export default apiClient;

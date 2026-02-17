@@ -12,6 +12,7 @@ import { Movie } from '@/types';
 import { MovieCard } from '@/features/movies';
 import { NavigationLink } from '@/shared/components/ui';
 import { useLoading } from '@/shared/contexts';
+import { NewBadge } from '@/components/ui/new-badge';
 
 interface Notification {
     id: string;
@@ -210,7 +211,7 @@ export default function Header() {
         { href: '/', label: 'Home' },
         { href: '/movies', label: 'Movies' },
         { href: '/series', label: 'Series' },
-        { href: '/shorts', label: 'Shorts' },
+
     ];
 
     const genres = [
@@ -369,9 +370,10 @@ export default function Header() {
                             </NavigationLink>
                             <NavigationLink
                                 href="/watch-together"
-                                className="text-sm text-gray-300 hover:text-white transition-colors"
+                                className="text-sm text-gray-300 hover:text-white transition-colors flex items-center"
                             >
                                 Watch Together
+                                <NewBadge />
                             </NavigationLink>
                         </nav>
 

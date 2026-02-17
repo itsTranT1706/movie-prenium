@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
-import { Play, Plus, Check, Star, Clock, Calendar, ArrowLeft } from 'lucide-react';
+import { Play, Plus, Check, Star, Clock, Calendar, ArrowLeft, AlertCircle } from 'lucide-react';
 import { NavigationLink, LazySection, ExpandableText } from '@/shared/components/ui';
 import { toast } from 'sonner';
 import { CommentSection } from '@/features/comments';
@@ -276,13 +276,23 @@ export function MovieDetailClient({
 
                             {/* CTA - Full width on mobile */}
                             <div className="flex flex-col sm:flex-row gap-3 mb-6">
-                                <NavigationLink
-                                    href={`/watch/${movie.externalId || movie.id}`}
-                                    className="flex items-center justify-center gap-2 px-6 py-3 md:py-2.5 bg-white text-black font-bold text-sm rounded-lg md:rounded hover:bg-gray-200 transition-colors w-full sm:w-auto"
-                                >
-                                    <Play className="w-5 h-5 fill-black" />
-                                    <span>Xem ngay</span>
-                                </NavigationLink>
+                                {seasons && seasons.length > 0 ? (
+                                    <NavigationLink
+                                        href={`/watch/${movie.externalId || movie.id}`}
+                                        className="flex items-center justify-center gap-2 px-6 py-3 md:py-2.5 bg-white text-black font-bold text-sm rounded-lg md:rounded hover:bg-gray-200 transition-colors w-full sm:w-auto"
+                                    >
+                                        <Play className="w-5 h-5 fill-black" />
+                                        <span>Xem ngay</span>
+                                    </NavigationLink>
+                                ) : (
+                                    <button
+                                        disabled
+                                        className="flex items-center justify-center gap-2 px-6 py-3 md:py-2.5 bg-white/10 text-white/50 font-bold text-sm rounded-lg md:rounded cursor-not-allowed w-full sm:w-auto border border-white/5"
+                                    >
+                                        <Clock className="w-5 h-5" />
+                                        <span>Sắp chiếu</span>
+                                    </button>
+                                )}
                                 <button
                                     onClick={handleToggleFavorite}
                                     disabled={isLoadingFavorite}
@@ -422,20 +432,65 @@ export function MovieDetailClient({
                         <div className="flex flex-col lg:flex-row gap-8 lg:gap-0">
                             {/* Left Column: Episodes + Comments */}
                             <div className="flex-1 lg:pr-8">
-                                {/* Episodes Section */}
-                                <EpisodeSelector
-                                    movieId={movie.id}
-                                    externalId={movie.externalId}
-                                    seasons={seasons}
-                                    currentSeasonId="server1"
-                                    currentEpisodeId="e1"
-                                    showSubtitleToggle={true}
-                                    showAutoPlay={false}
-                                    basePath="movies"
-                                    mediaType={movie.mediaType}
-                                    movieTitle={movie.title}
-                                    backdropUrl={displayBackdrop}
-                                />
+                                {seasons && seasons.length > 0 ? (
+                                    <EpisodeSelector
+                                        movieId={movie.id}
+                                        externalId={movie.externalId}
+                                        seasons={seasons}
+                                        currentSeasonId="server1"
+                                        currentEpisodeId="e1"
+                                        showSubtitleToggle={true}
+                                        showAutoPlay={false}
+                                        basePath="movies"
+                                        mediaType={movie.mediaType}
+                                        movieTitle={movie.title}
+                                        backdropUrl={displayBackdrop}
+                                    />
+                                ) : (
+                                    <div>
+                                        <div className="flex gap-3 bg-yellow-500/10 border border-yellow-500/20 rounded-lg p-4 mb-6">
+                                            <AlertCircle className="w-5 h-5 text-yellow-500 shrink-0 mt-0.5" />
+                                            <div className="space-y-1">
+                                                <h4 className="text-sm font-medium text-yellow-500">Thông báo</h4>
+                                                <p className="text-sm text-yellow-200/90 leading-relaxed">
+                                                    Nếu phim bạn cần tìm chưa có, vui lòng sử dụng chức năng tìm kiếm để tìm bản khác phù hợp hơn.
+                                                </p>
+                                            </div>
+                                        </div>
+                                        <h3 className="text-xl font-bold text-white mb-4">Các bản chiếu</h3>
+                                        <div className="relative overflow-hidden rounded-xl bg-[#1e1e1e] border border-white/10 w-full max-w-[300px]">
+                                            <div className="aspect-[2.2/1] relative">
+                                                {/* Background Image with Overlay */}
+                                                <div className="absolute inset-0 z-0">
+                                                    <img
+                                                        src={displayBackdrop}
+                                                        alt={movie.title}
+                                                        className="w-full h-full object-cover opacity-50"
+                                                    />
+                                                    <div className="absolute inset-0 bg-gradient-to-r from-[#202020] via-[#202020]/95 to-transparent" />
+                                                </div>
+
+                                                <div className="relative z-10 p-4 h-full flex flex-col justify-center items-start">
+                                                    {/* Badge */}
+                                                    <div className="flex items-center gap-1.5 mb-2 px-2 py-0.5 bg-indigo-500/20 border border-indigo-500/30 rounded text-[10px] font-semibold text-indigo-200">
+                                                        <Clock className="w-3 h-3" />
+                                                        <span>Sắp chiếu</span>
+                                                    </div>
+
+                                                    {/* Title */}
+                                                    <h4 className="text-sm font-bold text-white mb-3 line-clamp-1 pr-8">
+                                                        {movie.title}
+                                                    </h4>
+
+                                                    {/* Button */}
+                                                    <button disabled className="px-3 py-1.5 bg-white/10 text-white/50 text-[10px] font-bold rounded cursor-not-allowed border border-white/5">
+                                                        Đang cập nhật
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
 
                                 {/* Comments Section */}
                                 <div className="mt-12 pt-8 border-t border-white/10">

@@ -11,11 +11,11 @@ export class GetTopRatedMoviesUseCase {
         private readonly movieRepository: MovieRepositoryPort,
     ) { }
 
-    async execute(page = 1): Promise<Result<Movie[]>> {
+    async execute(page = 1, mediaType: 'movie' | 'tv' = 'movie'): Promise<Result<Movie[]>> {
         try {
             // Fetch top rated movies from injected MOVIE_PROVIDER (will be TMDB)
-            const movies = await this.movieProvider.getTopRatedMovies(page);
-            
+            const movies = await this.movieProvider.getTopRatedMovies(page, mediaType);
+
             // Cache movies with smart merge strategy
             await Promise.all(
                 movies.map(movie => this.movieRepository.save(movie))

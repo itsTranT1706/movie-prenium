@@ -1,0 +1,291 @@
+'use client';
+
+import React, { useState, useEffect, useRef } from 'react';
+import { useWatchTogether } from '../context/watch-together-context';
+import { Button } from './ui/button';
+import { Input } from './ui/input';
+import { ScrollArea } from './ui/scroll-area';
+import { Send, Users, MessageSquare, StickyNote, Image as ImageIcon, LogOut } from 'lucide-react';
+import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
+import { useAuth } from '@/features/auth';
+import { useRouter } from 'next/navigation';
+import { GiphyFetch } from '@giphy/js-fetch-api';
+import { Grid } from '@giphy/react-components';
+
+// Simple Popover Component internal for now or use library if available
+// We will use a custom absolute div for Giphy Picker
+
+const gf = new GiphyFetch('asDqhAHzyHownQyFDeIXnUNXok1USLZ4');
+
+const GiphyPicker = ({ onSelect, onClose }: { onSelect: (gif: any) => void; onClose: () => void }) => {
+    const [term, setTerm] = useState('');
+    const fetchGifs = (offset: number) => {
+        return term ? gf.search(term, { offset, limit: 10 }) : gf.trending({ offset, limit: 10 });
+    };
+
+    return (
+        <div className="absolute bottom-16 right-4 z-50 w-[320px] h-[400px] bg-[#1a1b1e] border border-[#2b2d31] rounded-xl shadow-2xl flex flex-col overflow-hidden animate-in fade-in zoom-in duration-200">
+            <div className="p-3 border-b border-[#2b2d31] bg-[#111214] flex gap-2">
+                <input
+                    autoFocus
+                    value={term}
+                    onChange={(e) => setTerm(e.target.value)}
+                    placeholder="Search GIFs..."
+                    className="flex-1 bg-[#2b2d31] border-none text-white h-9 rounded px-3 text-sm focus:ring-1 focus:ring-indigo-500 outline-none"
+                />
+                <button onClick={onClose} className="text-gray-400 hover:text-white px-2">✕</button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-2 scrollbar-thin scrollbar-thumb-[#2b2d31]">
+                <Grid
+                    width={300}
+                    columns={2}
+                    fetchGifs={fetchGifs}
+                    key={term}
+                    onGifClick={onSelect}
+                    noLink
+                    hideAttribution
+                />
+            </div>
+            <div className="p-1 bg-[#111214] flex justify-center border-t border-[#2b2d31]">
+                <div className="text-[10px] text-gray-500">Powered by GIPHY</div>
+            </div>
+        </div>
+    );
+};
+
+export const WatchPartyControls = () => {
+    const { messages, sendMessage, participants, leaveRoom } = useWatchTogether();
+    const { user } = useAuth();
+    const [inputValue, setInputValue] = useState('');
+    const [activeTab, setActiveTab] = useState<'chat' | 'participants'>('chat');
+    const [showGiphy, setShowGiphy] = useState(false);
+    const scrollRef = useRef<HTMLDivElement>(null);
+    const pickerRef = useRef<HTMLDivElement>(null);
+
+    // Filter valid messages
+    const validMessages = messages.filter(msg => msg && msg.content);
+
+    useEffect(() => {
+        if (scrollRef.current) {
+            scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+        }
+    }, [messages.length]);
+
+    // Click outside to close Giphy
+    useEffect(() => {
+        const handleClickOutside = (event: MouseEvent) => {
+            if (pickerRef.current && !pickerRef.current.contains(event.target as Node)) {
+                setShowGiphy(false);
+            }
+        };
+        if (showGiphy) {
+            document.addEventListener('mousedown', handleClickOutside);
+        }
+        return () => document.removeEventListener('mousedown', handleClickOutside);
+    }, [showGiphy]);
+
+    const handleSend = () => {
+        if (!inputValue.trim()) return;
+        sendMessage(inputValue);
+        setInputValue('');
+    };
+
+    const handleGifSelect = (gif: any, e: any) => {
+        e.preventDefault();
+        const gifUrl = gif.images.original.url;
+        sendMessage(gifUrl); // Send raw URL, renderer will handle it
+        setShowGiphy(false);
+    };
+
+    const isGifUrl = (text: string) => {
+        return text.match(/^https?:\/\/.*giphy\.com\/media/);
+    };
+
+    // Determine if I am the owner
+    const myParticipant = participants.find(p => p.userId === user?.id);
+    const isOwner = myParticipant?.role === 'OWNER';
+    const router = useRouter();
+
+    const handleLeave = () => {
+        if (isOwner) {
+            if (confirm('Bạn là chủ phòng. Rời phòng sẽ xóa phòng này và ngắt kết nối tất cả mọi người. Bạn có chắc chắn?')) {
+                leaveRoom();
+                router.push('/');
+            }
+        }
+        // Viewers rely on navigation to leave (no button)
+    };
+
+    return (
+        <div className="flex flex-col h-full bg-[#111214] w-full border-l border-[#2b2d31] relative">
+            {/* Header Tabs */}
+            <div className="flex items-center justify-between px-4 pt-2 border-b border-[#2b2d31] bg-[#111214] shrink-0 h-12 shadow-sm">
+                <div className="flex items-center">
+                    <button
+                        onClick={() => setActiveTab('chat')}
+                        className={`px-4 py-2 text-sm font-medium relative transition-colors ${activeTab === 'chat' ? 'text-white' : 'text-gray-400 hover:text-gray-200'
+                            }`}
+                    >
+                        Chat
+                        {activeTab === 'chat' && (
+                            <div className="absolute bottom-[-1px] left-0 right-0 h-0.5 bg-red-500 rounded-t-full shadow-[0_0_8px_rgba(239,68,68,0.5)]" />
+                        )}
+                    </button>
+                    <button
+                        onClick={() => setActiveTab('participants')}
+                        className={`px-4 py-2 text-sm font-medium relative transition-colors ${activeTab === 'participants' ? 'text-white' : 'text-gray-400 hover:text-gray-200'
+                            }`}
+                    >
+                        Participants ({participants.length})
+                        {activeTab === 'participants' && (
+                            <div className="absolute bottom-[-1px] left-0 right-0 h-0.5 bg-red-500 rounded-t-full shadow-[0_0_8px_rgba(239,68,68,0.5)]" />
+                        )}
+                    </button>
+                </div>
+
+                {/* Leave Button - Only show for OWNER */}
+                {isOwner && (
+                    <button
+                        onClick={handleLeave}
+                        className="p-2 rounded-full transition-colors text-red-500 hover:bg-red-500/10 hover:text-red-400"
+                        title="Kết thúc phòng (End Party)"
+                    >
+                        <LogOut className="h-5 w-5" />
+                    </button>
+                )}
+            </div>
+
+            {/* Content Area */}
+            <div className="flex-1 overflow-hidden relative bg-[#1a1b1e]">
+                {activeTab === 'chat' ? (
+                    <div className="absolute inset-0 flex flex-col">
+                        <div
+                            ref={scrollRef}
+                            className="flex-1 overflow-y-auto p-4 space-y-4 scrollbar-thin scrollbar-thumb-[#1a1b1e] scrollbar-track-transparent"
+                        >
+                            <div className="text-center py-4 text-gray-500 text-xs">
+                                Welcome to the chat room!
+                            </div>
+
+                            {validMessages.map((msg, i) => {
+                                const isMe = msg.userId === user?.id;
+                                const showHeader = i === 0 || messages[i - 1]?.userId !== msg.userId || (new Date(msg.createdAt).getTime() - new Date(messages[i - 1].createdAt).getTime() > 60000);
+                                const isGif = isGifUrl(msg.content);
+
+                                return (
+                                    <div key={msg.id || i} className={`group flex gap-3 ${!showHeader ? 'mt-0.5' : 'mt-4'}`}>
+                                        {showHeader ? (
+                                            <Avatar className="h-10 w-10 mt-0.5 cursor-pointer hover:opacity-80 transition-opacity">
+                                                <AvatarImage src={msg.user?.avatar} />
+                                                <AvatarFallback className="bg-[#5865F2] text-white">
+                                                    {msg.user?.name?.[0]?.toUpperCase() || 'U'}
+                                                </AvatarFallback>
+                                            </Avatar>
+                                        ) : (
+                                            <div className="w-10" />
+                                        )}
+
+                                        <div className="flex-1 min-w-0">
+                                            {showHeader && (
+                                                <div className="flex items-baseline gap-2">
+                                                    <span className="text-[15px] font-medium text-white hover:underline cursor-pointer">
+                                                        {msg.user?.name || 'Unknown User'}
+                                                    </span>
+                                                    <span className="text-[11px] text-gray-400 font-medium">
+                                                        {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                                    </span>
+                                                </div>
+                                            )}
+
+                                            {isGif ? (
+                                                <div className="mt-1 rounded-lg overflow-hidden max-w-[280px] border border-white/10 shadow-lg">
+                                                    <img src={msg.content} alt="GIF" className="w-full h-auto object-cover" />
+                                                </div>
+                                            ) : (
+                                                <p className={`text-[15px] leading-[1.375rem] text-gray-100 whitespace-pre-wrap ${!showHeader ? 'text-gray-300' : ''}`}>
+                                                    {msg.content}
+                                                </p>
+                                            )}
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+
+                        {/* Giphy Picker Popover */}
+                        {showGiphy && (
+                            <div ref={pickerRef}>
+                                <GiphyPicker onSelect={handleGifSelect} onClose={() => setShowGiphy(false)} />
+                            </div>
+                        )}
+
+                        {/* Input Area */}
+                        <div className="p-4 bg-[#1a1b1e] px-4 pb-6 border-t border-[#2b2d31]">
+                            <div className="flex items-center gap-2 p-2 bg-[#2b2d31] rounded-xl shadow-lg border border-[#1e1f22]">
+                                <div className="flex-1 flex gap-2 w-full">
+                                    <button
+                                        onClick={() => setShowGiphy(!showGiphy)}
+                                        className={`p-2 rounded-lg hover:bg-white/10 transition-colors ${showGiphy ? 'text-indigo-400 bg-white/5' : 'text-gray-400'}`}
+                                        title="Send GIF"
+                                    >
+                                        <StickyNote className="h-5 w-5" />
+                                    </button>
+                                    <input
+                                        value={inputValue}
+                                        onChange={(e) => setInputValue(e.target.value)}
+                                        onKeyDown={(e) => e.key === 'Enter' && handleSend()}
+                                        placeholder={`Message #${activeTab}`}
+                                        className="flex-1 bg-[#111214] border border-white/10 rounded-lg px-4 py-2 text-sm text-gray-100 placeholder-gray-500 focus:border-white/30 focus:outline-none transition-all shadow-inner"
+                                    />
+                                </div>
+                                <button
+                                    onClick={handleSend}
+                                    disabled={!inputValue.trim()}
+                                    className={`p-2.5 rounded-full hover:bg-white/10 active:scale-95 transition-all duration-200 mr-1 ${inputValue.trim() ? 'text-white bg-indigo-500 hover:bg-indigo-600 shadow-md' : 'text-gray-500 cursor-not-allowed'
+                                        }`}
+                                >
+                                    <Send className="h-5 w-5" />
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                ) : (
+                    <div className="h-full overflow-y-auto p-3 scrollbar-thin scrollbar-thumb-[#1a1b1e]">
+                        <div className="mb-2 uppercase text-xs font-bold text-gray-400 px-2">
+                            Online — {participants.length}
+                        </div>
+                        <div className="space-y-0.5">
+                            {participants.map(p => (
+                                <div key={p.id} className="flex items-center gap-3 p-2 rounded hover:bg-[#35373c] cursor-pointer group transition-colors">
+                                    <div className="relative">
+                                        <Avatar className="h-8 w-8">
+                                            <AvatarImage src={p.user?.avatar} />
+                                            <AvatarFallback className="bg-[#5865F2] text-white text-xs">
+                                                {p.user?.name?.[0]}
+                                            </AvatarFallback>
+                                        </Avatar>
+                                        <div className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 rounded-full border-2 border-[#2b2d31]" />
+                                    </div>
+                                    <div className="flex-1 min-w-0">
+                                        <div className="flex items-center justify-between">
+                                            <p className={`text-[15px] font-medium truncate ${p.role === 'OWNER' ? 'text-[#eab308]' : 'text-gray-300 group-hover:text-white'
+                                                }`}>
+                                                {p.user?.name}
+                                                {p.id === user?.id && <span className="text-gray-500 ml-1 text-xs font-normal">(You)</span>}
+                                            </p>
+                                        </div>
+                                        {p.role !== 'VIEWER' && (
+                                            <span className="text-[10px] font-bold uppercase tracking-wide px-1.5 py-px rounded bg-[#1e1f22] text-gray-400 border border-white/5">
+                                                {p.role}
+                                            </span>
+                                        )}
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                )}
+            </div>
+        </div>
+    );
+};

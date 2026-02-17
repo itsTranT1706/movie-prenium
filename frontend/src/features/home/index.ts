@@ -11,6 +11,8 @@ export { default as TheaterMoviesSection } from './components/theater-movies-sec
 export { default as TheaterMoviesWrapper } from './components/theater-movies-wrapper';
 export { default as UpcomingMoviesSection } from './components/upcoming-movies-section';
 export { UpcomingMoviesWrapper } from './components/upcoming-movies-wrapper';
+export * from './components/top-tv-shows-wrapper';
+export * from './components/popular-tv-shows-wrapper';
 export { default as CountryMovieRow } from './components/country-movie-row';
 export { CountryMoviesSection } from './components/country-movie-row';
 export { CountryMoviesWrapper } from './components/country-movies-wrapper';
