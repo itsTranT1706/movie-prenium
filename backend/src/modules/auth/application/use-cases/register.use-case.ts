@@ -31,11 +31,16 @@ export class RegisterUseCase {
         // Hash password
         const hashedPassword = await this.passwordService.hash(dto.password);
 
+        // Generate user ID
+        const userId = uuidv4();
+        const avatarUrl = `https://i.pravatar.cc/150?u=${userId}`;
+
         // Create user entity
-        const user = User.create(uuidv4(), {
+        const user = User.create(userId, {
             email: dto.email,
             password: hashedPassword,
             name: dto.name,
+            avatar: avatarUrl,
             role: UserRole.USER,
             createdAt: new Date(),
             updatedAt: new Date(),

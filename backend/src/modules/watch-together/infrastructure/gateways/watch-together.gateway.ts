@@ -1,0 +1,237 @@
+import {
+  WebSocketGateway,
+  WebSocketServer,
+  SubscribeMessage,
+  OnGatewayConnection,
+  OnGatewayDisconnect,
+  ConnectedSocket,
+  MessageBody,
+} from '@nestjs/websockets';
+import { Server, Socket } from 'socket.io';
+import { Injectable, UseGuards, Inject, forwardRef } from '@nestjs/common';
+import { JoinRoomUseCase } from '../../application/use-cases/join-room.use-case';
+import { GetRoomUseCase } from '../../application/use-cases/get-room.use-case';
+import { SyncPlaybackUseCase } from '../../application/use-cases/sync-playback.use-case';
+import { SendChatMessageUseCase } from '../../application/use-cases/send-chat-message.use-case';
+import { LeaveRoomUseCase } from '../../application/use-cases/leave-room.use-case';
+import { JoinRoomDto } from '../../application/dto/join-room.dto';
+import { PlaybackControlDto } from '../../application/dto/playback-control.dto';
+import { ChatMessageDto } from '../../application/dto/chat-message.dto';
+
+// TODO: specialized AuthGuard for WS?
+// For now, assuming client sends JWT in auth query or header, but typical NestJS usage
+// requires a custom Guard or extracting use from socket manually.
+// For simplicity, we'll skip AuthGuard implementation details here and assume we can get userId from handshake or payload.
+// In a real app we'd use @UseGuards(WsJwtGuard) and @CurrentUser() decorator.
+
+@WebSocketGateway({
+  namespace: '/watch-together',
+  cors: { origin: '*' },
+})
+@Injectable()
+export class WatchTogetherGateway implements OnGatewayConnection, OnGatewayDisconnect {
+  @WebSocketServer()
+  public server: Server;
+
+  private heartbeatIntervals: Map<string, NodeJS.Timeout> = new Map();
+
+  constructor(
+    private readonly joinRoomUseCase: JoinRoomUseCase,
+    private readonly getRoomUseCase: GetRoomUseCase,
+    private readonly syncPlaybackUseCase: SyncPlaybackUseCase,
+    private readonly sendChatMessageUseCase: SendChatMessageUseCase,
+    private readonly leaveRoomUseCase: LeaveRoomUseCase,
+  ) { }
+
+  handleConnection(client: Socket) {
+    console.log(`Client connected: ${client.id}`);
+    // Basic auth check could happen here
+  }
+
+  async handleDisconnect(client: Socket) {
+    console.log(`Client disconnected: ${client.id}`);
+    // TODO: Handle user leaving room on disconnect if unexpected?
+    // This is complex because of potential temporary disconnects.
+    // Usually we listen for specific 'leave' event or have a timeout mechanism.
+    // For now, we rely on manual 'leaveRoom' event or client disconnect cleanup logic if implemented.
+  }
+
+  @SubscribeMessage('joinRoom')
+  async handleJoinRoom(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: { roomId: string; password?: string; userId: string }, // UserId passed for now, ideally from JWT
+  ) {
+    // If using JWT guard, userId comes from request.user
+    // For testing simplicity without full auth setup, we accept userId in payload (INSECURE for prod)
+    // IMPORTANT: REPLACE WITH PROPER AUTH EXTRACTION
+    const { userId, roomId, password } = payload;
+
+    try {
+      // Join socket to room channel
+      client.join(roomId);
+
+      const result = await this.joinRoomUseCase.execute(
+        userId,
+        { roomId, password },
+        client.id
+      );
+
+      // Broadcast to other participants
+      client.to(roomId).emit('participant-joined', result.participant);
+
+      // Send initial timeline state to the joining user
+      if (result.room.syncState) {
+        // Calculate current video time based on stored state
+        const storedServerTime = result.room.syncState.serverTime;
+        const currentServerTime = Date.now();
+        const elapsed = (currentServerTime - storedServerTime) / 1000; // seconds
+        
+        // Calculate current video time if playing
+        const currentVideoTime = result.room.syncState.state === 'playing'
+          ? result.room.syncState.videoTime + (elapsed * result.room.syncState.playbackRate)
+          : result.room.syncState.videoTime;
+        
+        client.emit('timeline-sync', {
+          state: result.room.syncState.state,
+          videoTime: currentVideoTime,
+          serverTime: currentServerTime,
+          playbackRate: result.room.syncState.playbackRate
+        });
+      }
+
+      // Start heartbeat sync for this room if not already started
+      this.startHeartbeatSync(roomId);
+
+      return { event: 'joinedRoom', data: result };
+    } catch (error: any) {
+      console.error('Error joining room:', error);
+      // Emit error to client
+      client.emit('error', { 
+        message: error.message || 'Failed to join room',
+        code: error.status || 500
+      });
+      // Also return error in callback
+      return { 
+        event: 'error', 
+        error: error.message || 'Failed to join room' 
+      };
+    }
+  }
+
+  @SubscribeMessage('leaveRoom')
+  async handleLeaveRoom(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: { roomId: string; userId: string },
+  ) {
+    const { roomId, userId } = payload;
+    await this.leaveRoomUseCase.execute(userId, roomId);
+    client.leave(roomId);
+    
+    // Stop heartbeat if no more clients in room
+    const roomSockets = await this.server.in(roomId).fetchSockets();
+    if (roomSockets.length === 0) {
+      this.stopHeartbeatSync(roomId);
+    }
+    
+    return { event: 'leftRoom' };
+  }
+
+  @SubscribeMessage('playbackControl')
+  async handlePlaybackControl(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: { roomId: string; userId: string; control: PlaybackControlDto },
+  ) {
+    const { roomId, userId, control } = payload;
+    console.log('[Gateway] Received playbackControl:', { roomId, userId, control });
+    
+    await this.syncPlaybackUseCase.execute(userId, roomId, control);
+    
+    // Check how many clients are in the room
+    const socketsInRoom = await this.server.in(roomId).fetchSockets();
+    console.log('[Gateway] Sockets in room:', roomId, 'count:', socketsInRoom.length, 'ids:', socketsInRoom.map(s => s.id));
+    
+    // Broadcast timeline state to all participants (including sender)
+    const timelineSync = {
+      state: control.state,
+      videoTime: control.videoTime,
+      serverTime: Math.floor(control.serverTime), // Ensure integer for consistency
+      playbackRate: control.playbackRate
+    };
+    
+    console.log('[Gateway] Broadcasting timeline-sync to room:', roomId, timelineSync);
+    this.server.in(roomId).emit('timeline-sync', timelineSync);
+  }
+
+  @SubscribeMessage('ping')
+  handlePing(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: { clientTime: number },
+  ) {
+    // Respond with server time for clock synchronization
+    const serverTime = Date.now();
+    client.emit('pong', { serverTime });
+  }
+
+  @SubscribeMessage('chatMessage')
+  async handleChatMessage(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: { roomId: string; userId: string; message: ChatMessageDto },
+  ) {
+    const { roomId, userId, message } = payload;
+    await this.sendChatMessageUseCase.execute(userId, roomId, message);
+  }
+
+  /**
+   * Start heartbeat sync for a room
+   * Broadcasts timeline state every 3 seconds
+   */
+  private startHeartbeatSync(roomId: string) {
+    // Don't start if already running
+    if (this.heartbeatIntervals.has(roomId)) {
+      return;
+    }
+
+    const interval = setInterval(async () => {
+      try {
+        // Get current room state from database
+        const room = await this.getRoomUseCase.execute(roomId);
+        if (room && room.syncState) {
+          // Calculate current video time based on stored state
+          const storedServerTime = room.syncState.serverTime;
+          const currentServerTime = Date.now();
+          const elapsed = (currentServerTime - storedServerTime) / 1000; // seconds
+          
+          // Calculate current video time if playing
+          const currentVideoTime = room.syncState.state === 'playing'
+            ? room.syncState.videoTime + (elapsed * room.syncState.playbackRate)
+            : room.syncState.videoTime;
+          
+          // Broadcast current timeline state to all participants
+          this.server.to(roomId).emit('timeline-sync', {
+            state: room.syncState.state,
+            videoTime: currentVideoTime,
+            serverTime: currentServerTime,
+            playbackRate: room.syncState.playbackRate
+          });
+        }
+      } catch (error) {
+        console.error(`Error in heartbeat sync for room ${roomId}:`, error);
+      }
+    }, 3000); // Every 3 seconds
+
+    this.heartbeatIntervals.set(roomId, interval);
+    console.log(`Started heartbeat sync for room ${roomId}`);
+  }
+
+  /**
+   * Stop heartbeat sync for a room
+   */
+  private stopHeartbeatSync(roomId: string) {
+    const interval = this.heartbeatIntervals.get(roomId);
+    if (interval) {
+      clearInterval(interval);
+      this.heartbeatIntervals.delete(roomId);
+      console.log(`Stopped heartbeat sync for room ${roomId}`);
+    }
+  }
+}

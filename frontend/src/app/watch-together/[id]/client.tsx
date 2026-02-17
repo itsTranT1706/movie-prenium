@@ -1,0 +1,326 @@
+'use client';
+
+import { useEffect, useState, useCallback, useRef } from 'react';
+import { useWatchTogether } from '@/features/watch-together/context/watch-together-context';
+import { WatchPartyControls } from '@/features/watch-together/components/watch-party-controls';
+import { VideoGrid } from '@/features/watch-together/components/video-grid';
+import { MediaControls } from '@/features/watch-together/components/media-controls';
+import { SyncVideoPlayer } from '@/features/watch-together/components/sync-video-player';
+import { PasswordModal } from '@/features/watch-together/components/password-modal';
+import { Button } from '@/features/watch-together/components/ui/button';
+import { Copy, ArrowLeft } from 'lucide-react';
+import { toast } from 'sonner';
+import { useRouter } from 'next/navigation';
+import { NavigationLink } from '@/shared/components/ui';
+
+import { useAuth } from '@/features/auth';
+
+interface WatchTogetherClientProps {
+    roomId: string;
+    initialRoom?: any;
+    movie?: any;
+}
+
+export const WatchTogetherClient = ({ roomId, initialRoom, movie }: WatchTogetherClientProps) => {
+    const {
+        joinRoom,
+        isConnected,
+        room: contextRoom,
+        agoraClient,
+        socket,
+        sendPlaybackControl,
+        timelineState,
+        clockOffset,
+        getDrift,
+        isSyncing,
+        setVideoElement
+    } = useWatchTogether();
+    const { user, isLoading: authLoading } = useAuth();
+    const [hasJoined, setHasJoined] = useState(false);
+    const [showPasswordModal, setShowPasswordModal] = useState(false);
+    const [passwordError, setPasswordError] = useState(false);
+
+    // Calculate isOwnerOrModerator properly
+    const activeRoom = contextRoom || initialRoom;
+    const currentParticipant = activeRoom?.participants?.find((p: any) => p.userId === user?.id);
+    const isOwnerOrModerator = currentParticipant?.role === 'OWNER' || currentParticipant?.role === 'MODERATOR';
+
+    const router = useRouter();
+
+    // Debug logging
+    useEffect(() => {
+        console.log('Role check:', {
+            userId: user?.id,
+            currentParticipant,
+            role: currentParticipant?.role,
+            isOwnerOrModerator
+        });
+    }, [user?.id, currentParticipant, isOwnerOrModerator]);
+
+    // Check if room is private and needs password
+    const isPrivateRoom = initialRoom?.visibility === 'PRIVATE';
+    const isOwner = initialRoom?.ownerId === user?.id;
+
+    useEffect(() => {
+        if (!authLoading && user && agoraClient && socket && !hasJoined) {
+            // If private room and not owner, show password modal
+            if (isPrivateRoom && !isOwner) {
+                setShowPasswordModal(true);
+            } else {
+                // Public room or owner, join directly
+                joinRoom(roomId).then(() => setHasJoined(true));
+            }
+        }
+    }, [joinRoom, roomId, hasJoined, authLoading, user, agoraClient, socket, isPrivateRoom, isOwner]);
+
+    const handlePasswordSubmit = async (password: string) => {
+        try {
+            await joinRoom(roomId, password);
+            setHasJoined(true);
+            setShowPasswordModal(false);
+            setPasswordError(false);
+        } catch (error: any) {
+            console.error('Failed to join room:', error);
+            setPasswordError(true);
+            toast.error('Mật khẩu không đúng. Vui lòng thử lại.');
+        }
+    };
+
+    const handlePasswordCancel = () => {
+        setShowPasswordModal(false);
+        router.push('/watch-together');
+    };
+
+    // Timeline sync is now handled by useTimelineSync hook in the context
+    // No need for manual sync logic here
+
+    // Store Artplayer instance (not just video element)
+    const [artInstance, setArtInstance] = useState<any>(null);
+
+    // Use refs for values that change frequently but shouldn't re-trigger effects
+    const sendPlaybackControlRef = useRef(sendPlaybackControl);
+    useEffect(() => { sendPlaybackControlRef.current = sendPlaybackControl; }, [sendPlaybackControl]);
+    const clockOffsetRef = useRef(clockOffset);
+    useEffect(() => { clockOffsetRef.current = clockOffset; }, [clockOffset]);
+
+    // Periodic Sync (Heartbeat) - Only Owner/Moderator
+    useEffect(() => {
+        if (!isOwnerOrModerator || !artInstance) return;
+
+        const interval = setInterval(() => {
+            if (!artInstance.video.paused && timelineState) {
+                console.log('Broadcasting SYNC heartbeat');
+                sendPlaybackControlRef.current({
+                    action: 'SYNC',
+                    state: 'playing',
+                    videoTime: artInstance.currentTime,
+                    serverTime: Date.now() + clockOffsetRef.current,
+                    playbackRate: 1.0
+                });
+            }
+        }, 3000);
+
+        return () => clearInterval(interval);
+    }, [isOwnerOrModerator, artInstance, timelineState]);
+
+    // Reactive event listener setup — runs when isOwnerOrModerator or artInstance changes
+    // This fixes the race condition where handlePlayerReady ran before isOwnerOrModerator was true
+    useEffect(() => {
+        if (!artInstance || !isOwnerOrModerator) return;
+
+        console.log('Setting up playback control listeners (owner/moderator)');
+
+        const onPlay = () => {
+            console.log('Player play event');
+            sendPlaybackControlRef.current({
+                action: 'PLAY',
+                state: 'playing',
+                videoTime: artInstance.currentTime,
+                serverTime: Date.now() + clockOffsetRef.current,
+                playbackRate: 1.0
+            });
+        };
+
+        const onPause = () => {
+            console.log('Player pause event');
+            sendPlaybackControlRef.current({
+                action: 'PAUSE',
+                state: 'paused',
+                videoTime: artInstance.currentTime,
+                serverTime: Date.now() + clockOffsetRef.current,
+                playbackRate: 1.0
+            });
+        };
+
+        const onSeek = () => {
+            console.log('Player seek event');
+            sendPlaybackControlRef.current({
+                action: 'SEEK',
+                state: artInstance.paused ? 'paused' : 'playing',
+                videoTime: artInstance.currentTime,
+                serverTime: Date.now() + clockOffsetRef.current,
+                playbackRate: 1.0
+            });
+        };
+
+        artInstance.on('play', onPlay);
+        artInstance.on('pause', onPause);
+        artInstance.on('seek', onSeek);
+
+        return () => {
+            artInstance.off('play', onPlay);
+            artInstance.off('pause', onPause);
+            artInstance.off('seek', onSeek);
+        };
+    }, [artInstance, isOwnerOrModerator]);
+
+    // Handle player ready — just store instance and set video element
+    const handlePlayerReady = useCallback((art: any) => {
+        console.log('Player ready, storing instance...');
+        setArtInstance(art);
+
+        // Wait for video to have metadata before assigning to context
+        const assignVideoElement = () => {
+            if (art.video) {
+                console.log('Setting video element in context, readyState:', art.video.readyState);
+                setVideoElement(art.video);
+            }
+        };
+
+        if (art.video.readyState >= 1) {
+            assignVideoElement();
+        } else {
+            art.video.addEventListener('loadedmetadata', assignVideoElement, { once: true });
+        }
+
+        // Disable controls for viewers
+        if (!isOwnerOrModerator) {
+            console.log('User is viewer, controls will be managed by sync');
+        }
+    }, [isOwnerOrModerator, setVideoElement]);
+
+    const handleCopyLink = () => {
+        navigator.clipboard.writeText(roomId);
+        toast.success('Đã sao chép mã phòng!');
+    };
+
+    // Determine Video URL — only use M3U8 streams for watch-together (embed URLs can't be synced)
+    const streamUrl = movie?.sources?.[0]?.episodes?.[0]?.streamUrl ||
+        movie?.streamUrl || null;
+    const hasValidStream = !!streamUrl;
+    const videoUrl = streamUrl || '';
+
+    // Debug logging (dev only)
+    useEffect(() => {
+        if (process.env.NODE_ENV === 'development') {
+            console.log('Movie data:', movie);
+            console.log('Watch Together Video URL:', videoUrl);
+        }
+    }, [movie, videoUrl]);
+
+    if (authLoading || (!isConnected && !initialRoom)) {
+        return (
+            <div className="flex h-screen items-center justify-center bg-black text-white">
+                <div className="flex flex-col items-center gap-4">
+                    <div className="h-8 w-8 animate-spin rounded-full border-4 border-red-500 border-t-transparent"></div>
+                    <p>{authLoading ? 'Đang xác thực...' : 'Đang tham gia phòng...'}</p>
+                </div>
+            </div>
+        );
+    }
+
+    return (
+        <>
+            <PasswordModal
+                isOpen={showPasswordModal}
+                onSubmit={handlePasswordSubmit}
+                onCancel={handlePasswordCancel}
+                roomTitle={initialRoom?.title}
+            />
+            <div className="flex h-screen bg-[#0a0a0a] overflow-hidden flex-col md:flex-row pt-14 lg:pt-16">
+                {/* Main Content Area */}
+                <div className="flex-1 flex flex-col min-w-0 h-full relative bg-[#050505]">
+                    {/* Header / Top Bar */}
+                    <div className="absolute top-0 left-0 right-0 z-50 p-4 flex justify-between items-center pointer-events-none">
+                        <div className="pointer-events-auto flex items-center gap-4 bg-black/60 backdrop-blur-md px-4 py-2 rounded-full border border-white/5">
+                            <NavigationLink href={`/movies/${movie?.externalId || movie?.id}`} className="text-white/80 hover:text-white transition-colors">
+                                <ArrowLeft className="w-5 h-5" />
+                            </NavigationLink>
+                            <div className="h-4 w-[1px] bg-white/20"></div>
+                            <div>
+                                <h1 className="text-white font-bold text-sm drop-shadow-md">{activeRoom?.name || 'Watch Party'}</h1>
+                            </div>
+                        </div>
+                        <div className="pointer-events-auto flex items-center gap-2">
+                            <Button variant="outline" size="sm" onClick={handleCopyLink} className="bg-black/60 hover:bg-white/10 border-white/5 text-white backdrop-blur-md rounded-full h-9">
+                                <Copy className="w-3.5 h-3.5 mr-2" />
+                                <span className="text-xs font-medium">Copy ID</span>
+                            </Button>
+                            {/* Debug Info - Only in development */}
+                            {process.env.NODE_ENV === 'development' && (
+                                <div className="text-[10px] text-white/40 bg-black/40 px-2 py-1 rounded-full backdrop-blur-md font-mono border border-white/5">
+                                    D: {getDrift().toFixed(3)}s | O: {clockOffset}ms
+                                    {isSyncing && <span className="text-yellow-400 ml-2">⚡</span>}
+                                </div>
+                            )}
+                        </div>
+                    </div>
+
+                    {/* Video Player Area - Floating Card Style */}
+                    <div className="flex-1 p-4 pb-0 min-h-0">
+                        <div className="w-full h-full rounded-2xl overflow-hidden bg-black shadow-2xl ring-1 ring-white/5 relative group">
+                            <div className="w-full h-full flex items-center justify-center bg-[#000000]">
+                                <div className="w-full h-full relative z-10">
+                                    {movie && hasValidStream ? (
+                                        <SyncVideoPlayer
+                                            videoUrl={videoUrl}
+                                            title={movie.title}
+                                            posterUrl={movie.backdropUrl || movie.posterUrl}
+                                            onReady={handlePlayerReady}
+                                            isOwnerOrModerator={isOwnerOrModerator}
+                                        />
+                                    ) : movie && !hasValidStream ? (
+                                        <div className="flex flex-col items-center justify-center h-full gap-6 p-8">
+                                            <img
+                                                src="https://media.giphy.com/media/v1.Y2lkPTc5MGI3NjExYW9qeDRlaWg5ZWphOTJyYW1jcDduZnoyODExaTJiMWo2Y2FleWczbiZlcD12MV9naWZzX3NlYXJjaCZjdD1n/t5qY8FyyM85a0/giphy.gif"
+                                                alt="No stream available"
+                                                className="w-48 h-48 object-contain rounded-2xl opacity-80"
+                                            />
+                                            <div className="text-center space-y-2">
+                                                <p className="text-white/80 text-lg font-semibold">Missing Stream Source</p>
+                                                <p className="text-white/40 text-sm max-w-md">
+                                                    This movie doesn't have a compatible M3U8 stream for synchronization.
+                                                </p>
+                                            </div>
+                                        </div>
+                                    ) : (
+                                        <div className="flex items-center justify-center h-full text-white/30 font-medium">
+                                            Select a movie to start watching
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+
+                            {/* Background Ambient Effect - subtle gradient instead of image */}
+                            <div className="absolute inset-0 z-0 bg-gradient-to-br from-indigo-500/5 via-purple-500/5 to-pink-500/5 opacity-50 pointer-events-none" />
+                        </div>
+                    </div>
+
+                    {/* Video Grid (Participants) - Floating Carousel */}
+                    <div className="shrink-0 h-[140px] z-20 relative p-4 bg-transparent">
+                        <VideoGrid />
+                        {/* Media Controls Overlay */}
+                        <div className="absolute top-4 right-4 z-30">
+                            <MediaControls />
+                        </div>
+                    </div>
+                </div>
+
+                {/* Sidebar Controls (Chat & Participants) */}
+                <div className="w-full md:w-80 lg:w-96 shrink-0 h-1/3 md:h-full border-t md:border-t-0 md:border-l border-white/10 z-30">
+                    <WatchPartyControls />
+                </div>
+            </div>
+        </>
+    );
+};

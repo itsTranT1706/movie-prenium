@@ -8,19 +8,24 @@ datasource db {
 }
 
 model User {
-  id           String         @id @default(uuid())
-  email        String         @unique
+  id           String          @id @default(uuid())
+  email        String          @unique
   password     String
   name         String?
   avatar       String?
-  role         UserRole       @default(USER)
-  createdAt    DateTime       @default(now())
-  updatedAt    DateTime       @updatedAt
+  role         UserRole        @default(USER)
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
   commentVotes CommentVote[]
   comments     Comment[]
   favorites    Favorite[]
   watchHistory WatchHistory[]
   reactions    MovieReaction[]
+
+  // Watch Together relations
+  hostedRooms   WatchTogetherRoom[]        @relation("RoomOwner")
+  joinedRooms   WatchTogetherParticipant[]
+  watchMessages WatchTogetherMessage[]
 
   @@map("users")
 }
@@ -67,17 +72,17 @@ model Favorite {
 }
 
 model WatchHistory {
-  id             String   @id @default(uuid())
-  userId         String
-  movieId        String
-  completed      Boolean  @default(false)
-  episodeNumber  Int?
-  firstWatchedAt DateTime @default(now())
-  lastWatchedAt  DateTime @default(now())
-  serverName     String?
+  id                String   @id @default(uuid())
+  userId            String
+  movieId           String
+  completed         Boolean  @default(false)
+  episodeNumber     Int?
+  firstWatchedAt    DateTime @default(now())
+  lastWatchedAt     DateTime @default(now())
+  serverName        String?
   serverDisplayName String?
-  movie          Movie    @relation(fields: [movieId], references: [id], onDelete: Cascade)
-  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  movie             Movie    @relation(fields: [movieId], references: [id], onDelete: Cascade)
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, movieId, episodeNumber])
   @@map("watch_history")
@@ -136,10 +141,10 @@ enum VoteType {
 model MovieReaction {
   id        String       @id @default(uuid())
   userId    String
-  movieId   String       // TMDB external ID, no FK constraint
+  movieId   String // TMDB external ID, no FK constraint
   reaction  ReactionType
   score     Int
-  review    String?      // Optional review text content
+  review    String? // Optional review text content
   createdAt DateTime     @default(now())
   updatedAt DateTime     @updatedAt
   user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -177,4 +182,86 @@ model TopBanner {
   updatedAt     DateTime  @updatedAt
 
   @@map("top_banners")
+}
+
+model WatchTogetherRoom {
+  id                  String                     @id @default(uuid())
+  ownerId             String
+  movieId             String
+  title               String
+  visibility          RoomVisibility
+  password            String?
+  maxParticipants     Int                        @default(16)
+  currentParticipants Int                        @default(0)
+  status              RoomStatus                 @default(WAITING)
+  syncState           String                     @default("paused")
+  videoTime           Float                      @default(0)
+  serverTime          BigInt                     @default(0)
+  playbackRate        Float                      @default(1.0)
+  agoraChannelName    String                     @unique
+  createdAt           DateTime                   @default(now())
+  updatedAt           DateTime                   @updatedAt
+  participants        WatchTogetherParticipant[]
+  messages            WatchTogetherMessage[]
+  owner               User                       @relation("RoomOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([visibility, status])
+  @@index([ownerId])
+  @@map("watch_together_rooms")
+}
+
+model WatchTogetherParticipant {
+  id             String            @id @default(uuid())
+  userId         String
+  roomId         String
+  role           ParticipantRole   @default(VIEWER)
+  isVideoEnabled Boolean           @default(true)
+  isAudioEnabled Boolean           @default(true)
+  socketId       String
+  agoraUid       Int
+  joinedAt       DateTime          @default(now())
+  user           User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  room           WatchTogetherRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, roomId])
+  @@index([roomId])
+  @@map("watch_together_participants")
+}
+
+model WatchTogetherMessage {
+  id        String            @id @default(uuid())
+  roomId    String
+  userId    String
+  content   String
+  type      MessageType       @default(TEXT)
+  createdAt DateTime          @default(now())
+  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  room      WatchTogetherRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@index([roomId, createdAt])
+  @@map("watch_together_messages")
+}
+
+enum RoomVisibility {
+  PUBLIC
+  PRIVATE
+}
+
+enum RoomStatus {
+  WAITING
+  ACTIVE
+  PAUSED
+  ENDED
+}
+
+enum ParticipantRole {
+  OWNER
+  MODERATOR
+  VIEWER
+}
+
+enum MessageType {
+  TEXT
+  EMOJI
+  SYSTEM
 }

@@ -94,8 +94,8 @@ export const serverApi = {
     /**
      * Get popular movies
      */
-    async getPopularMovies(page: number = 1): Promise<Movie[]> {
-        const result = await serverFetch<Movie[]>(`/movies/popular?page=${page}`);
+    async getPopularMovies(page: number = 1, mediaType: 'movie' | 'tv' = 'movie'): Promise<Movie[]> {
+        const result = await serverFetch<Movie[]>(`/movies/popular?page=${page}&mediaType=${mediaType}`);
         return result.data || [];
     },
 
@@ -126,8 +126,8 @@ export const serverApi = {
     /**
      * Get top rated movies
      */
-    async getTopRatedMovies(page: number = 1): Promise<Movie[]> {
-        const result = await serverFetch<Movie[]>(`/movies/top-rated?page=${page}`);
+    async getTopRatedMovies(page: number = 1, mediaType: 'movie' | 'tv' = 'movie'): Promise<Movie[]> {
+        const result = await serverFetch<Movie[]>(`/movies/top-rated?page=${page}&mediaType=${mediaType}`);
         return result.data || [];
     },
 
@@ -195,6 +195,17 @@ export const serverApi = {
             return [];
         }
     },
+
+    /**
+     * Get Watch Together Room
+     */
+    async getRoom(roomId: string): Promise<any> {
+        const result = await serverFetch<any>(`/watch-together/rooms/${roomId}`);
+        // Helper to handle both wrapped and unwrapped and error cases
+        const room = result as any;
+        if (room && room.id) return room;
+        return result.data || null;
+    }
 };
 
 export default serverApi;

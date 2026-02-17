@@ -12,8 +12,8 @@ import { ActorProfileDTO } from '../../application/dtos/actor-profile.dto';
 export interface MovieProviderPort {
     searchMovies(query: string): Promise<Movie[]>;
     getMovieDetails(externalId: string): Promise<Movie | null>;
-    getPopularMovies(page?: number): Promise<Movie[]>;
-    getTopRatedMovies(page?: number): Promise<Movie[]>;
+    getPopularMovies(page?: number, mediaType?: 'movie' | 'tv'): Promise<Movie[]>;
+    getTopRatedMovies(page?: number, mediaType?: 'movie' | 'tv'): Promise<Movie[]>;
     getMoviesByGenre(genre: string, page?: number): Promise<Movie[]>;
     getTrendingMovies(timeWindow?: 'day' | 'week'): Promise<Movie[]>;
     getUpcomingMovies(page?: number): Promise<Movie[]>;
