@@ -15,7 +15,7 @@ import { Grid } from '@giphy/react-components';
 // Simple Popover Component internal for now or use library if available
 // We will use a custom absolute div for Giphy Picker
 
-const gf = new GiphyFetch('asDqhAHzyHownQyFDeIXnUNXok1USLZ4');
+const gf = new GiphyFetch(process.env.NEXT_PUBLIC_GIPHY_API_KEY || 'asDqhAHzyHownQyFDeIXnUNXok1USLZ4');
 
 const GiphyPicker = ({ onSelect, onClose }: { onSelect: (gif: any, e: any) => void; onClose: () => void }) => {
     const [term, setTerm] = useState('');

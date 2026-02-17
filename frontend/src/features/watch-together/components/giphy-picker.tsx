@@ -6,7 +6,7 @@ import { Grid } from '@giphy/react-components';
 import { Input } from './ui/input';
 import { Search } from 'lucide-react';
 
-const gf = new GiphyFetch('asDqhAHzyHownQyFDeIXnUNXok1USLZ4');
+const gf = new GiphyFetch(process.env.NEXT_PUBLIC_GIPHY_API_KEY || 'asDqhAHzyHownQyFDeIXnUNXok1USLZ4');
 
 interface GiphyPickerProps {
     onGifSelect: (gif: any, e: React.SyntheticEvent<HTMLElement, Event>) => void;
