@@ -30,7 +30,11 @@ interface CountryMovieRowProps {
 
 // Gradient presets for title text
 const TITLE_GRADIENTS = [
-    'from-indigo-400 via-violet-400 to-indigo-400',
+    'from-indigo-400 via-violet-400 to-indigo-400', // 0: Indigo/Violet
+    'from-pink-500 via-rose-500 to-red-500',       // 1: Pink/Red
+    'from-amber-400 via-orange-500 to-red-500',    // 2: Amber/Orange
+    'from-cyan-400 via-blue-500 to-indigo-500',    // 3: Cyan/Blue
+    'from-emerald-400 via-teal-500 to-cyan-500',   // 4: Emerald/Teal
 ];
 
 /**

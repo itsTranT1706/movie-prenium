@@ -68,6 +68,7 @@ export function HoverPreviewCard({
 }: HoverPreviewCardProps) {
     const { isAuthenticated } = useAuth();
     const [isVisible, setIsVisible] = useState(false);
+    const [isRendered, setIsRendered] = useState(false); // Controls mounting for exit animation
     const [isMuted, setIsMuted] = useState(true);
     const [actualPosition, setActualPosition] = useState<'left' | 'right' | 'center'>('center');
     const [isMounted, setIsMounted] = useState(false);
@@ -105,7 +106,20 @@ export function HoverPreviewCard({
             };
             fetchTrailer();
         }
+
     }, [isVisible, trailerUrl, isLoadingTrailer, movie.externalId, movie.id, movie.title]);
+
+    // Handle mounting/unmounting with delay for animation
+    useEffect(() => {
+        if (isVisible) {
+            setIsRendered(true);
+        } else {
+            const timer = setTimeout(() => {
+                setIsRendered(false);
+            }, 300); // Match transition duration
+            return () => clearTimeout(timer);
+        }
+    }, [isVisible]);
 
     // Check if movie is in favorites when preview becomes visible
     useEffect(() => {
@@ -189,18 +203,28 @@ export function HoverPreviewCard({
                         ? `${triggerRef.current ? triggerRef.current.getBoundingClientRect().left : 0}px`
                         : `${triggerRef.current ? triggerRef.current.getBoundingClientRect().right - 500 : 0}px`
             }}
+
         >
-            <div className="bg-[#181818] rounded-lg overflow-hidden shadow-2xl shadow-black/50 animate-scale-in">
+            <div
+                className={`
+                    bg-[#181818] rounded-lg overflow-hidden shadow-2xl shadow-black/50 
+                    transition-all duration-300 ease-in-out origin-center
+                    ${isVisible
+                        ? 'opacity-100 scale-100 translate-y-0'
+                        : 'opacity-0 scale-95 translate-y-2 pointer-events-none'
+                    }
+                `}
+            >
                 {/* Media Section - Video or Image */}
                 <div className="relative w-full h-[280px] overflow-hidden">
                     {youtubeVideoId ? (
                         <>
                             <div className="absolute inset-0 overflow-hidden">
                                 <iframe
-                                    src={`https://www.youtube.com/embed/${youtubeVideoId}?autoplay=1&mute=${isMuted ? 1 : 0}&controls=0&showinfo=0&rel=0&modestbranding=1&loop=1&playlist=${youtubeVideoId}&playsinline=1`}
-                                    className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full h-full pointer-events-none"
+                                    src={`https://www.youtube.com/embed/${youtubeVideoId}?autoplay=1&mute=${isMuted ? 1 : 0}&controls=0&showinfo=0&rel=0&modestbranding=1&loop=1&playlist=${youtubeVideoId}&playsinline=1&iv_load_policy=3&disablekb=1&fs=0`}
+                                    className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[140%] h-[140%] pointer-events-none"
                                     allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                                    style={{ border: 'none', minWidth: '100%', minHeight: '100%' }}
+                                    style={{ border: 'none', minWidth: '140%', minHeight: '140%' }}
                                 />
                             </div>
                             {/* Mute toggle */}
@@ -378,7 +402,7 @@ export function HoverPreviewCard({
                     )}
                 </div>
             </div>
-        </div>
+        </div >
     );
 
     return (
@@ -391,7 +415,7 @@ export function HoverPreviewCard({
             {children}
 
             {/* Preview Popup - Rendered via Portal to body */}
-            {isMounted && isVisible && createPortal(previewContent, document.body)}
+            {isMounted && isRendered && createPortal(previewContent, document.body)}
         </div>
     );
 }

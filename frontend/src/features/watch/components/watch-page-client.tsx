@@ -363,24 +363,15 @@ export function WatchPageClient({
 
                                 <div className="flex-shrink-0 flex flex-col items-end gap-4">
                                     <div className="flex gap-2">
-                                        <button
-                                            onClick={() => {
-                                                if (!user) {
-                                                    toast.error('Vui lòng đăng nhập để tạo phòng xem chung');
-                                                    return;
-                                                }
-                                            }}
-                                            className="w-10 h-10 flex items-center justify-center bg-white/10 hover:bg-white/20 text-white rounded-full transition-colors"
-                                            title="Xem cùng nhau"
-                                        >
-                                            <Users className="w-5 h-5" />
-                                        </button>
 
                                         {user && (
                                             <div className="hidden">
                                                 <RoomCreationModal
                                                     movieId={movie.externalId || movie.id}
                                                     movieTitle={movie.title}
+                                                    posterUrl={movie.posterUrl}
+                                                    duration={movie.duration}
+                                                    episodeNumber={episodeNumber}
                                                     trigger={<button id="open-room-creation" />}
                                                 />
                                             </div>
@@ -417,6 +408,9 @@ export function WatchPageClient({
                                             <RoomCreationModal
                                                 movieId={movie.externalId || movie.id}
                                                 movieTitle={movie.title}
+                                                posterUrl={movie.posterUrl}
+                                                duration={movie.duration}
+                                                episodeNumber={episodeNumber}
                                                 trigger={
                                                     <button className="w-10 h-10 flex items-center justify-center bg-white/10 hover:bg-white/20 text-white rounded-full transition-colors" title="Xem cùng nhau">
                                                         <Users className="w-5 h-5" />

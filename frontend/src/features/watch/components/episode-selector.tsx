@@ -201,16 +201,6 @@ export function EpisodeSelector({
                         </div>
                     )}
 
-                    {/* Subtitle Toggle */}
-                    {showSubtitleToggle && (
-                        <button
-                            onClick={() => setIsSubtitleEnabled(!isSubtitleEnabled)}
-                            className="flex items-center gap-2 px-3 py-2 bg-white/5 border border-white/10 rounded text-sm text-gray-300 hover:text-white hover:bg-white/10 transition-colors"
-                        >
-                            <MessageSquare className="w-4 h-4" />
-                            <span>Phụ đề</span>
-                        </button>
-                    )}
                 </div>
 
                 {/* Right: Auto Play Toggle (if needed) */}

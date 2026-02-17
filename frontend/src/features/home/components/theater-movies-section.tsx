@@ -276,12 +276,12 @@ export default function TheaterMoviesSection({
                                 </Link>
 
                                 {/* Movie Info */}
-                                <div className="flex-1 min-w-0 pb-1">
+                                <div key={activeMovie.id} className="flex-1 min-w-0 pb-1 animate-slide-in-right">
                                     {/* Genres - Hidden on small mobile */}
                                     {activeMovie.genres && activeMovie.genres.length > 0 && (
                                         <div className="hidden sm:flex items-center gap-2 mb-2 flex-wrap">
                                             {activeMovie.genres.slice(0, 3).map((genre, idx) => (
-                                                <span key={idx} className="px-2 py-0.5 bg-gray-700/80 rounded text-[10px] font-medium text-gray-300">
+                                                <span key={idx} className="px-3 py-1 bg-gray-700/80 rounded-full text-[10px] font-medium text-gray-300 md:text-xs backdrop-blur-sm border border-white/10">
                                                     {genre}
                                                 </span>
                                             ))}
@@ -381,6 +381,13 @@ export default function TheaterMoviesSection({
                 @keyframes progress {
                     from { width: 0%; }
                     to { width: 100%; }
+                }
+                @keyframes slide-in-right {
+                    from { opacity: 0; transform: translateX(-20px); }
+                    to { opacity: 1; transform: translateX(0); }
+                }
+                .animate-slide-in-right {
+                    animation: slide-in-right 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
                 }
             `}</style>
         </section>

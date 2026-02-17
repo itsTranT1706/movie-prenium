@@ -45,7 +45,6 @@ export async function CountryMoviesWrapper() {
         backdropUrl: movie.backdropUrl || movie.posterUrl || '',
         episodeCount: movie.episodeCurrent ? parseInt(movie.episodeCurrent) : undefined,
         rating: movie.rating,
-        gradientColor: 'from-pink-500/60',
         quality: movie.quality,
         lang: movie.lang,
         isNew: true, // Assuming top new movies
@@ -61,7 +60,6 @@ export async function CountryMoviesWrapper() {
         backdropUrl: movie.backdropUrl || movie.posterUrl || '',
         episodeCount: movie.episodeCurrent ? parseInt(movie.episodeCurrent) : undefined,
         rating: movie.rating,
-        gradientColor: 'from-amber-500/60',
         quality: movie.quality,
         lang: movie.lang,
         isNew: true,
@@ -77,7 +75,6 @@ export async function CountryMoviesWrapper() {
         backdropUrl: movie.backdropUrl || movie.posterUrl || '',
         episodeCount: movie.episodeCurrent ? parseInt(movie.episodeCurrent) : undefined,
         rating: movie.rating,
-        gradientColor: 'from-red-600/60',
         quality: movie.quality,
         lang: movie.lang,
         isNew: true,

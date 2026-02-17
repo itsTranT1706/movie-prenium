@@ -70,7 +70,7 @@ export default async function MovieDetailPage({ params }: { params: Promise<{ id
 
     // Sample top weekly movies
     const topWeeklyMovies = similarMovies.slice(0, 6).map((m, i) => ({
-        id: m.id,
+        id: m.externalId || m.id,
         title: m.title,
         subtitle: '',
         posterUrl: m.posterUrl,
