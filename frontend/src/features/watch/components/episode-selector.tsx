@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
+import { NavigationLink } from '@/shared/components/ui/navigation-link';
 import { Play, MessageSquare } from 'lucide-react';
 
 interface Episode {
@@ -85,7 +86,7 @@ export function EpisodeSelector({
                         const href = `/watch/${watchId}?server=${season.id}&episode=${firstEp.id}`;
 
                         return (
-                            <Link
+                            <NavigationLink
                                 key={season.id}
                                 href={href}
                                 className="relative overflow-hidden rounded-xl bg-[#1e1e1e] border border-white/10 group hover:border-white/30 transition-all w-full max-w-[300px]"
@@ -129,7 +130,7 @@ export function EpisodeSelector({
                                         </span>
                                     </div>
                                 </div>
-                            </Link>
+                            </NavigationLink>
                         );
                     })}
                 </div>
@@ -230,7 +231,7 @@ export function EpisodeSelector({
                     const href = `/watch/${watchId}?server=${selectedSeasonId}&episode=${episode.id}`;
 
                     return (
-                        <Link
+                        <NavigationLink
                             key={episode.id}
                             href={href}
                             className={`
@@ -243,7 +244,7 @@ export function EpisodeSelector({
                         >
                             <Play className="w-3 h-3 fill-current" />
                             <span>Tập {episode.number}</span>
-                        </Link>
+                        </NavigationLink>
                     );
                 })}
             </div>

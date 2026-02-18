@@ -8,6 +8,7 @@ import Link from 'next/link';
 import { Eye, EyeOff } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/features/auth';
+import Footer from '@/components/layout/footer';
 
 function RegisterForm() {
     const router = useRouter();
@@ -51,13 +52,13 @@ function RegisterForm() {
     };
 
     return (
-        <div className="min-h-screen relative overflow-hidden">
+        <div className="min-h-screen relative overflow-hidden flex flex-col">
             {/* Background Image with Overlay */}
             <div className="absolute inset-0 z-0">
                 <div
                     className="absolute inset-0 bg-cover bg-center bg-no-repeat"
                     style={{
-                        backgroundImage: 'url(https://www.rophim.la/images/home-background.jpg)',
+                        backgroundImage: 'url(https://i.pinimg.com/1200x/3b/88/8a/3b888ae33caddd009ea0262a6dace304.jpg)',
                     }}
                 />
                 <div className="absolute inset-0 bg-black/60" />
@@ -89,11 +90,11 @@ function RegisterForm() {
             </div>
 
             {/* Main Content */}
-            <div className="relative z-10 flex items-center justify-center px-4 py-8 min-h-screen">
+            <div className="relative z-10 flex flex-grow items-center justify-center px-4 py-8">
                 <div className="w-full max-w-[380px]">
                     {/* Form Card */}
                     <div className="bg-black/80 rounded-lg px-8 py-10 backdrop-blur-sm shadow-2xl shadow-black/50 animate-fade-in-up">
-                        <h1 className="text-2xl font-semibold text-white mb-6">Sign Up</h1>
+                        <h1 className="text-2xl font-semibold text-white mb-6">Đăng ký</h1>
 
                         <form onSubmit={handleSubmit} className="space-y-3">
                             {/* Email */}
@@ -113,7 +114,7 @@ function RegisterForm() {
                             <div className="relative">
                                 <input
                                     type={showPassword ? 'text' : 'password'}
-                                    placeholder="Password"
+                                    placeholder="Mật khẩu"
                                     value={password}
                                     onChange={(e) => setPassword(e.target.value)}
                                     required
@@ -133,7 +134,7 @@ function RegisterForm() {
                             <div>
                                 <input
                                     type="text"
-                                    placeholder="Name (optional)"
+                                    placeholder="Tên hiển thị (tùy chọn)"
                                     value={name}
                                     onChange={(e) => setName(e.target.value)}
                                     disabled={isLoading}
@@ -143,7 +144,7 @@ function RegisterForm() {
 
                             {/* Password Requirements */}
                             <div className="text-xs text-gray-400 leading-relaxed pt-1">
-                                Password must be at least 6 characters long.
+                                Mật khẩu phải có ít nhất 6 ký tự.
                             </div>
 
                             {/* Submit */}
@@ -152,7 +153,7 @@ function RegisterForm() {
                                 disabled={isLoading}
                                 className="w-full py-3 bg-[#e50914] hover:bg-[#f40612] text-white font-medium text-sm rounded transition-colors disabled:opacity-50 disabled:cursor-not-allowed mt-5"
                             >
-                                {isLoading ? 'Creating account...' : 'Sign Up'}
+                                {isLoading ? 'Đang tạo tài khoản...' : 'Đăng ký'}
                             </button>
 
                             {/* OR Divider */}
@@ -161,7 +162,7 @@ function RegisterForm() {
                                     <div className="w-full border-t border-gray-600"></div>
                                 </div>
                                 <div className="relative flex justify-center text-xs">
-                                    <span className="px-2 bg-black/80 text-gray-400">OR</span>
+                                    <span className="px-2 bg-black/80 text-gray-400">HOẶC</span>
                                 </div>
                             </div>
 
@@ -177,18 +178,18 @@ function RegisterForm() {
                                     <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" />
                                     <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
                                 </svg>
-                                Sign up with Google
+                                Đăng ký bằng Google
                             </button>
 
                             {/* Terms */}
                             <div className="text-xs text-gray-400 leading-relaxed pt-2">
-                                By signing up, you agree to our{' '}
+                                Bằng cách đăng ký, bạn đồng ý với{' '}
                                 <Link href="/terms" className="text-gray-300 hover:underline">
-                                    Terms of Use
+                                    Điều khoản sử dụng
                                 </Link>
-                                {' '}and{' '}
+                                {' '}và{' '}
                                 <Link href="/privacy" className="text-gray-300 hover:underline">
-                                    Privacy Policy
+                                    Chính sách quyền riêng tư
                                 </Link>
                                 .
                             </div>
@@ -196,24 +197,27 @@ function RegisterForm() {
 
                         {/* Sign In Link */}
                         <div className="mt-6 text-gray-400 text-sm">
-                            Already have an account?{' '}
+                            Đã có tài khoản?{' '}
                             <Link href="/login" className="text-white hover:underline font-medium">
-                                Sign in
+                                Đăng nhập
                             </Link>
                             .
                         </div>
 
                         {/* reCAPTCHA notice */}
                         <div className="mt-3 text-xs text-gray-500 leading-relaxed">
-                            This page is protected by Google reCAPTCHA to ensure you&apos;re not a bot.{' '}
+                            Trang này được bảo vệ bởi Google reCAPTCHA để đảm bảo bạn không phải là robot.{' '}
                             <button type="button" className="text-blue-500 hover:underline">
-                                Learn more
+                                Tìm hiểu thêm
                             </button>
                             .
                         </div>
                     </div>
                 </div>
             </div>
+
+            {/* Footer */}
+            <Footer className="relative z-10 mt-0 border-t-white/10 bg-black/60 backdrop-blur-sm" />
         </div>
     );
 }

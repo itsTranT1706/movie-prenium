@@ -7,6 +7,7 @@ import { ScrollToTop } from "@/shared/components/ui";
 import { LoadingProvider } from "@/shared/contexts";
 import { NavigationLoadingProvider } from "@/shared/components/providers";
 import { Toaster } from "sonner";
+import ConditionalRender from "@/components/layout/conditional-render";
 
 export const dynamic = 'force-dynamic';
 
@@ -59,10 +60,14 @@ export default function RootLayout({
               </main>
 
               {/* Footer */}
-              <Footer />
+              <ConditionalRender>
+                <Footer />
+              </ConditionalRender>
 
               {/* Mobile Bottom Navigation */}
-              <BottomNav />
+              <ConditionalRender>
+                <BottomNav />
+              </ConditionalRender>
 
               {/* Scroll to Top Button */}
               <ScrollToTop />

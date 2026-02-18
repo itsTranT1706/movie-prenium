@@ -2,27 +2,25 @@
 
 import { useState, useRef, useEffect } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
 
 interface ExpandableTextProps {
     content: string;
     className?: string;
-    maxLines?: number;
+    maxLines?: number; // Kept for API compatibility, but logic currently uses fixed height
 }
 
 export function ExpandableText({ content, className = '', maxLines = 3 }: ExpandableTextProps) {
     const [isExpanded, setIsExpanded] = useState(false);
     const [isOverflowing, setIsOverflowing] = useState(false);
-    const textRef = useRef<HTMLDivElement>(null);
+    const contentRef = useRef<HTMLDivElement>(null);
+    const collapsedHeight = 72; // Approx height for 3 lines (text-sm + leading-relaxed)
 
     useEffect(() => {
         const checkOverflow = () => {
-            const element = textRef.current;
+            const element = contentRef.current;
             if (element) {
-                // If expanded, strictly valid check is hard (scrollHeight == clientHeight).
-                // But initially (not expanded), scrollHeight > clientHeight means overflow.
-                // If we want to be robust, we can just check if char count is high enough as a heuristic fallback
-                // but checking scrollHeight vs clientHeight is standard for line-clamp.
-                setIsOverflowing(element.scrollHeight > element.clientHeight);
+                setIsOverflowing(element.scrollHeight > collapsedHeight);
             }
         };
 
@@ -33,37 +31,47 @@ export function ExpandableText({ content, className = '', maxLines = 3 }: Expand
     }, [content]);
 
     return (
-        <div className={`relative ${className}`}>
-            <div
-                ref={textRef}
-                className={`text-gray-300 text-sm leading-relaxed transition-all duration-300 ${!isExpanded ? 'line-clamp-3' : ''
-                    }`}
-                style={!isExpanded ? { WebkitLineClamp: maxLines } : {}}
-                dangerouslySetInnerHTML={{ __html: content }}
-            />
+        <div className={className}>
+            <div className="relative">
+                <motion.div
+                    initial={false}
+                    animate={{ height: isExpanded ? 'auto' : collapsedHeight }}
+                    transition={{ duration: 0.4, ease: [0.4, 0, 0.2, 1] }}
+                    className="overflow-hidden text-gray-300 text-sm leading-relaxed"
+                >
+                    <div ref={contentRef} dangerouslySetInnerHTML={{ __html: content }} />
+                </motion.div>
+
+                {/* Gradient Mask for Fade Effect when collapsed */}
+                <AnimatePresence>
+                    {!isExpanded && isOverflowing && (
+                        <motion.div
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            className="absolute bottom-0 left-0 right-0 h-16 bg-gradient-to-t from-[#0a0a0a] via-[#0a0a0a]/80 to-transparent pointer-events-none"
+                        />
+                    )}
+                </AnimatePresence>
+            </div>
+
+            {/* Toggle Button */}
             {(isOverflowing || isExpanded) && (
                 <button
                     onClick={() => setIsExpanded(!isExpanded)}
-                    className="mt-1 text-xs font-semibold text-white/70 hover:text-white flex items-center gap-1 transition-colors select-none"
+                    className="mt-2 text-xs font-bold text-white/90 hover:text-white flex items-center gap-1 transition-colors select-none group relative z-10"
                 >
                     {isExpanded ? (
                         <>
-                            Thu gọn <ChevronUp className="w-3 h-3" />
+                            Thu gọn <ChevronUp className="w-3 h-3 group-hover:-translate-y-0.5 transition-transform" />
                         </>
                     ) : (
                         <>
-                            Xem thêm <ChevronDown className="w-3 h-3" />
+                            Xem thêm <ChevronDown className="w-3 h-3 group-hover:translate-y-0.5 transition-transform" />
                         </>
                     )}
                 </button>
             )}
-            {/* Fallback for when expanded -> we still show toggle if it WAS overflowing */}
-            {/* Actually, once expanded, scrollHeight === clientHeight.
-                So we need to persist "isOverflowing" state once detected as true?
-                Or reliance on isExpanded state.
-                If isExpanded is true, we should SHOW the button "Thu gọn".
-                So the condition is: isOverflowing (detected initially) OR isExpanded (if we allowed expanding)
-            */}
         </div>
     );
 }

@@ -1,11 +1,16 @@
 import Link from 'next/link';
+import { cn } from '@/lib/utils';
+
+interface FooterProps {
+    className?: string;
+}
 
 /**
  * Footer Component
  * - Minimal, clean
  * - Premium streaming platform style
  */
-export default function Footer() {
+export default function Footer({ className }: FooterProps) {
     const links = [
         { href: '/about', label: 'About' },
         { href: '/terms', label: 'Terms' },
@@ -15,7 +20,7 @@ export default function Footer() {
     ];
 
     return (
-        <footer className="border-t border-gray-800/50 mt-8">
+        <footer className={cn("border-t border-gray-800/50 mt-8", className)}>
             <div className="w-full px-4 md:px-12 lg:px-16 2xl:px-12 py-6">
                 <div className="flex flex-col sm:flex-row justify-between items-center gap-4">
                     {/* Logo & Copyright */}

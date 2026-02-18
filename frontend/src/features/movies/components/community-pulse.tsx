@@ -170,7 +170,7 @@ export function CommunityPulse({ movie, comments }: CommunityPulseProps) {
                     </div>
 
                     <div className="flex flex-col items-center md:items-start md:mr-auto">
-                        <h3 className="text-xs md:text-sm font-semibold text-white tracking-wide uppercase">Community Pulse</h3>
+                        <h3 className="text-xs md:text-sm font-semibold text-white tracking-wide uppercase">Nhịp đập cộng đồng</h3>
                         <div className="flex items-center gap-2 mt-1">
                             <span className="px-2 md:px-2.5 py-0.5 md:py-1 rounded-full text-[9px] md:text-[10px] font-bold bg-white/10 text-white/70 border border-white/10 shadow-[0_0_10px_-4px_rgba(255,255,255,0.1)] backdrop-blur-md">
                                 {totalVotes.toLocaleString()} Reactions
@@ -230,7 +230,7 @@ export function CommunityPulse({ movie, comments }: CommunityPulseProps) {
                                 </motion.div>
                             ) : (
                                 <div key="no-reviews" className="text-sm text-white/30 italic py-2">
-                                    No reviews yet. Be the first to share your thoughts.
+                                    Chưa có đánh giá nào. Hãy là người đầu tiên chia sẻ cảm nhận!
                                 </div>
                             )
                         ) : (

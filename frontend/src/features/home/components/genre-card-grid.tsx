@@ -66,7 +66,7 @@ export default function GenreCardGrid({ genres, showAll = false }: GenreCardGrid
                 {/* Header */}
                 <div className="flex justify-between items-center mb-4 md:mb-3">
                     <h2 className="text-xl md:text-lg lg:text-xl font-bold text-white">
-                        {showAll ? 'Tất Cả Thể Loại' : 'Thể Loại'}
+                        {showAll ? 'Tất Cả Thể Loại' : 'Chủ đề bạn quan tâm'}
                     </h2>
                     {!showAll && (
                         <Link
