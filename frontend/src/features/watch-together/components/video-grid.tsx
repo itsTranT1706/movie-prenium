@@ -2,20 +2,21 @@
 
 import React, { useEffect, useRef } from 'react';
 import { useWatchTogether } from '../context/watch-together-context';
-import { User, Mic, MicOff } from 'lucide-react';
+import { User, Mic, MicOff, Wifi, WifiLow, WifiOff } from 'lucide-react';
 import { useAuth } from '@/features/auth';
 
 /**
  * VideoPlayer — Optimized with direct DOM manipulation for audio visualization
  * to avoid React re-renders on volume updates (60fps animation).
  */
-const VideoPlayer = React.memo(({ videoTrack, audioTrack, uid, userName, isLocal, avatarUrl }: {
+const VideoPlayer = React.memo(({ videoTrack, audioTrack, uid, userName, isLocal, avatarUrl, networkScore }: {
     videoTrack: any;
     audioTrack: any;
     uid: string;
     userName: string;
     isLocal?: boolean;
     avatarUrl?: string;
+    networkScore?: number;
 }) => {
     const videoRef = useRef<HTMLDivElement>(null);
     const containerRef = useRef<HTMLDivElement>(null);
@@ -121,6 +122,17 @@ const VideoPlayer = React.memo(({ videoTrack, audioTrack, uid, userName, isLocal
 
             {/* Status Icons */}
             <div className="absolute top-2 right-2 flex gap-1 z-10 transition-opacity duration-300">
+                {isLocal && networkScore !== undefined && (
+                    <div className="bg-black/70 p-1 rounded-full backdrop-blur-md animate-in fade-in zoom-in duration-300 border border-white/10" title={`Chất lượng mạng: ${networkScore === 0 ? 'Không xác định' : networkScore <= 2 ? 'Tốt' : networkScore <= 4 ? 'Kém' : 'Mất kết nối'}`}>
+                        {networkScore === 0 || networkScore >= 5 ? (
+                            <WifiOff className="w-3 h-3 text-red-500 opacity-90" />
+                        ) : networkScore >= 3 ? (
+                            <WifiLow className="w-3 h-3 text-yellow-500 opacity-90" />
+                        ) : (
+                            <Wifi className="w-3 h-3 text-green-500 opacity-90" />
+                        )}
+                    </div>
+                )}
                 {!audioTrack && (
                     <div className="bg-black/70 p-1 rounded-full backdrop-blur-md animate-in fade-in zoom-in duration-300 border border-white/10">
                         <MicOff className="w-3 h-3 text-red-500" />
@@ -137,7 +149,7 @@ VideoPlayer.displayName = 'VideoPlayer';
  * VideoGrid
  */
 export const VideoGrid = React.memo(() => {
-    const { localTracks, remoteUsers, participants } = useWatchTogether();
+    const { localTracks, remoteUsers, participants, networkQualities, isVideoEnabled, isAudioEnabled } = useWatchTogether();
     const { user } = useAuth();
 
     return (
@@ -149,8 +161,8 @@ export const VideoGrid = React.memo(() => {
                 let audioTrack: any = null;
 
                 if (isLocal) {
-                    videoTrack = localTracks.videoTrack;
-                    audioTrack = localTracks.audioTrack;
+                    videoTrack = isVideoEnabled ? localTracks.videoTrack : null;
+                    audioTrack = isAudioEnabled ? localTracks.audioTrack : null;
                 } else {
                     const remoteUser = remoteUsers.find(ru => ru.uid === (participant as any).agoraUid);
                     videoTrack = remoteUser?.videoTrack;
@@ -167,6 +179,7 @@ export const VideoGrid = React.memo(() => {
                                 userName={participant.user?.name || 'Unknown'}
                                 isLocal={isLocal}
                                 avatarUrl={participant.user?.avatar}
+                                networkScore={isLocal ? networkQualities[participant.userId] : undefined}
                             />
                         ) : (
                             // Placeholder State (Camera Off)
@@ -192,6 +205,17 @@ export const VideoGrid = React.memo(() => {
 
                                 {/* Status Icons */}
                                 <div className="absolute top-2 right-2 flex gap-1">
+                                    {isLocal && networkQualities[participant.userId] !== undefined && (
+                                        <div className="bg-black/60 p-1 rounded-full backdrop-blur-sm border border-white/10">
+                                            {networkQualities[participant.userId] === 0 || networkQualities[participant.userId] >= 5 ? (
+                                                <WifiOff className="w-3 h-3 text-red-500 opacity-80" />
+                                            ) : networkQualities[participant.userId] >= 3 ? (
+                                                <WifiLow className="w-3 h-3 text-yellow-500 opacity-80" />
+                                            ) : (
+                                                <Wifi className="w-3 h-3 text-green-500 opacity-80" />
+                                            )}
+                                        </div>
+                                    )}
                                     <div className="bg-black/60 p-1.5 rounded-full backdrop-blur-sm border border-red-500/20" title="Camera Off">
                                         <div className="w-2 h-2 rounded-full bg-red-500" />
                                     </div>

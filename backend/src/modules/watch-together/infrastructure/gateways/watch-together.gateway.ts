@@ -34,6 +34,7 @@ export class WatchTogetherGateway implements OnGatewayConnection, OnGatewayDisco
   public server: Server;
 
   private heartbeatIntervals: Map<string, NodeJS.Timeout> = new Map();
+  private clientRoomMap: Map<string, { userId: string; roomId: string }> = new Map();
 
   constructor(
     private readonly joinRoomUseCase: JoinRoomUseCase,
@@ -50,10 +51,25 @@ export class WatchTogetherGateway implements OnGatewayConnection, OnGatewayDisco
 
   async handleDisconnect(client: Socket) {
     console.log(`Client disconnected: ${client.id}`);
-    // TODO: Handle user leaving room on disconnect if unexpected?
-    // This is complex because of potential temporary disconnects.
-    // Usually we listen for specific 'leave' event or have a timeout mechanism.
-    // For now, we rely on manual 'leaveRoom' event or client disconnect cleanup logic if implemented.
+
+    // Handle user leaving room on disconnect
+    const info = this.clientRoomMap.get(client.id);
+    if (info) {
+      console.log(`Auto-leaving room ${info.roomId} for user ${info.userId} due to disconnect`);
+      try {
+        await this.leaveRoomUseCase.execute(info.userId, info.roomId);
+
+        // Stop heartbeat if no more clients in room
+        const roomSockets = await this.server.in(info.roomId).fetchSockets();
+        if (roomSockets.length === 0) {
+          this.stopHeartbeatSync(info.roomId);
+        }
+      } catch (error) {
+        console.error('Error auto-leaving room on disconnect:', error);
+      } finally {
+        this.clientRoomMap.delete(client.id);
+      }
+    }
   }
 
   @SubscribeMessage('joinRoom')
@@ -79,18 +95,21 @@ export class WatchTogetherGateway implements OnGatewayConnection, OnGatewayDisco
       // Broadcast to other participants
       client.to(roomId).emit('participant-joined', result.participant);
 
+      // Track connection in memory
+      this.clientRoomMap.set(client.id, { userId, roomId });
+
       // Send initial timeline state to the joining user
       if (result.room.syncState) {
         // Calculate current video time based on stored state
         const storedServerTime = result.room.syncState.serverTime;
         const currentServerTime = Date.now();
         const elapsed = (currentServerTime - storedServerTime) / 1000; // seconds
-        
+
         // Calculate current video time if playing
         const currentVideoTime = result.room.syncState.state === 'playing'
           ? result.room.syncState.videoTime + (elapsed * result.room.syncState.playbackRate)
           : result.room.syncState.videoTime;
-        
+
         client.emit('timeline-sync', {
           state: result.room.syncState.state,
           videoTime: currentVideoTime,
@@ -106,14 +125,14 @@ export class WatchTogetherGateway implements OnGatewayConnection, OnGatewayDisco
     } catch (error: any) {
       console.error('Error joining room:', error);
       // Emit error to client
-      client.emit('error', { 
+      client.emit('error', {
         message: error.message || 'Failed to join room',
         code: error.status || 500
       });
       // Also return error in callback
-      return { 
-        event: 'error', 
-        error: error.message || 'Failed to join room' 
+      return {
+        event: 'error',
+        error: error.message || 'Failed to join room'
       };
     }
   }
@@ -121,18 +140,19 @@ export class WatchTogetherGateway implements OnGatewayConnection, OnGatewayDisco
   @SubscribeMessage('leaveRoom')
   async handleLeaveRoom(
     @ConnectedSocket() client: Socket,
-    @MessageBody() payload: { roomId: string; userId: string },
+    @MessageBody() payload: { roomId: string; userId: string; isIntentionalClose?: boolean },
   ) {
-    const { roomId, userId } = payload;
-    await this.leaveRoomUseCase.execute(userId, roomId);
+    const { roomId, userId, isIntentionalClose } = payload;
+    await this.leaveRoomUseCase.execute(userId, roomId, isIntentionalClose);
     client.leave(roomId);
-    
+    this.clientRoomMap.delete(client.id);
+
     // Stop heartbeat if no more clients in room
     const roomSockets = await this.server.in(roomId).fetchSockets();
     if (roomSockets.length === 0) {
       this.stopHeartbeatSync(roomId);
     }
-    
+
     return { event: 'leftRoom' };
   }
 
@@ -143,13 +163,13 @@ export class WatchTogetherGateway implements OnGatewayConnection, OnGatewayDisco
   ) {
     const { roomId, userId, control } = payload;
     console.log('[Gateway] Received playbackControl:', { roomId, userId, control });
-    
+
     await this.syncPlaybackUseCase.execute(userId, roomId, control);
-    
+
     // Check how many clients are in the room
     const socketsInRoom = await this.server.in(roomId).fetchSockets();
     console.log('[Gateway] Sockets in room:', roomId, 'count:', socketsInRoom.length, 'ids:', socketsInRoom.map(s => s.id));
-    
+
     // Broadcast timeline state to all participants (including sender)
     const timelineSync = {
       state: control.state,
@@ -157,7 +177,7 @@ export class WatchTogetherGateway implements OnGatewayConnection, OnGatewayDisco
       serverTime: Math.floor(control.serverTime), // Ensure integer for consistency
       playbackRate: control.playbackRate
     };
-    
+
     console.log('[Gateway] Broadcasting timeline-sync to room:', roomId, timelineSync);
     this.server.in(roomId).emit('timeline-sync', timelineSync);
   }
@@ -200,12 +220,12 @@ export class WatchTogetherGateway implements OnGatewayConnection, OnGatewayDisco
           const storedServerTime = room.syncState.serverTime;
           const currentServerTime = Date.now();
           const elapsed = (currentServerTime - storedServerTime) / 1000; // seconds
-          
+
           // Calculate current video time if playing
           const currentVideoTime = room.syncState.state === 'playing'
             ? room.syncState.videoTime + (elapsed * room.syncState.playbackRate)
             : room.syncState.videoTime;
-          
+
           // Broadcast current timeline state to all participants
           this.server.to(roomId).emit('timeline-sync', {
             state: room.syncState.state,
@@ -232,6 +252,20 @@ export class WatchTogetherGateway implements OnGatewayConnection, OnGatewayDisco
       clearInterval(interval);
       this.heartbeatIntervals.delete(roomId);
       console.log(`Stopped heartbeat sync for room ${roomId}`);
+    }
+  }
+
+  @SubscribeMessage('typing')
+  handleTyping(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: { roomId: string; userId: string; isTyping: boolean },
+  ) {
+    if (payload.roomId) {
+      // Broadcast typing status to others in the room
+      client.to(payload.roomId).emit('user-typing', {
+        userId: payload.userId,
+        isTyping: payload.isTyping
+      });
     }
   }
 }

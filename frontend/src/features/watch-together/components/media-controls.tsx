@@ -7,22 +7,7 @@ import { Video, VideoOff, Mic, MicOff } from 'lucide-react';
 import { toast } from 'sonner';
 
 export const MediaControls = () => {
-    const { toggleAudio, toggleVideo, localTracks } = useWatchTogether();
-    const [isVideoEnabled, setIsVideoEnabled] = useState(true);
-    const [isAudioEnabled, setIsAudioEnabled] = useState(true);
-
-    // Sync state with actual track state
-    useEffect(() => {
-        if (localTracks.videoTrack) {
-            setIsVideoEnabled(localTracks.videoTrack.enabled);
-        }
-    }, [localTracks.videoTrack]);
-
-    useEffect(() => {
-        if (localTracks.audioTrack) {
-            setIsAudioEnabled(localTracks.audioTrack.enabled);
-        }
-    }, [localTracks.audioTrack]);
+    const { toggleAudio, toggleVideo, localTracks, isVideoEnabled, isAudioEnabled } = useWatchTogether();
 
     const handleToggleVideo = async () => {
         if (!localTracks.videoTrack) {
@@ -33,7 +18,6 @@ export const MediaControls = () => {
         try {
             const newState = !isVideoEnabled;
             await toggleVideo(newState);
-            setIsVideoEnabled(newState);
             toast.success(newState ? 'Đã bật camera' : 'Đã tắt camera');
         } catch (error) {
             console.error('Error toggling video:', error);
@@ -50,7 +34,6 @@ export const MediaControls = () => {
         try {
             const newState = !isAudioEnabled;
             await toggleAudio(newState);
-            setIsAudioEnabled(newState);
             toast.success(newState ? 'Đã bật microphone' : 'Đã tắt microphone');
         } catch (error) {
             console.error('Error toggling audio:', error);
@@ -65,8 +48,8 @@ export const MediaControls = () => {
                 variant={isVideoEnabled ? "default" : "destructive"}
                 onClick={handleToggleVideo}
                 className={`h-12 w-12 rounded-full transition-all duration-300 ${isVideoEnabled
-                        ? 'bg-gray-700 hover:bg-gray-600 text-white'
-                        : 'bg-red-500 hover:bg-red-600 text-white shadow-[0_0_15px_rgba(239,68,68,0.5)]'
+                    ? 'bg-gray-700 hover:bg-gray-600 text-white'
+                    : 'bg-red-500 hover:bg-red-600 text-white shadow-[0_0_15px_rgba(239,68,68,0.5)]'
                     } active:scale-90 hover:scale-105`}
                 title={isVideoEnabled ? "Tắt camera" : "Bật camera"}
                 disabled={!localTracks.videoTrack}
@@ -82,8 +65,8 @@ export const MediaControls = () => {
                 variant={isAudioEnabled ? "default" : "destructive"}
                 onClick={handleToggleAudio}
                 className={`h-12 w-12 rounded-full transition-all duration-300 ${isAudioEnabled
-                        ? 'bg-gray-700 hover:bg-gray-600 text-white'
-                        : 'bg-red-500 hover:bg-red-600 text-white shadow-[0_0_15px_rgba(239,68,68,0.5)]'
+                    ? 'bg-gray-700 hover:bg-gray-600 text-white'
+                    : 'bg-red-500 hover:bg-red-600 text-white shadow-[0_0_15px_rgba(239,68,68,0.5)]'
                     } active:scale-90 hover:scale-105`}
                 title={isAudioEnabled ? "Tắt mic" : "Bật mic"}
                 disabled={!localTracks.audioTrack}
