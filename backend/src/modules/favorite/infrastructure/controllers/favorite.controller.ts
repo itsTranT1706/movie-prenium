@@ -1,9 +1,7 @@
-import { Controller, Get, Post, Param, UseGuards, Req, Delete, Body } from '@nestjs/common';
+import { Controller, Get, Post, Param, Req, Delete, Body } from '@nestjs/common';
 import { AddFavoriteUseCase, GetUserFavoritesUseCase, RemoveFavoriteUseCase } from '../../application';
-import { JwtAuthGuard } from '@/modules/auth/infrastructure/guards';
 
 @Controller('favorites')
-@UseGuards(JwtAuthGuard)
 export class FavoriteController {
     constructor(
         private readonly addFavoriteUseCase: AddFavoriteUseCase,
@@ -49,7 +47,7 @@ export class FavoriteController {
 
     @Post(':movieId')
     async addFavorite(
-        @Req() req: any, 
+        @Req() req: any,
         @Param('movieId') movieId: string,
         @Body() body?: { externalId?: string; movieData?: any }
     ) {

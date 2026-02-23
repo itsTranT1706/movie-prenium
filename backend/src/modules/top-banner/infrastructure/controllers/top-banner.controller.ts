@@ -5,8 +5,8 @@ import {
     UpdateTopBannerUseCase,
     DeleteTopBannerUseCase
 } from '../../application';
-import { JwtAuthGuard } from '@/modules/auth/infrastructure/guards';
 import { RolesGuard, Roles } from '@/modules/auth/infrastructure/guards';
+import { Public } from '@/modules/auth/infrastructure/decorators/public.decorator';
 
 @Controller('top-banners')
 export class TopBannerController {
@@ -18,6 +18,7 @@ export class TopBannerController {
     ) { }
 
     // Public: Get all active banners
+    @Public()
     @Get()
     async getTopBanners() {
         const result = await this.getTopBannersUseCase.execute({ activeOnly: true });
@@ -34,7 +35,7 @@ export class TopBannerController {
 
     // Admin: Get all banners (including inactive)
     @Get('admin')
-    @UseGuards(JwtAuthGuard, RolesGuard)
+    @UseGuards(RolesGuard)
     @Roles('ADMIN')
     async getAllBanners() {
         const result = await this.getTopBannersUseCase.execute({ activeOnly: false });
@@ -51,7 +52,7 @@ export class TopBannerController {
 
     // Admin: Create new banner
     @Post()
-    @UseGuards(JwtAuthGuard, RolesGuard)
+    @UseGuards(RolesGuard)
     @Roles('ADMIN')
     async createBanner(@Body() body: any) {
         const result = await this.createTopBannerUseCase.execute(body);
@@ -69,7 +70,7 @@ export class TopBannerController {
 
     // Admin: Update banner
     @Put(':id')
-    @UseGuards(JwtAuthGuard, RolesGuard)
+    @UseGuards(RolesGuard)
     @Roles('ADMIN')
     async updateBanner(@Param('id') id: string, @Body() body: any) {
         const result = await this.updateTopBannerUseCase.execute({ id, ...body });
@@ -87,7 +88,7 @@ export class TopBannerController {
 
     // Admin: Delete banner
     @Delete(':id')
-    @UseGuards(JwtAuthGuard, RolesGuard)
+    @UseGuards(RolesGuard)
     @Roles('ADMIN')
     async deleteBanner(@Param('id') id: string) {
         const result = await this.deleteTopBannerUseCase.execute({ id });

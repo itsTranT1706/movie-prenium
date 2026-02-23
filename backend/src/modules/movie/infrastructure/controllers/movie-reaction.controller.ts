@@ -1,5 +1,5 @@
-import { Controller, Post, Get, Body, Param, UseGuards, Request } from '@nestjs/common';
-import { JwtAuthGuard } from '../../../auth/infrastructure/guards/jwt-auth.guard';
+import { Controller, Post, Get, Body, Param, Request } from '@nestjs/common';
+import { Public } from '../../../auth/infrastructure/decorators/public.decorator';
 import { ReactToMovieUseCase, GetReactionStatsUseCase } from '../../application/use-cases';
 import { ReactionType } from '../../domain/entities/reaction.entity';
 
@@ -11,7 +11,6 @@ export class MovieReactionController {
         private readonly getReactionStatsUseCase: GetReactionStatsUseCase,
     ) { }
 
-    @UseGuards(JwtAuthGuard)
     @Post(':id')
     async react(
         @Param('id') movieId: string,
@@ -31,6 +30,7 @@ export class MovieReactionController {
         };
     }
 
+    @Public()
     @Get(':id/stats')
 
     async getStats(@Param('id') movieId: string) {
@@ -41,7 +41,6 @@ export class MovieReactionController {
         };
     }
 
-    @UseGuards(JwtAuthGuard)
     @Get(':id/my-reaction')
     async getMyReaction(@Param('id') movieId: string, @Request() req: any) {
         const reaction = await this.getReactionStatsUseCase.getUserReaction(req.user.userId, movieId);

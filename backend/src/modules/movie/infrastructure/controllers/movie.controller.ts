@@ -1,4 +1,5 @@
 import { Controller, Get, Query, Param, HttpException, HttpStatus } from '@nestjs/common';
+import { Public } from '@/modules/auth/infrastructure/decorators/public.decorator';
 import {
     SearchMoviesUseCase,
     GetPopularMoviesUseCase,
@@ -18,6 +19,7 @@ import {
 } from '../../application';
 import { KKPhimMovieProvider } from '../adapters';
 
+@Public()
 @Controller('movies')
 export class MovieController {
     constructor(

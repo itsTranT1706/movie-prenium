@@ -6,12 +6,10 @@ import {
     Delete,
     Body,
     Query,
-    UseGuards,
     Req,
     Param,
     ParseIntPipe,
 } from '@nestjs/common';
-import { JwtAuthGuard } from '@/modules/auth/infrastructure/guards/jwt-auth.guard';
 import {
     AddWatchHistoryUseCase,
     MarkCompletedUseCase,
@@ -21,7 +19,6 @@ import {
 } from '../../application';
 
 @Controller('watch-history')
-@UseGuards(JwtAuthGuard)
 export class WatchHistoryController {
     constructor(
         private readonly addWatchHistoryUseCase: AddWatchHistoryUseCase,

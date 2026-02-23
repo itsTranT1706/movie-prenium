@@ -7,32 +7,51 @@ import { StreamingService, streamingService } from '@/features/watch/api';
 import { watchTogetherService } from '@/features/watch-together/api/watch-together.service';
 import RecommendationService, { recommendationService } from './recommendation.service';
 
-// Shared token management across all services
-const setToken = (token: string | null) => {
-    authService.setToken(token);
-    movieService.setToken(token);
-    favoriteService.setToken(token);
-    recommendationService.setToken(token);
-    streamingService.setToken(token);
-    userService.setToken(token);
-    watchHistoryService.setToken(token);
-    commentService.setToken(token);
+// ---------------------------------------------------------------------------
+// Shared token management across all service instances
+// ---------------------------------------------------------------------------
+const setAccessToken = (token: string | null) => {
+    authService.setAccessToken(token);
+    movieService.setAccessToken(token);
+    favoriteService.setAccessToken(token);
+    recommendationService.setAccessToken(token);
+    streamingService.setAccessToken(token);
+    userService.setAccessToken(token);
+    watchHistoryService.setAccessToken(token);
+    commentService.setAccessToken(token);
 };
 
-const getToken = () => authService.getToken();
+const getAccessToken = () => authService.getAccessToken();
+const clearAccessToken = () => setAccessToken(null);
+
+// Backward-compat aliases
+const setToken = setAccessToken;
+const getToken = getAccessToken;
 
 // Export unified API client for backward compatibility
 export const apiClient = {
-    // Token management
+    // Token management (new API)
+    setAccessToken,
+    getAccessToken,
+    clearAccessToken,
+
+    // Token management (deprecated — kept for backward compat)
     setToken,
     getToken,
 
-    // Generic GET request
-    get: movieService.get.bind(movieService),
+    // Generic request (needed by use-auth.tsx for /auth/me)
+    request: authService.request.bind(authService),
 
-    // Auth
+    // Refresh / Logout (auth via cookie)
+    refresh: authService.refresh.bind(authService),
+    logout: authService.logout.bind(authService),
+
+    // Auth endpoints
     login: authService.login.bind(authService),
     register: authService.register.bind(authService),
+
+    // Generic GET
+    get: movieService.get.bind(movieService),
 
     // Movies
     searchMovies: movieService.searchMovies.bind(movieService),

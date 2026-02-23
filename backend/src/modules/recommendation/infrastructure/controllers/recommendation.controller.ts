@@ -1,6 +1,5 @@
-import { Controller, Get, Param, UseGuards, Req, Query } from '@nestjs/common';
+import { Controller, Get, Req, Query } from '@nestjs/common';
 import { GetRecommendationsUseCase } from '../../application';
-import { JwtAuthGuard } from '@/modules/auth/infrastructure/guards';
 
 @Controller('recommendations')
 export class RecommendationController {
@@ -9,7 +8,6 @@ export class RecommendationController {
     ) { }
 
     @Get()
-    @UseGuards(JwtAuthGuard)
     async getRecommendations(@Req() req: any, @Query('limit') limit = 10) {
         const result = await this.getRecommendationsUseCase.execute({
             userId: req.user.userId,

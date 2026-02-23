@@ -1,8 +1,7 @@
-import { Controller, Get, Param, UseGuards, Patch, Body, Req, ForbiddenException, BadRequestException } from '@nestjs/common';
+import { Controller, Get, Param, Patch, Body, Req, ForbiddenException, BadRequestException } from '@nestjs/common';
 import { GetUserByIdUseCase } from '../../application';
 import { UpdateUserProfileUseCase } from '../../application/use-cases/update-user-profile.use-case';
 import { ChangePasswordUseCase } from '../../application/use-cases/change-password.use-case';
-import { JwtAuthGuard } from '@/modules/auth/infrastructure/guards';
 import { UpdateUserDto } from '../../application/dto/update-user.dto';
 import { ChangePasswordDto } from '../../application/dto/change-password.dto';
 
@@ -15,7 +14,6 @@ export class UserController {
     ) { }
 
     @Get(':id')
-    @UseGuards(JwtAuthGuard)
     async getUserById(@Param('id') id: string) {
         console.log('📡 [UserController] Getting user by id:', id);
         const result = await this.getUserByIdUseCase.execute({ userId: id });
@@ -40,14 +38,13 @@ export class UserController {
     }
 
     @Patch(':id')
-    @UseGuards(JwtAuthGuard)
     async updateUserProfile(
         @Req() req: any,
         @Param('id') id: string,
         @Body() updateUserDto: UpdateUserDto,
     ) {
         console.log('📝 [UserController] Updating user profile:', { id, updateData: updateUserDto });
-        
+
         // Authorization check: user can only update their own profile
         if (req.user.userId !== id) {
             throw new ForbiddenException('You can only update your own profile');
@@ -78,7 +75,6 @@ export class UserController {
     }
 
     @Patch(':id/password')
-    @UseGuards(JwtAuthGuard)
     async changePassword(
         @Req() req: any,
         @Param('id') id: string,
