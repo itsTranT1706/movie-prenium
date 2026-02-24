@@ -188,7 +188,7 @@ export const WatchTogetherLanding = () => {
                         <Button
                             variant="ghost"
                             onClick={() => setIsInstructionsOpen(true)}
-                            className="relative z-50 text-gray-300 hover:text-white hover:bg-white/10 rounded-full text-sm md:text-base px-6"
+                            className="cursor-pointer relative z-50 text-gray-300 hover:text-white hover:bg-white/10 rounded-full text-sm md:text-base px-6"
                         >
                             <Info className="w-5 h-5 mr-2" />
                             Hướng dẫn tạo phòng
