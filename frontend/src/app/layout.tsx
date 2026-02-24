@@ -60,12 +60,12 @@ export default function RootLayout({
               </main>
 
               {/* Footer */}
-              <ConditionalRender>
+              <ConditionalRender hiddenRoutes={['/login', '/register']} hiddenPrefixes={['/watch-together/']}>
                 <Footer />
               </ConditionalRender>
 
               {/* Mobile Bottom Navigation */}
-              <ConditionalRender>
+              <ConditionalRender hiddenRoutes={['/login', '/register']} hiddenPrefixes={['/watch-together/']}>
                 <BottomNav />
               </ConditionalRender>
 

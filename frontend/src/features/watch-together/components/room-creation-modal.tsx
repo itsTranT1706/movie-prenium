@@ -6,6 +6,7 @@ import { Button } from './ui/button';
 import { Users, Lock, Globe, Eye, EyeOff, Clapperboard, Clock, Film, Popcorn } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient } from '@/shared/lib/api';
+import { useAuth } from '@/features/auth';
 
 interface RoomCreationModalProps {
     movieId: string;
@@ -30,8 +31,16 @@ export const RoomCreationModal: React.FC<RoomCreationModalProps> = ({
     const [password, setPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
+    const { user } = useAuth();
 
     const isPrivate = visibility === 'PRIVATE';
+
+    React.useEffect(() => {
+        if (isOpen && !title) {
+            const userName = user?.name || user?.username || 'bạn bè';
+            setTitle(`Xem phim ${movieTitle} cùng ${userName}`);
+        }
+    }, [isOpen, user, movieTitle]);
 
     const handleCreate = async () => {
         try {
@@ -149,6 +158,9 @@ export const RoomCreationModal: React.FC<RoomCreationModalProps> = ({
                             Tên buổi xem
                         </label>
                         <input
+                            type="text"
+                            name="room_title_auto_off"
+                            autoComplete="off"
                             value={title}
                             onChange={(e) => setTitle(e.target.value)}
                             placeholder={`Xem ${movieTitle.length > 24 ? movieTitle.slice(0, 24) + '...' : movieTitle} cùng hội bạn`}
@@ -229,6 +241,8 @@ export const RoomCreationModal: React.FC<RoomCreationModalProps> = ({
                             <div className="relative">
                                 <input
                                     type={showPassword ? 'text' : 'password'}
+                                    name="room_pwd_auto_off"
+                                    autoComplete="new-password"
                                     value={password}
                                     onChange={(e) => setPassword(e.target.value)}
                                     placeholder="Chỉ chia sẻ với bạn bè"

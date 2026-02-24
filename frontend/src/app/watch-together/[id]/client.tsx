@@ -237,18 +237,27 @@ export const WatchTogetherClient = ({ roomId, initialRoom, movie }: WatchTogethe
                 onCancel={handlePasswordCancel}
                 roomTitle={initialRoom?.title}
             />
-            <div className="flex h-screen bg-[#0a0a0a] overflow-hidden flex-col md:flex-row pt-14 lg:pt-16">
+            <div className="fixed top-14 lg:top-16 bottom-0 left-0 right-0 z-40 flex flex-col md:flex-row overflow-hidden bg-[#0a0a0a]">
                 {/* Main Content Area */}
-                <div className="flex-1 flex flex-col min-w-0 h-full relative bg-[#050505]">
-                    {/* Header / Top Bar */}
-                    <div className="absolute top-0 left-0 right-0 z-50 p-4 flex justify-between items-center pointer-events-none">
-                        <div className="pointer-events-auto flex items-center gap-4 bg-black/60 backdrop-blur-md px-4 py-2 rounded-full border border-white/5">
-                            <NavigationLink href={`/movies/${movie?.externalId || movie?.id}`} className="text-white/80 hover:text-white transition-colors">
-                                <ArrowLeft className="w-5 h-5" />
+                <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden relative bg-[#050505]">
+                    {/* Header / Top Bar (Absolute to overlay on video) */}
+                    <div className="absolute top-0 left-0 right-0 z-50 p-4 flex justify-between items-start pointer-events-none">
+                        <div className="group pointer-events-auto flex items-center gap-3 bg-black/70 backdrop-blur-xl px-4 py-2.5 rounded-2xl border border-white/10 shadow-lg transition-all duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:rounded-xl">
+                            <NavigationLink href={`/movies/${movie?.externalId || movie?.id}`} className="text-white/70 hover:text-white transition-colors flex-shrink-0">
+                                <ArrowLeft className="w-4 h-4" />
                             </NavigationLink>
-                            <div className="h-4 w-[1px] bg-white/20"></div>
-                            <div>
-                                <h1 className="text-white font-bold text-sm drop-shadow-md">{activeRoom?.name || 'Watch Party'}</h1>
+                            <div className="h-4 w-[1px] bg-white/15 flex-shrink-0 transition-all duration-500 group-hover:h-7"></div>
+                            <div className="flex flex-col min-w-0">
+                                {/* Room name — truncated by default, expands on hover */}
+                                <h1 className="text-white font-semibold text-sm leading-tight truncate transition-[max-width] duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)] max-w-[90px] group-hover:max-w-[600px]">
+                                    Phòng · {activeRoom?.name || activeRoom?.title || roomId}
+                                </h1>
+                                {/* Movie title — slides in below on hover */}
+                                <div className="grid grid-rows-[0fr] group-hover:grid-rows-[1fr] overflow-hidden transition-[grid-template-rows] duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)]">
+                                    <p className="min-h-0 overflow-hidden whitespace-nowrap text-white/45 text-[11px] leading-tight opacity-0 group-hover:opacity-100 transition-opacity duration-300 delay-200">
+                                        {movie?.title || activeRoom?.title || 'Xem chung'}
+                                    </p>
+                                </div>
                             </div>
                         </div>
                         <div className="pointer-events-auto flex items-center gap-2">
@@ -266,11 +275,14 @@ export const WatchTogetherClient = ({ roomId, initialRoom, movie }: WatchTogethe
                         </div>
                     </div>
 
-                    {/* Video Player Area - Floating Card Style */}
-                    <div className="flex-1 p-4 pb-0 min-h-0">
-                        <div className="w-full h-full rounded-2xl overflow-hidden bg-black shadow-2xl ring-1 ring-white/5 relative group">
+                    {/* Video Player Area - Full Bleed */}
+                    <div className="flex-1 min-h-0 relative">
+                        <div className="w-full h-full overflow-hidden bg-black relative group border-t border-white/5 md:border-t-0 md:border-r">
+
+
+
                             <div className="w-full h-full flex items-center justify-center bg-[#000000]">
-                                <div className="w-full h-full relative z-10">
+                                <div className="w-full h-full relative z-0">
                                     {movie && hasValidStream ? (
                                         <SyncVideoPlayer
                                             videoUrl={videoUrl}
@@ -317,7 +329,7 @@ export const WatchTogetherClient = ({ roomId, initialRoom, movie }: WatchTogethe
                 </div>
 
                 {/* Sidebar Controls (Chat & Participants) */}
-                <div className="w-full md:w-80 lg:w-96 shrink-0 h-1/3 md:h-full border-t md:border-t-0 md:border-l border-white/10 z-30">
+                <div className="w-full md:w-80 lg:w-96 shrink-0 h-[40vh] md:h-full border-t md:border-t-0 md:border-l border-white/10 z-30 bg-[#0a0a0a] overflow-hidden">
                     <WatchPartyControls />
                 </div>
             </div>

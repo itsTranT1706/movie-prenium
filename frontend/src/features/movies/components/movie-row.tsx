@@ -1,15 +1,14 @@
 'use client';
 
 import MovieCard, { Movie } from './movie-card';
-import { ChevronRight, Flame, Sparkles, Tv } from 'lucide-react';
+import { ChevronRight, ChevronLeft } from 'lucide-react';
 import { NavigationLink } from '@/shared/components/ui';
-import {
-    Carousel,
-    CarouselContent,
-    CarouselItem,
-    CarouselNext,
-    CarouselPrevious,
-} from '@/shared/components/ui';
+import { useId } from 'react';
+
+// Swiper
+import { Swiper, SwiperSlide } from 'swiper/react';
+import { Navigation } from 'swiper/modules';
+import 'swiper/css';
 
 interface MovieRowProps {
     title: string;
@@ -20,18 +19,18 @@ interface MovieRowProps {
     fluid?: boolean;
 }
 
-/**
- * Movie Row Component (Reusable)
- * - Tight, immersive horizontal layout
- * - Cinema-style spacing
- * - Premium streaming platform feel
- */
+const NAV_BTN =
+    'absolute top-[42%] -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-black/70 hover:bg-black/90 text-white flex items-center justify-center shadow-xl border border-white/20 backdrop-blur-sm transition-all duration-150 hover:scale-105 active:scale-95';
+
 export default function MovieRow({ title, href, movies, isLoading, fluid = false }: MovieRowProps) {
+    const uid = useId().replace(/:/g, '');
+    const prevClass = `nav-prev-${uid}`;
+    const nextClass = `nav-next-${uid}`;
 
     if (isLoading) {
         return (
             <section className="py-4 lg:py-5">
-                <div className={fluid ? "w-full px-4 md:px-12 lg:px-16 2xl:px-12" : "container"}>
+                <div className={fluid ? 'w-full px-4 md:px-12 lg:px-16 2xl:px-12' : 'container'}>
                     <div className="flex justify-between items-center mb-3">
                         <div className="h-6 w-40 bg-gray-800 rounded animate-pulse" />
                         <div className="h-4 w-16 bg-gray-800 rounded animate-pulse" />
@@ -51,8 +50,8 @@ export default function MovieRow({ title, href, movies, isLoading, fluid = false
 
     return (
         <section className="py-4 lg:py-5">
-            <div className={fluid ? "w-full px-4 md:px-12 lg:px-16 2xl:px-12" : "container"}>
-                {/* Header - Tight spacing */}
+            <div className={fluid ? 'w-full px-4 md:px-12 lg:px-16 2xl:px-12' : 'container'}>
+                {/* Header */}
                 <div className="flex justify-between items-center mb-3">
                     <h2 className="text-2xl md:text-3xl font-extrabold text-white flex items-center gap-3 uppercase tracking-widest border-l-4 border-[#ff2020] pl-4 shadow-black drop-shadow-lg">
                         <span>{title}</span>
@@ -68,30 +67,55 @@ export default function MovieRow({ title, href, movies, isLoading, fluid = false
                     )}
                 </div>
 
-                {/* Carousel Row */}
-                <Carousel
-                    opts={{
-                        align: 'start',
-                        loop: false,
-                        slidesToScroll: 1,
-                        containScroll: 'trimSnaps',
-                    }}
-                    className="w-full"
-                >
-                    <div className="relative">
-                        <CarouselContent className="-ml-3 lg:-ml-4">
-                            {movies.map((movie) => (
-                                <CarouselItem key={movie.id} className="pl-3 lg:pl-4 basis-[180px] sm:basis-[200px] lg:basis-[220px]">
-                                    <MovieCard movie={movie} />
-                                </CarouselItem>
-                            ))}
-                        </CarouselContent>
+                {/*
+                 * Outer div: position context for nav buttons.
+                 * Swiper already has overflow:hidden in its own CSS so no wrapper needed.
+                 * Buttons sit at the edge (-translate-x-1/2 / translate-x-1/2) straddling the boundary.
+                 */}
+                <div className="relative px-3">
+                    {/* Prev Arrow */}
+                    <button
+                        className={`${prevClass} ${NAV_BTN} left-0 -translate-x-1/2`}
+                        aria-label="Previous"
+                    >
+                        <ChevronLeft className="w-5 h-5" />
+                    </button>
 
-                        {/* Navigation Arrows */}
-                        <CarouselPrevious className="absolute -left-5 top-[40%] -translate-y-1/2 w-10 h-10 rounded-full bg-black/70 hover:bg-black/90 text-white border-0 disabled:opacity-0" />
-                        <CarouselNext className="absolute -right-5 top-[40%] -translate-y-1/2 w-10 h-10 rounded-full bg-black/70 hover:bg-black/90 text-white border-0 disabled:opacity-0" />
-                    </div>
-                </Carousel>
+                    <Swiper
+                        modules={[Navigation]}
+                        navigation={{
+                            prevEl: `.${prevClass}`,
+                            nextEl: `.${nextClass}`,
+                        }}
+                        slidesPerView={2}
+                        spaceBetween={10}
+                        breakpoints={{
+                            480: { slidesPerView: 3, spaceBetween: 10 },
+                            640: { slidesPerView: 4, spaceBetween: 12 },
+                            768: { slidesPerView: 5, spaceBetween: 12 },
+                            1024: { slidesPerView: 6, spaceBetween: 14 },
+                            1280: { slidesPerView: 7, spaceBetween: 16 },
+                            1536: { slidesPerView: 8, spaceBetween: 16 },
+                        }}
+                        grabCursor
+                        slideToClickedSlide={false}
+                        className="w-full"
+                    >
+                        {movies.map((movie) => (
+                            <SwiperSlide key={movie.id} style={{ height: 'auto' }}>
+                                <MovieCard movie={movie} />
+                            </SwiperSlide>
+                        ))}
+                    </Swiper>
+
+                    {/* Next Arrow */}
+                    <button
+                        className={`${nextClass} ${NAV_BTN} right-0 translate-x-1/2`}
+                        aria-label="Next"
+                    >
+                        <ChevronRight className="w-5 h-5" />
+                    </button>
+                </div>
             </div>
         </section>
     );

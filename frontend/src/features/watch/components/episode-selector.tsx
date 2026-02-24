@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { NavigationLink } from '@/shared/components/ui/navigation-link';
-import { Play, MessageSquare } from 'lucide-react';
+import { Play, AudioLines } from 'lucide-react';
 
 interface Episode {
     id: string;
@@ -108,7 +108,7 @@ export function EpisodeSelector({
                                     <div className="relative z-10 p-4 h-full flex flex-col justify-center items-start">
                                         {/* Badge */}
                                         <div className="flex items-center gap-1.5 mb-2 px-2 py-0.5 bg-indigo-500/20 border border-indigo-500/30 rounded text-[10px] font-semibold text-indigo-200">
-                                            <MessageSquare className="w-3 h-3" />
+                                            <AudioLines className="w-3 h-3" />
                                             <span>
                                                 {(() => {
                                                     const name = season.name.toLowerCase();

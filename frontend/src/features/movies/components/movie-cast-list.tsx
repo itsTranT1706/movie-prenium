@@ -41,7 +41,7 @@ export function MovieCastList({ movieId, externalId }: MovieCastListProps) {
                 const castData = response?.data || response || [];
 
                 // Take top 5 actors
-                setCast(Array.isArray(castData) ? castData.slice(0, 7) : []);
+                setCast(Array.isArray(castData) ? castData.slice(0, 12) : []);
             } catch (error) {
                 console.error('Failed to fetch movie cast:', error);
             } finally {

@@ -246,7 +246,6 @@ export const SyncVideoPlayer: React.FC<SyncVideoPlayerProps> = ({
         <div
             ref={artRef}
             className="w-full h-full"
-            style={{ aspectRatio: '16/9' }}
         />
     );
 };
