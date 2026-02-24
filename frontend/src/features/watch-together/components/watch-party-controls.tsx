@@ -191,10 +191,10 @@ export const WatchPartyControls = () => {
                                 <div className="absolute top-0 inset-x-0 h-[100px] bg-gradient-to-b from-[#e50914]/5 to-transparent pointer-events-none" />
                                 <div className="w-20 h-20 bg-[#e50914]/5 rounded-full flex items-center justify-center mb-4 relative z-10">
                                     <img
-                                        src="https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/master/Emojis/Food/Popcorn.png"
+                                        src="/popcorn.png"
                                         alt="Popcorn"
-                                        width="48"
-                                        height="48"
+                                        width="50"
+                                        height="50"
                                         className="drop-shadow-lg"
                                     />
                                 </div>

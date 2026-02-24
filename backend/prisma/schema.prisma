@@ -203,6 +203,8 @@ model WatchTogetherRoom {
   id                  String                     @id @default(uuid())
   ownerId             String
   movieId             String
+  currentEpisode      Int                        @default(1)
+  serverIndex         Int                        @default(0)
   title               String
   visibility          RoomVisibility
   password            String?

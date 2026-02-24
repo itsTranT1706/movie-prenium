@@ -1137,3 +1137,86 @@ body {
         animation: none;
     }
 }
+
+/* ============================================
+   ArtPlayer Customization
+   Styling the built-in controls to match the dark pill theme
+   ============================================ */
+
+/* Make the control bar containers flex with gap */
+.art-controls-right,
+.art-controls-left {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.art-controls-right {
+    padding-right: 12px;
+}
+
+.art-controls-left {
+    padding-left: 12px;
+}
+
+/* Base style for all standard ArtPlayer icons */
+.art-controls-right .art-control-screenshot,
+.art-controls-right .art-control-setting,
+.art-controls-right .art-control-pip,
+.art-controls-right .art-control-fullscreenWeb,
+.art-controls-right .art-control-fullscreen,
+.art-controls-left .art-control-playAndPause,
+.art-controls-left .art-control-volume {
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    width: 34px !important;
+    height: 34px !important;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.6) !important;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(8px);
+    transition: all 0.2s ease;
+    margin: 0 !important;
+    padding: 0 !important;
+}
+
+/* Scale down the SVGs slightly to fit the new circular buttons */
+.art-controls-right .art-control-screenshot svg,
+.art-controls-right .art-control-setting svg,
+.art-controls-right .art-control-pip svg,
+.art-controls-right .art-control-fullscreenWeb svg,
+.art-controls-right .art-control-fullscreen svg,
+.art-controls-left .art-control-playAndPause svg,
+.art-controls-left .art-control-volume svg {
+    width: 18px !important;
+    height: 18px !important;
+}
+
+/* Hover effects for the buttons */
+.art-controls-right .art-control-screenshot:hover,
+.art-controls-right .art-control-setting:hover,
+.art-controls-right .art-control-pip:hover,
+.art-controls-right .art-control-fullscreenWeb:hover,
+.art-controls-right .art-control-fullscreen:hover,
+.art-controls-left .art-control-playAndPause:hover,
+.art-controls-left .art-control-volume:hover {
+    background: rgba(255, 255, 255, 0.15) !important;
+    border-color: rgba(255, 255, 255, 0.2);
+}
+
+/* Time display styling if active */
+.art-control-time {
+    background: rgba(0, 0, 0, 0.6);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(8px);
+    border-radius: 999px;
+    padding: 0 12px !important;
+    height: 28px !important;
+    display: flex !important;
+    align-items: center;
+    font-size: 13px !important;
+    font-weight: 500 !important;
+    margin: 0 8px !important;
+    color: rgba(255, 255, 255, 0.85) !important;
+}

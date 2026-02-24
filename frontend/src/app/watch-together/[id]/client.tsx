@@ -8,12 +8,13 @@ import { MediaControls } from '@/features/watch-together/components/media-contro
 import { SyncVideoPlayer } from '@/features/watch-together/components/sync-video-player';
 import { PasswordModal } from '@/features/watch-together/components/password-modal';
 import { Button } from '@/features/watch-together/components/ui/button';
-import { Copy, ArrowLeft, Lock } from 'lucide-react';
+import { Copy, ArrowLeft, Lock, SkipBack, SkipForward } from 'lucide-react';
 import { toast } from 'sonner';
 import { useRouter } from 'next/navigation';
 import { NavigationLink } from '@/shared/components/ui';
 
 import { useAuth } from '@/features/auth';
+import { EpisodeListPanel } from '@/features/watch-together/components/episode-list-panel';
 
 interface WatchTogetherClientProps {
     roomId: string;
@@ -41,6 +42,10 @@ export const WatchTogetherClient = ({ roomId, initialRoom, movie }: WatchTogethe
     const [passwordError, setPasswordError] = useState(false);
     const [isJoiningRoom, setIsJoiningRoom] = useState(false);
 
+    // Episode State
+    const [currentEpisode, setCurrentEpisode] = useState(initialRoom?.currentEpisode || 1);
+    const [serverIdx, setServerIdx] = useState(initialRoom?.serverIndex || 0);
+
     // Calculate isOwnerOrModerator properly
     const activeRoom = contextRoom || initialRoom;
     const currentParticipant = activeRoom?.participants?.find((p: any) => p.userId === user?.id);
@@ -54,9 +59,31 @@ export const WatchTogetherClient = ({ roomId, initialRoom, movie }: WatchTogethe
             userId: user?.id,
             currentParticipant,
             role: currentParticipant?.role,
-            isOwnerOrModerator
         });
     }, [user?.id, currentParticipant, isOwnerOrModerator]);
+
+    // WebSocket Episode Changed Listener
+    useEffect(() => {
+        if (!socket) return;
+        const handleEpisodeChanged = (data: { currentEpisode: number; serverIndex?: number }) => {
+            setCurrentEpisode(data.currentEpisode);
+            if (data.serverIndex !== undefined) setServerIdx(data.serverIndex);
+            toast.info(`Đang chuyển sang Tập ${data.currentEpisode}...`);
+        };
+        socket.on('episodeChanged', handleEpisodeChanged);
+        return () => { socket.off('episodeChanged', handleEpisodeChanged); };
+    }, [socket]);
+
+    const handleSelectMedia = (epNum: number, srvIdx: number) => {
+        if (socket && isOwnerOrModerator) {
+            socket.emit('changeEpisode', {
+                roomId,
+                userId: user?.id,
+                currentEpisode: epNum,
+                serverIndex: srvIdx
+            });
+        }
+    };
 
     // Check if room is private and needs password
     const isPrivateRoom = initialRoom?.visibility === 'PRIVATE';
@@ -208,9 +235,11 @@ export const WatchTogetherClient = ({ roomId, initialRoom, movie }: WatchTogethe
         toast.success('Đã sao chép mã phòng!');
     };
 
-    // Determine Video URL — only use M3U8 streams for watch-together (embed URLs can't be synced)
-    const streamUrl = movie?.sources?.[0]?.episodes?.[0]?.streamUrl ||
-        movie?.streamUrl || null;
+    // Determine Video URL — Resolve correct episode stream
+    const sourceEpisodes = movie?.sources?.[serverIdx]?.episodes || [];
+    const targetEp = sourceEpisodes.find((ep: any) => ep.episodeNumber === currentEpisode)
+        || sourceEpisodes[0];
+    const streamUrl = targetEp?.streamUrl || movie?.streamUrl || null;
     const hasValidStream = !!streamUrl;
     const videoUrl = streamUrl || '';
 
@@ -266,7 +295,17 @@ export const WatchTogetherClient = ({ roomId, initialRoom, movie }: WatchTogethe
                             </div>
                         </div>
                         <div className="pointer-events-auto flex items-center gap-2">
-                            <Button variant="outline" size="sm" onClick={handleCopyLink} className="bg-black/60 hover:bg-white/10 border-white/5 text-white backdrop-blur-md rounded-full h-9">
+
+                            {(movie?.sources?.length > 1 || sourceEpisodes.length > 1) && (
+                                <EpisodeListPanel
+                                    sources={movie?.sources || []}
+                                    currentEpisode={currentEpisode}
+                                    currentServerIndex={serverIdx}
+                                    isOwnerOrModerator={!!isOwnerOrModerator}
+                                    onSelectEpisodeAndServer={handleSelectMedia}
+                                />
+                            )}
+                            <Button variant="outline" size="sm" onClick={handleCopyLink} className="bg-black/60 hover:bg-white/10 border-white/5 text-white backdrop-blur-md rounded-full h-9 flex items-center gap-2">
                                 <Copy className="w-3.5 h-3.5 mr-2" />
                                 <span className="text-xs font-medium">Copy ID</span>
                             </Button>
@@ -290,11 +329,16 @@ export const WatchTogetherClient = ({ roomId, initialRoom, movie }: WatchTogethe
                                 <div className="w-full h-full relative z-0">
                                     {movie && hasValidStream && hasJoined ? (
                                         <SyncVideoPlayer
+                                            key={streamUrl}
                                             videoUrl={videoUrl}
                                             title={movie.title}
                                             posterUrl={movie.backdropUrl || movie.posterUrl}
                                             onReady={handlePlayerReady}
                                             isOwnerOrModerator={isOwnerOrModerator}
+                                            currentEpisode={currentEpisode}
+                                            totalEpisodes={sourceEpisodes.length}
+                                            onPrevEpisode={() => handleSelectMedia(currentEpisode - 1, serverIdx)}
+                                            onNextEpisode={() => handleSelectMedia(currentEpisode + 1, serverIdx)}
                                         />
                                     ) : !hasJoined && showPasswordModal ? (
                                         <div className="flex flex-col items-center justify-center h-full gap-4 text-white/50 p-8 text-center">

@@ -46,9 +46,7 @@ export class CreateCommentUseCase {
     // If movie doesn't exist, Prisma will throw a foreign key error
 
     // Check rate limit
-    const rateLimitCheck = await this.spamDetector.checkRateLimit(
-      input.userId,
-    );
+    const rateLimitCheck = await this.spamDetector.checkRateLimit(input.userId);
     if (!rateLimitCheck.allowed) {
       throw new ConflictException({
         statusCode: HttpStatus.TOO_MANY_REQUESTS,

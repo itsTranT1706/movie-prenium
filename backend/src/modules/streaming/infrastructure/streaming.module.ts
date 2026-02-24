@@ -5,14 +5,14 @@ import { StubStreamingProvider } from './adapters';
 import { StreamingController } from './controllers';
 
 @Module({
-    controllers: [StreamingController],
-    providers: [
-        GetStreamUseCase,
-        {
-            provide: STREAMING_PROVIDER,
-            useClass: StubStreamingProvider,
-        },
-    ],
-    exports: [STREAMING_PROVIDER],
+  controllers: [StreamingController],
+  providers: [
+    GetStreamUseCase,
+    {
+      provide: STREAMING_PROVIDER,
+      useClass: StubStreamingProvider,
+    },
+  ],
+  exports: [STREAMING_PROVIDER],
 })
-export class StreamingModule { }
+export class StreamingModule {}

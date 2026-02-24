@@ -41,7 +41,7 @@ export class CommentController {
     private readonly deleteCommentUseCase: DeleteCommentUseCase,
     private readonly voteCommentUseCase: VoteCommentUseCase,
     private readonly getCommentCountUseCase: GetCommentCountUseCase,
-  ) { }
+  ) {}
 
   @Post()
   async createComment(@Req() req: any, @Body() dto: CreateCommentDto) {
@@ -104,7 +104,10 @@ export class CommentController {
       console.error('Error fetching movie comments:', error.message);
 
       // Return empty array if database is not reachable
-      if (error.code === 'P1001' || error.message?.includes('DatabaseNotReachable')) {
+      if (
+        error.code === 'P1001' ||
+        error.message?.includes('DatabaseNotReachable')
+      ) {
         return {
           success: true,
           data: [],
@@ -127,10 +130,16 @@ export class CommentController {
         data: comments,
       };
     } catch (error: any) {
-      console.error('❌ [CommentController] Error fetching recent comments:', error.message);
+      console.error(
+        '❌ [CommentController] Error fetching recent comments:',
+        error.message,
+      );
 
       // Return empty array if database is not reachable
-      if (error.code === 'P1001' || error.message?.includes('DatabaseNotReachable')) {
+      if (
+        error.code === 'P1001' ||
+        error.message?.includes('DatabaseNotReachable')
+      ) {
         return {
           success: true,
           data: [],
@@ -156,7 +165,10 @@ export class CommentController {
       console.error('Error fetching comment count:', error.message);
 
       // Return 0 if database is not reachable
-      if (error.code === 'P1001' || error.message?.includes('DatabaseNotReachable')) {
+      if (
+        error.code === 'P1001' ||
+        error.message?.includes('DatabaseNotReachable')
+      ) {
         return {
           success: true,
           data: { count: 0 },

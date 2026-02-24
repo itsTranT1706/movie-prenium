@@ -9,6 +9,14 @@ export class CreateRoomDto {
   @IsString()
   movieId: string;
 
+  @IsOptional()
+  @IsInt()
+  currentEpisode?: number;
+
+  @IsOptional()
+  @IsInt()
+  serverIndex?: number;
+
   @IsString()
   title: string;
 

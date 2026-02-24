@@ -1,8 +1,14 @@
 import { Injectable, Inject } from '@nestjs/common';
 import { CreateRoomDto } from '../dto/create-room.dto';
 import { Room, RoomVisibility } from '../../domain/entities/room.entity';
-import { IRoomRepository, ROOM_REPOSITORY } from '../../domain/ports/room.repository.port';
-import { PASSWORD_SERVICE, PasswordServicePort } from '../../../../modules/auth/domain/ports/password.service.port';
+import {
+  IRoomRepository,
+  ROOM_REPOSITORY,
+} from '../../domain/ports/room.repository.port';
+import {
+  PASSWORD_SERVICE,
+  PasswordServicePort,
+} from '../../../../modules/auth/domain/ports/password.service.port';
 
 @Injectable()
 export class CreateRoomUseCase {
@@ -11,7 +17,7 @@ export class CreateRoomUseCase {
     private readonly roomRepository: IRoomRepository,
     @Inject(PASSWORD_SERVICE)
     private readonly passwordService: PasswordServicePort,
-  ) { }
+  ) {}
 
   async execute(dto: CreateRoomDto): Promise<Room> {
     // TODO: Validate movie exists via MovieService (omitted for now)
@@ -23,6 +29,8 @@ export class CreateRoomUseCase {
     return this.roomRepository.create({
       ownerId: dto.ownerId,
       movieId: dto.movieId,
+      currentEpisode: dto.currentEpisode,
+      serverIndex: dto.serverIndex,
       title: dto.title,
       visibility: dto.visibility as RoomVisibility,
       password: hashedPassword,

@@ -14,6 +14,7 @@ interface RoomCreationModalProps {
     posterUrl?: string;
     duration?: number;
     episodeNumber?: number;
+    serverIndex?: number;
     trigger?: React.ReactNode;
 }
 
@@ -23,6 +24,7 @@ export const RoomCreationModal: React.FC<RoomCreationModalProps> = ({
     posterUrl,
     duration,
     episodeNumber,
+    serverIndex,
     trigger,
 }) => {
     const [isOpen, setIsOpen] = useState(false);
@@ -58,6 +60,8 @@ export const RoomCreationModal: React.FC<RoomCreationModalProps> = ({
                 },
                 body: JSON.stringify({
                     movieId,
+                    currentEpisode: episodeNumber,
+                    serverIndex: serverIndex !== undefined ? serverIndex : 0,
                     title: title || `Xem ${movieTitle} cùng nhau`,
                     visibility,
                     password: visibility === 'PRIVATE' ? password : undefined,

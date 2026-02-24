@@ -6,19 +6,19 @@ import { TokenPayload } from '../../domain';
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
-    constructor(configService: ConfigService) {
-        super({
-            jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
-            ignoreExpiration: false,
-            secretOrKey: configService.get<string>('JWT_SECRET') || 'default-secret',
-        });
-    }
+  constructor(configService: ConfigService) {
+    super({
+      jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
+      ignoreExpiration: false,
+      secretOrKey: configService.get<string>('JWT_SECRET') || 'default-secret',
+    });
+  }
 
-    async validate(payload: TokenPayload): Promise<TokenPayload> {
-        return {
-            userId: payload.userId,
-            email: payload.email,
-            role: payload.role,
-        };
-    }
+  async validate(payload: TokenPayload): Promise<TokenPayload> {
+    return {
+      userId: payload.userId,
+      email: payload.email,
+      role: payload.role,
+    };
+  }
 }

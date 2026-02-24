@@ -24,6 +24,8 @@ export interface Room {
   id: string;
   ownerId: string;
   movieId: string;
+  currentEpisode?: number;
+  serverIndex?: number;
   title: string;
   visibility: RoomVisibility;
   password?: string;
@@ -51,6 +53,8 @@ export interface Room {
 export interface CreateRoomData {
   ownerId: string;
   movieId: string;
+  currentEpisode?: number;
+  serverIndex?: number;
   title: string;
   visibility: RoomVisibility;
   password?: string;

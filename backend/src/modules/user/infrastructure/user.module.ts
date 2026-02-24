@@ -8,19 +8,19 @@ import { UserController } from './controllers';
 import { AuthModule } from '@/modules/auth/infrastructure/auth.module';
 
 @Module({
-    imports: [forwardRef(() => AuthModule)],
-    controllers: [UserController],
-    providers: [
-        // Use Cases
-        GetUserByIdUseCase,
-        UpdateUserProfileUseCase,
-        ChangePasswordUseCase,
-        // Repository binding (Port -> Adapter)
-        {
-            provide: USER_REPOSITORY,
-            useClass: PrismaUserRepository,
-        },
-    ],
-    exports: [USER_REPOSITORY, GetUserByIdUseCase],
+  imports: [forwardRef(() => AuthModule)],
+  controllers: [UserController],
+  providers: [
+    // Use Cases
+    GetUserByIdUseCase,
+    UpdateUserProfileUseCase,
+    ChangePasswordUseCase,
+    // Repository binding (Port -> Adapter)
+    {
+      provide: USER_REPOSITORY,
+      useClass: PrismaUserRepository,
+    },
+  ],
+  exports: [USER_REPOSITORY, GetUserByIdUseCase],
 })
-export class UserModule { }
+export class UserModule {}

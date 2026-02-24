@@ -1,6 +1,12 @@
 import { Room, CreateRoomData, SyncState } from '../entities/room.entity';
-import { Participant, CreateParticipantData } from '../entities/participant.entity';
-import { RoomMessage, CreateMessageData } from '../entities/room-message.entity';
+import {
+  Participant,
+  CreateParticipantData,
+} from '../entities/participant.entity';
+import {
+  RoomMessage,
+  CreateMessageData,
+} from '../entities/room-message.entity';
 import { ParticipantRole, RoomVisibility } from '@prisma/client';
 
 export interface IRoomRepository {
@@ -12,13 +18,25 @@ export interface IRoomRepository {
   update(id: string, data: Partial<Room>): Promise<Room>;
   delete(id: string): Promise<void>;
   updateSyncState(roomId: string, syncState: SyncState): Promise<void>;
+  updateEpisode(
+    roomId: string,
+    currentEpisode: number,
+    serverIndex: number,
+  ): Promise<void>;
 
   // Participant operations
   addParticipant(data: CreateParticipantData): Promise<Participant>;
   removeParticipant(userId: string, roomId: string): Promise<void>;
   findParticipantsByRoomId(roomId: string): Promise<Participant[]>;
-  findParticipantByUserAndRoom(userId: string, roomId: string): Promise<Participant | null>;
-  updateParticipantRole(userId: string, roomId: string, role: ParticipantRole): Promise<Participant>;
+  findParticipantByUserAndRoom(
+    userId: string,
+    roomId: string,
+  ): Promise<Participant | null>;
+  updateParticipantRole(
+    userId: string,
+    roomId: string,
+    role: ParticipantRole,
+  ): Promise<Participant>;
 
   // Message operations
   createMessage(data: CreateMessageData): Promise<RoomMessage>;

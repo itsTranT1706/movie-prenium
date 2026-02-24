@@ -9,7 +9,12 @@ interface SyncVideoPlayerProps {
     title: string;
     posterUrl?: string;
     onReady?: (player: Artplayer) => void;
-    isOwnerOrModerator?: boolean; // Add this to control if user can interact
+    isOwnerOrModerator?: boolean;
+    // Episode navigation
+    currentEpisode?: number;
+    totalEpisodes?: number;
+    onPrevEpisode?: () => void;
+    onNextEpisode?: () => void;
 }
 
 export const SyncVideoPlayer: React.FC<SyncVideoPlayerProps> = ({
@@ -17,16 +22,24 @@ export const SyncVideoPlayer: React.FC<SyncVideoPlayerProps> = ({
     title,
     posterUrl,
     onReady,
-    isOwnerOrModerator = false
+    isOwnerOrModerator = false,
+    currentEpisode,
+    totalEpisodes,
+    onPrevEpisode,
+    onNextEpisode,
 }) => {
     const artRef = useRef<HTMLDivElement>(null);
     const playerRef = useRef<Artplayer | null>(null);
     const onReadyRef = useRef(onReady);
+    const onPrevRef = useRef(onPrevEpisode);
+    const onNextRef = useRef(onNextEpisode);
 
     // Keep onReady ref up-to-date without triggering effect
     useEffect(() => {
         onReadyRef.current = onReady;
-    }, [onReady]);
+        onPrevRef.current = onPrevEpisode;
+        onNextRef.current = onNextEpisode;
+    }, [onReady, onPrevEpisode, onNextEpisode]);
 
     useEffect(() => {
         if (!artRef.current) return;
@@ -77,6 +90,36 @@ export const SyncVideoPlayer: React.FC<SyncVideoPlayerProps> = ({
                 },
             ] : [], // Disable context menu
             airplay: true,
+            controls: (totalEpisodes && totalEpisodes > 1) ? [
+                ...(isOwnerOrModerator ? [{
+                    name: 'prev-episode',
+                    position: 'right',
+                    index: 1,
+                    html: `<div title="Tập trước" style="display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;background:rgba(0,0,0,0.6);border:1px solid rgba(255,255,255,0.08);backdrop-filter:blur(8px);opacity:${currentEpisode && currentEpisode <= 1 ? '0.3' : '1'};cursor:${currentEpisode && currentEpisode <= 1 ? 'not-allowed' : 'pointer'};transition:all 0.2s;margin:0 4px" ${currentEpisode && currentEpisode <= 1 ? '' : 'onmouseenter="this.style.background=\'rgba(255,255,255,0.15)\'" onmouseleave="this.style.background=\'rgba(0,0,0,0.6)\'"'}><svg width="20" height="20" viewBox="0 0 24 24" fill="white"><rect x="4" y="5" width="2.5" height="14" rx="1"/><path d="M20 5.5a1 1 0 0 0-1.5-.86l-10 6a1 1 0 0 0 0 1.72l10 6A1 1 0 0 0 20 17.5v-12z"/></svg></div>`,
+                    click: () => {
+                        if (currentEpisode && currentEpisode > 1 && onPrevRef.current) {
+                            onPrevRef.current();
+                        }
+                    },
+                }] : []),
+                {
+                    name: 'episode-indicator',
+                    position: 'right',
+                    index: 2,
+                    html: `<div style="display:flex;align-items:center;justify-content:center;padding:6px 16px;border-radius:999px;background:rgba(0,0,0,0.6);border:1px solid rgba(255,255,255,0.08);backdrop-filter:blur(8px);margin:0 2px"><span style="font-size:14px;color:rgba(255,255,255,0.95);white-space:nowrap;font-weight:600">Tập ${currentEpisode || 1}</span></div>`,
+                },
+                ...(isOwnerOrModerator ? [{
+                    name: 'next-episode',
+                    position: 'right',
+                    index: 3,
+                    html: `<div title="Tập sau" style="display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;background:rgba(0,0,0,0.6);border:1px solid rgba(255,255,255,0.08);backdrop-filter:blur(8px);opacity:${currentEpisode && currentEpisode >= totalEpisodes ? '0.3' : '1'};cursor:${currentEpisode && currentEpisode >= totalEpisodes ? 'not-allowed' : 'pointer'};transition:all 0.2s;margin:0 4px" ${currentEpisode && currentEpisode >= totalEpisodes ? '' : 'onmouseenter="this.style.background=\'rgba(255,255,255,0.15)\'" onmouseleave="this.style.background=\'rgba(0,0,0,0.6)\'"'}><svg width="20" height="20" viewBox="0 0 24 24" fill="white"><path d="M4 5.5a1 1 0 0 1 1.5-.86l10 6a1 1 0 0 1 0 1.72l-10 6A1 1 0 0 1 4 17.5v-12z"/><rect x="17.5" y="5" width="2.5" height="14" rx="1"/></svg></div>`,
+                    click: () => {
+                        if (currentEpisode && totalEpisodes && currentEpisode < totalEpisodes && onNextRef.current) {
+                            onNextRef.current();
+                        }
+                    },
+                }] : []),
+            ] : [],
             theme: '#ef4444',
             lang: 'vi',
             moreVideoAttr: {
