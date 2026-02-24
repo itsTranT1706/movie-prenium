@@ -121,7 +121,13 @@ export class WatchTogetherGateway implements OnGatewayConnection, OnGatewayDisco
       // Start heartbeat sync for this room if not already started
       this.startHeartbeatSync(roomId);
 
-      return { event: 'joinedRoom', data: result };
+      return {
+        event: 'joinedRoom',
+        data: {
+          ...result,
+          room: (() => { const { password, ...safeRoom } = result.room as any; return safeRoom; })()
+        }
+      };
     } catch (error: any) {
       console.error('Error joining room:', error);
       // Emit error to client

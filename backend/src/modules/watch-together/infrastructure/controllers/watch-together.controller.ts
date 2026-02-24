@@ -26,12 +26,21 @@ export class WatchTogetherController {
     @Public()
     @Get('rooms')
     async getPublicRooms(@Query('limit') limit?: number) {
-        return this.getPublicRoomsUseCase.execute(limit ? Number(limit) : 20);
+        const rooms = await this.getPublicRoomsUseCase.execute(limit ? Number(limit) : 20);
+        return rooms.map(room => {
+            const { password, ...safeRoom } = room as any;
+            return safeRoom;
+        });
     }
 
     @Public()
     @Get('rooms/:id')
     async getRoom(@Param('id') id: string) {
-        return this.getRoomUseCase.execute(id);
+        const room = await this.getRoomUseCase.execute(id);
+        if (room) {
+            const { password, ...safeRoom } = room as any;
+            return safeRoom;
+        }
+        return room;
     }
 }

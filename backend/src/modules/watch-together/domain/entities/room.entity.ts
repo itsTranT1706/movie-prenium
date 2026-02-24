@@ -42,6 +42,10 @@ export interface Room {
     backdropUrl?: string;
     title?: string;
   };
+  owner?: {
+    name?: string;
+    avatar?: string;
+  };
 }
 
 export interface CreateRoomData {

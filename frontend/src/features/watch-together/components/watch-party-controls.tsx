@@ -5,7 +5,7 @@ import { useWatchTogether } from '../context/watch-together-context';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { ScrollArea } from './ui/scroll-area';
-import { Send, Users, MessageSquare, StickyNote, Image as ImageIcon, LogOut } from 'lucide-react';
+import { Send, Users, MessageSquare, StickyNote, Image as ImageIcon, LogOut, Popcorn } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
 import { useAuth } from '@/features/auth';
 import { useRouter } from 'next/navigation';
@@ -187,8 +187,21 @@ export const WatchPartyControls = () => {
                         <div
                             className="flex-1 overflow-y-auto p-4 space-y-4 scrollbar-thin scrollbar-thumb-[#1a1b1e] scrollbar-track-transparent"
                         >
-                            <div className="text-center py-4 text-gray-500 text-xs">
-                                Welcome to the chat room!
+                            <div className="flex flex-col items-center justify-center p-8 mt-4 mb-6 mx-2 relative overflow-hidden">
+                                <div className="absolute top-0 inset-x-0 h-[100px] bg-gradient-to-b from-[#e50914]/5 to-transparent pointer-events-none" />
+                                <div className="w-20 h-20 bg-[#e50914]/5 rounded-full flex items-center justify-center mb-4 relative z-10">
+                                    <img
+                                        src="https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/master/Emojis/Food/Popcorn.png"
+                                        alt="Popcorn"
+                                        width="48"
+                                        height="48"
+                                        className="drop-shadow-lg"
+                                    />
+                                </div>
+                                <h3 className="text-white/95 text-lg font-bold mb-2 tracking-tight relative z-10">Phòng chat đã sẵn sàng</h3>
+                                <p className="text-center text-[#808080] text-[13.5px] max-w-[220px] leading-relaxed relative z-10">
+                                    Cùng trò chuyện và chia sẻ cảm xúc khi xem phim với hội bạn nhé!
+                                </p>
                             </div>
 
                             {validMessages.map((msg, i) => {
@@ -251,38 +264,7 @@ export const WatchPartyControls = () => {
                             <div ref={messagesEndRef} />
                         </div>
 
-                        {/* Typing Indicator */}
-                        {typingUsers.length > 0 && (
-                            <div className="absolute bottom-[80px] left-5 flex items-center gap-2 mb-2 px-3 py-1.5 rounded-full bg-[#1e1e1e]/90 text-xs text-gray-400 z-10 animate-in fade-in slide-in-from-bottom-2 border border-white/5 shadow-lg">
-                                <div className="flex -space-x-1.5">
-                                    {typingUsers.slice(0, 3).map((u) => (
-                                        <Avatar key={u.userId} className="w-5 h-5 border-[1.5px] border-[#1e1e1e] shadow-sm relative z-10">
-                                            <AvatarImage src={u.user?.avatar} />
-                                            <AvatarFallback className="bg-[#5865F2] text-[9px] text-white font-medium">
-                                                {u.user?.name?.[0]?.toUpperCase() || 'U'}
-                                            </AvatarFallback>
-                                        </Avatar>
-                                    ))}
-                                    {typingUsers.length > 3 && (
-                                        <div className="w-5 h-5 rounded-full bg-[#2a2a2a] border-[1.5px] border-[#1e1e1e] flex items-center justify-center text-[9px] font-bold text-gray-300 z-20">
-                                            +{typingUsers.length - 3}
-                                        </div>
-                                    )}
-                                </div>
-                                <span className="ml-1">
-                                    <span className="font-semibold text-gray-300">
-                                        {typingUsers.map(u => u.user.name).slice(0, 3).join(', ')}
-                                        {typingUsers.length > 3 ? ` và ${typingUsers.length - 3} người khác` : ''}
-                                    </span>
-                                    {' '}đang soạn tin...
-                                </span>
-                                <div className="flex gap-[3px] ml-0.5 opacity-80 pt-1">
-                                    <span className="w-1 h-1 bg-gray-400 rounded-full animate-bounce [animation-delay:-0.3s]" />
-                                    <span className="w-1 h-1 bg-gray-400 rounded-full animate-bounce [animation-delay:-0.15s]" />
-                                    <span className="w-1 h-1 bg-gray-400 rounded-full animate-bounce" />
-                                </div>
-                            </div>
-                        )}
+
 
                         {/* Giphy Picker Popover */}
                         {showGiphy && (
@@ -292,7 +274,42 @@ export const WatchPartyControls = () => {
                         )}
 
                         {/* Input Area */}
-                        <div className="p-4 bg-[#1a1b1e] px-4 pb-6 border-t border-[#2b2d31]">
+                        <div className="px-4 pb-6 pt-2 bg-[#1a1b1e] border-t border-[#2b2d31] shrink-0">
+                            {/* Typing Indicator */}
+                            <div className="h-[20px] flex items-center px-1 mb-1">
+                                {typingUsers.length > 0 && (
+                                    <div className="flex items-center gap-2 text-[11.5px] font-medium text-gray-400 animate-in fade-in slide-in-from-bottom-1">
+                                        <div className="flex -space-x-1.5">
+                                            {typingUsers.slice(0, 3).map((u) => (
+                                                <Avatar key={u.userId} className="w-4 h-4 border-[1px] border-[#1a1b1e] shadow-sm relative z-10">
+                                                    <AvatarImage src={u.user?.avatar} />
+                                                    <AvatarFallback className="bg-[#5865F2] text-[8px] text-white font-semibold flex items-center justify-center">
+                                                        {u.user?.name?.[0]?.toUpperCase() || 'U'}
+                                                    </AvatarFallback>
+                                                </Avatar>
+                                            ))}
+                                            {typingUsers.length > 3 && (
+                                                <div className="w-4 h-4 rounded-full bg-[#2a2a2a] border-[1px] border-[#1a1b1e] flex items-center justify-center text-[8px] font-bold text-gray-300 z-20">
+                                                    +{typingUsers.length - 3}
+                                                </div>
+                                            )}
+                                        </div>
+                                        <span className="ml-1 tracking-wide">
+                                            <span className="font-semibold text-white/80">
+                                                {typingUsers.map(u => u.user.name).slice(0, 3).join(', ')}
+                                                {typingUsers.length > 3 ? ` và ${typingUsers.length - 3} người khác` : ''}
+                                            </span>
+                                            {' '}đang soạn tin...
+                                        </span>
+                                        <div className="flex gap-[3px] ml-1 opacity-80 mt-[3px]">
+                                            <span className="w-1 h-1 bg-gray-400 rounded-full animate-bounce [animation-delay:-0.3s]" />
+                                            <span className="w-1 h-1 bg-gray-400 rounded-full animate-bounce [animation-delay:-0.15s]" />
+                                            <span className="w-1 h-1 bg-gray-400 rounded-full animate-bounce" />
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+
                             <div className="flex items-center gap-2 p-2 bg-[#2b2d31] rounded-xl shadow-lg border border-[#1e1f22]">
                                 <div className="flex-1 flex gap-2 w-full">
                                     <button

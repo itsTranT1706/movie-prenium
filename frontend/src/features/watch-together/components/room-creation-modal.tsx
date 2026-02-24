@@ -37,7 +37,7 @@ export const RoomCreationModal: React.FC<RoomCreationModalProps> = ({
 
     React.useEffect(() => {
         if (isOpen && !title) {
-            const userName = user?.name || user?.username || 'bạn bè';
+            const userName = user?.name || 'bạn bè';
             setTitle(`Xem phim ${movieTitle} cùng ${userName}`);
         }
     }, [isOpen, user, movieTitle]);

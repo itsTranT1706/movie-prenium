@@ -15,9 +15,10 @@ import { AGORA_TOKEN_SERVICE } from './domain/ports/agora-token.service.port';
 import { ROOM_SYNC_SERVICE } from './domain/ports/room-sync.service.port';
 import { WatchTogetherController } from './infrastructure/controllers/watch-together.controller';
 import { PrismaModule } from '../../shared/infrastructure/prisma';
+import { AuthModule } from '../auth/infrastructure/auth.module';
 
 @Module({
-    imports: [PrismaModule],
+    imports: [PrismaModule, AuthModule],
     controllers: [WatchTogetherController],
     providers: [
         WatchTogetherGateway,

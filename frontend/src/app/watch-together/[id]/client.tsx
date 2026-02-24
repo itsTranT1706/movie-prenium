@@ -8,7 +8,7 @@ import { MediaControls } from '@/features/watch-together/components/media-contro
 import { SyncVideoPlayer } from '@/features/watch-together/components/sync-video-player';
 import { PasswordModal } from '@/features/watch-together/components/password-modal';
 import { Button } from '@/features/watch-together/components/ui/button';
-import { Copy, ArrowLeft } from 'lucide-react';
+import { Copy, ArrowLeft, Lock } from 'lucide-react';
 import { toast } from 'sonner';
 import { useRouter } from 'next/navigation';
 import { NavigationLink } from '@/shared/components/ui';
@@ -39,6 +39,7 @@ export const WatchTogetherClient = ({ roomId, initialRoom, movie }: WatchTogethe
     const [hasJoined, setHasJoined] = useState(false);
     const [showPasswordModal, setShowPasswordModal] = useState(false);
     const [passwordError, setPasswordError] = useState(false);
+    const [isJoiningRoom, setIsJoiningRoom] = useState(false);
 
     // Calculate isOwnerOrModerator properly
     const activeRoom = contextRoom || initialRoom;
@@ -75,6 +76,7 @@ export const WatchTogetherClient = ({ roomId, initialRoom, movie }: WatchTogethe
 
     const handlePasswordSubmit = async (password: string) => {
         try {
+            setIsJoiningRoom(true);
             await joinRoom(roomId, password);
             setHasJoined(true);
             setShowPasswordModal(false);
@@ -83,6 +85,8 @@ export const WatchTogetherClient = ({ roomId, initialRoom, movie }: WatchTogethe
             console.error('Failed to join room:', error);
             setPasswordError(true);
             toast.error('Mật khẩu không đúng. Vui lòng thử lại.');
+        } finally {
+            setIsJoiningRoom(false);
         }
     };
 
@@ -233,6 +237,7 @@ export const WatchTogetherClient = ({ roomId, initialRoom, movie }: WatchTogethe
         <>
             <PasswordModal
                 isOpen={showPasswordModal}
+                isLoading={isJoiningRoom}
                 onSubmit={handlePasswordSubmit}
                 onCancel={handlePasswordCancel}
                 roomTitle={initialRoom?.title}
@@ -283,7 +288,7 @@ export const WatchTogetherClient = ({ roomId, initialRoom, movie }: WatchTogethe
 
                             <div className="w-full h-full flex items-center justify-center bg-[#000000]">
                                 <div className="w-full h-full relative z-0">
-                                    {movie && hasValidStream ? (
+                                    {movie && hasValidStream && hasJoined ? (
                                         <SyncVideoPlayer
                                             videoUrl={videoUrl}
                                             title={movie.title}
@@ -291,6 +296,14 @@ export const WatchTogetherClient = ({ roomId, initialRoom, movie }: WatchTogethe
                                             onReady={handlePlayerReady}
                                             isOwnerOrModerator={isOwnerOrModerator}
                                         />
+                                    ) : !hasJoined && showPasswordModal ? (
+                                        <div className="flex flex-col items-center justify-center h-full gap-4 text-white/50 p-8 text-center">
+                                            <div className="w-16 h-16 rounded-full bg-white/5 flex items-center justify-center mb-2">
+                                                <Lock className="w-8 h-8 opacity-50" />
+                                            </div>
+                                            <p className="text-xl font-medium">Phòng này là riêng tư</p>
+                                            <p className="text-sm opacity-60">Vui lòng nhập mật khẩu để tham gia và xem phim.</p>
+                                        </div>
                                     ) : movie && !hasValidStream ? (
                                         <div className="flex flex-col items-center justify-center h-full gap-6 p-8">
                                             <img

@@ -5,16 +5,17 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from './ui/input';
 import { Button } from './ui/button';
 import { Label } from './ui/label';
-import { Lock } from 'lucide-react';
+import { Lock, Loader2 } from 'lucide-react';
 
 interface PasswordModalProps {
     isOpen: boolean;
+    isLoading?: boolean;
     onSubmit: (password: string) => void;
     onCancel: () => void;
     roomTitle?: string;
 }
 
-export const PasswordModal = ({ isOpen, onSubmit, onCancel, roomTitle }: PasswordModalProps) => {
+export const PasswordModal = ({ isOpen, isLoading, onSubmit, onCancel, roomTitle }: PasswordModalProps) => {
     const [password, setPassword] = useState('');
     const [error, setError] = useState('');
 
@@ -50,6 +51,7 @@ export const PasswordModal = ({ isOpen, onSubmit, onCancel, roomTitle }: Passwor
                                 id="password"
                                 type="password"
                                 value={password}
+                                disabled={isLoading}
                                 onChange={(e) => {
                                     setPassword(e.target.value);
                                     setError('');
@@ -66,15 +68,24 @@ export const PasswordModal = ({ isOpen, onSubmit, onCancel, roomTitle }: Passwor
                             type="button"
                             variant="outline"
                             onClick={onCancel}
+                            disabled={isLoading}
                             className="bg-white/5 border-white/10 text-white hover:bg-white/10"
                         >
                             Hủy
                         </Button>
                         <Button
                             type="submit"
+                            disabled={isLoading}
                             className="bg-red-600 hover:bg-red-700 text-white"
                         >
-                            Tham gia
+                            {isLoading ? (
+                                <>
+                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                    Đang tham gia...
+                                </>
+                            ) : (
+                                'Tham gia'
+                            )}
                         </Button>
                     </DialogFooter>
                 </form>

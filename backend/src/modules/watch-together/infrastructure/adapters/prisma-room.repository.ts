@@ -43,16 +43,16 @@ export class PrismaRoomRepository implements IRoomRepository {
         }
       }
     });
-    
+
     if (!room) return null;
-    
+
     // Fetch movie data by externalId (basic info only, sources are fetched by frontend)
     const movie = await this.prisma.movie.findFirst({
       where: { externalId: room.movieId }
     });
-    
+
     const domainRoom = this.mapToDomain(room);
-    
+
     if (movie) {
       // Only include basic movie info, frontend will fetch full details with sources
       (domainRoom as any).movie = {
@@ -63,7 +63,7 @@ export class PrismaRoomRepository implements IRoomRepository {
         backdropUrl: movie.backdropUrl || undefined
       };
     }
-    
+
     return domainRoom;
   }
 
@@ -73,7 +73,9 @@ export class PrismaRoomRepository implements IRoomRepository {
       take: limit,
       skip: offset,
       orderBy: { createdAt: 'desc' },
-      // Start of change: include movie data
+      include: {
+        owner: { select: { name: true, avatar: true } }
+      }
     });
 
     // Manually fetch movie details for these rooms since there's no direct relation in schema yet, 
@@ -287,6 +289,7 @@ export class PrismaRoomRepository implements IRoomRepository {
         playbackRate: prismaRoom.playbackRate ?? 1.0,
       },
       participants: prismaRoom.participants ? prismaRoom.participants.map(p => this.mapParticipantToDomain(p)) : [],
+      owner: prismaRoom.owner ? { name: prismaRoom.owner.name, avatar: prismaRoom.owner.avatar } : undefined,
     };
   }
 
