@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { Button } from '@/features/watch-together/components/ui/button';
 import { Input } from '@/features/watch-together/components/ui/input';
-import { Users, Play, ChevronDown } from 'lucide-react';
+import { Dialog, DialogTrigger, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/features/watch-together/components/ui/dialog';
+import { Users, Play, ChevronDown, Info } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/features/auth';
 
@@ -32,34 +33,6 @@ interface PublicRoom {
     };
 }
 
-const PLACEHOLDER_ROOMS: PublicRoom[] = [
-    {
-        id: 'demo-1', name: 'Interstellar', ownerId: 'demo', movieId: '157336', currentParticipants: 0, maxParticipants: 0, status: 'SUGGESTED', createdAt: new Date().toISOString(),
-        owner: { name: 'System' },
-        movie: { title: 'Interstellar', posterUrl: 'https://media.themoviedb.org/t/p/w220_and_h330_face/if4TI9LbqNIrzkoOgWjX5PZYDYe.jpg' }
-    },
-    {
-        id: 'demo-2', name: 'Inception', ownerId: 'demo', movieId: '27205', currentParticipants: 0, maxParticipants: 0, status: 'SUGGESTED', createdAt: new Date().toISOString(),
-        owner: { name: 'System' },
-        movie: { title: 'Inception', posterUrl: 'https://image.tmdb.org/t/p/w500/9gk7adHYeDvHkCSEqAvQNLV5Uge.jpg' }
-    },
-    {
-        id: 'demo-3', name: 'Oppenheimer', ownerId: 'demo', movieId: '872585', currentParticipants: 0, maxParticipants: 0, status: 'SUGGESTED', createdAt: new Date().toISOString(),
-        owner: { name: 'System' },
-        movie: { title: 'Oppenheimer', posterUrl: 'https://image.tmdb.org/t/p/w500/8Gxv8gSFCU0XGDykEGv7zR1n2ua.jpg' }
-    },
-    {
-        id: 'demo-4', name: 'Dune: Part Two', ownerId: 'demo', movieId: '693134', currentParticipants: 0, maxParticipants: 0, status: 'SUGGESTED', createdAt: new Date().toISOString(),
-        owner: { name: 'System' },
-        movie: { title: 'Dune: Part Two', posterUrl: 'https://image.tmdb.org/t/p/w500/1pdfLvkbY9ohJlCjQH2CZjjYVvJ.jpg' }
-    },
-    {
-        id: 'demo-5', name: 'Avatar: The Way of Water', ownerId: 'demo', movieId: '76600', currentParticipants: 0, maxParticipants: 0, status: 'SUGGESTED', createdAt: new Date().toISOString(),
-        owner: { name: 'System' },
-        movie: { title: 'Avatar: The Way of Water', posterUrl: 'https://image.tmdb.org/t/p/w500/t6HIqrRAclMCA60NsSmeqe9RmNV.jpg' }
-    },
-];
-
 const getRelativeTimeVN = (dateString: string) => {
     try {
         const rtf = new Intl.RelativeTimeFormat('vi', { numeric: 'auto', style: 'short' });
@@ -85,6 +58,7 @@ export const WatchTogetherLanding = () => {
     const [publicRooms, setPublicRooms] = useState<PublicRoom[]>([]);
     const [loading, setLoading] = useState(true);
     const [roomCode, setRoomCode] = useState('');
+    const [isInstructionsOpen, setIsInstructionsOpen] = useState(false);
 
     const { user, isLoading } = useAuth();
 
@@ -209,6 +183,16 @@ export const WatchTogetherLanding = () => {
                                 Vào
                             </Button>
                         </div>
+
+                        {/* How To Use Button / Instructions */}
+                        <Button
+                            variant="ghost"
+                            onClick={() => setIsInstructionsOpen(true)}
+                            className="relative z-50 text-gray-300 hover:text-white hover:bg-white/10 rounded-full text-sm md:text-base px-6"
+                        >
+                            <Info className="w-5 h-5 mr-2" />
+                            Hướng dẫn tạo phòng
+                        </Button>
                     </div>
                 </motion.div>
 
@@ -265,6 +249,43 @@ export const WatchTogetherLanding = () => {
                     )}
                 </div>
             </div>
+
+            <Dialog open={isInstructionsOpen} onOpenChange={setIsInstructionsOpen}>
+                <DialogContent className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[100] w-full max-w-[90%] sm:max-w-[500px] bg-[#141414] border border-white/10 text-white p-6 shadow-2xl rounded-2xl">
+                    <DialogHeader className="text-left">
+                        <DialogTitle className="text-xl font-bold text-white flex items-center justify-start gap-2">
+                            <Info className="w-5 h-5 text-[#e50914]" />
+                            Hướng dẫn lấy ID phòng Xem chung
+                        </DialogTitle>
+                        <DialogDescription className="text-gray-400 mt-2 text-left">
+                            Trải nghiệm xem phim và trò chuyện cùng bạn bè chỉ với vài thao tác cơ bản.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="flex flex-col gap-6 py-4 text-left">
+                        <div className="flex items-start gap-4">
+                            <div className="w-8 h-8 rounded-full bg-[#e50914]/20 text-[#e50914] flex items-center justify-center font-bold shrink-0 mt-0.5 ring-1 ring-[#e50914]/30">1</div>
+                            <div>
+                                <p className="font-semibold text-white text-base">Chọn phim yêu thích</p>
+                                <p className="text-[13.5px] text-gray-400 mt-1 leading-relaxed">Truy cập vào trang chủ hoặc tìm kiếm một bộ phim bạn muốn tổ chức xem chung cùng nhóm bạn.</p>
+                            </div>
+                        </div>
+                        <div className="flex items-start gap-4">
+                            <div className="w-8 h-8 rounded-full bg-[#e50914]/20 text-[#e50914] flex items-center justify-center font-bold shrink-0 mt-0.5 ring-1 ring-[#e50914]/30">2</div>
+                            <div>
+                                <p className="font-semibold text-white text-base">Tạo phòng xem chung</p>
+                                <p className="text-[13.5px] text-gray-400 mt-1 leading-relaxed">Tại trang chiếu phim, hãy bấm vào icon <Users className="w-4 h-4 inline-block text-[#e50914] mx-1 mr-0.5" /> <strong>Xem Chung</strong> nằm ngay cạnh nút Thêm phim yêu thích.</p>
+                            </div>
+                        </div>
+                        <div className="flex items-start gap-4">
+                            <div className="w-8 h-8 rounded-full bg-[#e50914]/20 text-[#e50914] flex items-center justify-center font-bold shrink-0 mt-0.5 ring-1 ring-[#e50914]/30">3</div>
+                            <div>
+                                <p className="font-semibold text-white text-base">Mời bạn bè tham gia</p>
+                                <p className="text-[13.5px] text-gray-400 mt-1 leading-relaxed">Lấy <strong>ID Phòng</strong> hoặc <strong>Đường dẫn (Link)</strong> hiển thị trong phòng gửi cho bạn bè để cùng bắt đầu thưởng thức phim! <br/> <strong>(Nhớ đăng nhập mới xem chung được nha!)</strong></p>
+                            </div>
+                        </div>
+                    </div>
+                </DialogContent>
+            </Dialog>
         </div>
     );
 };
