@@ -47,7 +47,7 @@ export const MediaControls = () => {
                 size="icon"
                 variant={isVideoEnabled ? "default" : "destructive"}
                 onClick={handleToggleVideo}
-                className={`cursor-pointer h-12 w-12 rounded-full transition-all duration-300 ${isVideoEnabled
+                className={`h-12 w-12 rounded-full transition-all duration-300 ${isVideoEnabled
                     ? 'bg-gray-700 hover:bg-gray-600 text-white'
                     : 'bg-red-500 hover:bg-red-600 text-white shadow-[0_0_15px_rgba(239,68,68,0.5)]'
                     } active:scale-90 hover:scale-105`}
@@ -64,7 +64,7 @@ export const MediaControls = () => {
                 size="icon"
                 variant={isAudioEnabled ? "default" : "destructive"}
                 onClick={handleToggleAudio}
-                className={`cursor-pointer h-12 w-12 rounded-full transition-all duration-300 ${isAudioEnabled
+                className={`h-12 w-12 rounded-full transition-all duration-300 ${isAudioEnabled
                     ? 'bg-gray-700 hover:bg-gray-600 text-white'
                     : 'bg-red-500 hover:bg-red-600 text-white shadow-[0_0_15px_rgba(239,68,68,0.5)]'
                     } active:scale-90 hover:scale-105`}

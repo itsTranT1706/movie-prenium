@@ -35,6 +35,22 @@ export const metadata: Metadata = {
     maximumScale: 1,
     userScalable: false,
   },
+   openGraph: {
+    title: "PhePhim - Premium Movie Streaming",
+    description: "Xem phim MIỄN PHÍ tốc độ cao, cập nhật liên tục bom tấn & phim bộ hay nhất",
+    url: "https://phephim-vn.vercel.app/", // Đổi thành domain thật khi lên production
+    siteName: "PhePhim",
+    images: [
+      {
+        url: "/og-image.png", // Đường dẫn tới file ảnh trong folder public/
+        width: 1200,
+        height: 630, // Kích thước tỷ lệ vàng cho thẻ share
+        alt: "Giao diện trang chủ PhePhim",
+      },
+    ],
+    locale: "vi_VN",
+    type: "website",
+  },
 };
 
 export default function RootLayout({

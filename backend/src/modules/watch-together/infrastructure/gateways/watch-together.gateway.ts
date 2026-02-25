@@ -40,8 +40,7 @@ export class WatchTogetherGateway
   public server: Server;
 
   private heartbeatIntervals: Map<string, NodeJS.Timeout> = new Map();
-  private clientRoomMap: Map<string, { userId: string; roomId: string }> =
-    new Map();
+  private clientRoomMap: Map<string, { userId: string; roomId: string }> = new Map();
 
   constructor(
     private readonly joinRoomUseCase: JoinRoomUseCase,
@@ -64,9 +63,7 @@ export class WatchTogetherGateway
     // Handle user leaving room on disconnect
     const info = this.clientRoomMap.get(client.id);
     if (info) {
-      console.log(
-        `Auto-leaving room ${info.roomId} for user ${info.userId} due to disconnect`,
-      );
+      console.log(`Auto-leaving room ${info.roomId} for user ${info.userId} due to disconnect`);
       try {
         await this.leaveRoomUseCase.execute(info.userId, info.roomId);
 
@@ -118,11 +115,9 @@ export class WatchTogetherGateway
         const elapsed = (currentServerTime - storedServerTime) / 1000; // seconds
 
         // Calculate current video time if playing
-        const currentVideoTime =
-          result.room.syncState.state === 'playing'
-            ? result.room.syncState.videoTime +
-              elapsed * result.room.syncState.playbackRate
-            : result.room.syncState.videoTime;
+        const currentVideoTime = result.room.syncState.state === 'playing'
+          ? result.room.syncState.videoTime + (elapsed * result.room.syncState.playbackRate)
+          : result.room.syncState.videoTime;
 
         client.emit('timeline-sync', {
           state: result.room.syncState.state,
@@ -155,7 +150,7 @@ export class WatchTogetherGateway
       // Also return error in callback
       return {
         event: 'error',
-        error: error.message || 'Failed to join room',
+        error: error.message || 'Failed to join room'
       };
     }
   }
@@ -163,8 +158,7 @@ export class WatchTogetherGateway
   @SubscribeMessage('leaveRoom')
   async handleLeaveRoom(
     @ConnectedSocket() client: Socket,
-    @MessageBody()
-    payload: { roomId: string; userId: string; isIntentionalClose?: boolean },
+    @MessageBody() payload: { roomId: string; userId: string; isIntentionalClose?: boolean },
   ) {
     const { roomId, userId, isIntentionalClose } = payload;
     await this.leaveRoomUseCase.execute(userId, roomId, isIntentionalClose);
@@ -187,24 +181,13 @@ export class WatchTogetherGateway
     payload: { roomId: string; userId: string; control: PlaybackControlDto },
   ) {
     const { roomId, userId, control } = payload;
-    console.log('[Gateway] Received playbackControl:', {
-      roomId,
-      userId,
-      control,
-    });
+    console.log('[Gateway] Received playbackControl:', { roomId, userId, control });
 
     await this.syncPlaybackUseCase.execute(userId, roomId, control);
 
     // Check how many clients are in the room
     const socketsInRoom = await this.server.in(roomId).fetchSockets();
-    console.log(
-      '[Gateway] Sockets in room:',
-      roomId,
-      'count:',
-      socketsInRoom.length,
-      'ids:',
-      socketsInRoom.map((s) => s.id),
-    );
+    console.log('[Gateway] Sockets in room:', roomId, 'count:', socketsInRoom.length, 'ids:', socketsInRoom.map(s => s.id));
 
     // Broadcast timeline state to all participants (including sender)
     const timelineSync = {
@@ -214,11 +197,7 @@ export class WatchTogetherGateway
       playbackRate: control.playbackRate,
     };
 
-    console.log(
-      '[Gateway] Broadcasting timeline-sync to room:',
-      roomId,
-      timelineSync,
-    );
+    console.log('[Gateway] Broadcasting timeline-sync to room:', roomId, timelineSync);
     this.server.in(roomId).emit('timeline-sync', timelineSync);
   }
 
@@ -263,10 +242,9 @@ export class WatchTogetherGateway
           const elapsed = (currentServerTime - storedServerTime) / 1000; // seconds
 
           // Calculate current video time if playing
-          const currentVideoTime =
-            room.syncState.state === 'playing'
-              ? room.syncState.videoTime + elapsed * room.syncState.playbackRate
-              : room.syncState.videoTime;
+          const currentVideoTime = room.syncState.state === 'playing'
+            ? room.syncState.videoTime + (elapsed * room.syncState.playbackRate)
+            : room.syncState.videoTime;
 
           // Broadcast current timeline state to all participants
           this.server.to(roomId).emit('timeline-sync', {
@@ -300,72 +278,13 @@ export class WatchTogetherGateway
   @SubscribeMessage('typing')
   handleTyping(
     @ConnectedSocket() client: Socket,
-    @MessageBody()
-    payload: { roomId: string; userId: string; isTyping: boolean },
+    @MessageBody() payload: { roomId: string; userId: string; isTyping: boolean },
   ) {
     if (payload.roomId) {
       // Broadcast typing status to others in the room
       client.to(payload.roomId).emit('user-typing', {
         userId: payload.userId,
-        isTyping: payload.isTyping,
-      });
-    }
-  }
-
-  @SubscribeMessage('changeEpisode')
-  async handleChangeEpisode(
-    @ConnectedSocket() client: Socket,
-    @MessageBody()
-    payload: {
-      roomId: string;
-      userId: string;
-      currentEpisode: number;
-      serverIndex: number;
-    },
-  ) {
-    const { roomId, userId, currentEpisode, serverIndex } = payload;
-    console.log('[Gateway] Received changeEpisode:', payload);
-
-    try {
-      // 1. Verify user is in room and is OWNER or MODERATOR
-      const participant =
-        await this.roomRepository.findParticipantByUserAndRoom(userId, roomId);
-      if (
-        !participant ||
-        (participant.role !== 'OWNER' && participant.role !== 'MODERATOR')
-      ) {
-        console.warn(
-          `[Gateway] Unauthorized episode change attempt by user ${userId} in room ${roomId}`,
-        );
-        client.emit('error', {
-          message: 'Only room owner or moderators can change episodes.',
-        });
-        return;
-      }
-
-      // 2. Update DB with new episode and reset sync state
-      await this.roomRepository.updateEpisode(
-        roomId,
-        currentEpisode,
-        serverIndex,
-      );
-
-      // 3. Broadcast to all clients in the room (including sender)
-      this.server.to(roomId).emit('episodeChanged', {
-        currentEpisode,
-        serverIndex,
-      });
-
-      console.log(
-        `[Gateway] Episode changed in room ${roomId} to ${currentEpisode} (server: ${serverIndex})`,
-      );
-    } catch (error: any) {
-      console.error(
-        `[Gateway] Error changing episode in room ${roomId}:`,
-        error,
-      );
-      client.emit('error', {
-        message: error.message || 'Failed to change episode',
+        isTyping: payload.isTyping
       });
     }
   }
