@@ -17,6 +17,10 @@ import { LeaveRoomUseCase } from '../../application/use-cases/leave-room.use-cas
 import { JoinRoomDto } from '../../application/dto/join-room.dto';
 import { PlaybackControlDto } from '../../application/dto/playback-control.dto';
 import { ChatMessageDto } from '../../application/dto/chat-message.dto';
+import {
+  IRoomRepository,
+  ROOM_REPOSITORY,
+} from '../../domain/ports/room.repository.port';
 
 // TODO: specialized AuthGuard for WS?
 // For now, assuming client sends JWT in auth query or header, but typical NestJS usage
@@ -29,7 +33,9 @@ import { ChatMessageDto } from '../../application/dto/chat-message.dto';
   cors: { origin: '*' },
 })
 @Injectable()
-export class WatchTogetherGateway implements OnGatewayConnection, OnGatewayDisconnect {
+export class WatchTogetherGateway
+  implements OnGatewayConnection, OnGatewayDisconnect
+{
   @WebSocketServer()
   public server: Server;
 
@@ -42,7 +48,9 @@ export class WatchTogetherGateway implements OnGatewayConnection, OnGatewayDisco
     private readonly syncPlaybackUseCase: SyncPlaybackUseCase,
     private readonly sendChatMessageUseCase: SendChatMessageUseCase,
     private readonly leaveRoomUseCase: LeaveRoomUseCase,
-  ) { }
+    @Inject(ROOM_REPOSITORY)
+    private readonly roomRepository: IRoomRepository,
+  ) {}
 
   handleConnection(client: Socket) {
     console.log(`Client connected: ${client.id}`);
@@ -75,7 +83,8 @@ export class WatchTogetherGateway implements OnGatewayConnection, OnGatewayDisco
   @SubscribeMessage('joinRoom')
   async handleJoinRoom(
     @ConnectedSocket() client: Socket,
-    @MessageBody() payload: { roomId: string; password?: string; userId: string }, // UserId passed for now, ideally from JWT
+    @MessageBody()
+    payload: { roomId: string; password?: string; userId: string }, // UserId passed for now, ideally from JWT
   ) {
     // If using JWT guard, userId comes from request.user
     // For testing simplicity without full auth setup, we accept userId in payload (INSECURE for prod)
@@ -89,7 +98,7 @@ export class WatchTogetherGateway implements OnGatewayConnection, OnGatewayDisco
       const result = await this.joinRoomUseCase.execute(
         userId,
         { roomId, password },
-        client.id
+        client.id,
       );
 
       // Broadcast to other participants
@@ -114,20 +123,29 @@ export class WatchTogetherGateway implements OnGatewayConnection, OnGatewayDisco
           state: result.room.syncState.state,
           videoTime: currentVideoTime,
           serverTime: currentServerTime,
-          playbackRate: result.room.syncState.playbackRate
+          playbackRate: result.room.syncState.playbackRate,
         });
       }
 
       // Start heartbeat sync for this room if not already started
       this.startHeartbeatSync(roomId);
 
-      return { event: 'joinedRoom', data: result };
+      return {
+        event: 'joinedRoom',
+        data: {
+          ...result,
+          room: (() => {
+            const { password, ...safeRoom } = result.room as any;
+            return safeRoom;
+          })(),
+        },
+      };
     } catch (error: any) {
       console.error('Error joining room:', error);
       // Emit error to client
       client.emit('error', {
         message: error.message || 'Failed to join room',
-        code: error.status || 500
+        code: error.status || 500,
       });
       // Also return error in callback
       return {
@@ -159,7 +177,8 @@ export class WatchTogetherGateway implements OnGatewayConnection, OnGatewayDisco
   @SubscribeMessage('playbackControl')
   async handlePlaybackControl(
     @ConnectedSocket() client: Socket,
-    @MessageBody() payload: { roomId: string; userId: string; control: PlaybackControlDto },
+    @MessageBody()
+    payload: { roomId: string; userId: string; control: PlaybackControlDto },
   ) {
     const { roomId, userId, control } = payload;
     console.log('[Gateway] Received playbackControl:', { roomId, userId, control });
@@ -175,7 +194,7 @@ export class WatchTogetherGateway implements OnGatewayConnection, OnGatewayDisco
       state: control.state,
       videoTime: control.videoTime,
       serverTime: Math.floor(control.serverTime), // Ensure integer for consistency
-      playbackRate: control.playbackRate
+      playbackRate: control.playbackRate,
     };
 
     console.log('[Gateway] Broadcasting timeline-sync to room:', roomId, timelineSync);
@@ -195,7 +214,8 @@ export class WatchTogetherGateway implements OnGatewayConnection, OnGatewayDisco
   @SubscribeMessage('chatMessage')
   async handleChatMessage(
     @ConnectedSocket() client: Socket,
-    @MessageBody() payload: { roomId: string; userId: string; message: ChatMessageDto },
+    @MessageBody()
+    payload: { roomId: string; userId: string; message: ChatMessageDto },
   ) {
     const { roomId, userId, message } = payload;
     await this.sendChatMessageUseCase.execute(userId, roomId, message);
@@ -231,7 +251,7 @@ export class WatchTogetherGateway implements OnGatewayConnection, OnGatewayDisco
             state: room.syncState.state,
             videoTime: currentVideoTime,
             serverTime: currentServerTime,
-            playbackRate: room.syncState.playbackRate
+            playbackRate: room.syncState.playbackRate,
           });
         }
       } catch (error) {

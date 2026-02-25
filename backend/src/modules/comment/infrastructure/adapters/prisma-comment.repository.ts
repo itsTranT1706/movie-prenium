@@ -21,8 +21,12 @@ export class PrismaCommentRepository implements ICommentRepository {
     private readonly configService: ConfigService,
   ) {
     this.tmdbApiKey = this.configService.get<string>('TMDB_API_KEY') || '';
-    this.tmdbBaseUrl = this.configService.get<string>('TMDB_BASE_URL') || 'https://api.themoviedb.org/3';
-    this.tmdbImageBaseUrl = this.configService.get<string>('TMDB_IMAGE_BASE_URL') || 'https://image.tmdb.org/t/p/w500';
+    this.tmdbBaseUrl =
+      this.configService.get<string>('TMDB_BASE_URL') ||
+      'https://api.themoviedb.org/3';
+    this.tmdbImageBaseUrl =
+      this.configService.get<string>('TMDB_IMAGE_BASE_URL') ||
+      'https://image.tmdb.org/t/p/w500';
   }
 
   async create(data: CreateCommentData): Promise<Comment> {
@@ -49,7 +53,10 @@ export class PrismaCommentRepository implements ICommentRepository {
       return this.mapToComment(comment);
     } catch (error: any) {
       // Handle foreign key constraint violation for userId
-      if (error.code === 'P2003' && error.meta?.constraint === 'comments_userId_fkey') {
+      if (
+        error.code === 'P2003' &&
+        error.meta?.constraint === 'comments_userId_fkey'
+      ) {
         throw new Error('User not found. Please ensure you are logged in.');
       }
       // Re-throw other errors
@@ -170,7 +177,10 @@ export class PrismaCommentRepository implements ICommentRepository {
 
         // If movie not found in DB, fetch from TMDB
         if (!movie) {
-          console.log('⚠️ Movie not found in DB, fetching from TMDB:', comment.movieId);
+          console.log(
+            '⚠️ Movie not found in DB, fetching from TMDB:',
+            comment.movieId,
+          );
           const tmdbMovie = await this.fetchMovieFromTMDB(comment.movieId);
           if (tmdbMovie) {
             movie = tmdbMovie;
@@ -185,7 +195,10 @@ export class PrismaCommentRepository implements ICommentRepository {
           }
         }
 
-        console.log('🎬 Movie data for comment:', { commentId: comment.id, movie });
+        console.log('🎬 Movie data for comment:', {
+          commentId: comment.id,
+          movie,
+        });
 
         return {
           ...comment,
@@ -199,7 +212,9 @@ export class PrismaCommentRepository implements ICommentRepository {
   }
 
   // Helper to fetch movie from TMDB API
-  private async fetchMovieFromTMDB(movieId: string): Promise<{ id: string; title: string; posterUrl: string | null } | null> {
+  private async fetchMovieFromTMDB(
+    movieId: string,
+  ): Promise<{ id: string; title: string; posterUrl: string | null } | null> {
     if (!this.tmdbApiKey) {
       console.warn('⚠️ TMDB API key not configured');
       return null;
@@ -207,11 +222,14 @@ export class PrismaCommentRepository implements ICommentRepository {
 
     try {
       const response = await fetch(
-        `${this.tmdbBaseUrl}/movie/${movieId}?api_key=${this.tmdbApiKey}&language=vi-VN`
+        `${this.tmdbBaseUrl}/movie/${movieId}?api_key=${this.tmdbApiKey}&language=vi-VN`,
       );
 
       if (!response.ok) {
-        console.warn(`⚠️ TMDB API error for movie ${movieId}:`, response.status);
+        console.warn(
+          `⚠️ TMDB API error for movie ${movieId}:`,
+          response.status,
+        );
         return null;
       }
 
@@ -219,7 +237,9 @@ export class PrismaCommentRepository implements ICommentRepository {
       return {
         id: movieId,
         title: data.title || data.original_title || 'Unknown Movie',
-        posterUrl: data.poster_path ? `${this.tmdbImageBaseUrl}${data.poster_path}` : null,
+        posterUrl: data.poster_path
+          ? `${this.tmdbImageBaseUrl}${data.poster_path}`
+          : null,
       };
     } catch (error) {
       console.error('❌ Error fetching from TMDB:', error);
@@ -383,17 +403,17 @@ export class PrismaCommentRepository implements ICommentRepository {
       updatedAt: comment.updatedAt,
       user: comment.user
         ? {
-          id: comment.user.id,
-          name: comment.user.name,
-          avatar: comment.user.avatar,
-        }
+            id: comment.user.id,
+            name: comment.user.name,
+            avatar: comment.user.avatar,
+          }
         : undefined,
       movie: comment.movie
         ? {
-          id: comment.movie.id,
-          title: comment.movie.title,
-          posterUrl: comment.movie.posterUrl,
-        }
+            id: comment.movie.id,
+            title: comment.movie.title,
+            posterUrl: comment.movie.posterUrl,
+          }
         : undefined,
       parent: comment.parent ? this.mapToComment(comment.parent) : undefined,
       replies: comment.replies

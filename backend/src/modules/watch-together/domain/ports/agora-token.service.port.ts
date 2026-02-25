@@ -4,7 +4,11 @@ export enum AgoraRole {
 }
 
 export interface IAgoraTokenService {
-  generateRtcToken(channelName: string, uid: number, role: AgoraRole): Promise<string>;
+  generateRtcToken(
+    channelName: string,
+    uid: number,
+    role: AgoraRole,
+  ): Promise<string>;
   generateRtmToken(userId: string): Promise<string>;
 }
 

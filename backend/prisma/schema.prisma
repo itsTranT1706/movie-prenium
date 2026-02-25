@@ -16,11 +16,12 @@ model User {
   role         UserRole        @default(USER)
   createdAt    DateTime        @default(now())
   updatedAt    DateTime        @updatedAt
-  commentVotes CommentVote[]
-  comments     Comment[]
-  favorites    Favorite[]
-  watchHistory WatchHistory[]
-  reactions    MovieReaction[]
+  commentVotes   CommentVote[]
+  comments       Comment[]
+  favorites      Favorite[]
+  watchHistory   WatchHistory[]
+  reactions      MovieReaction[]
+  refreshTokens  RefreshToken[]
 
   // Watch Together relations
   hostedRooms   WatchTogetherRoom[]        @relation("RoomOwner")
@@ -123,6 +124,20 @@ model CommentVote {
   @@map("comment_votes")
 }
 
+model RefreshToken {
+  id        String   @id @default(uuid())
+  token     String   @unique
+  userId    String
+  expiresAt DateTime
+  isRevoked Boolean  @default(false)
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([token])
+  @@map("refresh_tokens")
+}
+
 enum UserRole {
   USER
   ADMIN
@@ -188,6 +203,8 @@ model WatchTogetherRoom {
   id                  String                     @id @default(uuid())
   ownerId             String
   movieId             String
+  currentEpisode      Int                        @default(1)
+  serverIndex         Int                        @default(0)
   title               String
   visibility          RoomVisibility
   password            String?

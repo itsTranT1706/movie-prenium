@@ -377,6 +377,7 @@ export function WatchPageClient({
                                                     posterUrl={movie.posterUrl}
                                                     duration={movie.duration}
                                                     episodeNumber={episodeNumber}
+                                                    serverIndex={sourceIndex}
                                                     trigger={<button id="open-room-creation" />}
                                                 />
                                             </div>
@@ -389,6 +390,7 @@ export function WatchPageClient({
                                                 posterUrl={movie.posterUrl}
                                                 duration={movie.duration}
                                                 episodeNumber={episodeNumber}
+                                                serverIndex={sourceIndex}
                                                 trigger={
                                                     <button className="w-10 h-10 flex items-center justify-center bg-white/10 hover:bg-white/20 text-white rounded-full transition-colors" title="Xem cùng nhau">
                                                         <Users className="w-5 h-5" />

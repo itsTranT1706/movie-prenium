@@ -4,7 +4,7 @@ import { TMDBApiClient } from './tmdb-api.client';
 
 @Global()
 @Module({
-    providers: [TMDBConfigService, TMDBApiClient],
-    exports: [TMDBConfigService, TMDBApiClient],
+  providers: [TMDBConfigService, TMDBApiClient],
+  exports: [TMDBConfigService, TMDBApiClient],
 })
-export class TMDBModule { }
+export class TMDBModule {}

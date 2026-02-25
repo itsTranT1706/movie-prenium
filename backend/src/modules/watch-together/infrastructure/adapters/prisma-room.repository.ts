@@ -1,14 +1,26 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../../shared/infrastructure/prisma/prisma.service';
 import { IRoomRepository } from '../../domain/ports/room.repository.port';
-import { Room, CreateRoomData, SyncState, RoomVisibility, RoomStatus } from '../../domain/entities/room.entity';
-import { Participant, CreateParticipantData } from '../../domain/entities/participant.entity';
-import { RoomMessage, CreateMessageData } from '../../domain/entities/room-message.entity';
+import {
+  Room,
+  CreateRoomData,
+  SyncState,
+  RoomVisibility,
+  RoomStatus,
+} from '../../domain/entities/room.entity';
+import {
+  Participant,
+  CreateParticipantData,
+} from '../../domain/entities/participant.entity';
+import {
+  RoomMessage,
+  CreateMessageData,
+} from '../../domain/entities/room-message.entity';
 import { ParticipantRole, Prisma } from '@prisma/client';
 
 @Injectable()
 export class PrismaRoomRepository implements IRoomRepository {
-  constructor(private prisma: PrismaService) { }
+  constructor(private prisma: PrismaService) {}
 
   async create(data: CreateRoomData): Promise<Room> {
     const now = Date.now();
@@ -16,6 +28,8 @@ export class PrismaRoomRepository implements IRoomRepository {
       data: {
         ownerId: data.ownerId,
         movieId: data.movieId,
+        currentEpisode: data.currentEpisode || 1,
+        serverIndex: data.serverIndex || 0,
         title: data.title,
         visibility: data.visibility as any, // Cast to any to satisfy Prisma type
         password: data.password,
@@ -38,21 +52,21 @@ export class PrismaRoomRepository implements IRoomRepository {
       include: {
         participants: {
           include: {
-            user: { select: { name: true, avatar: true } }
-          }
-        }
-      }
+            user: { select: { name: true, avatar: true } },
+          },
+        },
+      },
     });
-    
+
     if (!room) return null;
-    
+
     // Fetch movie data by externalId (basic info only, sources are fetched by frontend)
     const movie = await this.prisma.movie.findFirst({
-      where: { externalId: room.movieId }
+      where: { externalId: room.movieId },
     });
-    
+
     const domainRoom = this.mapToDomain(room);
-    
+
     if (movie) {
       // Only include basic movie info, frontend will fetch full details with sources
       (domainRoom as any).movie = {
@@ -60,23 +74,28 @@ export class PrismaRoomRepository implements IRoomRepository {
         externalId: movie.externalId,
         title: movie.title,
         posterUrl: movie.posterUrl || undefined,
-        backdropUrl: movie.backdropUrl || undefined
+        backdropUrl: movie.backdropUrl || undefined,
       };
     }
-    
+
     return domainRoom;
   }
 
   async findPublicRooms(limit: number, offset: number): Promise<Room[]> {
     const rooms = await this.prisma.watchTogetherRoom.findMany({
-      where: { visibility: RoomVisibility.PUBLIC as any, status: { not: RoomStatus.ENDED as any } },
+      where: {
+        visibility: RoomVisibility.PUBLIC as any,
+        status: { not: RoomStatus.ENDED as any },
+      },
       take: limit,
       skip: offset,
       orderBy: { createdAt: 'desc' },
-      // Start of change: include movie data
+      include: {
+        owner: { select: { name: true, avatar: true } },
+      },
     });
 
-    // Manually fetch movie details for these rooms since there's no direct relation in schema yet, 
+    // Manually fetch movie details for these rooms since there's no direct relation in schema yet,
     // OR if there is a relation (I saw Movie model), we can use `include` if the relation exists.
     // Checking schema.prisma again... WatchTogetherRoom has `movieId` but NO `@relation` to `Movie`.
     // So we must manual fetch.
@@ -85,15 +104,21 @@ export class PrismaRoomRepository implements IRoomRepository {
     // Assuming room.movieId is the TMDB ID (externalId)
     // We should map against externalId in the Movie table.
 
-    const movieIds = [...new Set(rooms.map(r => r.movieId))];
+    const movieIds = [...new Set(rooms.map((r) => r.movieId))];
     const movies = await this.prisma.movie.findMany({
       where: { externalId: { in: movieIds } },
-      select: { id: true, externalId: true, posterUrl: true, backdropUrl: true, title: true }
+      select: {
+        id: true,
+        externalId: true,
+        posterUrl: true,
+        backdropUrl: true,
+        title: true,
+      },
     });
 
-    const movieMap = new Map(movies.map(m => [m.externalId || m.id, m]));
+    const movieMap = new Map(movies.map((m) => [m.externalId || m.id, m]));
 
-    return rooms.map(room => {
+    return rooms.map((room) => {
       const domainRoom = this.mapToDomain(room);
       // Try mapping by externalId (preferred) or just direct match if it happens to be UUID
       const movie = movieMap.get(room.movieId);
@@ -104,7 +129,7 @@ export class PrismaRoomRepository implements IRoomRepository {
           poster: movie.posterUrl || undefined,
           posterUrl: movie.posterUrl || undefined,
           backdropUrl: movie.backdropUrl || undefined,
-          title: movie.title
+          title: movie.title,
         };
       }
       return domainRoom;
@@ -159,6 +184,25 @@ export class PrismaRoomRepository implements IRoomRepository {
     });
   }
 
+  async updateEpisode(
+    roomId: string,
+    currentEpisode: number,
+    serverIndex: number,
+  ): Promise<void> {
+    await this.prisma.watchTogetherRoom.update({
+      where: { id: roomId },
+      data: {
+        currentEpisode,
+        serverIndex,
+        // Reset sync state when changing episode
+        syncState: 'paused',
+        videoTime: 0,
+        serverTime: BigInt(Date.now()),
+        playbackRate: 1.0,
+      },
+    });
+  }
+
   async addParticipant(data: CreateParticipantData): Promise<Participant> {
     // Check if participant already exists
     const existing = await this.prisma.watchTogetherParticipant.findUnique({
@@ -198,7 +242,7 @@ export class PrismaRoomRepository implements IRoomRepository {
       // Only increment if new participant
       await this.prisma.watchTogetherRoom.update({
         where: { id: data.roomId },
-        data: { currentParticipants: { increment: 1 } }
+        data: { currentParticipants: { increment: 1 } },
       });
     }
 
@@ -213,7 +257,7 @@ export class PrismaRoomRepository implements IRoomRepository {
     // Perform atomic decrement
     await this.prisma.watchTogetherRoom.update({
       where: { id: roomId },
-      data: { currentParticipants: { decrement: 1 } }
+      data: { currentParticipants: { decrement: 1 } },
     });
   }
 
@@ -225,7 +269,10 @@ export class PrismaRoomRepository implements IRoomRepository {
     return participants.map(this.mapParticipantToDomain);
   }
 
-  async findParticipantByUserAndRoom(userId: string, roomId: string): Promise<Participant | null> {
+  async findParticipantByUserAndRoom(
+    userId: string,
+    roomId: string,
+  ): Promise<Participant | null> {
     const participant = await this.prisma.watchTogetherParticipant.findUnique({
       where: { userId_roomId: { userId, roomId } },
       include: { user: { select: { name: true, avatar: true } } },
@@ -233,7 +280,11 @@ export class PrismaRoomRepository implements IRoomRepository {
     return participant ? this.mapParticipantToDomain(participant) : null;
   }
 
-  async updateParticipantRole(userId: string, roomId: string, role: ParticipantRole): Promise<Participant> {
+  async updateParticipantRole(
+    userId: string,
+    roomId: string,
+    role: ParticipantRole,
+  ): Promise<Participant> {
     const participant = await this.prisma.watchTogetherParticipant.update({
       where: { userId_roomId: { userId, roomId } },
       data: { role },
@@ -255,7 +306,10 @@ export class PrismaRoomRepository implements IRoomRepository {
     return this.mapMessageToDomain(message);
   }
 
-  async findMessagesByRoomId(roomId: string, limit: number): Promise<RoomMessage[]> {
+  async findMessagesByRoomId(
+    roomId: string,
+    limit: number,
+  ): Promise<RoomMessage[]> {
     const messages = await this.prisma.watchTogetherMessage.findMany({
       where: { roomId },
       take: limit,
@@ -271,6 +325,8 @@ export class PrismaRoomRepository implements IRoomRepository {
       id: prismaRoom.id,
       ownerId: prismaRoom.ownerId,
       movieId: prismaRoom.movieId,
+      currentEpisode: prismaRoom.currentEpisode,
+      serverIndex: prismaRoom.serverIndex,
       title: prismaRoom.title,
       visibility: prismaRoom.visibility as RoomVisibility,
       password: prismaRoom.password,
@@ -283,10 +339,17 @@ export class PrismaRoomRepository implements IRoomRepository {
       syncState: {
         state: (prismaRoom.syncState as 'playing' | 'paused') || 'paused',
         videoTime: prismaRoom.videoTime ?? 0,
-        serverTime: prismaRoom.serverTime ? Number(prismaRoom.serverTime) : Date.now(),
+        serverTime: prismaRoom.serverTime
+          ? Number(prismaRoom.serverTime)
+          : Date.now(),
         playbackRate: prismaRoom.playbackRate ?? 1.0,
       },
-      participants: prismaRoom.participants ? prismaRoom.participants.map(p => this.mapParticipantToDomain(p)) : [],
+      participants: prismaRoom.participants
+        ? prismaRoom.participants.map((p) => this.mapParticipantToDomain(p))
+        : [],
+      owner: prismaRoom.owner
+        ? { name: prismaRoom.owner.name, avatar: prismaRoom.owner.avatar }
+        : undefined,
     };
   }
 
@@ -301,10 +364,12 @@ export class PrismaRoomRepository implements IRoomRepository {
       socketId: prismaParticipant.socketId,
       agoraUid: prismaParticipant.agoraUid,
       joinedAt: prismaParticipant.joinedAt,
-      user: prismaParticipant.user ? {
-        name: prismaParticipant.user.name,
-        avatar: prismaParticipant.user.avatar,
-      } : undefined,
+      user: prismaParticipant.user
+        ? {
+            name: prismaParticipant.user.name,
+            avatar: prismaParticipant.user.avatar,
+          }
+        : undefined,
     };
   }
 
@@ -316,10 +381,12 @@ export class PrismaRoomRepository implements IRoomRepository {
       content: prismaMessage.content,
       type: prismaMessage.type,
       createdAt: prismaMessage.createdAt,
-      user: prismaMessage.user ? {
-        name: prismaMessage.user.name,
-        avatar: prismaMessage.user.avatar,
-      } : undefined,
+      user: prismaMessage.user
+        ? {
+            name: prismaMessage.user.name,
+            avatar: prismaMessage.user.avatar,
+          }
+        : undefined,
     };
   }
 }

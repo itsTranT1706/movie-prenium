@@ -1,9 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useId } from 'react';
 import Link from 'next/link';
-import { ChevronRight } from 'lucide-react';
-import { HoverPreviewCard, Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from '@/shared/components/ui';
+import { ChevronRight, ChevronLeft } from 'lucide-react';
+import { HoverPreviewCard } from '@/shared/components/ui';
+import { Swiper, SwiperSlide } from 'swiper/react';
+import { Navigation } from 'swiper/modules';
+import 'swiper/css';
 
 interface CountryMovie {
     id: string;
@@ -120,6 +123,10 @@ function CountryMovieRow({
     gradientFrom = 'from-pink-500/30',
     titleGradient = TITLE_GRADIENTS[0],
 }: CountryMovieRowProps) {
+    const uid = useId().replace(/:/g, '');
+    const prevClass = `country-prev-${uid}`;
+    const nextClass = `country-next-${uid}`;
+
     if (!movies.length) return null;
 
     return (
@@ -139,112 +146,127 @@ function CountryMovieRow({
                 </Link>
             </div>
 
-            {/* Right: Carousel Cards */}
-            <div className="flex-1 w-full min-w-0 relative overflow-hidden">
-                <Carousel
-                    opts={{
-                        align: 'start',
-                        loop: false,
-                        slidesToScroll: 1,
-                        containScroll: 'trimSnaps',
+            {/* Right: Swiper Cards */}
+            <div className="flex-1 w-full min-w-0 relative px-3">
+                {/* Prev button */}
+                <button
+                    className={`${prevClass} hidden md:flex absolute left-0 top-[42%] -translate-y-1/2 -translate-x-1/2 z-20 w-9 h-9 rounded-full bg-black/70 hover:bg-black/90 text-white items-center justify-center shadow-xl border border-white/20 backdrop-blur-sm transition-all duration-150 hover:scale-105 active:scale-95`}
+                    aria-label="Previous"
+                >
+                    <ChevronLeft className="w-5 h-5" />
+                </button>
+
+                <Swiper
+                    modules={[Navigation]}
+                    navigation={{
+                        prevEl: `.${prevClass}`,
+                        nextEl: `.${nextClass}`,
                     }}
+                    slidesPerView={2}
+                    spaceBetween={12}
+                    breakpoints={{
+                        768: { slidesPerView: 3, spaceBetween: 12 },
+                        1280: { slidesPerView: 4, spaceBetween: 16 },
+                        1536: { slidesPerView: 5, spaceBetween: 16 },
+                    }}
+                    grabCursor
+                    slideToClickedSlide={false}
                     className="w-full"
                 >
-                    <div className="relative">
-                        {/* Fade mask on right edge - Hidden on mobile */}
-                        <div className="hidden md:block absolute right-0 top-0 bottom-0 w-16 bg-gradient-to-l from-[#0a0a0a] to-transparent z-[5] pointer-events-none" />
+                    {movies.map((movie, index) => (
+                        <SwiperSlide key={movie.id}>
+                            <HoverPreviewCard
+                                movie={{
+                                    id: movie.id,
+                                    externalId: movie.externalId,
+                                    title: movie.title,
+                                    subtitle: movie.subtitle,
+                                    backdropUrl: movie.backdropUrl,
+                                    posterUrl: movie.backdropUrl,
+                                }}
+                                delay={600}
+                            >
+                                <Link
+                                    href={`/movies/${movie.externalId || movie.id}`}
+                                    className="country-movie-card group/card block w-full"
+                                >
+                                    <div className="relative w-full aspect-[16/10] rounded-lg overflow-hidden">
+                                        <CountryMovieCardImage
+                                            src={movie.backdropUrl}
+                                            alt={movie.title}
+                                            priority={index < 4}
+                                        />
+                                        <div className={`absolute inset-0 bg-gradient-to-t ${movie.gradientColor || gradientFrom} via-transparent to-black/40 opacity-60 group-hover/card:opacity-40 transition-opacity`} />
+                                        <div className="absolute top-0 left-0 flex flex-col items-start z-10">
+                                            {movie.quality && (
+                                                <span className="px-2 py-1 bg-black/60 backdrop-blur-md text-white text-[10px] font-bold tracking-wider rounded-br-2xl shadow-sm uppercase border-r border-b border-white/10 w-fit">
+                                                    {movie.quality}
+                                                </span>
+                                            )}
+                                        </div>
 
-                        <CarouselContent className="-ml-3 md:-ml-4">
-                            {movies.map((movie, index) => (
-                                <CarouselItem key={movie.id} className="pl-3 md:pl-4 basis-auto">
-                                    <HoverPreviewCard
-                                        movie={{
-                                            id: movie.id,
-                                            externalId: movie.externalId,
-                                            title: movie.title,
-                                            subtitle: movie.subtitle,
-                                            backdropUrl: movie.backdropUrl,
-                                            posterUrl: movie.backdropUrl,
-                                        }}
-                                        delay={600}
-                                    >
-                                        <Link
-                                            href={`/movies/${movie.externalId || movie.id}`}
-                                            className="country-movie-card group/card block"
-                                        >
-                                            <div className="relative w-44 md:w-52 lg:w-64 xl:w-72 aspect-[16/10] rounded-lg overflow-hidden">
-                                                <CountryMovieCardImage
-                                                    src={movie.backdropUrl}
-                                                    alt={movie.title}
-                                                    priority={index < 4}
-                                                />
-                                                <div className={`absolute inset-0 bg-gradient-to-t ${movie.gradientColor || gradientFrom} via-transparent to-black/40 opacity-60 group-hover/card:opacity-40 transition-opacity`} />
-                                                <div className="absolute top-0 left-0 flex flex-col items-start z-10">
-                                                    {movie.quality && (
-                                                        <span className="px-2 py-1 bg-black/60 backdrop-blur-md text-white text-[10px] font-bold tracking-wider rounded-br-2xl shadow-sm uppercase border-r border-b border-white/10 w-fit">
-                                                            {movie.quality}
-                                                        </span>
-                                                    )}
-                                                </div>
+                                        {/* Rating Badge */}
+                                        {movie.rating && (
+                                            <div className="absolute top-2 right-2 flex items-center gap-1 px-2 py-1 bg-black/80 backdrop-blur-sm rounded text-yellow-500 text-[10px] font-bold shadow-md z-10">
+                                                <svg className="w-3 h-3 text-yellow-500" fill="currentColor" viewBox="0 0 20 20">
+                                                    <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                                                </svg>
+                                                <span>{movie.rating.toFixed(1)}</span>
+                                            </div>
+                                        )}
 
-                                                {/* Rating Badge - Top Right */}
-                                                {movie.rating && (
-                                                    <div className="absolute top-2 right-2 flex items-center gap-1 px-2 py-1 bg-black/80 backdrop-blur-sm rounded text-yellow-500 text-[10px] font-bold shadow-md z-10">
-                                                        <svg className="w-3 h-3 text-yellow-500" fill="currentColor" viewBox="0 0 20 20">
-                                                            <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-                                                        </svg>
-                                                        <span>{movie.rating.toFixed(1)}</span>
-                                                    </div>
-                                                )}
-
-                                                {/* Language Badges - Bottom Center */}
-                                                {formatLanguageBadges(movie.lang).length > 0 && (
-                                                    <div className="absolute bottom-0 left-1/2 -translate-x-1/2 flex shadow-lg text-[10px] font-bold z-20 leading-none">
-                                                        <div className="flex rounded-t-lg overflow-hidden ring-1 ring-black/20">
-                                                            {formatLanguageBadges(movie.lang).map((badge) => (
-                                                                <div
-                                                                    key={badge}
-                                                                    className={`px-2 py-1.5 ${getBadgeColor(badge)} text-white flex items-center gap-1 font-extrabold shadow-sm`}
-                                                                >
-                                                                    <span>{badge}</span>
-                                                                    {movie.episodeCurrent && (
-                                                                        <>
-                                                                            <span className="opacity-80 text-[10px] mx-0.5 font-bold">-</span>
-                                                                            <span>{movie.episodeCurrent.replace(/\D/g, '') || 'Full'}</span>
-                                                                        </>
-                                                                    )}
-                                                                </div>
-                                                            ))}
+                                        {/* Language Badges */}
+                                        {formatLanguageBadges(movie.lang).length > 0 && (
+                                            <div className="absolute bottom-0 left-1/2 -translate-x-1/2 flex shadow-lg text-[10px] font-bold z-20 leading-none">
+                                                <div className="flex rounded-t-lg overflow-hidden ring-1 ring-black/20">
+                                                    {formatLanguageBadges(movie.lang).map((badge) => (
+                                                        <div
+                                                            key={badge}
+                                                            className={`px-2 py-1.5 ${getBadgeColor(badge)} text-white flex items-center gap-1 font-extrabold shadow-sm`}
+                                                        >
+                                                            <span>{badge}</span>
+                                                            {movie.episodeCurrent && (
+                                                                <>
+                                                                    <span className="opacity-80 text-[10px] mx-0.5 font-bold">-</span>
+                                                                    <span>{movie.episodeCurrent.replace(/\D/g, '') || 'Full'}</span>
+                                                                </>
+                                                            )}
                                                         </div>
-                                                    </div>
-                                                )}
-                                                <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover/card:opacity-100 transition-opacity">
-                                                    <div className="w-10 h-10 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center">
-                                                        <div className="w-0 h-0 border-l-[12px] border-l-white border-y-[7px] border-y-transparent ml-1" />
-                                                    </div>
+                                                    ))}
                                                 </div>
                                             </div>
-                                            <div className="mt-1.5 w-44 md:w-52 lg:w-64 xl:w-72">
-                                                <h3 className="text-xs md:text-sm lg:text-base font-medium text-white line-clamp-1 group-hover/card:text-gray-200 transition-colors">
-                                                    {movie.title}
-                                                </h3>
-                                                {movie.subtitle && (
-                                                    <p className="text-[10px] md:text-xs lg:text-sm text-gray-500 line-clamp-1">
-                                                        {movie.subtitle}
-                                                    </p>
-                                                )}
-                                            </div>
-                                        </Link>
-                                    </HoverPreviewCard>
-                                </CarouselItem>
-                            ))}
-                        </CarouselContent>
+                                        )}
 
-                        {/* Navigation Arrows - Hidden on mobile */}
-                        <CarouselPrevious className="hidden md:flex absolute left-0 top-[40%] -translate-y-1/2 z-10 w-8 h-8 bg-black/70 hover:bg-black/90 rounded-full text-white border-0 disabled:opacity-0" />
-                        <CarouselNext className="hidden md:flex absolute right-0 top-[40%] -translate-y-1/2 z-10 w-8 h-8 bg-black/70 hover:bg-black/90 rounded-full text-white border-0 disabled:opacity-0" />
-                    </div>
-                </Carousel>
+                                        {/* Play overlay */}
+                                        <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover/card:opacity-100 transition-opacity">
+                                            <div className="w-10 h-10 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center">
+                                                <div className="w-0 h-0 border-l-[12px] border-l-white border-y-[7px] border-y-transparent ml-1" />
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div className="mt-1.5 w-full">
+                                        <h3 className="text-xs md:text-sm lg:text-base font-medium text-white line-clamp-1 group-hover/card:text-gray-200 transition-colors">
+                                            {movie.title}
+                                        </h3>
+                                        {movie.subtitle && (
+                                            <p className="text-[10px] md:text-xs lg:text-sm text-gray-500 line-clamp-1">
+                                                {movie.subtitle}
+                                            </p>
+                                        )}
+                                    </div>
+                                </Link>
+                            </HoverPreviewCard>
+                        </SwiperSlide>
+                    ))}
+                </Swiper>
+
+                {/* Next button */}
+                <button
+                    className={`${nextClass} hidden md:flex absolute right-0 top-[42%] -translate-y-1/2 translate-x-1/2 z-20 w-9 h-9 rounded-full bg-black/70 hover:bg-black/90 text-white items-center justify-center shadow-xl border border-white/20 backdrop-blur-sm transition-all duration-150 hover:scale-105 active:scale-95`}
+                    aria-label="Next"
+                >
+                    <ChevronRight className="w-5 h-5" />
+                </button>
             </div>
         </div>
     );
@@ -271,7 +293,7 @@ export function CountryMoviesSection({
     return (
         <section className="py-3 md:py-4 lg:py-5">
             <div className="w-full px-4 md:px-12 lg:px-16 2xl:px-12">
-                <div className="bg-white/[0.03] border border-white/10 rounded-xl md:rounded-2xl p-3 md:p-4 lg:p-5 space-y-4 md:space-y-5">
+                <div className="bg-white/[0.03] border border-white/10 rounded-xl md:rounded-2xl p-3 md:p-4 lg:p-5 space-y-4 md:space-y-5 overflow-hidden">
                     {/* Korean Movies Row */}
                     {koreanMovies.length > 0 && (
                         <CountryMovieRow

@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { Button } from '@/features/watch-together/components/ui/button';
 import { Input } from '@/features/watch-together/components/ui/input';
-import { Users, Play, ChevronDown } from 'lucide-react';
+import { Dialog, DialogTrigger, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/features/watch-together/components/ui/dialog';
+import { Users, Play, ChevronDown, Info } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/features/auth';
 
@@ -21,6 +22,7 @@ interface PublicRoom {
     createdAt: string;
     owner?: {
         name: string;
+        avatar?: string;
     };
     movie?: {
         id?: string;
@@ -31,39 +33,32 @@ interface PublicRoom {
     };
 }
 
-const PLACEHOLDER_ROOMS: PublicRoom[] = [
-    {
-        id: 'demo-1', name: 'Interstellar', ownerId: 'demo', movieId: '157336', currentParticipants: 0, maxParticipants: 0, status: 'SUGGESTED', createdAt: new Date().toISOString(),
-        owner: { name: 'System' },
-        movie: { title: 'Interstellar', posterUrl: 'https://media.themoviedb.org/t/p/w220_and_h330_face/if4TI9LbqNIrzkoOgWjX5PZYDYe.jpg' }
-    },
-    {
-        id: 'demo-2', name: 'Inception', ownerId: 'demo', movieId: '27205', currentParticipants: 0, maxParticipants: 0, status: 'SUGGESTED', createdAt: new Date().toISOString(),
-        owner: { name: 'System' },
-        movie: { title: 'Inception', posterUrl: 'https://image.tmdb.org/t/p/w500/9gk7adHYeDvHkCSEqAvQNLV5Uge.jpg' }
-    },
-    {
-        id: 'demo-3', name: 'Oppenheimer', ownerId: 'demo', movieId: '872585', currentParticipants: 0, maxParticipants: 0, status: 'SUGGESTED', createdAt: new Date().toISOString(),
-        owner: { name: 'System' },
-        movie: { title: 'Oppenheimer', posterUrl: 'https://image.tmdb.org/t/p/w500/8Gxv8gSFCU0XGDykEGv7zR1n2ua.jpg' }
-    },
-    {
-        id: 'demo-4', name: 'Dune: Part Two', ownerId: 'demo', movieId: '693134', currentParticipants: 0, maxParticipants: 0, status: 'SUGGESTED', createdAt: new Date().toISOString(),
-        owner: { name: 'System' },
-        movie: { title: 'Dune: Part Two', posterUrl: 'https://image.tmdb.org/t/p/w500/1pdfLvkbY9ohJlCjQH2CZjjYVvJ.jpg' }
-    },
-    {
-        id: 'demo-5', name: 'Avatar: The Way of Water', ownerId: 'demo', movieId: '76600', currentParticipants: 0, maxParticipants: 0, status: 'SUGGESTED', createdAt: new Date().toISOString(),
-        owner: { name: 'System' },
-        movie: { title: 'Avatar: The Way of Water', posterUrl: 'https://image.tmdb.org/t/p/w500/t6HIqrRAclMCA60NsSmeqe9RmNV.jpg' }
-    },
-];
+const getRelativeTimeVN = (dateString: string) => {
+    try {
+        const rtf = new Intl.RelativeTimeFormat('vi', { numeric: 'auto', style: 'short' });
+        const date = new Date(dateString);
+        const now = new Date();
+        const diffInMs = date.getTime() - now.getTime();
+        const diffInSecs = Math.round(diffInMs / 1000);
+        const diffInMins = Math.round(diffInSecs / 60);
+        const diffInHours = Math.round(diffInMins / 60);
+        const diffInDays = Math.round(diffInHours / 24);
+
+        if (Math.abs(diffInMins) < 1) return 'vừa xong';
+        if (Math.abs(diffInMins) < 60) return rtf.format(diffInMins, 'minute');
+        if (Math.abs(diffInHours) < 24) return rtf.format(diffInHours, 'hour');
+        return rtf.format(diffInDays, 'day');
+    } catch {
+        return '';
+    }
+};
 
 export const WatchTogetherLanding = () => {
     const router = useRouter();
     const [publicRooms, setPublicRooms] = useState<PublicRoom[]>([]);
     const [loading, setLoading] = useState(true);
     const [roomCode, setRoomCode] = useState('');
+    const [isInstructionsOpen, setIsInstructionsOpen] = useState(false);
 
     const { user, isLoading } = useAuth();
 
@@ -112,27 +107,58 @@ export const WatchTogetherLanding = () => {
     };
 
     return (
-        <div className="min-h-screen bg-black text-white overflow-x-hidden font-sans selection:bg-[#ff5500]/30 flex flex-col items-center">
+        <div className="min-h-screen bg-black text-white overflow-x-hidden font-sans selection:bg-[#e50914]/30 flex flex-col items-center">
 
-            {/* Hero Section */}
-            <div className="relative w-full min-h-screen flex flex-col items-center justify-center pt-24 md:pt-32 pb-10">
-                {/* Background Glows (Subtle) */}
-                <div className="absolute top-[-10%] left-0 right-0 h-[500px] bg-gradient-to-b from-[#ff5500]/5 to-transparent pointer-events-none" />
+            {/* Hero Section with Theater Background */}
+            <div className="relative w-full min-h-screen flex flex-col items-center justify-center pt-24 md:pt-32 pb-10 overflow-hidden">
+                {/* Background Image */}
+                <div className="absolute inset-0 z-0">
+                    <img
+                        src="https://i.pinimg.com/736x/11/26/f3/1126f37253478801ad7638e8e8dbb6ff.jpg"
+                        alt="Theater Background"
+                        className="w-full h-full object-cover brightness-50"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-b from-black/80 via-black/40 to-black z-10" />
+
+                    {/* Cinematic Top Spotlight (Multi-colored) */}
+                    <div className="absolute top-0 left-0 w-full h-[70vh] z-10 pointer-events-none mix-blend-screen overflow-hidden">
+                        {/* Cyan beam */}
+                        <div className="absolute -top-[20%] left-[10%] w-[60%] h-[100%] bg-[radial-gradient(ellipse_50%_100%_at_top,rgba(6,182,212,0.45)_0%,transparent_70%)] animate-[pulse_5s_ease-in-out_infinite]" />
+                        {/* Pink/Purple beam */}
+                        <div className="absolute -top-[10%] left-[50%] -translate-x-1/2 w-[70%] h-[100%] bg-[radial-gradient(ellipse_50%_100%_at_top,rgba(168,85,247,0.35)_0%,transparent_70%)] animate-[pulse_4s_ease-in-out_infinite_1s]" />
+                        {/* Red beam */}
+                        <div className="absolute -top-[20%] right-[10%] w-[60%] h-[100%] bg-[radial-gradient(ellipse_50%_100%_at_top,rgba(229,9,20,0.45)_0%,transparent_70%)] animate-[pulse_6s_ease-in-out_infinite_2s]" />
+                    </div>
+
+                    {/* Halftone Dot Shading Layer */}
+                    <div
+                        className="absolute inset-0 pointer-events-none z-10"
+                        style={{
+                            backgroundImage: `radial-gradient(circle, rgba(0, 0, 0, 0.4) 1px, transparent 1px), radial-gradient(circle, rgba(255, 255, 255, 0.15) 1px, transparent 1px)`,
+                            backgroundSize: '4px 4px, 4px 4px',
+                            backgroundPosition: '0 0, 2px 2px',
+                            mixBlendMode: 'overlay',
+                            opacity: 0.4,
+                            maskImage: `radial-gradient(circle at 50% 50%, transparent 0%, black 100%)`,
+                            WebkitMaskImage: `radial-gradient(circle at 50% 50%, transparent 0%, black 100%)`,
+                        }}
+                    />
+                </div>
 
                 {/* Header Text */}
                 <motion.div
                     initial={{ opacity: 0, y: -20 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.8 }}
-                    className="text-center z-20 mb-8 md:mb-12 w-full px-4"
+                    className="text-center z-20 mb-8 md:mb-12 w-full px-4 relative mt-auto"
                 >
 
 
-                    <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-black mb-4 tracking-tighter uppercase leading-[0.9] text-white drop-shadow-2xl max-w-5xl mx-auto">
+                    <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-7xl font-black mb-4 tracking-tighter uppercase leading-[0.9] text-white drop-shadow-2xl max-w-5xl mx-auto">
                         Xem Phim Cùng Nhau<br />
-                        <span className="text-[#ff5500] block mt-1 md:mt-0">Như Trong Rạp Chiếu</span>
+                        <span className="text-[#e50914] block mt-2 md:mt-1">Như Trong Rạp Chiếu</span>
                     </h1>
-                    <p className="text-sm md:text-base text-gray-400 max-w-xl mx-auto mb-8 font-light">
+                    <p className="text-sm md:text-lg text-gray-300 max-w-xl mx-auto mb-8 font-light drop-shadow-md">
                         Tạo phòng xem phim, video call và chat trực tiếp cùng bạn bè.<br className="hidden sm:block" />
                         Trải nghiệm điện ảnh ngay tại nhà.
                     </p>
@@ -141,10 +167,10 @@ export const WatchTogetherLanding = () => {
 
 
                         {/* Join by ID Input */}
-                        <div className="flex items-center gap-2 w-full max-w-md bg-white/5 p-1.5 rounded-full border border-white/10 focus-within:border-[#ff5500]/50 transition-colors backdrop-blur-sm shadow-lg shadow-black/50">
+                        <div className="flex items-center gap-2 w-full max-w-md bg-black/40 p-1.5 rounded-full border border-white/20 focus-within:border-[#e50914]/70 transition-colors backdrop-blur-md shadow-2xl shadow-black">
                             <Input
                                 placeholder="Nhập ID phòng để tham gia..."
-                                className="border-none bg-transparent h-10 md:h-12 text-white placeholder:text-gray-500 focus-visible:ring-0 focus-visible:ring-offset-0 px-4 flex-1 text-sm md:text-base"
+                                className="border-none bg-transparent h-10 md:h-12 text-white placeholder:text-gray-400 focus-visible:ring-0 focus-visible:ring-offset-0 px-4 flex-1 text-sm md:text-base"
                                 value={roomCode}
                                 onChange={(e) => setRoomCode(e.target.value)}
                                 onKeyDown={(e) => e.key === 'Enter' && handleJoinByCode()}
@@ -152,58 +178,53 @@ export const WatchTogetherLanding = () => {
                             <Button
                                 onClick={handleJoinByCode}
                                 size="sm"
-                                className="rounded-full bg-[#1a1a1a] hover:bg-[#ff5500] text-gray-300 hover:text-black font-bold h-9 md:h-11 px-6 transition-all shrink-0"
+                                className="cursor-pointer rounded-full bg-[#e50914] hover:bg-[#f20c18] text-white font-bold h-9 md:h-11 px-8 transition-all shrink-0 shadow-[0_0_15px_rgba(229,9,20,0.4)]"
                             >
                                 Vào
                             </Button>
                         </div>
+
+                        {/* How To Use Button / Instructions */}
+                        <Button
+                            variant="ghost"
+                            onClick={() => setIsInstructionsOpen(true)}
+                            className="cursor-pointer relative z-50 text-gray-300 hover:text-white hover:bg-white/10 rounded-full text-sm md:text-base px-6"
+                        >
+                            <Info className="w-5 h-5 mr-2" />
+                            Hướng dẫn tạo phòng
+                        </Button>
                     </div>
                 </motion.div>
-
-                {/* 3D Carousel */}
-                <div className="w-full relative flex-1 flex flex-col items-center justify-center perspective-[1000px] z-10">
-
-                    {loading ? (
-                        <div className="text-[#ff5500] animate-pulse">Loading experience...</div>
-                    ) : (
-                        <CurvedCarousel rooms={publicRooms.length > 0 ? publicRooms.slice(0, 5) : PLACEHOLDER_ROOMS} isPlaceholder={publicRooms.length === 0} user={user} />
-                    )}
-
-                    {/* Floor Guidelines (Arc Lines) */}
-                    <div className="absolute bottom-[20%] w-[120%] h-[300px] border-t border-[#ff5500]/20 rounded-[50%] opacity-50 pointer-events-none transform translate-y-10" />
-                    <div className="absolute bottom-[25%] w-[100%] h-[250px] border-t border-[#ff5500]/10 rounded-[50%] opacity-30 pointer-events-none transform translate-y-10" />
-
-                    <div className="absolute bottom-[18%] text-[#ff5500]/40 text-[10px] tracking-[0.4em] font-medium uppercase">
-                        Screen
-                    </div>
-                </div>
 
                 {/* Scroll Down Indicator */}
                 <motion.div
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     transition={{ delay: 1, duration: 1 }}
-                    className="mt-16 mb-8 flex flex-col items-center cursor-pointer z-20 group relative"
+                    className="mt-auto mb-8 flex flex-col items-center cursor-pointer z-20 group relative"
                     onClick={scrollToRoomList}
                 >
-                    <span className="text-[10px] uppercase tracking-widest text-[#555] group-hover:text-[#ff5500] transition-colors mb-2">Xem tất cả phòng</span>
-                    <ChevronDown className="w-5 h-5 text-[#333] group-hover:text-[#ff5500] animate-bounce" />
+                    <span className="text-[10px] uppercase tracking-widest text-white/50 group-hover:text-[#e50914] transition-colors mb-2">Xem danh sách phòng</span>
+                    <ChevronDown className="w-6 h-6 text-white/50 group-hover:text-[#e50914] animate-bounce" />
                 </motion.div>
 
                 {/* Bottom Fade */}
-                <div className="absolute bottom-0 w-full h-[150px] bg-gradient-to-t from-black to-transparent pointer-events-none z-0" />
+                <div className="absolute bottom-0 w-full h-[200px] bg-gradient-to-t from-black via-black/80 to-transparent pointer-events-none z-10" />
             </div>
 
             {/* Room List Section */}
-            <div id="room-list" className="w-full max-w-7xl px-6 py-20 bg-black z-20">
+            <div id="room-list" className="w-full max-w-7xl px-6 py-20 bg-black z-20 relative">
                 <div className="flex items-center justify-between mb-8">
                     <div>
-                        <h2 className="text-xl font-bold text-white uppercase tracking-wide mb-1">Phòng Đang Chiếu</h2>
-                        <p className="text-gray-500 text-sm">Tham gia ngay để xem phim cùng mọi người</p>
+                        <h2 className="text-2xl md:text-3xl font-bold text-white uppercase tracking-tight mb-2 flex items-center gap-3">
+                            <span className="w-2 h-8 bg-[#e50914] rounded-full inline-block"></span>
+                            Phòng Đang Chiếu
+                        </h2>
+                        <p className="text-gray-400 text-sm md:text-base ml-5">Khám phá các phòng xem chung đang mở và tham gia ngay!</p>
                     </div>
                     <div className="flex gap-2">
-                        <button key={'Tất cả'} className={`px-4 py-1.5 rounded-full text-xs font-medium transition-colors ${'bg-[#ff5500] text-black'}`}>
-                            {'Tất cả'}
+                        <button key={'Tất cả'} className={`px-5 py-2 rounded-full text-sm font-bold transition-all ${'bg-white/10 hover:bg-white/20 text-white border border-white/10'}`}>
+                            Tất cả
                         </button>
                     </div>
                 </div>
@@ -228,107 +249,48 @@ export const WatchTogetherLanding = () => {
                     )}
                 </div>
             </div>
+
+            <Dialog open={isInstructionsOpen} onOpenChange={setIsInstructionsOpen}>
+                <DialogContent className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[100] w-full max-w-[90%] sm:max-w-[500px] bg-[#141414] border border-white/10 text-white p-6 shadow-2xl rounded-2xl">
+                    <DialogHeader className="text-left">
+                        <DialogTitle className="text-xl font-bold text-white flex items-center justify-start gap-2">
+                            <Info className="w-5 h-5 text-[#e50914]" />
+                            Hướng dẫn lấy ID phòng Xem chung
+                        </DialogTitle>
+                        <DialogDescription className="text-gray-400 mt-2 text-left">
+                            Trải nghiệm xem phim và trò chuyện cùng bạn bè chỉ với vài thao tác cơ bản.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="flex flex-col gap-6 py-4 text-left">
+                        <div className="flex items-start gap-4">
+                            <div className="w-8 h-8 rounded-full bg-[#e50914]/20 text-[#e50914] flex items-center justify-center font-bold shrink-0 mt-0.5 ring-1 ring-[#e50914]/30">1</div>
+                            <div>
+                                <p className="font-semibold text-white text-base">Chọn phim yêu thích</p>
+                                <p className="text-[13.5px] text-gray-400 mt-1 leading-relaxed">Truy cập vào trang chủ hoặc tìm kiếm một bộ phim bạn muốn tổ chức xem chung cùng nhóm bạn.</p>
+                            </div>
+                        </div>
+                        <div className="flex items-start gap-4">
+                            <div className="w-8 h-8 rounded-full bg-[#e50914]/20 text-[#e50914] flex items-center justify-center font-bold shrink-0 mt-0.5 ring-1 ring-[#e50914]/30">2</div>
+                            <div>
+                                <p className="font-semibold text-white text-base">Tạo phòng xem chung</p>
+                                <p className="text-[13.5px] text-gray-400 mt-1 leading-relaxed">Tại trang chiếu phim, hãy bấm vào icon <Users className="w-4 h-4 inline-block text-[#e50914] mx-1 mr-0.5" /> <strong>Xem Chung</strong> nằm ngay cạnh nút Thêm phim yêu thích.</p>
+                            </div>
+                        </div>
+                        <div className="flex items-start gap-4">
+                            <div className="w-8 h-8 rounded-full bg-[#e50914]/20 text-[#e50914] flex items-center justify-center font-bold shrink-0 mt-0.5 ring-1 ring-[#e50914]/30">3</div>
+                            <div>
+                                <p className="font-semibold text-white text-base">Mời bạn bè tham gia</p>
+                                <p className="text-[13.5px] text-gray-400 mt-1 leading-relaxed">Lấy <strong>ID Phòng</strong> hoặc <strong>Đường dẫn (Link)</strong> hiển thị trong phòng gửi cho bạn bè để cùng bắt đầu thưởng thức phim! <br/> <strong>(Nhớ đăng nhập mới xem chung được nha!)</strong></p>
+                            </div>
+                        </div>
+                    </div>
+                </DialogContent>
+            </Dialog>
         </div>
     );
 };
 
-// 3D Curved Carousel Component - Refined
-const CurvedCarousel = ({ rooms, isPlaceholder = false, user }: { rooms: PublicRoom[]; isPlaceholder?: boolean; user: any }) => {
-    // Force 5 items to keep the perfect arc balanced. Fill with placeholders if less.
-    const displayRooms = [...rooms];
-    // If we have fewer rooms, we could duplicate or show placeholders, but for now let's just center what we have.
-    // Ideally odd number looks best.
 
-    const centerIndex = Math.floor(displayRooms.length / 2);
-    const router = useRouter();
-
-    return (
-        <div className="relative flex items-center justify-center transform-style-3d h-[400px]">
-            {displayRooms.map((room, index) => {
-                const offset = index - centerIndex;
-
-                // Steeper curve calculations similar to reference
-                // Reference shows a very tight arc
-                const rotateY = offset * 25; // 25 deg per item
-                const translateZ = Math.abs(offset) * -120; // Push sides back
-                const translateX = offset * 140; // Spacing
-                const zIndex = 50 - Math.abs(offset);
-                const opacity = 1 - Math.abs(offset) * 0.2;
-                const scale = 1 - Math.abs(offset) * 0.1;
-
-                return (
-                    <motion.div
-                        key={room.id}
-                        initial={{ opacity: 0, scale: 0 }}
-                        animate={{
-                            rotateY: rotateY,
-                            z: translateZ,
-                            x: translateX,
-                            scale: scale,
-                            opacity: opacity
-                        }}
-                        transition={{ duration: 0.8, type: 'spring', stiffness: 100 }}
-                        className="absolute w-[240px] h-[360px] rounded-xl overflow-hidden shadow-2xl cursor-pointer group bg-gray-900 border border-white/5"
-                        style={{
-                            zIndex,
-                            transformStyle: 'preserve-3d',
-                            // The reference has a box-reflect style reflection
-                            WebkitBoxReflect: 'below 0px linear-gradient(to bottom, rgba(0,0,0,0) 60%, rgba(0,0,0,0.4))'
-                        }}
-                        onClick={() => {
-                            if (!user) {
-                                toast.error('Vui lòng đăng nhập để tham gia phòng');
-                                return;
-                            }
-                            if (isPlaceholder) {
-                                toast.info('Tính năng tạo phòng nhanh đang cập nhật');
-                            } else {
-                                router.push(`/watch-together/${room.id}`);
-                            }
-                        }}
-                        whileHover={{
-                            scale: scale * 1.1,
-                            zIndex: 100,
-                            border: '1px solid #ff5500',
-                            filter: 'brightness(1.2)'
-                        }}
-                    >
-                        {/* Poster */}
-                        <div className="absolute inset-0">
-                            <img
-                                src={room.movie?.poster || room.movie?.posterUrl || room.movie?.backdropUrl || "https://images.unsplash.com/photo-1536440136628-849c177e76a1?w=500&auto=format&fit=crop&q=60&ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxzZWFyY2h8M3x8bW92aWV8ZW58MHx8MHx8fDA%3D"}
-                                alt={room.name}
-                                className="w-full h-full object-cover"
-                            />
-                            {/* Inner vignette */}
-                            <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent opacity-80" />
-                        </div>
-
-                        {/* Live Badge - Pill Shape */}
-                        <div className="absolute top-4 left-4">
-                            <div className="px-2.5 py-1 bg-[#ff5500] rounded-full flex items-center gap-1.5 shadow-lg shadow-[#ff5500]/20">
-                                <span className="w-1.5 h-1.5 bg-black rounded-full animate-pulse" />
-                                <span className="text-black text-[10px] font-bold tracking-wider">LIVE</span>
-                            </div>
-                        </div>
-
-                        {/* Title - Clean Typography */}
-                        <div className="absolute bottom-6 left-4 right-4 text-center">
-                            <h3 className="text-white font-bold text-xl leading-tight mb-2 drop-shadow-md line-clamp-2" style={{ fontFamily: 'serif' }}>
-                                {room.movie?.title || room.name}
-                            </h3>
-                            {/* Participants pill */}
-                            <div className="inline-flex items-center justify-center gap-1.5 px-2 py-0.5 rounded bg-black/40 backdrop-blur-sm border border-white/10 text-[10px] text-gray-300">
-                                <Users className="w-3 h-3" />
-                                <span>{room.currentParticipants}/{room.maxParticipants}</span>
-                            </div>
-                        </div>
-                    </motion.div>
-                );
-            })}
-        </div>
-    );
-};
 
 const RoomGridCard = ({ room, user }: { room: PublicRoom; user: any }) => {
     const router = useRouter();
@@ -342,27 +304,76 @@ const RoomGridCard = ({ room, user }: { room: PublicRoom; user: any }) => {
                 }
                 router.push(`/watch-together/${room.id}`)
             }}
-            className="group relative aspect-[3/4] rounded-xl overflow-hidden bg-[#111] cursor-pointer border border-white/5 hover:border-[#ff5500]/50 transition-all duration-300 hover:-translate-y-1"
+            className="group cursor-pointer flex flex-col gap-3"
         >
-            <img
-                src={room.movie?.poster || room.movie?.posterUrl || room.movie?.backdropUrl || "https://images.unsplash.com/photo-1536440136628-849c177e76a1?w=500&auto=format&fit=crop&q=60&ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxzZWFyY2h8M3x8bW92aWV8ZW58MHx8MHx8fDA%3D"}
-                alt={room.name}
-                className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105 opacity-80 group-hover:opacity-100"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-black via-black/20 to-transparent" />
+            {/* Thumbnail */}
+            <div className="relative w-full aspect-video rounded-xl overflow-hidden bg-[#111] border border-white/5 transition-all duration-300 group-hover:-translate-y-1 group-hover:border-[#e50914]/50 group-hover:shadow-[0_4px_20px_rgba(229,9,20,0.15)]">
+                <img
+                    src={room.movie?.backdropUrl || room.movie?.posterUrl || "https://images.unsplash.com/photo-1536440136628-849c177e76a1?w=500&auto=format&fit=crop&q=60&ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxzZWFyY2h8M3x8bW92aWV8ZW58MHx8MHx8fDA%3D"}
+                    alt={room.name}
+                    className="w-full h-full object-cover transition-transform duration-1000 group-hover:scale-110 brightness-[0.4] group-hover:brightness-[0.6]"
+                />
 
-            <div className="absolute top-3 left-3">
-                <div className="px-2 py-0.5 bg-[#ff5500] text-black text-[10px] font-bold rounded flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 bg-black rounded-full animate-pulse" /> LIVE
+                {/* Halftone Dot Shading Layer */}
+                <div
+                    className="absolute inset-0 pointer-events-none z-10"
+                    style={{
+                        backgroundImage: `radial-gradient(circle, rgba(0, 0, 0, 0.4) 1px, transparent 1px), radial-gradient(circle, rgba(255, 255, 255, 0.15) 1px, transparent 1px)`,
+                        backgroundSize: '4px 4px, 4px 4px',
+                        backgroundPosition: '0 0, 2px 2px',
+                        mixBlendMode: 'overlay',
+                        opacity: 0.4,
+                        maskImage: `radial-gradient(circle at 50% 50%, transparent 0%, black 100%)`,
+                        WebkitMaskImage: `radial-gradient(circle at 50% 50%, transparent 0%, black 100%)`,
+                    }}
+                />
+
+                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent z-10" />
+
+                <div className="absolute top-2 left-2 z-20">
+                    <div className="px-2 py-0.5 bg-white border-[1.5px] border-[#e50914] text-[#e50914] text-[11px] uppercase font-bold rounded-full flex items-center gap-1.5 shadow-md">
+                        <span className="w-1.5 h-1.5 bg-[#e50914] rounded-full animate-pulse" />
+                        LIVE
+                    </div>
+                </div>
+
+                <div className="absolute bottom-2 right-2 z-20">
+                    <div className="flex items-center gap-1.5 px-2 py-1 rounded bg-black/60 backdrop-blur-md border border-white/10 text-white font-medium text-[11px] shadow-sm">
+                        <Users className="w-3.5 h-3.5" />
+                        <span>{room.currentParticipants}/{room.maxParticipants}</span>
+                    </div>
                 </div>
             </div>
 
-            <div className="absolute bottom-0 p-4 w-full">
-                <h3 className="text-white font-bold text-lg mb-1 group-hover:text-[#ff5500] transition-colors line-clamp-1">{room.movie?.title || room.name}</h3>
-                <div className="flex items-center justify-between text-xs text-gray-400">
-                    <span>{room.owner?.name}</span>
-                    <div className="flex items-center gap-1 text-[#ff5500]">
-                        <Users className="w-3 h-3" /> {room.currentParticipants}
+            {/* Info Section */}
+            <div className="flex gap-3 px-1 mt-2">
+                <div className="relative w-10 h-10 ml-1 mb-1 shrink-0">
+                    {/* Radiating Wave Animation */}
+                    <div className="absolute inset-0 rounded-full border-2 border-[#e50914] animate-[ping_2s_cubic-bezier(0,0,0.2,1)_infinite] opacity-75"></div>
+
+                    {/* Avatar Container */}
+                    <div className="relative w-full h-full rounded-full overflow-hidden ring-2 ring-[#e50914] ring-offset-2 ring-offset-[#111] bg-gray-800 shadow-inner z-10">
+                        <img
+                            src={room.owner?.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${room.owner?.name || 'guest'}&backgroundColor=e50914`}
+                            alt={room.owner?.name}
+                            className="w-full h-full object-cover"
+                        />
+                    </div>
+                </div>
+
+                <div className="flex flex-col flex-1 min-w-0">
+                    <h3 className="text-white font-bold text-[15px] leading-tight group-hover:text-[#e50914] transition-colors line-clamp-2" title={room.title || room.name}>
+                        {room.title || room.name}
+                    </h3>
+                    <div className="flex flex-col gap-0.5 mt-1">
+                        <p className="text-gray-300 font-medium text-[12px] truncate" title={room.movie?.title || 'Phim Bí Ẩn'}>
+                            {room.movie?.title || 'Phim Bí Ẩn'}
+                        </p>
+                        <p className="text-gray-500 text-[11px] truncate mt-0.5">
+                            <span className="text-gray-300 font-medium">{room.owner?.name || 'Khách'}</span>
+                            <span className="mx-1.5 text-gray-600">•</span>
+                            {getRelativeTimeVN(room.createdAt)}
+                        </p>
                     </div>
                 </div>
             </div>

@@ -1,4 +1,8 @@
-import { Comment, CreateCommentData, UpdateCommentData } from '../entities/comment.entity';
+import {
+  Comment,
+  CreateCommentData,
+  UpdateCommentData,
+} from '../entities/comment.entity';
 import { CommentVote, CreateVoteData } from '../entities/comment-vote.entity';
 
 export interface ICommentRepository {
@@ -18,7 +22,10 @@ export interface ICommentRepository {
   updateVoteCounts(commentId: string): Promise<void>;
 
   // Spam detection queries
-  countUserCommentsInTimeWindow(userId: string, minutes: number): Promise<number>;
+  countUserCommentsInTimeWindow(
+    userId: string,
+    minutes: number,
+  ): Promise<number>;
   findDuplicateComment(
     userId: string,
     content: string,

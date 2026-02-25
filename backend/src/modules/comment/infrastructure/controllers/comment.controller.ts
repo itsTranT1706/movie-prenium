@@ -6,13 +6,13 @@ import {
   Delete,
   Param,
   Body,
-  UseGuards,
   Req,
   HttpCode,
   HttpStatus,
   Query,
 } from '@nestjs/common';
-import { JwtAuthGuard } from '@/modules/auth/infrastructure/guards';
+
+import { Public } from '@/modules/auth/infrastructure/decorators/public.decorator';
 import {
   CreateCommentUseCase,
   CreateReplyUseCase,
@@ -44,7 +44,6 @@ export class CommentController {
   ) {}
 
   @Post()
-  @UseGuards(JwtAuthGuard)
   async createComment(@Req() req: any, @Body() dto: CreateCommentDto) {
     // console.log('Creating comment:', {
     //   userId: req.user.userId,
@@ -72,7 +71,6 @@ export class CommentController {
   }
 
   @Post(':id/replies')
-  @UseGuards(JwtAuthGuard)
   async createReply(
     @Req() req: any,
     @Param('id') parentId: string,
@@ -92,6 +90,7 @@ export class CommentController {
     };
   }
 
+  @Public()
   @Get('movie/:movieId')
   async getMovieComments(@Param('movieId') movieId: string) {
     try {
@@ -103,20 +102,24 @@ export class CommentController {
       };
     } catch (error: any) {
       console.error('Error fetching movie comments:', error.message);
-      
+
       // Return empty array if database is not reachable
-      if (error.code === 'P1001' || error.message?.includes('DatabaseNotReachable')) {
+      if (
+        error.code === 'P1001' ||
+        error.message?.includes('DatabaseNotReachable')
+      ) {
         return {
           success: true,
           data: [],
           warning: 'Database temporarily unavailable',
         };
       }
-      
+
       throw error;
     }
   }
 
+  @Public()
   @Get('recent')
   async getRecentComments(@Query('limit') limit?: string) {
     try {
@@ -127,21 +130,28 @@ export class CommentController {
         data: comments,
       };
     } catch (error: any) {
-      console.error('❌ [CommentController] Error fetching recent comments:', error.message);
-      
+      console.error(
+        '❌ [CommentController] Error fetching recent comments:',
+        error.message,
+      );
+
       // Return empty array if database is not reachable
-      if (error.code === 'P1001' || error.message?.includes('DatabaseNotReachable')) {
+      if (
+        error.code === 'P1001' ||
+        error.message?.includes('DatabaseNotReachable')
+      ) {
         return {
           success: true,
           data: [],
           warning: 'Database temporarily unavailable',
         };
       }
-      
+
       throw error;
     }
   }
 
+  @Public()
   @Get('movie/:movieId/count')
   async getCommentCount(@Param('movieId') movieId: string) {
     try {
@@ -153,22 +163,24 @@ export class CommentController {
       };
     } catch (error: any) {
       console.error('Error fetching comment count:', error.message);
-      
+
       // Return 0 if database is not reachable
-      if (error.code === 'P1001' || error.message?.includes('DatabaseNotReachable')) {
+      if (
+        error.code === 'P1001' ||
+        error.message?.includes('DatabaseNotReachable')
+      ) {
         return {
           success: true,
           data: { count: 0 },
           warning: 'Database temporarily unavailable',
         };
       }
-      
+
       throw error;
     }
   }
 
   @Patch(':id')
-  @UseGuards(JwtAuthGuard)
   async updateComment(
     @Req() req: any,
     @Param('id') commentId: string,
@@ -189,7 +201,6 @@ export class CommentController {
   }
 
   @Delete(':id')
-  @UseGuards(JwtAuthGuard)
   @HttpCode(HttpStatus.OK)
   async deleteComment(@Req() req: any, @Param('id') commentId: string) {
     await this.deleteCommentUseCase.execute({
@@ -204,7 +215,6 @@ export class CommentController {
   }
 
   @Post(':id/vote')
-  @UseGuards(JwtAuthGuard)
   async voteComment(
     @Req() req: any,
     @Param('id') commentId: string,

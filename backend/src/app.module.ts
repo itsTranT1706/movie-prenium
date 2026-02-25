@@ -50,4 +50,4 @@ import { WatchTogetherModule } from './modules/watch-together/watch-together.mod
   controllers: [],
   providers: [],
 })
-export class AppModule { }
+export class AppModule {}

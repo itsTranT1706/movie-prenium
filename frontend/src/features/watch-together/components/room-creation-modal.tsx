@@ -5,6 +5,8 @@ import { Dialog, DialogContent, DialogTrigger } from './ui/dialog';
 import { Button } from './ui/button';
 import { Users, Lock, Globe, Eye, EyeOff, Clapperboard, Clock, Film, Popcorn } from 'lucide-react';
 import { toast } from 'sonner';
+import { apiClient } from '@/shared/lib/api';
+import { useAuth } from '@/features/auth';
 
 interface RoomCreationModalProps {
     movieId: string;
@@ -12,6 +14,7 @@ interface RoomCreationModalProps {
     posterUrl?: string;
     duration?: number;
     episodeNumber?: number;
+    serverIndex?: number;
     trigger?: React.ReactNode;
 }
 
@@ -21,6 +24,7 @@ export const RoomCreationModal: React.FC<RoomCreationModalProps> = ({
     posterUrl,
     duration,
     episodeNumber,
+    serverIndex,
     trigger,
 }) => {
     const [isOpen, setIsOpen] = useState(false);
@@ -29,24 +33,35 @@ export const RoomCreationModal: React.FC<RoomCreationModalProps> = ({
     const [password, setPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
+    const { user } = useAuth();
 
     const isPrivate = visibility === 'PRIVATE';
+
+    React.useEffect(() => {
+        if (isOpen && !title) {
+            const userName = user?.name || 'bạn bè';
+            setTitle(`Xem phim ${movieTitle} cùng ${userName}`);
+        }
+    }, [isOpen, user, movieTitle]);
 
     const handleCreate = async () => {
         try {
             setIsLoading(true);
-            const token = localStorage.getItem('auth_token');
+            const token = apiClient.getAccessToken();
             const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
             const baseUrl = apiUrl.includes('/api/v1') ? apiUrl : `${apiUrl}/api/v1`;
 
             const res = await fetch(`${baseUrl}/watch-together/rooms`, {
                 method: 'POST',
+                credentials: 'include',
                 headers: {
                     'Content-Type': 'application/json',
                     ...(token ? { 'Authorization': `Bearer ${token}` } : {})
                 },
                 body: JSON.stringify({
                     movieId,
+                    currentEpisode: episodeNumber,
+                    serverIndex: serverIndex !== undefined ? serverIndex : 0,
                     title: title || `Xem ${movieTitle} cùng nhau`,
                     visibility,
                     password: visibility === 'PRIVATE' ? password : undefined,
@@ -147,6 +162,9 @@ export const RoomCreationModal: React.FC<RoomCreationModalProps> = ({
                             Tên buổi xem
                         </label>
                         <input
+                            type="text"
+                            name="room_title_auto_off"
+                            autoComplete="off"
                             value={title}
                             onChange={(e) => setTitle(e.target.value)}
                             placeholder={`Xem ${movieTitle.length > 24 ? movieTitle.slice(0, 24) + '...' : movieTitle} cùng hội bạn`}
@@ -164,8 +182,8 @@ export const RoomCreationModal: React.FC<RoomCreationModalProps> = ({
                             {/* Left side: icon + label */}
                             <div className="flex items-center gap-3">
                                 <div className={`p-1.5 rounded-lg transition-all duration-300 ${isPrivate
-                                        ? 'bg-amber-500/10 text-amber-400'
-                                        : 'bg-emerald-500/10 text-emerald-400'
+                                    ? 'bg-amber-500/10 text-amber-400'
+                                    : 'bg-emerald-500/10 text-emerald-400'
                                     }`}>
                                     {isPrivate
                                         ? <Lock className="h-4 w-4" />
@@ -227,6 +245,8 @@ export const RoomCreationModal: React.FC<RoomCreationModalProps> = ({
                             <div className="relative">
                                 <input
                                     type={showPassword ? 'text' : 'password'}
+                                    name="room_pwd_auto_off"
+                                    autoComplete="new-password"
                                     value={password}
                                     onChange={(e) => setPassword(e.target.value)}
                                     placeholder="Chỉ chia sẻ với bạn bè"

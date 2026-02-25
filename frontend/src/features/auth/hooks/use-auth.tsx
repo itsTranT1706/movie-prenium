@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, createContext, useContext, ReactNode } from 'react';
+import { useState, useEffect, createContext, useContext, ReactNode, useRef } from 'react';
 import { apiClient } from '@/shared/lib/api';
 import { User } from '@/types';
 
@@ -10,7 +10,7 @@ interface AuthContextType {
     isAuthenticated: boolean;
     login: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
     register: (email: string, password: string, name?: string) => Promise<{ success: boolean; error?: string }>;
-    logout: () => void;
+    logout: () => Promise<void>;
     refreshUser: () => Promise<void>;
 }
 
@@ -21,50 +21,58 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const [isLoading, setIsLoading] = useState(true);
 
     useEffect(() => {
-        // Check for existing token on mount
-        const token = apiClient.getToken();
-        if (token) {
-            // Try to decode JWT to get user ID
-            try {
-                const payload = JSON.parse(atob(token.split('.')[1]));
-                if (payload.userId) {
-                    // Fetch user details
-                    apiClient.getUser(payload.userId).then(response => {
-                        if (response.success && response.data) {
-                            setUser(response.data);
-                        } else {
-                            // Token invalid, clear it
-                            apiClient.setToken(null);
-                        }
-                        setIsLoading(false);
-                    }).catch(() => {
-                        apiClient.setToken(null);
-                        setIsLoading(false);
-                    });
-                } else {
-                    setIsLoading(false);
+        // On mount, try to restore session via the /auth/me endpoint
+        // The access token is fetched from memory / localStorage fallback
+        const initSession = async () => {
+            const token = apiClient.getAccessToken();
+            if (token) {
+                try {
+                    const response = await apiClient.request<User>('/auth/me');
+                    if (response.success && response.data) {
+                        setUser(response.data);
+                    } else {
+                        // Access token invalid → try refresh
+                        await tryRefresh();
+                    }
+                } catch {
+                    await tryRefresh();
                 }
-            } catch {
-                // Invalid token format
-                apiClient.setToken(null);
-                setIsLoading(false);
+            } else {
+                // No access token in memory → silently try refresh via cookie
+                await tryRefresh();
             }
-        } else {
             setIsLoading(false);
-        }
+        };
+
+        initSession();
     }, []);
+
+    const tryRefresh = async () => {
+        try {
+            const refreshResponse = await apiClient.refresh();
+            if (refreshResponse.success && refreshResponse.data?.accessToken) {
+                apiClient.setAccessToken(refreshResponse.data.accessToken);
+                const meResponse = await apiClient.request<User>('/auth/me');
+                if (meResponse.success && meResponse.data) {
+                    setUser(meResponse.data);
+                }
+            }
+        } catch {
+            // No valid refresh token — user is logged out, that's fine
+        }
+    };
 
     const login = async (email: string, password: string): Promise<{ success: boolean; error?: string }> => {
         try {
             const response = await apiClient.login(email, password);
             if (response.success && response.data) {
-                apiClient.setToken(response.data.accessToken);
+                apiClient.setAccessToken(response.data.accessToken);
                 setUser(response.data.user);
                 return { success: true };
             }
-            return { success: false, error: response.error || 'Login failed' };
-        } catch (error) {
-            return { success: false, error: 'Network error' };
+            return { success: false, error: response.error || 'Đăng nhập thất bại' };
+        } catch {
+            return { success: false, error: 'Lỗi mạng' };
         }
     };
 
@@ -72,37 +80,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         try {
             const response = await apiClient.register(email, password, name);
             if (response.success && response.data) {
-                apiClient.setToken(response.data.accessToken);
+                apiClient.setAccessToken(response.data.accessToken);
                 setUser(response.data.user);
                 return { success: true };
             }
-            return { success: false, error: response.error || 'Registration failed' };
-        } catch (error) {
-            return { success: false, error: 'Network error' };
+            return { success: false, error: response.error || 'Đăng ký thất bại' };
+        } catch {
+            return { success: false, error: 'Lỗi mạng' };
         }
     };
 
-    const logout = () => {
-        apiClient.setToken(null);
+    const logout = async () => {
+        try {
+            await apiClient.logout();
+        } catch { /* ignore */ }
+        apiClient.clearAccessToken();
         setUser(null);
     };
 
     const refreshUser = async () => {
-        const token = apiClient.getToken();
-        if (token) {
-            try {
-                const payload = JSON.parse(atob(token.split('.')[1]));
-                if (payload.userId) {
-                    console.log('🔄 Refreshing user data...');
-                    const response = await apiClient.getUser(payload.userId);
-                    if (response.success && response.data) {
-                        // Create new object to trigger re-render
-                        setUser({ ...response.data });
-                    }
-                }
-            } catch (error) {
-                console.error('❌ Failed to refresh user:', error);
+        try {
+            const response = await apiClient.request<User>('/auth/me');
+            if (response.success && response.data) {
+                setUser({ ...response.data });
             }
+        } catch (error) {
+            console.error('❌ Failed to refresh user:', error);
         }
     };
 

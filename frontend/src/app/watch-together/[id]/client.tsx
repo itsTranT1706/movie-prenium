@@ -8,12 +8,13 @@ import { MediaControls } from '@/features/watch-together/components/media-contro
 import { SyncVideoPlayer } from '@/features/watch-together/components/sync-video-player';
 import { PasswordModal } from '@/features/watch-together/components/password-modal';
 import { Button } from '@/features/watch-together/components/ui/button';
-import { Copy, ArrowLeft } from 'lucide-react';
+import { Copy, ArrowLeft, Lock, SkipBack, SkipForward } from 'lucide-react';
 import { toast } from 'sonner';
 import { useRouter } from 'next/navigation';
 import { NavigationLink } from '@/shared/components/ui';
 
 import { useAuth } from '@/features/auth';
+import { EpisodeListPanel } from '@/features/watch-together/components/episode-list-panel';
 
 interface WatchTogetherClientProps {
     roomId: string;
@@ -39,6 +40,11 @@ export const WatchTogetherClient = ({ roomId, initialRoom, movie }: WatchTogethe
     const [hasJoined, setHasJoined] = useState(false);
     const [showPasswordModal, setShowPasswordModal] = useState(false);
     const [passwordError, setPasswordError] = useState(false);
+    const [isJoiningRoom, setIsJoiningRoom] = useState(false);
+
+    // Episode State
+    const [currentEpisode, setCurrentEpisode] = useState(initialRoom?.currentEpisode || 1);
+    const [serverIdx, setServerIdx] = useState(initialRoom?.serverIndex || 0);
 
     // Calculate isOwnerOrModerator properly
     const activeRoom = contextRoom || initialRoom;
@@ -53,9 +59,31 @@ export const WatchTogetherClient = ({ roomId, initialRoom, movie }: WatchTogethe
             userId: user?.id,
             currentParticipant,
             role: currentParticipant?.role,
-            isOwnerOrModerator
         });
     }, [user?.id, currentParticipant, isOwnerOrModerator]);
+
+    // WebSocket Episode Changed Listener
+    useEffect(() => {
+        if (!socket) return;
+        const handleEpisodeChanged = (data: { currentEpisode: number; serverIndex?: number }) => {
+            setCurrentEpisode(data.currentEpisode);
+            if (data.serverIndex !== undefined) setServerIdx(data.serverIndex);
+            toast.info(`Đang chuyển sang Tập ${data.currentEpisode}...`);
+        };
+        socket.on('episodeChanged', handleEpisodeChanged);
+        return () => { socket.off('episodeChanged', handleEpisodeChanged); };
+    }, [socket]);
+
+    const handleSelectMedia = (epNum: number, srvIdx: number) => {
+        if (socket && isOwnerOrModerator) {
+            socket.emit('changeEpisode', {
+                roomId,
+                userId: user?.id,
+                currentEpisode: epNum,
+                serverIndex: srvIdx
+            });
+        }
+    };
 
     // Check if room is private and needs password
     const isPrivateRoom = initialRoom?.visibility === 'PRIVATE';
@@ -75,6 +103,7 @@ export const WatchTogetherClient = ({ roomId, initialRoom, movie }: WatchTogethe
 
     const handlePasswordSubmit = async (password: string) => {
         try {
+            setIsJoiningRoom(true);
             await joinRoom(roomId, password);
             setHasJoined(true);
             setShowPasswordModal(false);
@@ -83,6 +112,8 @@ export const WatchTogetherClient = ({ roomId, initialRoom, movie }: WatchTogethe
             console.error('Failed to join room:', error);
             setPasswordError(true);
             toast.error('Mật khẩu không đúng. Vui lòng thử lại.');
+        } finally {
+            setIsJoiningRoom(false);
         }
     };
 
@@ -204,9 +235,11 @@ export const WatchTogetherClient = ({ roomId, initialRoom, movie }: WatchTogethe
         toast.success('Đã sao chép mã phòng!');
     };
 
-    // Determine Video URL — only use M3U8 streams for watch-together (embed URLs can't be synced)
-    const streamUrl = movie?.sources?.[0]?.episodes?.[0]?.streamUrl ||
-        movie?.streamUrl || null;
+    // Determine Video URL — Resolve correct episode stream
+    const sourceEpisodes = movie?.sources?.[serverIdx]?.episodes || [];
+    const targetEp = sourceEpisodes.find((ep: any) => ep.episodeNumber === currentEpisode)
+        || sourceEpisodes[0];
+    const streamUrl = targetEp?.streamUrl || movie?.streamUrl || null;
     const hasValidStream = !!streamUrl;
     const videoUrl = streamUrl || '';
 
@@ -233,26 +266,46 @@ export const WatchTogetherClient = ({ roomId, initialRoom, movie }: WatchTogethe
         <>
             <PasswordModal
                 isOpen={showPasswordModal}
+                isLoading={isJoiningRoom}
                 onSubmit={handlePasswordSubmit}
                 onCancel={handlePasswordCancel}
                 roomTitle={initialRoom?.title}
             />
-            <div className="flex h-screen bg-[#0a0a0a] overflow-hidden flex-col md:flex-row pt-14 lg:pt-16">
+            <div className="fixed top-14 lg:top-16 bottom-0 left-0 right-0 z-40 flex flex-col md:flex-row overflow-hidden bg-[#0a0a0a]">
                 {/* Main Content Area */}
-                <div className="flex-1 flex flex-col min-w-0 h-full relative bg-[#050505]">
-                    {/* Header / Top Bar */}
-                    <div className="absolute top-0 left-0 right-0 z-50 p-4 flex justify-between items-center pointer-events-none">
-                        <div className="pointer-events-auto flex items-center gap-4 bg-black/60 backdrop-blur-md px-4 py-2 rounded-full border border-white/5">
-                            <NavigationLink href={`/movies/${movie?.externalId || movie?.id}`} className="text-white/80 hover:text-white transition-colors">
-                                <ArrowLeft className="w-5 h-5" />
+                <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden relative bg-[#050505]">
+                    {/* Header / Top Bar (Absolute to overlay on video) */}
+                    <div className="absolute top-0 left-0 right-0 z-50 p-4 flex justify-between items-start pointer-events-none">
+                        <div className="group pointer-events-auto flex items-center gap-3 bg-black/70 backdrop-blur-xl px-4 py-2.5 rounded-2xl border border-white/10 shadow-lg transition-all duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:rounded-xl">
+                            <NavigationLink href={`/movies/${movie?.externalId || movie?.id}`} className="text-white/70 hover:text-white transition-colors flex-shrink-0">
+                                <ArrowLeft className="w-4 h-4" />
                             </NavigationLink>
-                            <div className="h-4 w-[1px] bg-white/20"></div>
-                            <div>
-                                <h1 className="text-white font-bold text-sm drop-shadow-md">{activeRoom?.name || 'Watch Party'}</h1>
+                            <div className="h-4 w-[1px] bg-white/15 flex-shrink-0 transition-all duration-500 group-hover:h-7"></div>
+                            <div className="flex flex-col min-w-0">
+                                {/* Room name — truncated by default, expands on hover */}
+                                <h1 className="text-white font-semibold text-sm leading-tight truncate transition-[max-width] duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)] max-w-[90px] group-hover:max-w-[600px]">
+                                    Phòng · {activeRoom?.name || activeRoom?.title || roomId}
+                                </h1>
+                                {/* Movie title — slides in below on hover */}
+                                <div className="grid grid-rows-[0fr] group-hover:grid-rows-[1fr] overflow-hidden transition-[grid-template-rows] duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)]">
+                                    <p className="min-h-0 overflow-hidden whitespace-nowrap text-white/45 text-[11px] leading-tight opacity-0 group-hover:opacity-100 transition-opacity duration-300 delay-200">
+                                        {movie?.title || activeRoom?.title || 'Xem chung'}
+                                    </p>
+                                </div>
                             </div>
                         </div>
                         <div className="pointer-events-auto flex items-center gap-2">
-                            <Button variant="outline" size="sm" onClick={handleCopyLink} className="bg-black/60 hover:bg-white/10 border-white/5 text-white backdrop-blur-md rounded-full h-9">
+
+                            {(movie?.sources?.length > 1 || sourceEpisodes.length > 1) && (
+                                <EpisodeListPanel
+                                    sources={movie?.sources || []}
+                                    currentEpisode={currentEpisode}
+                                    currentServerIndex={serverIdx}
+                                    isOwnerOrModerator={!!isOwnerOrModerator}
+                                    onSelectEpisodeAndServer={handleSelectMedia}
+                                />
+                            )}
+                            <Button variant="outline" size="sm" onClick={handleCopyLink} className="bg-black/60 hover:bg-white/10 border-white/5 text-white backdrop-blur-md rounded-full h-9 flex items-center gap-2">
                                 <Copy className="w-3.5 h-3.5 mr-2" />
                                 <span className="text-xs font-medium">Copy ID</span>
                             </Button>
@@ -266,19 +319,35 @@ export const WatchTogetherClient = ({ roomId, initialRoom, movie }: WatchTogethe
                         </div>
                     </div>
 
-                    {/* Video Player Area - Floating Card Style */}
-                    <div className="flex-1 p-4 pb-0 min-h-0">
-                        <div className="w-full h-full rounded-2xl overflow-hidden bg-black shadow-2xl ring-1 ring-white/5 relative group">
+                    {/* Video Player Area - Full Bleed */}
+                    <div className="flex-1 min-h-0 relative">
+                        <div className="w-full h-full overflow-hidden bg-black relative group border-t border-white/5 md:border-t-0 md:border-r">
+
+
+
                             <div className="w-full h-full flex items-center justify-center bg-[#000000]">
-                                <div className="w-full h-full relative z-10">
-                                    {movie && hasValidStream ? (
+                                <div className="w-full h-full relative z-0">
+                                    {movie && hasValidStream && hasJoined ? (
                                         <SyncVideoPlayer
+                                            key={streamUrl}
                                             videoUrl={videoUrl}
                                             title={movie.title}
                                             posterUrl={movie.backdropUrl || movie.posterUrl}
                                             onReady={handlePlayerReady}
                                             isOwnerOrModerator={isOwnerOrModerator}
+                                            currentEpisode={currentEpisode}
+                                            totalEpisodes={sourceEpisodes.length}
+                                            onPrevEpisode={() => handleSelectMedia(currentEpisode - 1, serverIdx)}
+                                            onNextEpisode={() => handleSelectMedia(currentEpisode + 1, serverIdx)}
                                         />
+                                    ) : !hasJoined && showPasswordModal ? (
+                                        <div className="flex flex-col items-center justify-center h-full gap-4 text-white/50 p-8 text-center">
+                                            <div className="w-16 h-16 rounded-full bg-white/5 flex items-center justify-center mb-2">
+                                                <Lock className="w-8 h-8 opacity-50" />
+                                            </div>
+                                            <p className="text-xl font-medium">Phòng này là riêng tư</p>
+                                            <p className="text-sm opacity-60">Vui lòng nhập mật khẩu để tham gia và xem phim.</p>
+                                        </div>
                                     ) : movie && !hasValidStream ? (
                                         <div className="flex flex-col items-center justify-center h-full gap-6 p-8">
                                             <img
@@ -317,7 +386,7 @@ export const WatchTogetherClient = ({ roomId, initialRoom, movie }: WatchTogethe
                 </div>
 
                 {/* Sidebar Controls (Chat & Participants) */}
-                <div className="w-full md:w-80 lg:w-96 shrink-0 h-1/3 md:h-full border-t md:border-t-0 md:border-l border-white/10 z-30">
+                <div className="w-full md:w-80 lg:w-96 shrink-0 h-[40vh] md:h-full border-t md:border-t-0 md:border-l border-white/10 z-30 bg-[#0a0a0a] overflow-hidden">
                     <WatchPartyControls />
                 </div>
             </div>

@@ -44,9 +44,7 @@ export class CreateReplyUseCase {
     }
 
     // Validate parent exists
-    const parentComment = await this.commentRepository.findById(
-      input.parentId,
-    );
+    const parentComment = await this.commentRepository.findById(input.parentId);
     if (!parentComment) {
       throw new NotFoundException('Parent comment not found');
     }
@@ -59,9 +57,7 @@ export class CreateReplyUseCase {
     }
 
     // Check rate limit
-    const rateLimitCheck = await this.spamDetector.checkRateLimit(
-      input.userId,
-    );
+    const rateLimitCheck = await this.spamDetector.checkRateLimit(input.userId);
     if (!rateLimitCheck.allowed) {
       throw new ConflictException({
         statusCode: HttpStatus.TOO_MANY_REQUESTS,

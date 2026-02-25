@@ -60,7 +60,6 @@ export default function Header() {
 
     // Hide header on specific pages that have their own custom headers
     // Using startsWith to handle potential sub-routes or trailing slashes
-    if (!pathname) return null;
     const hiddenRoutes = ['/about', '/terms', '/privacy', '/dmca', '/contact'];
     const currentPath = pathname.toLowerCase();
     const shouldHideHeader = hiddenRoutes.some(route => currentPath === route || currentPath.startsWith(`${route}/`));
