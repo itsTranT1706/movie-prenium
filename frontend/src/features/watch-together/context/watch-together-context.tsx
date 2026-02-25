@@ -14,6 +14,7 @@ export interface Participant {
     userId: string;
     roomId: string;
     role: string;
+    agoraUid?: number;
     user: {
         name: string;
         avatar: string;
@@ -47,15 +48,20 @@ interface WatchTogetherContextType {
     messages: Message[];
     isConnected: boolean;
     joinRoom: (roomId: string, password?: string) => Promise<void>;
-    leaveRoom: () => void;
+    leaveRoom: (isIntentionalClose?: boolean) => void;
     sendPlaybackControl: (control: PlaybackControl) => void;
     sendMessage: (content: string) => void;
     toggleAudio: (enabled: boolean) => Promise<void>;
     toggleVideo: (enabled: boolean) => Promise<void>;
+    typingUsers: Participant[];
+    sendTyping: (isTyping: boolean) => void;
+    networkQualities: Record<string, number>;
     localTracks: {
         videoTrack: ICameraVideoTrack | null;
         audioTrack: IMicrophoneAudioTrack | null;
     };
+    isVideoEnabled: boolean;
+    isAudioEnabled: boolean;
     remoteUsers: any[]; // Agora users
     room: any | null;
     timelineState: TimelineState | null;
@@ -74,13 +80,27 @@ export const WatchTogetherProvider: React.FC<{ children: React.ReactNode }> = ({
     const [socket, setSocket] = useState<Socket | null>(null);
     const [agoraClient, setAgoraClient] = useState<IAgoraRTCClient | null>(null);
     const [participants, setParticipants] = useState<Participant[]>([]);
+    const participantsRef = useRef<Participant[]>([]);
+
+    useEffect(() => {
+        participantsRef.current = participants;
+    }, [participants]);
+
     const [messages, setMessages] = useState<Message[]>([]);
     const [isConnected, setIsConnected] = useState(false);
     const [timelineState, setTimelineState] = useState<TimelineState | null>(null);
+
+    const [typingUsers, setTypingUsers] = useState<Participant[]>([]);
+    const [networkQualities, setNetworkQualities] = useState<Record<string, number>>({});
+
     const [localTracks, setLocalTracks] = useState<{
         videoTrack: ICameraVideoTrack | null,
         audioTrack: IMicrophoneAudioTrack | null
     }>({ videoTrack: null, audioTrack: null });
+
+    const [isVideoEnabled, setIsVideoEnabled] = useState(true);
+    const [isAudioEnabled, setIsAudioEnabled] = useState(true);
+
     const [room, setRoom] = useState<any | null>(null);
     const [remoteUsers, setRemoteUsers] = useState<any[]>([]);
 
@@ -124,10 +144,14 @@ export const WatchTogetherProvider: React.FC<{ children: React.ReactNode }> = ({
         });
 
         return () => {
+            // Unmount should just disconnect socket to let backend handle cleanup
+            // We shouldn't call leave() explicitly here as it breaks hot reloads
             newSocket.disconnect();
+
+            // Clean up tracks but don't force leave channel here 
+            // otherwise refresh kicks you out permanently if backend hasn't timed out
             if (localTracks.videoTrack) localTracks.videoTrack.close();
             if (localTracks.audioTrack) localTracks.audioTrack.close();
-            if (client) client.leave();
         };
     }, []);
 
@@ -144,6 +168,51 @@ export const WatchTogetherProvider: React.FC<{ children: React.ReactNode }> = ({
             console.log('Socket disconnected');
         };
 
+        const playSound = (type: 'join' | 'leave' | 'message') => {
+            try {
+                const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
+                const osc = ctx.createOscillator();
+                const gainNode = ctx.createGain();
+
+                osc.connect(gainNode);
+                gainNode.connect(ctx.destination);
+
+                osc.type = 'sine';
+
+                if (type === 'join') {
+                    // Discord-like join sound (ascending)
+                    osc.frequency.setValueAtTime(300, ctx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(600, ctx.currentTime + 0.1);
+                    gainNode.gain.setValueAtTime(0, ctx.currentTime);
+                    gainNode.gain.linearRampToValueAtTime(0.1, ctx.currentTime + 0.05);
+                    gainNode.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.2);
+                    osc.start(ctx.currentTime);
+                    osc.stop(ctx.currentTime + 0.2);
+                } else if (type === 'leave') {
+                    // Discord-like leave sound (descending)
+                    osc.frequency.setValueAtTime(500, ctx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(250, ctx.currentTime + 0.15);
+                    gainNode.gain.setValueAtTime(0, ctx.currentTime);
+                    gainNode.gain.linearRampToValueAtTime(0.1, ctx.currentTime + 0.05);
+                    gainNode.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.25);
+                    osc.start(ctx.currentTime);
+                    osc.stop(ctx.currentTime + 0.25);
+                } else if (type === 'message') {
+                    // Discord-like message pop (short pop)
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(400, ctx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(800, ctx.currentTime + 0.05);
+                    gainNode.gain.setValueAtTime(0, ctx.currentTime);
+                    gainNode.gain.linearRampToValueAtTime(0.1, ctx.currentTime + 0.02);
+                    gainNode.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.1);
+                    osc.start(ctx.currentTime);
+                    osc.stop(ctx.currentTime + 0.1);
+                }
+            } catch (e) {
+                console.error('Error playing sound', e);
+            }
+        };
+
         const onPlaybackControl = (state: TimelineState) => {
             console.log('[Context] Received timeline sync:', state);
             setTimelineState(state);
@@ -151,6 +220,20 @@ export const WatchTogetherProvider: React.FC<{ children: React.ReactNode }> = ({
 
         const onParticipantJoined = (participant: Participant) => {
             console.log('[Context] Participant joined:', participant);
+
+            const isNew = !participantsRef.current.some(p => p.userId === participant.userId);
+            if (isNew) {
+                playSound('join');
+                // Add a system message
+                setMessages(msgs => [...msgs, {
+                    id: `sys-${Date.now()}-${Math.random()}`,
+                    userId: 'system',
+                    content: `${participant.user.name} đã tham gia phòng.`,
+                    type: 'SYSTEM',
+                    createdAt: new Date(),
+                }]);
+            }
+
             setParticipants(prev => {
                 const filtered = prev.filter(p => p.userId !== participant.userId);
                 return [...filtered, participant];
@@ -159,12 +242,31 @@ export const WatchTogetherProvider: React.FC<{ children: React.ReactNode }> = ({
 
         const onParticipantLeft = (userId: string) => {
             console.log('[Context] Participant left:', userId);
+
+            const leavingUser = participantsRef.current.find(p => p.userId === userId);
+            if (leavingUser) {
+                playSound('leave');
+                // Add a system message
+                setMessages(msgs => [...msgs, {
+                    id: `sys-${Date.now()}-${Math.random()}`,
+                    userId: 'system',
+                    content: `${leavingUser.user.name} đã rời phòng.`,
+                    type: 'SYSTEM',
+                    createdAt: new Date(),
+                }]);
+            }
+
             setParticipants(prev => prev.filter(p => p.userId !== userId));
         };
 
         const onChatMessage = (message: Message) => {
-            console.log('[Context] Chat message:', message);
+            console.log('[Context] Chat message received:', message);
             setMessages(prev => [...prev, message]);
+
+            // Handle sound notification for incoming messages from others
+            if (user?.id && message.userId !== user.id && message.type !== 'SYSTEM') {
+                playSound('message');
+            }
         };
 
         const onRoomClosed = () => {
@@ -186,6 +288,22 @@ export const WatchTogetherProvider: React.FC<{ children: React.ReactNode }> = ({
             router.push('/watch-together');
         };
 
+        const onUserTyping = ({ userId, isTyping }: { userId: string, isTyping: boolean }) => {
+            setTypingUsers(prev => {
+                const user = participantsRef.current.find(p => p.userId === userId);
+                if (!user) return prev;
+
+                if (isTyping) {
+                    if (!prev.some(p => p.userId === userId)) {
+                        return [...prev, user];
+                    }
+                    return prev;
+                } else {
+                    return prev.filter(p => p.userId !== userId);
+                }
+            });
+        };
+
         console.log('[Context] Setting up socket listeners');
         socket.on('connect', onConnect);
         socket.on('disconnect', onDisconnect);
@@ -194,6 +312,7 @@ export const WatchTogetherProvider: React.FC<{ children: React.ReactNode }> = ({
         socket.on('participant-left', onParticipantLeft);
         socket.on('chat-message', onChatMessage);
         socket.on('room-closed', onRoomClosed);
+        socket.on('user-typing', onUserTyping);
 
         return () => {
             socket.off('connect', onConnect);
@@ -203,6 +322,7 @@ export const WatchTogetherProvider: React.FC<{ children: React.ReactNode }> = ({
             socket.off('participant-left', onParticipantLeft);
             socket.off('chat-message', onChatMessage);
             socket.off('room-closed', onRoomClosed);
+            socket.off('user-typing', onUserTyping);
         };
     }, [socket, agoraClient, localTracks, router]);
 
@@ -224,12 +344,19 @@ export const WatchTogetherProvider: React.FC<{ children: React.ReactNode }> = ({
             setRemoteUsers(prev => prev.filter(u => u.uid !== user.uid));
         };
 
+        const handleUserLeft = (user: any) => {
+            console.log('[Context] Agora user left:', user.uid);
+            setRemoteUsers(prev => prev.filter(u => u.uid !== user.uid));
+        };
+
         agoraClient.on('user-published', handleUserPublished);
         agoraClient.on('user-unpublished', handleUserUnpublished);
+        agoraClient.on('user-left', handleUserLeft);
 
         return () => {
             agoraClient.off('user-published', handleUserPublished);
             agoraClient.off('user-unpublished', handleUserUnpublished);
+            agoraClient.off('user-left', handleUserLeft);
         };
     }, [agoraClient]);
 
@@ -285,6 +412,21 @@ export const WatchTogetherProvider: React.FC<{ children: React.ReactNode }> = ({
                             data.agoraUid
                         );
                         console.log('Successfully joined Agora channel');
+
+                        // Listen to network quality events
+                        agoraClient.on('network-quality', (stats) => {
+                            const downlink = stats.downlinkNetworkQuality;
+                            const uplink = stats.uplinkNetworkQuality;
+                            const localScore = Math.max(downlink, uplink);
+
+                            setNetworkQualities(prev => {
+                                if (prev[user.id] === localScore) return prev;
+                                return {
+                                    ...prev,
+                                    [user.id]: localScore
+                                };
+                            });
+                        });
 
                         // Create and publish local tracks
                         console.log('Creating local tracks...');
@@ -356,9 +498,9 @@ export const WatchTogetherProvider: React.FC<{ children: React.ReactNode }> = ({
         });
     }, [socket, agoraClient, user]);
 
-    const leaveRoom = useCallback(() => {
+    const leaveRoom = useCallback((isIntentionalClose: boolean = false) => {
         if (socket && roomIdRef.current && user) {
-            socket.emit('leaveRoom', { roomId: roomIdRef.current, userId: user.id });
+            socket.emit('leaveRoom', { roomId: roomIdRef.current, userId: user.id, isIntentionalClose });
             socket.disconnect();
         }
         if (agoraClient) {
@@ -400,6 +542,7 @@ export const WatchTogetherProvider: React.FC<{ children: React.ReactNode }> = ({
         try {
             if (localTracks.audioTrack) {
                 await localTracks.audioTrack.setEnabled(enabled);
+                setIsAudioEnabled(enabled);
                 console.log('Audio toggled:', enabled);
             } else {
                 console.warn('No audio track available to toggle');
@@ -413,6 +556,7 @@ export const WatchTogetherProvider: React.FC<{ children: React.ReactNode }> = ({
         try {
             if (localTracks.videoTrack) {
                 await localTracks.videoTrack.setEnabled(enabled);
+                setIsVideoEnabled(enabled);
                 console.log('Video toggled:', enabled);
             } else {
                 console.warn('No video track available to toggle');
@@ -421,6 +565,12 @@ export const WatchTogetherProvider: React.FC<{ children: React.ReactNode }> = ({
             console.error('Error toggling video:', error);
         }
     };
+
+    const sendTyping = useCallback((isTyping: boolean) => {
+        if (socket && roomIdRef.current && user) {
+            socket.emit('typing', { roomId: roomIdRef.current, userId: user.id, isTyping });
+        }
+    }, [socket, user]);
 
     return (
         <WatchTogetherContext.Provider value={{
@@ -435,7 +585,12 @@ export const WatchTogetherProvider: React.FC<{ children: React.ReactNode }> = ({
             sendMessage,
             toggleAudio,
             toggleVideo,
+            typingUsers,
+            sendTyping,
+            networkQualities,
             localTracks,
+            isVideoEnabled,
+            isAudioEnabled,
             remoteUsers,
             room,
             timelineState,

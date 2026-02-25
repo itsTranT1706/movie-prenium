@@ -54,22 +54,23 @@ const GiphyPicker = ({ onSelect, onClose }: { onSelect: (gif: any, e: any) => vo
 };
 
 export const WatchPartyControls = () => {
-    const { messages, sendMessage, participants, leaveRoom } = useWatchTogether();
+    const { messages, sendMessage, participants, leaveRoom, typingUsers, sendTyping } = useWatchTogether();
     const { user } = useAuth();
     const [inputValue, setInputValue] = useState('');
     const [activeTab, setActiveTab] = useState<'chat' | 'participants'>('chat');
     const [showGiphy, setShowGiphy] = useState(false);
-    const scrollRef = useRef<HTMLDivElement>(null);
+    const messagesEndRef = useRef<HTMLDivElement>(null);
     const pickerRef = useRef<HTMLDivElement>(null);
+    const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
     // Filter valid messages
     const validMessages = messages.filter(msg => msg && msg.content);
 
     useEffect(() => {
-        if (scrollRef.current) {
-            scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+        if (messagesEndRef.current) {
+            messagesEndRef.current.scrollIntoView({ behavior: 'smooth' });
         }
-    }, [messages.length]);
+    }, [messages.length, typingUsers.length]);
 
     // Click outside to close Giphy
     useEffect(() => {
@@ -88,6 +89,11 @@ export const WatchPartyControls = () => {
         if (!inputValue.trim()) return;
         sendMessage(inputValue);
         setInputValue('');
+        if (typingTimeoutRef.current) {
+            clearTimeout(typingTimeoutRef.current);
+            typingTimeoutRef.current = null;
+        }
+        sendTyping(false);
     };
 
     const handleGifSelect = (gif: any, e: any) => {
@@ -95,6 +101,25 @@ export const WatchPartyControls = () => {
         const gifUrl = gif.images.original.url;
         sendMessage(gifUrl); // Send raw URL, renderer will handle it
         setShowGiphy(false);
+        if (typingTimeoutRef.current) {
+            clearTimeout(typingTimeoutRef.current);
+            typingTimeoutRef.current = null;
+        }
+        sendTyping(false);
+    };
+
+    const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        setInputValue(e.target.value);
+        if (!typingTimeoutRef.current) {
+            sendTyping(true);
+        }
+        if (typingTimeoutRef.current) {
+            clearTimeout(typingTimeoutRef.current);
+        }
+        typingTimeoutRef.current = setTimeout(() => {
+            sendTyping(false);
+            typingTimeoutRef.current = null;
+        }, 3000); // Stop typing after 3 seconds of inactivity
     };
 
     const isGifUrl = (text: string) => {
@@ -109,7 +134,7 @@ export const WatchPartyControls = () => {
     const handleLeave = () => {
         if (isOwner) {
             if (confirm('Bạn là chủ phòng. Rời phòng sẽ xóa phòng này và ngắt kết nối tất cả mọi người. Bạn có chắc chắn?')) {
-                leaveRoom();
+                leaveRoom(true); // Pass true to indicate intentional closure
                 router.push('/');
             }
         }
@@ -160,7 +185,6 @@ export const WatchPartyControls = () => {
                 {activeTab === 'chat' ? (
                     <div className="absolute inset-0 flex flex-col">
                         <div
-                            ref={scrollRef}
                             className="flex-1 overflow-y-auto p-4 space-y-4 scrollbar-thin scrollbar-thumb-[#1a1b1e] scrollbar-track-transparent"
                         >
                             <div className="text-center py-4 text-gray-500 text-xs">
@@ -168,8 +192,22 @@ export const WatchPartyControls = () => {
                             </div>
 
                             {validMessages.map((msg, i) => {
+                                if (msg.type === 'SYSTEM') {
+                                    return (
+                                        <div key={msg.id || i} className="flex justify-center my-1.5">
+                                            <span className="text-xs text-gray-400 px-3 py-1 rounded-full bg-white/5 border border-white/5">
+                                                {msg.content}
+                                            </span>
+                                        </div>
+                                    );
+                                }
+
                                 const isMe = msg.userId === user?.id;
-                                const showHeader = i === 0 || messages[i - 1]?.userId !== msg.userId || (new Date(msg.createdAt).getTime() - new Date(messages[i - 1].createdAt).getTime() > 60000);
+                                const prevMsg = messages[i - 1];
+                                const showHeader = i === 0 ||
+                                    prevMsg?.userId !== msg.userId ||
+                                    prevMsg?.type === 'SYSTEM' ||
+                                    (new Date(msg.createdAt).getTime() - new Date(prevMsg.createdAt).getTime() > 60000);
                                 const isGif = isGifUrl(msg.content);
 
                                 return (
@@ -210,7 +248,41 @@ export const WatchPartyControls = () => {
                                     </div>
                                 );
                             })}
+                            <div ref={messagesEndRef} />
                         </div>
+
+                        {/* Typing Indicator */}
+                        {typingUsers.length > 0 && (
+                            <div className="absolute bottom-[80px] left-5 flex items-center gap-2 mb-2 px-3 py-1.5 rounded-full bg-[#1e1e1e]/90 text-xs text-gray-400 z-10 animate-in fade-in slide-in-from-bottom-2 border border-white/5 shadow-lg">
+                                <div className="flex -space-x-1.5">
+                                    {typingUsers.slice(0, 3).map((u) => (
+                                        <Avatar key={u.userId} className="w-5 h-5 border-[1.5px] border-[#1e1e1e] shadow-sm relative z-10">
+                                            <AvatarImage src={u.user?.avatar} />
+                                            <AvatarFallback className="bg-[#5865F2] text-[9px] text-white font-medium">
+                                                {u.user?.name?.[0]?.toUpperCase() || 'U'}
+                                            </AvatarFallback>
+                                        </Avatar>
+                                    ))}
+                                    {typingUsers.length > 3 && (
+                                        <div className="w-5 h-5 rounded-full bg-[#2a2a2a] border-[1.5px] border-[#1e1e1e] flex items-center justify-center text-[9px] font-bold text-gray-300 z-20">
+                                            +{typingUsers.length - 3}
+                                        </div>
+                                    )}
+                                </div>
+                                <span className="ml-1">
+                                    <span className="font-semibold text-gray-300">
+                                        {typingUsers.map(u => u.user.name).slice(0, 3).join(', ')}
+                                        {typingUsers.length > 3 ? ` và ${typingUsers.length - 3} người khác` : ''}
+                                    </span>
+                                    {' '}đang soạn tin...
+                                </span>
+                                <div className="flex gap-[3px] ml-0.5 opacity-80 pt-1">
+                                    <span className="w-1 h-1 bg-gray-400 rounded-full animate-bounce [animation-delay:-0.3s]" />
+                                    <span className="w-1 h-1 bg-gray-400 rounded-full animate-bounce [animation-delay:-0.15s]" />
+                                    <span className="w-1 h-1 bg-gray-400 rounded-full animate-bounce" />
+                                </div>
+                            </div>
+                        )}
 
                         {/* Giphy Picker Popover */}
                         {showGiphy && (
@@ -232,7 +304,7 @@ export const WatchPartyControls = () => {
                                     </button>
                                     <input
                                         value={inputValue}
-                                        onChange={(e) => setInputValue(e.target.value)}
+                                        onChange={handleInputChange}
                                         onKeyDown={(e) => e.key === 'Enter' && handleSend()}
                                         placeholder={`Message #${activeTab}`}
                                         className="flex-1 bg-[#111214] border border-white/10 rounded-lg px-4 py-2 text-sm text-gray-100 placeholder-gray-500 focus:border-white/30 focus:outline-none transition-all shadow-inner"
@@ -275,7 +347,7 @@ export const WatchPartyControls = () => {
                                             </p>
                                         </div>
                                         {p.role !== 'VIEWER' && (
-                                            <span className="text-[10px] font-bold uppercase tracking-wide px-1.5 py-px rounded bg-[#1e1f22] text-gray-400 border border-white/5">
+                                            <span className="text-[10px] font-bold uppercase tracking-wide px-1.5 py-px rounded bg-[#1e1f22] text-gray-400 border border-white/5 inline-block mt-0.5">
                                                 {p.role}
                                             </span>
                                         )}
