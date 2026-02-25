@@ -138,7 +138,7 @@ export function EpisodeListPanel({
                                 <div className="h-px bg-white/5 mx-1 my-3" />
                             )}
                             <p className="text-[11px] text-white/40 mb-2 uppercase tracking-wider font-semibold px-2">Danh sách tập</p>
-                            {episodes.map(ep => {
+                            {episodes.map((ep: any) => {
                                 const isCurrent = ep.episodeNumber === currentEpisode;
 
                                 return (
