@@ -36,7 +36,7 @@ export const metadata: Metadata = {
     userScalable: false,
   },
    openGraph: {
-    title: "PhePhim - Phim hay cả rổ",
+    title: "PhePhim - Premium Movie Streaming",
     description: "Xem phim MIỄN PHÍ tốc độ cao, cập nhật liên tục bom tấn & phim bộ hay nhất",
     url: "https://phephim-vn.vercel.app/", // Đổi thành domain thật khi lên production
     siteName: "PhePhim",
