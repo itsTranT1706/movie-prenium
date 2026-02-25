@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: movie-streaming-backend
+    runtime: node
+    region: singapore
+    plan: free
+    buildCommand: npm install && npx prisma generate && npm run build
+    startCommand: npm run start:prod
+    envVars:
+      - key: DATABASE_URL
+        value: YOUR_SUPABASE_DATABASE_URL_HERE
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 7d
+      - key: PORT
+        value: 3001
+      - key: NODE_ENV
+        value: production
+      - key: TMDB_API_KEY
+        value: YOUR_TMDB_API_KEY_HERE
+      - key: TMDB_BASE_URL
+        value: https://api.themoviedb.org/3
+      - key: TMDB_IMAGE_BASE_URL
+        value: https://image.tmdb.org/t/p/w500
