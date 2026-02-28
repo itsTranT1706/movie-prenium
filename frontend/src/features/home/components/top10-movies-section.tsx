@@ -226,7 +226,7 @@ export default function Top10MoviesSection({
                     className="w-full"
                 >
                     <div className="relative">
-                        <CarouselContent className="-ml-4 lg:-ml-5">
+                        <CarouselContent className="-ml-4 lg:-ml-5 py-4">
                             {movies.map((movie) => (
                                 <CarouselItem key={movie.id} className="pl-4 lg:pl-5 basis-auto">
                                     <div className="flex items-end gap-1">

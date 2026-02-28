@@ -2,11 +2,11 @@
 
 import { useState, useMemo, useEffect } from 'react';
 import { SlidersHorizontal, PanelLeftClose, PanelLeft } from 'lucide-react';
-import MovieCard from './movie-card';
 import { FilterSidebar, FilterState } from './filter-sidebar';
 import { MobileFilterDrawer } from './mobile-filter-drawer';
+import { ChevronRight } from 'lucide-react';
 import { MoviePagination } from './movie-pagination';
-import { StageSpotlight } from '@/shared/components/ui';
+import { MovieCard, NavigationLink, StageSpotlight } from '@/shared/components/ui';
 
 interface Movie {
     id: string;

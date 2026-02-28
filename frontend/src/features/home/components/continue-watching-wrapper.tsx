@@ -120,17 +120,18 @@ export function ContinueWatchingWrapper() {
         <section className="py-4 lg:py-5">
             <div className="w-full px-4 md:px-12 lg:px-16 2xl:px-12">
                 {/* Header */}
-                <div className="flex justify-between items-center mb-3">
-                    <h2 className="text-lg lg:text-xl font-bold text-white flex items-center gap-2">
-                        <Play className="w-5 h-5 text-red-500 fill-red-500" />
-                        <span>Continue Watching</span>
+                <div className="flex justify-start items-center mb-3">
+                    <h2 className="text-2xl md:text-3xl font-extrabold text-white flex items-center gap-3 uppercase tracking-widest border-l-4 border-[#ff2020] pl-4 shadow-black drop-shadow-lg mr-4">
+                        <span>tiếp tục xem đi bồ</span>
                     </h2>
                     <Link
                         href="/profile?tab=continue-watching"
-                        className="text-xs text-gray-400 hover:text-white transition-colors flex items-center"
+                        className="group flex items-center h-6 md:h-7 lg:h-8 rounded-full border border-gray-600 hover:border-white text-gray-400 hover:text-white transition-all duration-300 overflow-hidden pr-1 pl-1 hover:pl-3"
                     >
-                        <span>Xem tất cả</span>
-                        <ChevronRight className="w-4 h-4" />
+                        <span className="w-0 opacity-0 group-hover:w-auto group-hover:opacity-100 overflow-hidden whitespace-nowrap text-[10px] md:text-xs font-semibold uppercase tracking-wider transition-all duration-300 ease-out origin-left pr-1">
+                            Xem tất cả
+                        </span>
+                        <ChevronRight className="w-4 h-4 md:w-5 md:h-5" />
                     </Link>
                 </div>
 

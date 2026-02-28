@@ -2,6 +2,8 @@
 
 import { useState, useRef, useEffect, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { getYouTubeVideoId } from '@/shared/lib/utils/youtube';
+import { GenreTags } from '@/shared/components/ui';
 import { NavigationLink } from './navigation-link';
 import { Play, Heart, Info, Volume2, VolumeX, Check } from 'lucide-react';
 import { apiClient } from '@/shared/lib/api';
@@ -40,20 +42,7 @@ interface HoverPreviewCardProps {
     disabled?: boolean;
 }
 
-/**
- * Extract YouTube video ID from URL
- */
-function getYouTubeVideoId(url: string): string | null {
-    const patterns = [
-        /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([^&\n?#]+)/,
-        /youtube\.com\/shorts\/([^&\n?#]+)/,
-    ];
-    for (const pattern of patterns) {
-        const match = url.match(pattern);
-        if (match) return match[1];
-    }
-    return null;
-}
+
 
 /**
  * HoverPreviewCard Component
@@ -74,8 +63,6 @@ export function HoverPreviewCard({
     const [isMounted, setIsMounted] = useState(false);
     const [trailerUrl, setTrailerUrl] = useState<string | undefined>(movie.trailerUrl);
     const [isLoadingTrailer, setIsLoadingTrailer] = useState(false);
-    const [isFavorite, setIsFavorite] = useState(false);
-    const [isLoadingFavorite, setIsLoadingFavorite] = useState(false);
     const triggerRef = useRef<HTMLDivElement>(null);
     const previewRef = useRef<HTMLDivElement>(null);
     const timeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -120,36 +107,6 @@ export function HoverPreviewCard({
             return () => clearTimeout(timer);
         }
     }, [isVisible]);
-
-    // Check if movie is in favorites when preview becomes visible
-    useEffect(() => {
-        const checkFavorite = async () => {
-            if (!isVisible || !isAuthenticated) return;
-
-            try {
-                const response = await apiClient.getFavorites();
-                const favoriteData = response?.data || response || [];
-                const favorites = Array.isArray(favoriteData) ? favoriteData : [];
-
-                // Check if current movie is in favorites
-                const movieIdentifier = movie.externalId || movie.id;
-                const isInFavorites = favorites.some((fav: any) => {
-                    if (fav.movie) {
-                        return fav.movie.id === movie.id ||
-                            fav.movie.externalId === movieIdentifier ||
-                            fav.movie.id === movieIdentifier;
-                    }
-                    return fav.movieId === movie.id || fav.movieId === movieIdentifier;
-                });
-
-                setIsFavorite(isInFavorites);
-            } catch (error) {
-                console.error('Failed to check favorite status:', error);
-            }
-        };
-
-        checkFavorite();
-    }, [isVisible, isAuthenticated, movie.externalId, movie.id]);
 
     // Calculate position based on viewport
     useEffect(() => {
@@ -281,81 +238,7 @@ export function HoverPreviewCard({
                             <Play className="w-4 h-4 fill-black" />
                             <span>Xem ngay</span>
                         </NavigationLink>
-                        <button
-                            onClick={async (e) => {
-                                e.preventDefault();
-                                e.stopPropagation();
 
-                                if (!isAuthenticated) {
-                                    const { toast } = await import('sonner');
-                                    toast.error('Vui lòng đăng nhập để thêm vào yêu thích');
-                                    return;
-                                }
-
-                                setIsLoadingFavorite(true);
-                                const previousState = isFavorite; // Save previous state for rollback
-
-                                try {
-                                    const movieId = movie.externalId || movie.id;
-
-                                    if (isFavorite) {
-                                        setIsFavorite(false);
-                                        await apiClient.removeFavorite(movieId);
-                                        const { toast } = await import('sonner');
-                                        toast.success('Đã xóa khỏi danh sách yêu thích');
-                                    } else {
-                                        setIsFavorite(true);
-                                        const movieData = {
-                                            title: movie.title,
-                                            originalTitle: movie.subtitle,
-                                            mediaType: 'movie',
-                                            posterUrl: movie.posterUrl,
-                                            backdropUrl: movie.backdropUrl,
-                                            trailerUrl: movie.trailerUrl,
-                                            releaseDate: movie.year ? `${movie.year}-01-01` : undefined,
-                                            duration: movie.duration ? parseInt(movie.duration) : undefined,
-                                            genres: movie.genres || [],
-                                            provider: 'tmdb',
-                                        };
-
-                                        await apiClient.addFavorite(movieId, movieData);
-                                        const { toast } = await import('sonner');
-                                        toast.success('Đã thêm vào danh sách yêu thích');
-                                    }
-                                } catch (error: any) {
-                                    console.error('Toggle favorite error:', error);
-                                    setIsFavorite(previousState);
-                                    const { toast } = await import('sonner');
-                                    const errorMessage = error?.message || '';
-
-                                    if (errorMessage.includes('already in favorites') || errorMessage.includes('Movie already in favorites')) {
-                                        setIsFavorite(true);
-                                        toast.info('Phim đã có trong danh sách yêu thích');
-                                    } else if (errorMessage.includes('not in favorites') || errorMessage.includes('Movie not in favorites')) {
-                                        setIsFavorite(false);
-                                        toast.info('Phim không có trong danh sách yêu thích');
-                                    } else {
-                                        toast.error(previousState ? 'Không thể xóa khỏi danh sách' : 'Không thể thêm vào danh sách');
-                                    }
-                                } finally {
-                                    setIsLoadingFavorite(false);
-                                }
-                            }}
-                            disabled={isLoadingFavorite}
-                            className={`w-10 h-10 rounded-full border-2 flex items-center justify-center transition-all disabled:opacity-50 disabled:cursor-not-allowed ${isFavorite
-                                ? 'border-white bg-white/10 text-white hover:bg-white/20'
-                                : 'border-gray-500 hover:border-white text-white hover:bg-white/10'
-                                }`}
-                            title={isFavorite ? 'Xóa khỏi yêu thích' : 'Thêm vào yêu thích'}
-                        >
-                            {isLoadingFavorite ? (
-                                <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                            ) : isFavorite ? (
-                                <Check className="w-4 h-4" />
-                            ) : (
-                                <Heart className="w-4 h-4" />
-                            )}
-                        </button>
                         <NavigationLink
                             href={`/movies/${movie.externalId || movie.id}`}
                             className="w-10 h-10 rounded-full border-2 border-gray-500 hover:border-white flex items-center justify-center text-white transition-colors"
@@ -391,18 +274,11 @@ export function HoverPreviewCard({
 
                     {/* Genres */}
                     {movie.genres && movie.genres.length > 0 && (
-                        <div className="flex items-center gap-1 text-xs text-gray-400 flex-wrap line-clamp-1">
-                            {movie.genres.map((genre, index) => (
-                                <span key={genre}>
-                                    {genre}
-                                    {index < (movie.genres?.length || 0) - 1 && <span className="mx-1">•</span>}
-                                </span>
-                            ))}
-                        </div>
+                        <GenreTags genres={movie.genres} className="justify-center" />
                     )}
                 </div>
             </div>
-        </div >
+        </div>
     );
 
     return (

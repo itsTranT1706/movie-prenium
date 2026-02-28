@@ -2,10 +2,9 @@
 
 import { useState, useEffect } from 'react';
 import { SlidersHorizontal, PanelLeftClose, PanelLeft } from 'lucide-react';
-import MovieCard from './movie-card';
 import { FilterSidebar, FilterState } from './filter-sidebar';
 import { MobileFilterDrawer } from './mobile-filter-drawer';
-import { StageSpotlight } from '@/shared/components/ui';
+import { SkeletonLoading, NavigationLink, MovieCard, StageSpotlight } from '@/shared/components/ui';
 import { apiClient } from '@/shared/lib/api';
 import { Movie } from '@/types';
 

@@ -3,12 +3,10 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { Movie as GlobalMovie, ActorProfile } from '@/types';
-import { Movie } from '@/features/movies/components/movie-card';
+import { MovieCard, Movie, StageSpotlight } from '@/shared/components/ui';
 import { movieService } from '@/features/movies/api/movie.service';
 import { NavigationLink } from '@/shared/components/ui';
 import { ArrowLeft, MapPin, Calendar, Star, Info } from 'lucide-react';
-import MovieCard from '@/features/movies/components/movie-card';
-import { StageSpotlight } from '@/shared/components/ui';
 
 export default function ActorDetailPage() {
     const params = useParams();

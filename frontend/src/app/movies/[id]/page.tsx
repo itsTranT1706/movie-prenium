@@ -12,11 +12,19 @@ export const dynamic = 'force-dynamic';
 export default async function MovieDetailPage({ params }: { params: Promise<{ id: string }> }) {
     const { id } = await params;
     let movie: any = null;
+    let initialCast: any[] = [];
 
     try {
-        movie = await serverApi.getMovieDetails(id);
+        // Fetch movie details and cast data concurrently to minimize TTFB
+        const [movieResult, castResult] = await Promise.all([
+            serverApi.getMovieDetails(id),
+            serverApi.getMovieCast(id)
+        ]);
+
+        movie = movieResult;
+        initialCast = castResult || [];
     } catch (error) {
-        console.error('Failed to fetch movie details:', error);
+        console.error('Failed to fetch movie details or cast:', error);
     }
 
     if (!movie) {
@@ -85,6 +93,7 @@ export default async function MovieDetailPage({ params }: { params: Promise<{ id
             comments={comments}
             similarMovies={similarMovies}
             topWeeklyMovies={topWeeklyMovies}
+            initialCast={initialCast}
         />
     );
 }

@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { ChevronRight, ChevronLeft, Volume2, VolumeX } from 'lucide-react';
+import { getYouTubeVideoId } from '@/shared/lib/utils/youtube';
 
 export interface TheaterMovie {
     id: string;
@@ -24,20 +25,6 @@ interface TheaterMoviesSectionProps {
     autoPlayInterval?: number;
 }
 
-/**
- * Extract YouTube video ID from various URL formats
- */
-function getYouTubeVideoId(url: string): string | null {
-    const patterns = [
-        /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([^&\n?#]+)/,
-        /youtube\.com\/shorts\/([^&\n?#]+)/,
-    ];
-    for (const pattern of patterns) {
-        const match = url.match(pattern);
-        if (match) return match[1];
-    }
-    return null;
-}
 
 /**
  * Check if URL is a YouTube URL

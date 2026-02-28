@@ -114,7 +114,8 @@ export default function HeroBanner({ movies, isLoading }: HeroBannerProps) {
 
                             {/* Halftone Dot Shading Layer */}
                             <div
-                                className="absolute inset-0 pointer-events-none z-0"
+                                // className="absolute inset-0 pointer-events-none z-0"
+                                className="absolute inset-y-0 right-0 w-full md:w-full pointer-events-none mix-blend-overlay z-0 opacity-100"
                                 style={{
                                     backgroundImage: `radial-gradient(circle, rgba(0, 0, 0, 0.4) 1px, transparent 1px), radial-gradient(circle, rgba(255, 255, 255, 0.15) 1px, transparent 1px)`,
                                     backgroundSize: '4px 4px, 4px 4px',

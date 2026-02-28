@@ -41,7 +41,7 @@ export class GetMovieDetailsUseCase {
     private readonly movieRepository: MovieRepositoryPort,
     private readonly streamingRegistry: StreamingProviderRegistry,
     private readonly kkphimProvider: KKPhimMovieProvider,
-  ) {}
+  ) { }
 
   /**
    * Check if the given identifier is a TMDB ID (numeric string) or a slug
@@ -104,6 +104,7 @@ export class GetMovieDetailsUseCase {
           `Fetching TMDB data for ${movie.title} (ID: ${movie.externalId}, type: ${movie.mediaType})`,
         );
         try {
+          let description: string | undefined = movie.description;
           let trailerUrl: string | undefined = movie.trailerUrl;
           let logoUrl: string | undefined = movie.logoUrl;
           let backdrops: string[] = movie.backdrops || [];
@@ -115,6 +116,7 @@ export class GetMovieDetailsUseCase {
               this.movieProvider as any
             ).getTVShowDetails?.(movie.externalId);
             if (tmdbTvShow) {
+              description = description || tmdbTvShow.description;
               trailerUrl = trailerUrl || tmdbTvShow.trailerUrl;
               logoUrl = logoUrl || tmdbTvShow.logoUrl;
               backdrops =
@@ -131,6 +133,7 @@ export class GetMovieDetailsUseCase {
               movie.externalId,
             );
             if (tmdbMovie) {
+              description = description || tmdbMovie.description;
               trailerUrl = trailerUrl || tmdbMovie.trailerUrl;
               logoUrl = logoUrl || tmdbMovie.logoUrl;
               backdrops =
@@ -155,10 +158,10 @@ export class GetMovieDetailsUseCase {
             title: movie.title,
             originalTitle: movie.originalTitle,
             mediaType: movie.mediaType,
-            description: movie.description,
+            description: description,
             posterUrl: movie.posterUrl,
             backdropUrl: movie.backdropUrl,
-            logoUrl,
+            logoUrl: logoUrl,
             backdrops,
             posters,
             trailerUrl,

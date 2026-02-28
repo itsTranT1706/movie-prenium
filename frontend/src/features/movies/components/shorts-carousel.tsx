@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { youtubeService, YoutubeShort } from '../api/youtube.service';
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from '@/shared/components/ui/carousel';
 import { Play, X, Zap } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn } from '@/shared/lib/utils';
 
 interface ShortsCarouselProps {
     mode?: 'random' | 'related';

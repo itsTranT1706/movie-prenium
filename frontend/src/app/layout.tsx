@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Bebas_Neue } from "next/font/google";
 import "./globals.css";
 import { Header, Footer, BottomNav, MobileTopNav } from "@/shared/components/layout";
@@ -7,7 +7,7 @@ import { ScrollToTop } from "@/shared/components/ui";
 import { LoadingProvider } from "@/shared/contexts";
 import { NavigationLoadingProvider } from "@/shared/components/providers";
 import { Toaster } from "sonner";
-import ConditionalRender from "@/components/layout/conditional-render";
+import ConditionalRender from "@/shared/components/layout/conditional-render";
 
 export const dynamic = 'force-dynamic';
 
@@ -19,23 +19,24 @@ const bebasNeue = Bebas_Neue({
   display: "swap",
 });
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1,
+  userScalable: false,
+  themeColor: "#e50914",
+};
+
 export const metadata: Metadata = {
   title: "PhePhim - Premium Movie Streaming",
   description: "Discover, stream, and enjoy your favorite movies and series in HD & 4K",
   manifest: "/manifest.json",
-  themeColor: "#e50914",
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
     title: "PhePhim",
   },
-  viewport: {
-    width: "device-width",
-    initialScale: 1,
-    maximumScale: 1,
-    userScalable: false,
-  },
-   openGraph: {
+  openGraph: {
     title: "PhePhim - Premium Movie Streaming",
     description: "Xem phim MIỄN PHÍ tốc độ cao, cập nhật liên tục bom tấn & phim bộ hay nhất",
     url: "https://phephim-vn.vercel.app/", // Đổi thành domain thật khi lên production

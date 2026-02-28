@@ -2,19 +2,20 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import { Play, Plus, Check, Star, Clock, Calendar, ArrowLeft, AlertCircle } from 'lucide-react';
-import { NavigationLink, LazySection, ExpandableText } from '@/shared/components/ui';
+import { NavigationLink, LazySection, ExpandableText, MovieMetaBadges, MovieRow, GenreTags } from '@/shared/components/ui';
 import { toast } from 'sonner';
 import { CommentSection } from '@/features/comments';
 import { EpisodeSelector } from '@/features/watch';
-import MovieRow from './movie-row';
 import { CommunityPulse } from './community-pulse';
 import { MovieCastList } from './movie-cast-list';
 import { TopWeeklyMoviesSidebar } from './top-weekly-movies-sidebar';
 import { Gallery3DCarousel } from './gallery-3d-carousel';
 import { ShortsCarousel } from './shorts-carousel';
 import { useAuth, useRequireAuth } from '@/features/auth';
+import { useFavorite } from '@/shared/hooks/use-favorite';
 import { apiClient } from '@/shared/lib/api';
 import { getRandomImage } from '@/shared/lib/utils/image-utils';
+import { getYouTubeVideoId } from '@/shared/lib/utils/youtube';
 
 import { useRef } from 'react';
 import { motion, useScroll, useTransform } from 'framer-motion';
@@ -25,6 +26,7 @@ interface MovieDetailClientProps {
     comments: any[];
     similarMovies: any[];
     topWeeklyMovies: any[];
+    initialCast?: any[];
 }
 
 
@@ -34,11 +36,25 @@ export function MovieDetailClient({
     comments,
     similarMovies,
     topWeeklyMovies,
+    initialCast,
 }: MovieDetailClientProps) {
     const { user, isAuthenticated } = useAuth();
     const requireAuth = useRequireAuth();
-    const [isFavorite, setIsFavorite] = useState(false);
-    const [isLoadingFavorite, setIsLoadingFavorite] = useState(false);
+
+    const { isFavorite, isLoadingFavorite, toggleFavorite } = useFavorite(movie?.externalId || movie?.id, {
+        movieData: {
+            title: movie.title,
+            originalTitle: movie.originalTitle || movie.subtitle,
+            mediaType: 'movie',
+            description: movie.description,
+            posterUrl: movie.posterUrl,
+            backdropUrl: movie.backdropUrl,
+            releaseDate: movie.year ? `${movie.year}-01-01` : undefined,
+            duration: movie.duration,
+            rating: movie.rating,
+            genres: movie.genres || [],
+        }
+    });
 
     // Poster Scale Logic
     const { scrollY } = useScroll();
@@ -47,99 +63,6 @@ export function MovieDetailClient({
     // Randomize images on mount/prop change
     const displayBackdrop = useMemo(() => getRandomImage(movie.backdrops, movie.backdropUrl || movie.posterUrl), [movie]);
     const displayPoster = useMemo(() => getRandomImage(movie.posters, movie.posterUrl), [movie]);
-
-    // Check if movie is in favorites
-    useEffect(() => {
-        const checkFavorite = async () => {
-            if (!isAuthenticated || !movie?.id) return;
-
-            try {
-                const response = await apiClient.getFavorites();
-                const favoriteData = response?.data || response || [];
-                const favorites = Array.isArray(favoriteData) ? favoriteData : [];
-
-                // Check if current movie is in favorites
-                // Compare with both internal movieId and externalId from the favorite's movie object
-                const movieIdentifier = movie.externalId || movie.id;
-                const isInFavorites = favorites.some((fav: any) => {
-                    // Check against the favorite's movie data if available
-                    if (fav.movie) {
-                        return fav.movie.id === movie.id ||
-                            fav.movie.externalId === movieIdentifier ||
-                            fav.movie.id === movieIdentifier;
-                    }
-                    // Fallback to checking movieId directly
-                    return fav.movieId === movie.id || fav.movieId === movieIdentifier;
-                });
-
-                console.log('🔍 Check favorite status:', {
-                    movieId: movie.id,
-                    externalId: movie.externalId,
-                    isInFavorites,
-                    totalFavorites: favorites.length
-                });
-
-                setIsFavorite(isInFavorites);
-            } catch (error) {
-                console.error('Failed to check favorite status:', error);
-            }
-        };
-
-        checkFavorite();
-    }, [isAuthenticated, movie?.id, movie?.externalId]);
-
-    const handleToggleFavorite = async () => {
-        if (!isAuthenticated) {
-            requireAuth(
-                () => { },
-                'Vui lòng đăng nhập để lưu phim vào danh sách'
-            );
-            return;
-        }
-
-        setIsLoadingFavorite(true);
-        const previousState = isFavorite; // Save previous state for rollback
-
-        try {
-            const movieId = movie.externalId || movie.id;
-
-            if (isFavorite) {
-                // Optimistically update UI
-                setIsFavorite(false);
-
-                // Remove from favorites
-                await apiClient.removeFavorite(movieId);
-                toast.success('Đã xóa khỏi danh sách yêu thích');
-            } else {
-                // Optimistically update UI
-                setIsFavorite(true);
-
-                // Add to favorites
-                await apiClient.addFavorite(movieId);
-                toast.success('Đã thêm vào danh sách yêu thích');
-            }
-        } catch (error: any) {
-            console.error('Toggle favorite error:', error);
-
-            // Rollback UI state on error
-            setIsFavorite(previousState);
-
-            // Check error message for specific cases
-            const errorMessage = error?.message || '';
-
-            if (errorMessage.includes('already in favorites') || errorMessage.includes('Movie already in favorites')) {
-                setIsFavorite(true);
-                toast.info('Phim đã có trong danh sách yêu thích');
-            } else if (errorMessage.includes('not in favorites') || errorMessage.includes('Movie not in favorites')) {
-                setIsFavorite(false);
-                toast.info('Phim không có trong danh sách yêu thích');
-            } else {
-                toast.error(previousState ? 'Không thể xóa khỏi danh sách' : 'Không thể thêm vào danh sách');
-            }
-        } finally {
-            setIsLoadingFavorite(false);
-        }
-    };
 
     const handleSubmitComment = (text: string) => {
         console.log('Submitting comment:', text);
@@ -161,7 +84,7 @@ export function MovieDetailClient({
 
                 {/* Halftone Dot Shading Layer - Consistent with Hero Banner */}
                 <div
-                    className="absolute inset-0 pointer-events-none z-0"
+                    className="absolute inset-y-0 right-0 w-full md:w-full pointer-events-none mix-blend-overlay z-0 opacity-100"
                     style={{
                         // Pattern: Fine halftone dots
                         backgroundImage: `radial-gradient(circle, rgba(0, 0, 0, 0.4) 1px, transparent 1px), radial-gradient(circle, rgba(255, 255, 255, 0.15) 1px, transparent 1px)`,
@@ -226,45 +149,15 @@ export function MovieDetailClient({
                             )}
 
                             {/* Meta - Horizontal scroll on mobile */}
-                            <div className="flex flex-nowrap md:flex-wrap items-center justify-center md:justify-start gap-2 md:gap-3 mb-4 overflow-x-auto pb-2 md:pb-0 scrollbar-hide">
-                                {movie.rating && (
-                                    <span className="flex items-center gap-1.5 px-2 py-0.5 border border-yellow-500/60 rounded text-sm font-bold bg-black/40 text-white shadow-sm">
-                                        <span className="text-[#f5c518]">IMDb</span>
-                                        <span>{movie.rating.toFixed(1)}</span>
-                                    </span>
-                                )}
-                                {movie.releaseDate && (
-                                    <span className="flex items-center gap-1 text-gray-400 text-sm">
-                                        <Calendar className="w-4 h-4" />
-                                        {new Date(movie.releaseDate).getFullYear()}
-                                    </span>
-                                )}
-                                {movie.duration && (
-                                    <span className="flex items-center gap-1 text-gray-400 text-sm">
-                                        <Clock className="w-4 h-4" />
-                                        {Math.floor(movie.duration / 60)}h {movie.duration % 60}m
-                                    </span>
-                                )}
-                                {movie.quality && (
-                                    <span className="px-2 py-0.5 bg-[#0057e3] text-white text-xs font-bold rounded-sm">
-                                        {movie.quality}
-                                    </span>
-                                )}
-                            </div>
+                            <MovieMetaBadges
+                                rating={movie.rating}
+                                releaseDate={movie.releaseDate}
+                                duration={movie.duration}
+                                quality={movie.quality}
+                                className="flex-nowrap md:flex-wrap justify-center md:justify-start overflow-x-auto pb-2 md:pb-0 scrollbar-hide"
+                            />
 
-                            {/* Genres - Horizontal scroll on mobile, centered */}
-                            {movie.genres && movie.genres.length > 0 && (
-                                <div className="flex flex-nowrap md:flex-wrap justify-center md:justify-start gap-2 mb-4 overflow-x-auto pb-2 md:pb-0 scrollbar-hide">
-                                    {movie.genres.map((genre: string) => (
-                                        <span
-                                            key={genre}
-                                            className="shrink-0 px-3 py-1 bg-zinc-800/50 border border-white/10 text-gray-300 text-xs font-medium rounded-full hover:bg-white/10 hover:border-white/20 hover:text-white transition-all cursor-default backdrop-blur-sm"
-                                        >
-                                            {genre}
-                                        </span>
-                                    ))}
-                                </div>
-                            )}
+                            <GenreTags genres={movie.genres} className="flex-nowrap md:flex-wrap justify-center md:justify-start overflow-x-auto pb-2 md:pb-0 scrollbar-hide" />
 
                             {/* Description */}
                             {movie.description && (
@@ -294,7 +187,7 @@ export function MovieDetailClient({
                                     </button>
                                 )}
                                 <button
-                                    onClick={handleToggleFavorite}
+                                    onClick={toggleFavorite}
                                     disabled={isLoadingFavorite}
                                     className={`cursor-pointer flex items-center justify-center gap-2 px-5 py-3 md:py-2.5 font-semibold text-sm rounded-lg md:rounded transition-all w-full sm:w-auto ${isFavorite
                                         ? 'bg-white/20 text-white hover:bg-white/30 border border-white/30'
@@ -346,7 +239,7 @@ export function MovieDetailClient({
 
                             {/* Cast List - Compact in Center Column */}
                             <div className="-ml-1">
-                                <MovieCastList movieId={movie.id} externalId={movie.externalId} />
+                                <MovieCastList movieId={movie.id} externalId={movie.externalId} initialCast={initialCast} />
                             </div>
 
                             {/* Mobile/Tablet: Community Pulse & Gallery (hidden on xl+) */}
@@ -529,14 +422,7 @@ export function MovieDetailClient({
 function TrailerEmbed({ url, title }: { url: string; title: string }) {
     if (!url) return null;
 
-    // Simple YouTube ID extraction
-    const getYouTubeId = (url: string) => {
-        const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=)([^#&?]*).*/;
-        const match = url.match(regExp);
-        return (match && match[2].length === 11) ? match[2] : null;
-    };
-
-    const videoId = getYouTubeId(url);
+    const videoId = getYouTubeVideoId(url);
     const embedUrl = videoId ? `https://www.youtube.com/embed/${videoId}` : url;
 
     // Only render if it looks like a valid embeddable URL or we extracted an ID

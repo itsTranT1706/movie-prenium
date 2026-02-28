@@ -8,7 +8,7 @@ import Link from 'next/link';
 import { Eye, EyeOff } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/features/auth';
-import Footer from '@/components/layout/footer';
+import Footer from '@/shared/components/layout/footer';
 
 function LoginForm() {
     const router = useRouter();

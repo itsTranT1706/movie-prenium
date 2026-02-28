@@ -14,7 +14,7 @@ export class RefreshTokenUseCase {
     @Inject(TOKEN_SERVICE)
     private readonly tokenService: TokenServicePort,
     private readonly prisma: PrismaService,
-  ) {}
+  ) { }
 
   async execute(
     incomingRefreshToken: string,
@@ -32,17 +32,30 @@ export class RefreshTokenUseCase {
 
     if (
       !storedToken ||
-      storedToken.isRevoked ||
       storedToken.expiresAt < new Date()
     ) {
-      // Possible token reuse — revoke all for this user (security)
-      if (storedToken?.isRevoked) {
-        await this.prisma.refreshToken.updateMany({
-          where: { userId: payload.userId },
-          data: { isRevoked: true },
-        });
-      }
       return Result.fail(new Error('Refresh token revoked or expired'));
+    }
+
+    if (storedToken.isRevoked) {
+      // 30-second Grace Period for concurrent tab refreshes
+      const now = new Date();
+      const thirtySecondsAgo = new Date(now.getTime() - 30 * 1000);
+
+      if (storedToken.updatedAt > thirtySecondsAgo) {
+        // Token was revoked very recently. This is a concurrent refresh from another tab.
+        // We deny the request but DO NOT log the user out everywhere.
+        // The frontend API client's retry logic/deduplication will naturally handle this.
+        return Result.fail(new Error('Concurrent refresh request rejected'));
+      }
+
+      // Possible malicious token reuse — revoke all for this user (security)
+      await this.prisma.refreshToken.updateMany({
+        where: { userId: payload.userId },
+        data: { isRevoked: true },
+      });
+
+      return Result.fail(new Error('Refresh token reused maliciously'));
     }
 
     const tokenPayload = {
@@ -59,11 +72,26 @@ export class RefreshTokenUseCase {
     const expiresAt = new Date();
     expiresAt.setDate(expiresAt.getDate() + 30);
 
+    const sevenDaysAgo = new Date();
+    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+
     await this.prisma.$transaction([
+      // 1. Clean up old tokens to prevent DB bloat
+      this.prisma.refreshToken.deleteMany({
+        where: {
+          userId: payload.userId,
+          OR: [
+            { expiresAt: { lt: new Date() } },
+            { isRevoked: true, updatedAt: { lt: sevenDaysAgo } },
+          ],
+        },
+      }),
+      // 2. Revoke the token just used
       this.prisma.refreshToken.update({
         where: { id: storedToken.id },
         data: { isRevoked: true },
       }),
+      // 3. Issue the new token
       this.prisma.refreshToken.create({
         data: {
           token: newRefreshToken,

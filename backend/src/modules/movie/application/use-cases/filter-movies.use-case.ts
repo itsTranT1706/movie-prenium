@@ -19,7 +19,7 @@ export interface FilterMoviesDto {
 
 @Injectable()
 export class FilterMoviesUseCase {
-  constructor(private readonly kkphimProvider: KKPhimMovieProvider) {}
+  constructor(private readonly kkphimProvider: KKPhimMovieProvider) { }
 
   async execute(
     filters: FilterMoviesDto,
@@ -91,6 +91,8 @@ export class FilterMoviesUseCase {
         );
       }
       // Priority 3: Country filter (even with multiple countries, use first one for API)
+      // If type is also specified, pass it as category to the country endpoint
+      // (KKPhim's /quoc-gia/{country} supports ?category= but /danh-sach/{type} does NOT reliably support ?country=)
       else if (filters.countries && filters.countries.length >= 1) {
         movies = await this.kkphimProvider.getMoviesByCountry(
           filters.countries[0],
@@ -99,7 +101,7 @@ export class FilterMoviesUseCase {
             sortField: 'modified.time',
             sortType: 'desc',
             sortLang,
-            category: filters.genres?.[0],
+            category: filters.genres?.[0] || filters.type,
             year,
             limit,
           },
@@ -107,10 +109,10 @@ export class FilterMoviesUseCase {
         // Estimate: KKPhim usually has many pages for countries
         apiTotalPages = movies.length >= limit ? Math.min(page + 10, 50) : page;
         console.log(
-          `Country filter (${filters.countries[0]}) returned ${movies.length} movies`,
+          `Country filter (${filters.countries[0]}, category: ${filters.genres?.[0] || filters.type || 'none'}) returned ${movies.length} movies`,
         );
       }
-      // Priority 4: Type filter + optional filters
+      // Priority 4: Type filter only (no country/genre specified)
       else if (filters.type) {
         movies = await this.kkphimProvider.getMoviesByTypeAdvanced(
           filters.type,
@@ -120,7 +122,6 @@ export class FilterMoviesUseCase {
             sortType: 'desc',
             sortLang,
             category: filters.genres?.[0],
-            country: filters.countries?.[0],
             year,
             limit,
           },

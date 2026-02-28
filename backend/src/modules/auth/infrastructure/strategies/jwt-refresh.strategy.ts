@@ -14,7 +14,11 @@ export class JwtRefreshStrategy extends PassportStrategy(
     super({
       jwtFromRequest: ExtractJwt.fromExtractors([
         (req: Request) => {
-          return req?.cookies?.refreshToken ?? null;
+          console.log('🛡️ [JwtRefreshStrategy] Extractor triggered');
+          console.log('🛡️ [JwtRefreshStrategy] req.cookies:', req?.cookies);
+          const token = req?.cookies?.refreshToken ?? null;
+          console.log('🛡️ [JwtRefreshStrategy] Extracted token length:', token?.length || 0);
+          return token;
         },
       ]),
       ignoreExpiration: false,

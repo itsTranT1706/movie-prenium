@@ -15,6 +15,7 @@ import {
   MovieRowSkeleton,
   TopTVShowsWrapper,
   PopularTVShowsWrapper,
+  AnimeShowcaseWrapper,
 } from '@/features/home';
 import { MovieRow } from '@/features/movies';
 import { LazySection } from '@/shared/components/ui';
@@ -144,7 +145,7 @@ export default async function HomePage() {
       </div>
 
       {/* Content sections - seamless transition with hero */}
-      <div className="relative z-10 -mt-12 lg:-mt-16">
+      <div className="relative z-10 -mt-2 lg:-mt-6">
         {/* Genre Section - Above fold, no lazy load */}
         <GenreCardGrid />
 
@@ -199,6 +200,11 @@ export default async function HomePage() {
         {/* Popular TV Shows - Lazy loaded */}
         <LazySection minHeight="350px" sectionKey="popular-tv" loader={<MovieRowSkeleton />}>
           <PopularTVShowsWrapper />
+        </LazySection>
+
+        {/* Anime Showcase - specific section */}
+        <LazySection minHeight="400px" sectionKey="anime" loader={<Top10MoviesSkeleton />}>
+          <AnimeShowcaseWrapper />
         </LazySection>
 
         {/* Upcoming Movies - Lazy loaded */}

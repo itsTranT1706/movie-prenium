@@ -64,17 +64,19 @@ export default function GenreCardGrid({ genres, showAll = false }: GenreCardGrid
         <section className="relative pt-6 lg:pt-8 pb-4 lg:pb-5">
             <div className="w-full px-4 md:px-12 lg:px-16 2xl:px-12">
                 {/* Header */}
-                <div className="flex justify-between items-center mb-4 md:mb-3">
-                    <h2 className="text-xl md:text-lg lg:text-xl font-bold text-white">
+                <div className="flex justify-start items-center mb-4 md:mb-5">
+                    <h2 className="text-2xl md:text-3xl font-extrabold text-white uppercase tracking-widest border-l-4 border-[#ff2020] pl-4 shadow-black drop-shadow-lg mr-4">
                         {showAll ? 'Tất Cả Thể Loại' : 'Chủ đề bạn quan tâm'}
                     </h2>
                     {!showAll && (
                         <Link
                             href="/genres"
-                            className="text-sm md:text-xs text-gray-400 hover:text-white transition-colors flex items-center gap-1"
+                            className="group flex items-center h-6 md:h-7 lg:h-8 rounded-full border border-gray-600 hover:border-white text-gray-400 hover:text-white transition-all duration-300 overflow-hidden pr-1 pl-1 hover:pl-3"
                         >
-                            <span>Xem tất cả</span>
-                            <ChevronRight className="w-4 h-4" />
+                            <span className="w-0 opacity-0 group-hover:w-auto group-hover:opacity-100 overflow-hidden whitespace-nowrap text-[10px] md:text-xs font-semibold uppercase tracking-wider transition-all duration-300 ease-out origin-left pr-1">
+                                Xem tất cả
+                            </span>
+                            <ChevronRight className="w-4 h-4 md:w-5 md:h-5" />
                         </Link>
                     )}
                 </div>
@@ -101,8 +103,8 @@ export default function GenreCardGrid({ genres, showAll = false }: GenreCardGrid
 
                 {/* Desktop: Grid - Fluid layout */}
                 <div className={`hidden lg:grid gap-3 ${showAll
-                        ? 'grid-cols-3 xl:grid-cols-5 2xl:grid-cols-8'
-                        : 'grid-cols-3 xl:grid-cols-6 2xl:grid-cols-8'
+                    ? 'grid-cols-3 xl:grid-cols-5 2xl:grid-cols-8'
+                    : 'grid-cols-3 xl:grid-cols-6 2xl:grid-cols-8'
                     }`}>
                     {displayGenres.map((genre, index) => (
                         <GenreCard

@@ -145,13 +145,9 @@ class BaseApiClient {
     }
 
     async refresh() {
-        const response = await fetch(`${this.baseUrl}/auth/refresh`, {
-            method: 'POST',
-            credentials: 'include',
-            headers: { 'Content-Type': 'application/json' },
-        });
-        if (!response.ok) return { success: false };
-        return response.json();
+        const success = await this.performRefresh();
+        if (!success) return { success: false };
+        return { success: true, data: { accessToken: this.getAccessToken() } };
     }
 
     async logout() {

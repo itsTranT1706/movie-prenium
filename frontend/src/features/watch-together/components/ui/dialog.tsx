@@ -4,7 +4,7 @@ import * as React from "react"
 import { X } from "lucide-react"
 import { AnimatePresence, motion } from "framer-motion"
 
-import { cn } from "@/lib/utils"
+import { cn } from "@/shared/lib/utils"
 
 /* Simple Dialog implementation without Radix primitives to avoid install dep */
 

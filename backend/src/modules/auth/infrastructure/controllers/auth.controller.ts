@@ -28,7 +28,9 @@ const REFRESH_COOKIE_NAME = 'refreshToken';
 const COOKIE_OPTIONS = {
   httpOnly: true,
   secure: process.env.NODE_ENV === 'production',
-  sameSite: 'strict' as const,
+  sameSite: process.env.NODE_ENV === 'production' ? 'none' as const : 'lax' as const,
+  // Fix for local dev: explicitly set domain to localhost
+  ...(process.env.NODE_ENV !== 'production' && { domain: 'localhost' }),
   maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days in ms
   path: '/',
 };
@@ -41,7 +43,7 @@ export class AuthController {
     private readonly refreshTokenUseCase: RefreshTokenUseCase,
     private readonly logoutUseCase: LogoutUseCase,
     private readonly getMeUseCase: GetMeUseCase,
-  ) {}
+  ) { }
 
   @Public()
   @Post('register')
@@ -112,8 +114,12 @@ export class AuthController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
+    console.log('🔄 [AuthController] Incoming refresh request');
+    console.log('🔄 [AuthController] Cookies:', req.cookies);
+
     const incomingRefreshToken = req.cookies?.[REFRESH_COOKIE_NAME];
     if (!incomingRefreshToken) {
+      console.log('❌ [AuthController] No refresh token found in cookies');
       throw new UnauthorizedException('No refresh token');
     }
 

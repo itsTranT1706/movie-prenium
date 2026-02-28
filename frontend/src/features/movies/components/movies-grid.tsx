@@ -1,24 +1,12 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
+import type { Movie } from '@/shared/components/ui';
+import { MovieCard } from '@/shared/components/ui';
 import { toast } from 'sonner';
-import MovieCard from './movie-card';
 import { Loader2 } from 'lucide-react';
 
-interface Movie {
-    id: string;
-    title: string;
-    posterUrl?: string;
-    backdropUrl?: string;
-    trailerUrl?: string;
-    rating?: number;
-    year?: number;
-    quality?: string;
-    isNew?: boolean;
-    genres?: string[];
-    duration?: string;
-    ageRating?: string;
-}
+
 
 interface MoviesGridProps {
     initialMovies?: Movie[];

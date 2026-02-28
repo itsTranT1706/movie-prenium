@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Heart, Plus, Star, Calendar, Clock, Users, Loader2 } from 'lucide-react';
-import { NavigationLink, ExpandableText } from '@/shared/components/ui';
+import { NavigationLink, ExpandableText, MovieMetaBadges, GenreTags } from '@/shared/components/ui';
 import { toast } from 'sonner';
 import { RoomCreationModal } from '@/features/watch-together/components/room-creation-modal';
 import { CommentSection } from '@/features/comments';
@@ -12,9 +12,10 @@ import { EpisodeTabs } from './episode-tabs';
 import { MovieReactionSelector } from '@/features/movies/components/movie-reaction-selector';
 import { TopWeeklyMoviesSidebar } from '@/features/movies/components/top-weekly-movies-sidebar';
 import { useAuth, useRequireAuth } from '@/features/auth';
+import { useFavorite } from '@/shared/hooks/use-favorite';
 import { apiClient } from '@/shared/lib/api';
 import { MobileWatchLayout } from './mobile-watch-layout';
-import { useMediaQuery } from '@/hooks/use-media-query';
+import { useMediaQuery } from '@/shared/hooks/use-media-query';
 
 interface WatchPageClientProps {
     movie: any;
@@ -55,8 +56,22 @@ export function WatchPageClient({
     const requireAuth = useRequireAuth();
     const playerRef = useRef<HTMLDivElement>(null);
     const isDesktop = useMediaQuery('(min-width: 1024px)');
-    const [isFavorite, setIsFavorite] = useState(false);
-    const [isLoadingFavorite, setIsLoadingFavorite] = useState(false);
+
+    const { isFavorite, isLoadingFavorite, toggleFavorite: handleToggleFavorite } = useFavorite(movie?.externalId || movie?.id, {
+        movieData: {
+            title: movie.title,
+            originalTitle: movie.originalTitle,
+            mediaType: movie.mediaType || 'movie',
+            description: movie.description,
+            posterUrl: movie.posterUrl,
+            backdropUrl: movie.backdropUrl,
+            trailerUrl: movie.trailerUrl,
+            releaseDate: movie.releaseDate,
+            duration: movie.duration,
+            rating: movie.rating,
+            genres: movie.genres || [],
+        }
+    });
 
     // Find the current server and episode
     const currentServer = seasons.find(s => s.id === currentServerId) || seasons[0];
@@ -170,71 +185,7 @@ export function WatchPageClient({
         trackHistory();
     }, [isAuthenticated, movie?.id, episodeNumber, user]);
 
-    // Check favorite status on mount
-    useEffect(() => {
-        const checkFavoriteStatus = async () => {
-            if (!isAuthenticated) return;
-            try {
-                // Check if movie is in favorites
-                const response = await apiClient.getFavorites();
-                // Fix TS error: explicit cast and array check
-                const data = (response as any)?.data || response;
-                const favoriteMovies = Array.isArray(data) ? data : [];
 
-                const movieId = movie.externalId || movie.id;
-                const isFav = favoriteMovies.some((fav: any) =>
-                    fav.movieId === movieId ||
-                    fav.movie?.id === movieId ||
-                    fav.movie?.externalId === movieId
-                );
-                setIsFavorite(isFav);
-            } catch (error) {
-                console.error('Failed to check favorite status:', error);
-            }
-        };
-
-        checkFavoriteStatus();
-    }, [isAuthenticated, movie.id, movie.externalId]);
-
-    const handleToggleFavorite = async () => {
-        requireAuth(async () => {
-            if (isLoadingFavorite) return;
-
-            try {
-                setIsLoadingFavorite(true);
-                const movieId = movie.externalId || movie.id;
-
-                if (isFavorite) {
-                    await apiClient.removeFavorite(movieId);
-                    setIsFavorite(false);
-                    toast.success('Đã xóa khỏi danh sách yêu thích');
-                } else {
-                    const movieData = {
-                        title: movie.title,
-                        originalTitle: movie.originalTitle,
-                        mediaType: movie.mediaType || 'movie',
-                        description: movie.description,
-                        posterUrl: movie.posterUrl,
-                        backdropUrl: movie.backdropUrl,
-                        trailerUrl: movie.trailerUrl,
-                        releaseDate: movie.releaseDate,
-                        duration: movie.duration,
-                        rating: movie.rating,
-                        genres: movie.genres || [],
-                        provider: 'tmdb',
-                    };
-                    await apiClient.addFavorite(movieId, movieData);
-                    setIsFavorite(true);
-                    toast.success('Đã thêm vào danh sách yêu thích');
-                }
-            } catch (error: any) {
-                console.error('Toggle favorite error:', error);
-                toast.error('Có lỗi xảy ra, vui lòng thử lại');
-            } finally {
-                setIsLoadingFavorite(false);
-            }
-        }, 'Vui lòng đăng nhập để thêm vào yêu thích');
-    };
 
     const handleAddToList = () => {
         requireAuth(() => {
@@ -321,42 +272,15 @@ export function WatchPageClient({
                                         <p className="text-gray-400 text-sm mb-3">{movie.originalTitle}</p>
                                     )}
 
-                                    <div className="flex flex-wrap items-center gap-3 mb-4">
-                                        {movie.rating && (
-                                            <span className="flex items-center gap-1.5 px-2 py-0.5 border border-yellow-500/60 rounded text-sm font-bold bg-black/40 text-white shadow-sm">
-                                                <span className="text-[#f5c518]">IMDb</span>
-                                                <span>{movie.rating.toFixed(1)}</span>
-                                            </span>
-                                        )}
-                                        {movie.releaseDate && (
-                                            <span className="flex items-center gap-1 text-gray-400 text-sm">
-                                                <Calendar className="w-4 h-4" />{new Date(movie.releaseDate).getFullYear()}
-                                            </span>
-                                        )}
-                                        {movie.duration && (
-                                            <span className="flex items-center gap-1 text-gray-400 text-sm">
-                                                <Clock className="w-4 h-4" />{Math.floor(movie.duration / 60)}h {movie.duration % 60}m
-                                            </span>
-                                        )}
-                                        {(movie.quality || true) && (
-                                            <span className="px-2 py-0.5 bg-[#0057e3] text-white text-xs font-bold rounded-sm shadow-sm">
-                                                {movie.quality || 'HD'}
-                                            </span>
-                                        )}
-                                    </div>
+                                    <MovieMetaBadges
+                                        rating={movie.rating}
+                                        releaseDate={movie.releaseDate}
+                                        duration={movie.duration}
+                                        quality={movie.quality || 'HD'}
+                                        className="mb-4"
+                                    />
 
-                                    {movie.genres && movie.genres.length > 0 && (
-                                        <div className="flex flex-wrap gap-2 mb-4">
-                                            {movie.genres.map((genre: string) => (
-                                                <span
-                                                    key={genre}
-                                                    className="px-3 py-1 bg-zinc-800/50 border border-white/10 text-gray-300 text-xs font-medium rounded-full hover:bg-white/10 hover:border-white/20 hover:text-white transition-all cursor-default backdrop-blur-sm"
-                                                >
-                                                    {genre}
-                                                </span>
-                                            ))}
-                                        </div>
-                                    )}
+                                    <GenreTags genres={movie.genres} />
 
                                     {movie.description && (
                                         <ExpandableText

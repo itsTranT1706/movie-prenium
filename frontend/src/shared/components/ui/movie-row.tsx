@@ -17,12 +17,14 @@ interface MovieRowProps {
     isLoading?: boolean;
     icon?: 'trending' | 'new' | 'series';
     fluid?: boolean;
+    layout?: 'poster' | 'backdrop';
+    titleGradient?: string;
 }
 
 const NAV_BTN =
     'absolute top-[42%] -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-black/70 hover:bg-black/90 text-white flex items-center justify-center shadow-xl border border-white/20 backdrop-blur-sm transition-all duration-150 hover:scale-105 active:scale-95';
 
-export default function MovieRow({ title, href, movies, isLoading, fluid = false }: MovieRowProps) {
+export default function MovieRow({ title, href, movies, isLoading, fluid = false, layout = 'poster', titleGradient }: MovieRowProps) {
     const uid = useId().replace(/:/g, '');
     const prevClass = `nav-prev-${uid}`;
     const nextClass = `nav-next-${uid}`;
@@ -37,8 +39,8 @@ export default function MovieRow({ title, href, movies, isLoading, fluid = false
                     </div>
                     <div className="flex gap-2 lg:gap-3 overflow-hidden">
                         {[...Array(8)].map((_, i) => (
-                            <div key={i} className="flex-shrink-0 w-[130px] lg:w-[160px]">
-                                <div className="aspect-[2/3] bg-gray-800 rounded-md animate-pulse" />
+                            <div key={i} className={`flex-shrink-0 ${layout === 'backdrop' ? 'w-[200px] lg:w-[240px]' : 'w-[130px] lg:w-[160px]'}`}>
+                                <div className={`${layout === 'backdrop' ? 'aspect-[16/10]' : 'aspect-[2/3]'} bg-gray-800 rounded-md animate-pulse`} />
                                 <div className="mt-1.5 h-3 bg-gray-800 rounded w-3/4 animate-pulse" />
                             </div>
                         ))}
@@ -52,17 +54,19 @@ export default function MovieRow({ title, href, movies, isLoading, fluid = false
         <section className="py-4 lg:py-5">
             <div className={fluid ? 'w-full px-4 md:px-12 lg:px-16 2xl:px-12' : 'container'}>
                 {/* Header */}
-                <div className="flex justify-between items-center mb-3">
-                    <h2 className="text-2xl md:text-3xl font-extrabold text-white flex items-center gap-3 uppercase tracking-widest border-l-4 border-[#ff2020] pl-4 shadow-black drop-shadow-lg">
+                <div className="flex justify-start items-center mb-3">
+                    <h2 className={`text-2xl md:text-3xl font-extrabold flex items-center gap-3 tracking-widest ${!titleGradient ? 'border-l-4 border-[#ff2020] pl-4 shadow-black drop-shadow-lg text-white uppercase' : `bg-gradient-to-r ${titleGradient} bg-clip-text text-transparent`} mr-4`}>
                         <span>{title}</span>
                     </h2>
                     {href && (
                         <NavigationLink
                             href={href}
-                            className="text-xs text-gray-400 hover:text-white transition-colors flex items-center gap-1"
+                            className="group flex items-center h-6 md:h-7 lg:h-8 rounded-full border border-gray-600 hover:border-white text-gray-400 hover:text-white transition-all duration-300 overflow-hidden pr-1 pl-1 hover:pl-3"
                         >
-                            <span>Xem toàn bộ</span>
-                            <ChevronRight className="w-3 h-3" />
+                            <span className="w-0 opacity-0 group-hover:w-auto group-hover:opacity-100 overflow-hidden whitespace-nowrap text-[10px] md:text-xs font-semibold uppercase tracking-wider transition-all duration-300 ease-out origin-left pr-1">
+                                Xem thêm
+                            </span>
+                            <ChevronRight className="w-4 h-4 md:w-5 md:h-5" />
                         </NavigationLink>
                     )}
                 </div>
@@ -89,13 +93,18 @@ export default function MovieRow({ title, href, movies, isLoading, fluid = false
                         }}
                         slidesPerView={2}
                         spaceBetween={10}
-                        breakpoints={{
-                            480: { slidesPerView: 3, spaceBetween: 10 },
-                            640: { slidesPerView: 4, spaceBetween: 12 },
-                            768: { slidesPerView: 5, spaceBetween: 12 },
-                            1024: { slidesPerView: 6, spaceBetween: 14 },
-                            1280: { slidesPerView: 7, spaceBetween: 16 },
-                            1536: { slidesPerView: 8, spaceBetween: 16 },
+                        breakpoints={layout === 'backdrop' ? {
+                            480: { slidesPerView: 2, spaceBetween: 12 },
+                            768: { slidesPerView: 3, spaceBetween: 12 },
+                            1280: { slidesPerView: 3, spaceBetween: 16 },
+                            1536: { slidesPerView: 4, spaceBetween: 16 },
+                        } : {
+                            480: { slidesPerView: 2, spaceBetween: 10 },
+                            640: { slidesPerView: 3, spaceBetween: 12 },
+                            768: { slidesPerView: 4, spaceBetween: 12 },
+                            1024: { slidesPerView: 5, spaceBetween: 14 },
+                            1280: { slidesPerView: 6, spaceBetween: 16 },
+                            1536: { slidesPerView: 7, spaceBetween: 16 },
                         }}
                         grabCursor
                         slideToClickedSlide={false}
@@ -103,7 +112,7 @@ export default function MovieRow({ title, href, movies, isLoading, fluid = false
                     >
                         {movies.map((movie) => (
                             <SwiperSlide key={movie.id} style={{ height: 'auto' }}>
-                                <MovieCard movie={movie} />
+                                <MovieCard movie={movie} layout={layout} />
                             </SwiperSlide>
                         ))}
                     </Swiper>

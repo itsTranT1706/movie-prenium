@@ -10,7 +10,7 @@ import { ReplyList } from './reply-list';
 import { formatDistanceToNow } from 'date-fns';
 import { vi } from 'date-fns/locale';
 import { ArrowBigUp, ArrowBigDown, MessageSquare, Pencil, Trash2, MoreHorizontal } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn } from '@/shared/lib/utils';
 
 interface CommentItemProps {
     comment: Comment;

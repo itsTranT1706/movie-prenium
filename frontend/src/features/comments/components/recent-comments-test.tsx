@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { apiClient } from '@/shared/lib/api';
-import type { RecentComment } from '@/shared/lib/api/services';
+import type { RecentComment } from '@/features/comments/api/comment.service';
 
 export default function RecentCommentsTest() {
   const [comments, setComments] = useState<RecentComment[]>([]);

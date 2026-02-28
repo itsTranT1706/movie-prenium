@@ -5,7 +5,7 @@ import { UserService, userService } from '@/features/profile/api';
 import { CommentService, commentService } from '@/features/comments/api';
 import { StreamingService, streamingService } from '@/features/watch/api';
 import { watchTogetherService } from '@/features/watch-together/api/watch-together.service';
-import RecommendationService, { recommendationService } from './recommendation.service';
+import RecommendationService, { recommendationService } from '@/features/movies/api/recommendation.service';
 
 // ---------------------------------------------------------------------------
 // Shared token management across all service instances

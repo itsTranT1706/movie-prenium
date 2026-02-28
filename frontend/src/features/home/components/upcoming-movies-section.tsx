@@ -97,13 +97,6 @@ export default function UpcomingMoviesSection({
                     <h2 className="text-2xl md:text-3xl font-extrabold text-white uppercase tracking-widest border-l-4 border-[#ff2020] pl-4 shadow-black drop-shadow-lg">
                         {title}
                     </h2>
-                    {/* <Link
-                        href="/movies/upcoming"
-                        className="text-xs text-gray-400 hover:text-white transition-colors flex items-center gap-1"
-                    >
-                        Xem toàn bộ
-                        <ChevronRight className="w-3 h-3" />
-                    </Link> */}
                 </div>
 
                 {/* Carousel Container with styled arrows */}

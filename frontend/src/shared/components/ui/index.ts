@@ -28,3 +28,10 @@ export {
     PaginationPrevious,
     PaginationEllipsis,
 } from './pagination';
+
+export { MovieMetaBadges } from './movie-meta-badges';
+export { GenreTags } from './genre-tags';
+export { NewBadge } from './new-badge';
+export { default as MovieCard } from './movie-card';
+export type { Movie } from './movie-card';
+export { default as MovieRow } from './movie-row';

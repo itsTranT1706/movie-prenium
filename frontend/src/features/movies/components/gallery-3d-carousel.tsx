@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronLeft, ChevronRight, Star, Clock, Play, VolumeX, Volume2 } from 'lucide-react';
 import { cn } from '@/shared/lib/utils';
 import Image from 'next/image';
+import { getYouTubeVideoId } from '@/shared/lib/utils/youtube';
 
 export interface GalleryItem {
     id: string;
@@ -113,7 +114,7 @@ export function Gallery3DCarousel({ items }: Gallery3DCarouselProps) {
             {/* Background blur effect for ambiance */}
             <div
                 className="absolute inset-0 bg-cover bg-center opacity-30 blur-3xl transition-all duration-700 rounded-xl overflow-hidden"
-                style={{ backgroundImage: `url(${normalizedItems[activeIndex]?.type === 'image' ? normalizedItems[activeIndex].url : normalizedItems[activeIndex].type === 'video' ? `https://img.youtube.com/vi/${getYouTubeId(normalizedItems[activeIndex].url)}/mqdefault.jpg` : ''})` }}
+                style={{ backgroundImage: `url(${normalizedItems[activeIndex]?.type === 'image' ? normalizedItems[activeIndex].url : normalizedItems[activeIndex].type === 'video' ? `https://img.youtube.com/vi/${getYouTubeVideoId(normalizedItems[activeIndex].url)}/mqdefault.jpg` : ''})` }}
             />
 
             {/* Navigation Buttons */}
@@ -165,7 +166,7 @@ export function Gallery3DCarousel({ items }: Gallery3DCarouselProps) {
                                     isCenter ? (
                                         <>
                                             <iframe
-                                                src={`https://www.youtube.com/embed/${getYouTubeId(item.url)}?autoplay=1&mute=${isMuted ? 1 : 0}&controls=0&loop=1&playlist=${getYouTubeId(item.url)}`}
+                                                src={`https://www.youtube.com/embed/${getYouTubeVideoId(item.url)}?autoplay=1&mute=${isMuted ? 1 : 0}&controls=0&loop=1&playlist=${getYouTubeVideoId(item.url)}`}
                                                 title={item.title}
                                                 className="w-full h-full pointer-events-none"
                                                 allowFullScreen
@@ -186,7 +187,7 @@ export function Gallery3DCarousel({ items }: Gallery3DCarouselProps) {
                                     ) : (
                                         <div className="relative w-full h-full group">
                                             <img
-                                                src={`https://img.youtube.com/vi/${getYouTubeId(item.url)}/mqdefault.jpg`}
+                                                src={`https://img.youtube.com/vi/${getYouTubeVideoId(item.url)}/mqdefault.jpg`}
                                                 alt={item.title}
                                                 className="w-full h-full object-cover"
                                             />
@@ -237,10 +238,3 @@ export function Gallery3DCarousel({ items }: Gallery3DCarouselProps) {
     );
 }
 
-// Helper to extract YouTube ID
-function getYouTubeId(url: string) {
-    if (!url) return '';
-    const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=)([^#&?]*).*/;
-    const match = url.match(regExp);
-    return (match && match[2].length === 11) ? match[2] : null;
-}

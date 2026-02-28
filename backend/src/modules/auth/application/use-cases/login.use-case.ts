@@ -30,7 +30,7 @@ export class LoginUseCase {
     @Inject(PASSWORD_SERVICE)
     private readonly passwordService: PasswordServicePort,
     private readonly prisma: PrismaService,
-  ) {}
+  ) { }
 
   async execute(dto: LoginDto): Promise<Result<LoginResult>> {
     // Find user by email
@@ -54,9 +54,23 @@ export class LoginUseCase {
     const accessToken = this.tokenService.generateAccessToken(payload);
     const refreshToken = this.tokenService.generateRefreshToken(payload);
 
-    // Store refresh token in DB (revoke old ones for this user — single active session)
+    // Store refresh token in DB (allows multiple active sessions across devices)
     const expiresAt = new Date();
     expiresAt.setDate(expiresAt.getDate() + 30);
+
+    const sevenDaysAgo = new Date();
+    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+
+    // Clean up old tokens first to prevent database bloat
+    await this.prisma.refreshToken.deleteMany({
+      where: {
+        userId: user.id,
+        OR: [
+          { expiresAt: { lt: new Date() } },
+          { isRevoked: true, updatedAt: { lt: sevenDaysAgo } },
+        ],
+      },
+    });
 
     await this.prisma.refreshToken.create({
       data: {

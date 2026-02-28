@@ -102,7 +102,7 @@ export default function TrendingSection({
                         <div className="flex-shrink-0 w-[280px]">
                             <div className="flex items-center gap-2 mb-3">
                                 <Flame className="w-4 h-4 text-orange-500" />
-                                <h3 className="text-xs font-bold text-white uppercase">Sôi Nổi Nhất</h3>
+                                <h3 className="text-sm md:text-base font-bold text-white uppercase tracking-wider">Sôi Nổi Nhất</h3>
                             </div>
                             <div className="space-y-1">
                                 {trendingItems.slice(0, 5).map((item) => (
@@ -114,14 +114,13 @@ export default function TrendingSection({
                                     </Link>
                                 ))}
                             </div>
-                            <Link href="/movies/trending" className="text-[10px] text-gray-500 hover:text-gray-400 mt-2 block">Xem toàn bộ</Link>
                         </div>
 
                         {/* Yêu Thích Nhất */}
                         <div className="flex-shrink-0 w-[280px]">
                             <div className="flex items-center gap-2 mb-3">
                                 <Heart className="w-4 h-4 text-pink-500" />
-                                <h3 className="text-xs font-bold text-white uppercase">Yêu Thích Nhất</h3>
+                                <h3 className="text-sm md:text-base font-bold text-white uppercase tracking-wider">Yêu Thích Nhất</h3>
                             </div>
                             <div className="space-y-1">
                                 {favoriteItems.slice(0, 5).map((item) => (
@@ -133,14 +132,13 @@ export default function TrendingSection({
                                     </Link>
                                 ))}
                             </div>
-                            <Link href="/movies" className="text-[10px] text-gray-500 hover:text-gray-400 mt-2 block">Xem toàn bộ</Link>
                         </div>
 
                         {/* Thể Loại Hot */}
                         <div className="flex-shrink-0 w-[280px]">
                             <div className="flex items-center gap-2 mb-3">
                                 <Tag className="w-4 h-4 text-emerald-500" />
-                                <h3 className="text-xs font-bold text-white uppercase">Thể Loại Hot</h3>
+                                <h3 className="text-sm md:text-base font-bold text-white uppercase tracking-wider">Thể Loại Hot</h3>
                             </div>
                             <div className="space-y-0.5">
                                 {hotCategories.slice(0, 5).map((category, index) => (
@@ -151,14 +149,13 @@ export default function TrendingSection({
                                     </Link>
                                 ))}
                             </div>
-                            <Link href="/movies" className="text-[10px] text-gray-500 hover:text-gray-400 mt-2 block">Xem toàn bộ</Link>
                         </div>
 
                         {/* Bình Luận Mới */}
                         <div className="flex-shrink-0 w-[280px]">
                             <div className="flex items-center gap-2 mb-3">
                                 <MessageCircle className="w-4 h-4 text-blue-500" />
-                                <h3 className="text-xs font-bold text-white uppercase">Bình Luận Mới</h3>
+                                <h3 className="text-sm md:text-base font-bold text-white uppercase tracking-wider">Bình Luận Mới</h3>
                             </div>
                             <div className="space-y-2">
                                 {recentComments.slice(0, 5).map((comment) => (
@@ -190,7 +187,7 @@ export default function TrendingSection({
                     <div className="pr-5">
                         <div className="flex items-center gap-2 mb-3">
                             <Flame className="w-4 h-4 text-orange-500" />
-                            <h3 className="text-xs font-bold text-white uppercase">Sôi Nổi Nhất</h3>
+                            <h3 className="text-sm md:text-base font-bold text-white uppercase tracking-wider">Sôi Nổi Nhất</h3>
                         </div>
                         <div className="flex flex-col gap-2">
                             {loading ? (
@@ -208,14 +205,13 @@ export default function TrendingSection({
                                 ))
                             )}
                         </div>
-                        <Link href="/movies/trending" className="text-[10px] text-gray-500 hover:text-gray-400 mt-2 block">Xem toàn bộ</Link>
                     </div>
 
                     {/* Yêu Thích Nhất */}
                     <div className="px-5">
                         <div className="flex items-center gap-2 mb-3">
                             <Heart className="w-4 h-4 text-pink-500" />
-                            <h3 className="text-xs font-bold text-white uppercase">Yêu Thích Nhất</h3>
+                            <h3 className="text-sm md:text-base font-bold text-white uppercase tracking-wider">Yêu Thích Nhất</h3>
                         </div>
                         <div className="flex flex-col gap-2">
                             {loading ? (
@@ -233,14 +229,13 @@ export default function TrendingSection({
                                 ))
                             )}
                         </div>
-                        <Link href="/movies" className="text-[10px] text-gray-500 hover:text-gray-400 mt-2 block">Xem toàn bộ</Link>
                     </div>
 
                     {/* Thể Loại Hot */}
                     <div className="px-5 flex flex-col h-full">
                         <div className="flex items-center gap-2 mb-3">
                             <Tag className="w-4 h-4 text-emerald-500" />
-                            <h3 className="text-xs font-bold text-white uppercase">Thể Loại Hot</h3>
+                            <h3 className="text-sm md:text-base font-bold text-white uppercase tracking-wider">Thể Loại Hot</h3>
                         </div>
                         <div className="flex-1 flex flex-col gap-2 mt-1">
                             {loading ? (
@@ -263,14 +258,13 @@ export default function TrendingSection({
                                 ))
                             )}
                         </div>
-                        <Link href="/movies" className="text-[10px] text-gray-500 hover:text-gray-400 mt-2 block">Xem toàn bộ</Link>
                     </div>
 
                     {/* Bình Luận Mới */}
                     <div className="pl-5">
                         <div className="flex items-center gap-2 mb-3">
                             <MessageCircle className="w-4 h-4 text-blue-500" />
-                            <h3 className="text-xs font-bold text-white uppercase">Bình Luận Mới</h3>
+                            <h3 className="text-sm md:text-base font-bold text-white uppercase tracking-wider">Bình Luận Mới</h3>
                         </div>
                         <div className="flex flex-col gap-2 h-[392px] overflow-y-auto pr-2 scrollbar-thin scrollbar-track-transparent scrollbar-thumb-white/10 hover:scrollbar-thumb-white/20">
                             {loading ? (

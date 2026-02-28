@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { Search, X, SlidersHorizontal, Check } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn } from '@/shared/lib/utils';
 import { motion, AnimatePresence } from 'framer-motion';
 
 export interface FilterState {

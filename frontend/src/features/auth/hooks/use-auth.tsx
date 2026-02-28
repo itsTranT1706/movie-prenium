@@ -30,12 +30,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                     const response = await apiClient.request<User>('/auth/me');
                     if (response.success && response.data) {
                         setUser(response.data);
-                    } else {
-                        // Access token invalid → try refresh
-                        await tryRefresh();
                     }
                 } catch {
-                    await tryRefresh();
+                    // API client automatically attempts refresh, if it still fails then session is dead.
                 }
             } else {
                 // No access token in memory → silently try refresh via cookie

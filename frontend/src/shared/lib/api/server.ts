@@ -11,6 +11,12 @@ interface ApiResponse<T> {
     success: boolean;
     data?: T;
     error?: string;
+    pagination?: {
+        total: number;
+        page: number;
+        totalPages: number;
+        limit?: number;
+    };
 }
 
 interface Movie {
@@ -172,6 +178,26 @@ export const serverApi = {
     },
 
     /**
+     * Filter movies
+     */
+    async filterMovies(filters: Record<string, any>): Promise<{ movies: Movie[], total: number, page: number, totalPages: number }> {
+        const queryParams = new URLSearchParams();
+        Object.entries(filters).forEach(([key, value]) => {
+            if (value !== undefined && value !== null) {
+                queryParams.append(key, String(value));
+            }
+        });
+
+        const result = await serverFetch<any>(`/movies/filter?${queryParams.toString()}`);
+        return {
+            movies: result.data || [],
+            total: result.pagination?.total || 0,
+            page: result.pagination?.page || 1,
+            totalPages: result.pagination?.totalPages || 0
+        };
+    },
+
+    /**
      * Get top banners for hero section
      * Note: This endpoint uses /api/top-banners (no /v1 prefix)
      */
@@ -205,6 +231,15 @@ export const serverApi = {
         const room = result as any;
         if (room && room.id) return room;
         return result.data || null;
+    },
+
+    /**
+     * Get movie cast
+     * @param id - TMDB ID or External ID of the movie
+     */
+    async getMovieCast(id: string): Promise<any[]> {
+        const result = await serverFetch<any[]>(`/movies/${id}/cast`);
+        return result.data || [];
     }
 };
 

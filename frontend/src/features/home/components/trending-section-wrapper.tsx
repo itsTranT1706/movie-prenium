@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import TrendingSection from './trending-section';
 import { apiClient } from '@/shared/lib/api';
-import type { RecentComment } from '@/shared/lib/api/services';
+import type { RecentComment } from '@/features/comments/api/comment.service';
 
 /**
  * Trending Section Wrapper with Real Data

@@ -12,7 +12,7 @@ import { Movie } from '@/types';
 import { MovieCard } from '@/features/movies';
 import { NavigationLink } from '@/shared/components/ui';
 import { useLoading } from '@/shared/contexts';
-import { NewBadge } from '@/components/ui/new-badge';
+import { NewBadge } from '@/shared/components/ui/new-badge';
 
 interface Notification {
     id: string;

@@ -2,7 +2,7 @@
 
 import { X } from 'lucide-react';
 import { FilterSidebar, FilterState } from './filter-sidebar';
-import { cn } from '@/lib/utils';
+import { cn } from '@/shared/lib/utils';
 import { useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 
