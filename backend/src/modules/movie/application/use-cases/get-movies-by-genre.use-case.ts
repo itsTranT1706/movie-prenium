@@ -9,12 +9,13 @@ export class GetMoviesByGenreUseCase {
     private readonly kkphimProvider: KKPhimMovieProvider,
     @Inject(MOVIE_REPOSITORY)
     private readonly movieRepository: MovieRepositoryPort,
-  ) {}
+  ) { }
 
   async execute(genre: string, page = 1): Promise<Result<Movie[]>> {
     try {
       // Fetch movies by genre from KKPhim (supports Vietnamese genre slugs)
-      const movies = await this.kkphimProvider.getMoviesByGenre(genre, page);
+      const result = await this.kkphimProvider.getMoviesByGenre(genre, page);
+      const movies = result.movies;
 
       // Cache results in repository
       await Promise.all(

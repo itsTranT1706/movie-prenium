@@ -9,9 +9,7 @@ export interface FilterMoviesDto {
   countries?: string[];
   yearFrom?: number;
   yearTo?: number;
-  qualities?: string[];
   languages?: string[];
-  status?: string[];
   type?: string; // phim-bo, phim-le, hoat-hinh, tv-shows
   page?: number;
   limit?: number;
@@ -28,7 +26,7 @@ export class FilterMoviesUseCase {
   > {
     try {
       const page = filters.page || 1;
-      const limit = filters.limit || 24;
+      const limit = filters.limit || 18;
 
       let movies: Movie[] = [];
       let apiTotalPages = 1; // Track total pages from API
@@ -60,83 +58,85 @@ export class FilterMoviesUseCase {
           sortField: 'modified.time',
           sortType: 'desc',
           sortLang,
-          category: filters.genres?.[0],
-          country: filters.countries?.[0],
+          category: filters.genres?.join(',') || undefined,
+          country: filters.countries?.join(',') || undefined,
           year,
         });
         movies = result.movies;
+
+        // Preserve type context if specified
+        if (filters.type) {
+          if (filters.type === 'phim-bo' || filters.type === 'tv-shows' || filters.type === 'hoat-hinh') {
+            movies = movies.filter(m => m.mediaType === 'tv');
+          } else if (filters.type === 'phim-le') {
+            movies = movies.filter(m => m.mediaType === 'movie');
+          }
+        }
+
         apiTotalPages = result.totalPages || 1;
         console.log(
           `Advanced search returned ${movies.length} movies, ${apiTotalPages} total pages`,
         );
       }
-      // Priority 2: Genre filter (even with multiple genres, use first one for API)
-      else if (filters.genres && filters.genres.length >= 1) {
-        movies = await this.kkphimProvider.getMoviesByGenre(
-          filters.genres[0],
-          page,
-          {
-            sortField: 'modified.time',
-            sortType: 'desc',
-            sortLang,
-            country: filters.countries?.[0],
-            year,
-            limit,
-          },
-        );
-        // Estimate: KKPhim usually has many pages for genres
-        apiTotalPages = movies.length >= limit ? Math.min(page + 10, 50) : page;
-        console.log(
-          `Genre filter (${filters.genres[0]}) returned ${movies.length} movies`,
-        );
-      }
-      // Priority 3: Country filter (even with multiple countries, use first one for API)
-      // If type is also specified, pass it as category to the country endpoint
-      // (KKPhim's /quoc-gia/{country} supports ?category= but /danh-sach/{type} does NOT reliably support ?country=)
-      else if (filters.countries && filters.countries.length >= 1) {
-        movies = await this.kkphimProvider.getMoviesByCountry(
-          filters.countries[0],
-          page,
-          {
-            sortField: 'modified.time',
-            sortType: 'desc',
-            sortLang,
-            category: filters.genres?.[0] || filters.type,
-            year,
-            limit,
-          },
-        );
-        // Estimate: KKPhim usually has many pages for countries
-        apiTotalPages = movies.length >= limit ? Math.min(page + 10, 50) : page;
-        console.log(
-          `Country filter (${filters.countries[0]}, category: ${filters.genres?.[0] || filters.type || 'none'}) returned ${movies.length} movies`,
-        );
-      }
-      // Priority 4: Type filter only (no country/genre specified)
+      // Priority 2: Type filter (supports multiple categories and countries natively)
       else if (filters.type) {
-        movies = await this.kkphimProvider.getMoviesByTypeAdvanced(
+        const result = await this.kkphimProvider.getMoviesByTypeAdvanced(
           filters.type,
           page,
           {
             sortField: 'modified.time',
             sortType: 'desc',
             sortLang,
-            category: filters.genres?.[0],
+            category: filters.genres?.join(',') || undefined,
+            country: filters.countries?.join(',') || undefined,
             year,
             limit,
           },
         );
-        // Estimate: KKPhim usually has many pages for types (phim-bo, phim-le, etc)
-        apiTotalPages =
-          movies.length >= limit ? Math.min(page + 10, 100) : page;
-        console.log(
-          `Type filter (${filters.type}) returned ${movies.length} movies`,
+        movies = result.movies;
+        apiTotalPages = result.totalPages || 1;
+        console.log(`Type filter (${filters.type}) returned ${movies.length} movies, ${apiTotalPages} total pages`);
+      }
+      // Priority 3: Genre filter (no type specified)
+      else if (filters.genres && filters.genres.length >= 1) {
+        const result = await this.kkphimProvider.getMoviesByGenre(
+          filters.genres[0],
+          page,
+          {
+            sortField: 'modified.time',
+            sortType: 'desc',
+            sortLang,
+            category: filters.genres.length > 1 ? filters.genres.slice(1).join(',') : undefined,
+            country: filters.countries?.join(',') || undefined,
+            year,
+            limit,
+          },
         );
+        movies = result.movies;
+        apiTotalPages = result.totalPages || 1;
+        console.log(`Genre filter (${filters.genres.join(', ')}) returned ${movies.length} movies, ${apiTotalPages} total pages`);
+      }
+      // Priority 4: Country filter (no type, no genre specified)
+      else if (filters.countries && filters.countries.length >= 1) {
+        const result = await this.kkphimProvider.getMoviesByCountry(
+          filters.countries[0],
+          page,
+          {
+            sortField: 'modified.time',
+            sortType: 'desc',
+            sortLang,
+            country: filters.countries.length > 1 ? filters.countries.slice(1).join(',') : undefined,
+            year,
+            limit,
+          },
+        );
+        movies = result.movies;
+        apiTotalPages = result.totalPages || 1;
+        console.log(`Country filter (${filters.countries.join(', ')}) returned ${movies.length} movies, ${apiTotalPages} total pages`);
       }
       // Default: Get popular movies
       else {
         movies = await this.kkphimProvider.getPopularMovies(page);
-        // Estimate: Popular movies usually have many pages
         apiTotalPages = movies.length >= limit ? Math.min(page + 10, 50) : page;
         console.log(`Popular movies returned ${movies.length} movies`);
       }
@@ -159,53 +159,6 @@ export class FilterMoviesUseCase {
         );
       }
 
-      // Only filter by quality if specified
-      if (filters.qualities && filters.qualities.length > 0) {
-        const beforeQuality = filteredMovies.length;
-        filteredMovies = filteredMovies.filter(
-          (movie) =>
-            movie.quality && filters.qualities!.includes(movie.quality),
-        );
-        console.log(
-          `Quality filter: ${beforeQuality} → ${filteredMovies.length} movies`,
-        );
-      }
-
-      // Only filter by status if specified
-      if (filters.status && filters.status.length > 0) {
-        const beforeStatus = filteredMovies.length;
-        filteredMovies = filteredMovies.filter((movie) => {
-          if (!movie.episodeCurrent) return true; // Keep movies without episode info
-
-          const episodeLower = movie.episodeCurrent.toLowerCase();
-
-          return filters.status!.some((status) => {
-            if (status === 'Completed') {
-              return (
-                episodeLower.includes('hoàn tất') ||
-                episodeLower.includes('full')
-              );
-            }
-            if (status === 'Ongoing') {
-              return (
-                episodeLower.includes('tập') &&
-                !episodeLower.includes('hoàn tất') &&
-                !episodeLower.includes('full')
-              );
-            }
-            if (status === 'Upcoming') {
-              return (
-                episodeLower.includes('sắp chiếu') ||
-                episodeLower.includes('trailer')
-              );
-            }
-            return false;
-          });
-        });
-        console.log(
-          `Status filter: ${beforeStatus} → ${filteredMovies.length} movies`,
-        );
-      }
 
       console.log(`Final result: ${filteredMovies.length} movies`);
 

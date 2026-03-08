@@ -1,11 +1,12 @@
 'use client';
 
 import { useState } from 'react';
-import { Plus, Share2, Flag } from 'lucide-react';
+import { Plus, Share2, Flag, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import { MobileWatchPlayer } from './mobile-watch-player';
 import { MobileWatchTabs } from './mobile-watch-tabs';
 import { MobileWatchContent } from './mobile-watch-content';
+import { NavigationLink } from '@/shared/components/ui';
 
 interface MobileWatchLayoutProps {
     movie: any;
@@ -29,7 +30,6 @@ export function MobileWatchLayout({
     return (
         <div className="flex flex-col min-h-screen bg-[#0a0a0a] pb-20">
             {/* Player Section */}
-            {/* Player Section */}
             <MobileWatchPlayer
                 videoUrl={videoUrl}
                 title={movie.title}
@@ -49,6 +49,17 @@ export function MobileWatchLayout({
                         </div>
                         <span className="text-[10px] font-medium">Lưu</span>
                     </button>
+
+                    {/* Xem chung - Watch Together (Join Only on Mobile) */}
+                    <NavigationLink
+                        href="/watch-together"
+                        className="flex flex-col items-center gap-1 min-w-[48px] text-gray-300 hover:text-white transition-colors group"
+                    >
+                        <div className="w-10 h-10 rounded-full bg-red-600/20 border border-red-500/30 flex items-center justify-center group-active:scale-95 transition-transform">
+                            <Users className="w-5 h-5 text-red-500" />
+                        </div>
+                        <span className="text-[10px] font-medium text-red-500/90">Tham gia</span>
+                    </NavigationLink>
 
                     <button
                         onClick={() => toast.info('Tính năng đang phát triển')}

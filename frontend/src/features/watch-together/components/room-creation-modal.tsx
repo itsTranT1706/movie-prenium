@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { Dialog, DialogContent, DialogTrigger } from './ui/dialog';
 import { Button } from './ui/button';
 import { Users, Lock, Globe, Eye, EyeOff, Clapperboard, Clock, Film, Popcorn } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'sonner';
 import { apiClient } from '@/shared/lib/api';
 import { useAuth } from '@/features/auth';
@@ -47,33 +48,21 @@ export const RoomCreationModal: React.FC<RoomCreationModalProps> = ({
     const handleCreate = async () => {
         try {
             setIsLoading(true);
-            const token = apiClient.getAccessToken();
-            const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
-            const baseUrl = apiUrl.includes('/api/v1') ? apiUrl : `${apiUrl}/api/v1`;
 
-            const res = await fetch(`${baseUrl}/watch-together/rooms`, {
-                method: 'POST',
-                credentials: 'include',
-                headers: {
-                    'Content-Type': 'application/json',
-                    ...(token ? { 'Authorization': `Bearer ${token}` } : {})
-                },
-                body: JSON.stringify({
-                    movieId,
-                    currentEpisode: episodeNumber,
-                    serverIndex: serverIndex !== undefined ? serverIndex : 0,
-                    title: title || `Xem ${movieTitle} cùng nhau`,
-                    visibility,
-                    password: visibility === 'PRIVATE' ? password : undefined,
-                }),
+            const result = await apiClient.createRoom({
+                movieId,
+                title: title || `Xem ${movieTitle} cùng nhau`,
+                visibility,
+                password: visibility === 'PRIVATE' ? password : undefined,
             });
 
-            if (!res.ok) {
-                const errorData = await res.json().catch(() => ({}));
-                throw new Error(errorData.message || 'Failed to create room');
+            // BaseApiClient returns { success: false, error } on failure,
+            // or the raw response from backend (room object with id) on success
+            if (result.success === false) {
+                throw new Error(result.error || 'Failed to create room');
             }
 
-            const room = await res.json();
+            const room = result.data || result; // data if wrapped, raw object otherwise
             toast.success('Phòng đã được tạo!');
             setIsOpen(false);
             window.location.href = `/watch-together/${room.id}`;
@@ -97,214 +86,184 @@ export const RoomCreationModal: React.FC<RoomCreationModalProps> = ({
             <DialogTrigger asChild>
                 {trigger || <Button variant="outline"><Users className="mr-2 h-4 w-4" /> Watch Together</Button>}
             </DialogTrigger>
-            <DialogContent className="sm:max-w-[440px] !p-0 bg-[#141414]/[0.98] backdrop-blur-2xl border border-[#2a2a2a] text-white shadow-[0_32px_80px_rgba(0,0,0,0.8)] overflow-hidden !rounded-2xl">
-
-                {/* ═══════ HEADER ═══════ */}
-                <div className="relative px-6 pt-6 pb-4 overflow-hidden">
-                    {/* Netflix-style warm ambient */}
-                    <div className="absolute -top-16 left-1/2 -translate-x-1/2 w-72 h-36 bg-[#e50914]/[0.06] rounded-full blur-3xl pointer-events-none" />
-
-                    <div className="relative flex items-center gap-3">
-                        <div className="p-2 rounded-xl bg-[#e50914]/10 border border-[#e50914]/20">
-                            <Clapperboard className="h-5 w-5 text-[#e50914]" />
-                        </div>
-                        <div>
-                            <h2 className="text-lg font-bold tracking-tight text-white">
-                                Xem cùng bạn bè
-                            </h2>
-                            <p className="text-xs text-[#808080] mt-0.5">
-                                Cùng xem phim này trong thời gian thực
-                            </p>
-                        </div>
-                    </div>
-                </div>
-
-                {/* ═══════ MOVIE CONTEXT CARD ═══════ */}
-                <div className="mx-6 mb-5 flex items-center gap-3.5 p-3 rounded-xl bg-[#1a1a1a] border border-[#2a2a2a]">
-                    {posterUrl ? (
-                        <img
-                            src={posterUrl}
-                            alt={movieTitle}
-                            className="w-11 h-[62px] rounded-lg object-cover flex-shrink-0 shadow-md ring-1 ring-[#333]"
-                        />
-                    ) : (
-                        <div className="w-11 h-[62px] rounded-lg bg-[#222] flex-shrink-0 flex items-center justify-center">
-                            <Film className="w-5 h-5 text-[#555]" />
-                        </div>
-                    )}
-                    <div className="min-w-0 flex-1">
-                        <p className="text-[15px] font-semibold text-white truncate leading-tight">
-                            {movieTitle}
-                        </p>
-                        <div className="flex items-center gap-2 mt-1.5 text-xs text-[#808080]">
-                            {durationText && (
-                                <span className="flex items-center gap-1">
-                                    <Clock className="w-3 h-3" />
-                                    {durationText}
-                                </span>
-                            )}
-                            {episodeNumber && (
-                                <>
-                                    {durationText && <span className="text-[#333]">•</span>}
-                                    <span>Tập {episodeNumber}</span>
-                                </>
-                            )}
-                        </div>
-                    </div>
-                </div>
-
-                {/* ═══════ BODY ═══════ */}
-                <div className="px-6 space-y-5">
-
-                    {/* Room Title */}
-                    <div className="space-y-2">
-                        <label className="text-sm font-medium text-[#b3b3b3]">
-                            Tên buổi xem
-                        </label>
-                        <input
-                            type="text"
-                            name="room_title_auto_off"
-                            autoComplete="off"
-                            value={title}
-                            onChange={(e) => setTitle(e.target.value)}
-                            placeholder={`Xem ${movieTitle.length > 24 ? movieTitle.slice(0, 24) + '...' : movieTitle} cùng hội bạn`}
-                            className="w-full h-11 px-4 rounded-xl bg-[#1a1a1a] border border-[#333] text-[15px] text-white placeholder:text-[#555] outline-none transition-all duration-200 focus:border-[#e50914]/50 focus:bg-[#1e1e1e] focus:shadow-[0_0_0_3px_rgba(229,9,20,0.08)]"
-                        />
-                    </div>
-
-                    {/* ═══════ VISIBILITY TOGGLE ═══════ */}
-                    <div className="space-y-3">
-                        <label className="text-sm font-medium text-[#b3b3b3]">
-                            Ai có thể tham gia?
-                        </label>
-
-                        <div className="flex items-center justify-between p-3.5 rounded-xl bg-[#1a1a1a] border border-[#2a2a2a]">
-                            {/* Left side: icon + label */}
-                            <div className="flex items-center gap-3">
-                                <div className={`p-1.5 rounded-lg transition-all duration-300 ${isPrivate
-                                    ? 'bg-amber-500/10 text-amber-400'
-                                    : 'bg-emerald-500/10 text-emerald-400'
-                                    }`}>
-                                    {isPrivate
-                                        ? <Lock className="h-4 w-4" />
-                                        : <Globe className="h-4 w-4" />
-                                    }
+            <DialogContent className="sm:max-w-[850px] !p-0 bg-[#0a0a0a] border border-white/10 text-white shadow-[0_32px_80px_rgba(0,0,0,0.8)] overflow-hidden !rounded-2xl">
+                <div className="flex flex-col md:flex-row min-h-[550px]">
+                    {/* ═══════ LEFT SIDE: MOVIE POSTER ═══════ */}
+                    <div className="hidden md:block w-[340px] relative overflow-hidden group">
+                        {posterUrl ? (
+                            <>
+                                <img
+                                    src={posterUrl}
+                                    alt={movieTitle}
+                                    className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
+                                />
+                                <div className="absolute inset-0 bg-gradient-to-r from-transparent via-black/20 to-[#0a0a0a]" />
+                                <div className="absolute inset-0 bg-gradient-to-t from-[#0a0a0a] via-transparent to-transparent opacity-60" />
+                                
+                                <div className="absolute inset-x-0 bottom-8 px-8 z-10">
+                                    <h4 className="text-2xl font-black tracking-tight text-white mb-2 leading-tight drop-shadow-lg">
+                                        {movieTitle}
+                                    </h4>
+                                    <div className="flex items-center gap-3 text-xs text-zinc-300 font-medium whitespace-nowrap">
+                                        {durationText && <span className="flex items-center gap-1.5"><Clock className="w-3.5 h-3.5" />{durationText}</span>}
+                                        {episodeNumber && <><span className="w-1 h-1 rounded-full bg-zinc-600" /><span>Tập {episodeNumber}</span></>}
+                                    </div>
                                 </div>
-                                <div>
-                                    <p className="text-sm font-semibold text-white leading-tight">
-                                        {isPrivate ? 'Riêng tư' : 'Công khai'}
-                                    </p>
-                                    <p className="text-[11px] text-[#666] mt-0.5">
-                                        {isPrivate
-                                            ? 'Chỉ người có mật khẩu mới vào được'
-                                            : 'Mọi người đều có thể tham gia'}
-                                    </p>
+                            </>
+                        ) : (
+                            <div className="absolute inset-0 bg-zinc-900 flex flex-col items-center justify-center gap-4">
+                                <Film className="w-16 h-16 text-zinc-700" />
+                                <p className="text-zinc-500 font-medium">No Poster Available</p>
+                            </div>
+                        )}
+                    </div>
+
+                    {/* ═══════ RIGHT SIDE: FORM ═══════ */}
+                    <div className="flex-1 flex flex-col relative z-10 bg-[#0a0a0a]">
+                        {/* Shimmer/Ambient */}
+                        <div className="absolute top-0 right-0 w-64 h-64 bg-white/[0.02] rounded-full blur-[100px] pointer-events-none" />
+
+                        <div className="relative flex-1 flex flex-col p-8 md:p-10">
+                            {/* Header */}
+                            <div className="mb-10">
+                                <div className="flex items-center gap-3 mb-2">
+                                    <div className="p-2.5 rounded-xl bg-white/5 border border-white/10">
+                                        <Users className="h-5 w-5 text-zinc-300" />
+                                    </div>
+                                    <h2 className="text-2xl font-bold tracking-tight text-white">
+                                        Xem cùng bạn bè
+                                    </h2>
                                 </div>
+                                <p className="text-zinc-500 text-sm">
+                                    Phòng xem phim trực tuyến thời gian thực. Mời bạn bè và cùng thảo luận về bộ phim này!
+                                </p>
                             </div>
 
-                            {/* Toggle switch */}
-                            <button
-                                type="button"
-                                role="switch"
-                                aria-checked={isPrivate}
-                                onClick={handleToggle}
-                                className={`
-                                    relative flex-shrink-0 w-12 h-7 rounded-full p-[3px]
-                                    transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)]
-                                    outline-none focus-visible:ring-2 focus-visible:ring-[#e50914]/40 focus-visible:ring-offset-2 focus-visible:ring-offset-[#141414]
-                                    ${isPrivate
-                                        ? 'bg-gradient-to-r from-amber-600 to-amber-500 shadow-[0_0_12px_rgba(245,158,11,0.25)]'
-                                        : 'bg-[#333]'
-                                    }
-                                `}
-                            >
-                                <div
-                                    className={`
-                                        w-[22px] h-[22px] rounded-full bg-white shadow-md
-                                        transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)]
-                                        ${isPrivate ? 'translate-x-[18px]' : 'translate-x-0'}
-                                    `}
-                                />
-                            </button>
-                        </div>
-                    </div>
+                            {/* Body */}
+                            <div className="flex-1 space-y-8">
+                                {/* Room Title */}
+                                <div className="space-y-3">
+                                    <label className="text-xs font-bold uppercase tracking-widest text-zinc-500 ml-1">
+                                        Tên buổi xem
+                                    </label>
+                                    <input
+                                        type="text"
+                                        name="room_title_auto_off"
+                                        autoComplete="off"
+                                        value={title}
+                                        onChange={(e) => setTitle(e.target.value)}
+                                        placeholder="Nhập tên phòng của bạn..."
+                                        className="w-full h-12 px-5 rounded-xl bg-[#141414] border border-white/10 text-[15px] text-white placeholder:text-zinc-600 outline-none transition-all duration-300 focus:border-white/30 focus:bg-[#1a1a1a] focus:ring-4 focus:ring-white/5"
+                                    />
+                                </div>
 
-                    {/* ═══════ PASSWORD (animated in/out) ═══════ */}
-                    <div
-                        className="transition-all duration-400 ease-out overflow-hidden"
-                        style={{
-                            maxHeight: isPrivate ? '140px' : '0px',
-                            opacity: isPrivate ? 1 : 0,
-                            marginTop: isPrivate ? undefined : '0px',
-                        }}
-                    >
-                        <div className="space-y-2 pb-1">
-                            <label className="text-sm font-medium text-[#b3b3b3]">
-                                Mật khẩu riêng tư
-                            </label>
-                            <div className="relative">
-                                <input
-                                    type={showPassword ? 'text' : 'password'}
-                                    name="room_pwd_auto_off"
-                                    autoComplete="new-password"
-                                    value={password}
-                                    onChange={(e) => setPassword(e.target.value)}
-                                    placeholder="Chỉ chia sẻ với bạn bè"
-                                    className="w-full h-11 px-4 pr-10 rounded-xl bg-[#1a1a1a] border border-[#333] text-[15px] text-white placeholder:text-[#555] outline-none transition-all duration-200 focus:border-amber-500/40 focus:bg-[#1e1e1e] focus:shadow-[0_0_0_3px_rgba(245,158,11,0.08)]"
-                                />
+                                {/* Visibility Toggle */}
+                                <div className="space-y-3">
+                                    <label className="text-xs font-bold uppercase tracking-widest text-zinc-500 ml-1">
+                                        Ai có thể tham gia?
+                                    </label>
+
+                                    <div className="flex items-center justify-between p-4 rounded-2xl bg-[#141414] border border-white/10 hover:border-white/20 transition-all group/toggle">
+                                        <div className="flex items-center gap-4">
+                                            <div className={`p-2.5 rounded-xl transition-all duration-500 ${isPrivate
+                                                ? 'bg-amber-500/10 text-amber-500 ring-1 ring-amber-500/20'
+                                                : 'bg-emerald-500/10 text-emerald-400 ring-1 ring-emerald-500/20'
+                                                }`}>
+                                                {isPrivate ? <Lock className="h-5 w-5" /> : <Globe className="h-5 w-5" />}
+                                            </div>
+                                            <div>
+                                                <p className="text-sm font-bold text-white tracking-wide">
+                                                    {isPrivate ? 'Phòng riêng tư' : 'Phòng công khai'}
+                                                </p>
+                                                <p className="text-[12px] text-zinc-500 mt-0.5">
+                                                    {isPrivate ? 'Chỉ người có mật khẩu mới có thể vào' : 'Mọi người đều tìm thấy và tham gia được'}
+                                                </p>
+                                            </div>
+                                        </div>
+
+                                        <button
+                                            type="button"
+                                            onClick={handleToggle}
+                                            className={`
+                                                relative w-12 h-6 rounded-full transition-all duration-500 p-1
+                                                ${isPrivate ? 'bg-amber-500' : 'bg-zinc-700'}
+                                            `}
+                                        >
+                                            <div className={`w-4 h-4 rounded-full bg-white transition-all duration-500 shadow-md transform ${isPrivate ? 'translate-x-6' : 'translate-x-0'}`} />
+                                        </button>
+                                    </div>
+                                </div>
+
+                                {/* Password field */}
+                                <AnimatePresence mode="wait">
+                                    {isPrivate && (
+                                        <motion.div
+                                            key="password-field"
+                                            initial={{ opacity: 0, height: 0, marginTop: 0 }}
+                                            animate={{ opacity: 1, height: 'auto', marginTop: 12 }}
+                                            exit={{ opacity: 0, height: 0, marginTop: 0 }}
+                                            className="overflow-hidden"
+                                        >
+                                            <div className="space-y-3">
+                                                <label className="text-xs font-bold uppercase tracking-widest text-zinc-500 ml-1">
+                                                    Mật khẩu truy cập
+                                                </label>
+                                                <div className="relative group/pass">
+                                                    <input
+                                                        type={showPassword ? 'text' : 'password'}
+                                                        value={password}
+                                                        onChange={(e) => setPassword(e.target.value)}
+                                                        placeholder="Mật khẩu của bạn..."
+                                                        className="w-full h-12 px-5 pr-12 rounded-xl bg-[#141414] border border-white/10 text-white placeholder:text-zinc-600 outline-none transition-all duration-300 focus:border-amber-500/40 focus:bg-[#1a1a1a] focus:ring-4 focus:ring-amber-500/5"
+                                                    />
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setShowPassword(!showPassword)}
+                                                        className="absolute right-4 top-1/2 -translate-y-1/2 text-zinc-600 hover:text-white transition-colors"
+                                                    >
+                                                        {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </motion.div>
+                                    )}
+                                </AnimatePresence>
+                            </div>
+
+                            {/* Footer */}
+                            <div className="mt-12 flex items-center justify-end gap-4">
                                 <button
-                                    type="button"
-                                    onClick={() => setShowPassword(!showPassword)}
-                                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#555] hover:text-[#999] transition-colors"
+                                    onClick={() => setIsOpen(false)}
+                                    className="px-6 py-3 text-sm font-bold text-zinc-500 hover:text-white transition-all uppercase tracking-widest"
                                 >
-                                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                                    Hủy bỏ
+                                </button>
+                                <button
+                                    onClick={handleCreate}
+                                    disabled={isLoading}
+                                    className="
+                                        relative px-8 py-3 text-sm font-black text-black bg-white rounded-xl
+                                        hover:bg-zinc-200 active:scale-[0.98] transition-all
+                                        shadow-[0_8px_30px_rgba(255,255,255,0.1)]
+                                        disabled:opacity-40 disabled:cursor-not-allowed
+                                        flex items-center gap-2 uppercase tracking-wide
+                                    "
+                                >
+                                    {isLoading ? (
+                                        <>
+                                            <div className="w-4 h-4 border-2 border-black/20 border-t-black rounded-full animate-spin" />
+                                            <span>Đang tạo...</span>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <Popcorn className="h-4 w-4" />
+                                            <span>Bắt đầu xem ngay</span>
+                                        </>
+                                    )}
                                 </button>
                             </div>
                         </div>
                     </div>
-                </div>
-
-                {/* ═══════ FOOTER ═══════ */}
-                <div className="flex items-center justify-end gap-3 px-6 py-5 mt-3 border-t border-[#222]">
-                    <button
-                        onClick={() => setIsOpen(false)}
-                        className="px-5 py-2.5 text-sm font-medium text-[#808080] hover:text-white rounded-xl hover:bg-[#222] active:scale-[0.97] transition-all duration-200"
-                    >
-                        Hủy
-                    </button>
-                    <button
-                        onClick={handleCreate}
-                        disabled={isLoading}
-                        className="
-                            relative px-6 py-2.5 text-sm font-bold text-white rounded-xl overflow-hidden
-                            bg-[#e50914] hover:bg-[#f6121d]
-                            shadow-[0_4px_20px_rgba(229,9,20,0.3)]
-                            hover:shadow-[0_4px_28px_rgba(229,9,20,0.4)]
-                            hover:-translate-y-[1px]
-                            active:translate-y-0 active:scale-[0.98]
-                            disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:hover:shadow-none
-                            transition-all duration-200 group
-                        "
-                    >
-                        <span className="relative z-10 flex items-center gap-2">
-                            {isLoading ? (
-                                <>
-                                    <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24">
-                                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
-                                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                                    </svg>
-                                    Đang tạo...
-                                </>
-                            ) : (
-                                <>
-                                    <Popcorn className="h-4 w-4" />
-                                    Bắt đầu xem cùng nhau
-                                </>
-                            )}
-                        </span>
-                        {/* Shimmer sweep */}
-                        <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/[0.1] to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-700 ease-out" />
-                    </button>
                 </div>
             </DialogContent>
         </Dialog>

@@ -2,8 +2,9 @@
 
 import { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
-import { Play, ChevronLeft, ChevronRight } from 'lucide-react';
-
+import { Play, ChevronLeft, ChevronRight, ChevronDown, Server } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { formatServerName } from '@/shared/lib/utils';
 interface Episode {
     id: string;
     number: number;
@@ -116,51 +117,50 @@ export function EpisodeTabs({
                                     <div ref={dropdownRef} className="relative">
                                         <button
                                             onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-                                            className="flex items-center gap-2 px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white text-sm font-semibold hover:bg-white/15 transition-all"
+                                            className="flex items-center gap-2.5 px-4 py-2.5 bg-white/5 border border-white/10 rounded-lg text-gray-300 text-sm font-medium hover:bg-white/10 hover:text-white transition-all relative group"
                                         >
-                                            <span>{selectedSeason?.name || 'Server 1'}</span>
-                                            <svg
-                                                className={`w-4 h-4 transition-transform ${isDropdownOpen ? 'rotate-180' : ''}`}
-                                                fill="none"
-                                                stroke="currentColor"
-                                                viewBox="0 0 24 24"
-                                            >
-                                                <path
-                                                    strokeLinecap="round"
-                                                    strokeLinejoin="round"
-                                                    strokeWidth={2}
-                                                    d="M19 9l-7 7-7-7"
-                                                />
-                                            </svg>
+                                            <Server className="w-4 h-4 text-gray-500 group-hover:text-white transition-colors" />
+                                            <span className="text-xs text-gray-500 font-semibold uppercase tracking-wider mr-1">Máy chủ</span>
+                                            <span>{formatServerName(selectedSeason?.name || 'Server 1')}</span>
+                                            <ChevronDown className={`w-3.5 h-3.5 ml-1 transition-transform duration-300 ${isDropdownOpen ? 'rotate-180' : ''} text-gray-500 group-hover:text-white`} />
                                         </button>
 
                                         {/* Dropdown Menu */}
-                                        {isDropdownOpen && (
-                                            <div className="absolute top-full left-0 mt-2 w-64 bg-gray-900/98 backdrop-blur-xl border border-white/20 rounded-lg shadow-2xl z-50 overflow-hidden">
-                                                {seasons.map((season) => (
-                                                    <button
-                                                        key={season.id}
-                                                        onClick={() => {
-                                                            setSelectedSeasonId(season.id);
-                                                            setIsDropdownOpen(false);
-                                                        }}
-                                                        className={`
-                                                            w-full text-left px-4 py-3 text-sm transition-all
-                                                            ${selectedSeasonId === season.id
-                                                                ? 'bg-white/15 text-white font-semibold'
-                                                                : 'text-gray-300 hover:bg-white/10 hover:text-white'
-                                                            }
-                                                        `}
-                                                    >
-                                                        {season.name}
-                                                    </button>
-                                                ))}
-                                            </div>
-                                        )}
+                                        <AnimatePresence>
+                                            {isDropdownOpen && (
+                                                <motion.div 
+                                                    initial={{ opacity: 0, y: 10, scale: 0.95 }}
+                                                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                                                    exit={{ opacity: 0, y: 10, scale: 0.95 }}
+                                                    className="absolute top-full left-0 mt-2 w-64 bg-[#141414]/98 backdrop-blur-xl border border-white/10 rounded-lg shadow-2xl z-50 overflow-hidden"
+                                                >
+                                                    <div className="py-1">
+                                                        {seasons.map((season) => (
+                                                            <button
+                                                                key={season.id}
+                                                                onClick={() => {
+                                                                    setSelectedSeasonId(season.id);
+                                                                    setIsDropdownOpen(false);
+                                                                }}
+                                                                className={`
+                                                                    w-full text-left px-4 py-3 text-sm transition-all border-l-2
+                                                                    ${selectedSeasonId === season.id
+                                                                        ? 'bg-white/10 text-white font-bold border-red-600'
+                                                                        : 'text-gray-400 hover:bg-white/5 hover:text-white border-transparent'
+                                                                    }
+                                                                `}
+                                                            >
+                                                                {formatServerName(season.name)}
+                                                            </button>
+                                                        ))}
+                                                    </div>
+                                                </motion.div>
+                                            )}
+                                        </AnimatePresence>
                                     </div>
                                 ) : (
-                                    <div className="px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white text-sm font-semibold">
-                                        {selectedSeason?.name || 'Server 1'}
+                                    <div className="px-4 py-2 bg-[#141414] border border-white/10 rounded-lg text-white text-sm font-bold shadow-lg">
+                                        {formatServerName(selectedSeason?.name || 'Server 1')}
                                     </div>
                                 )}
 

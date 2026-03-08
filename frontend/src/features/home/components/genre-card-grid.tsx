@@ -83,21 +83,12 @@ export default function GenreCardGrid({ genres, showAll = false }: GenreCardGrid
 
                 {/* Mobile: Horizontal Scroll (only on homepage) */}
                 {!showAll && (
-                    <div className="md:hidden -mx-4">
+                    <div className="lg:hidden -mx-4">
                         <div className="flex gap-3 overflow-x-auto scrollbar-hide px-4 pb-2 snap-x snap-mandatory">
                             {displayGenres.slice(0, 6).map((genre) => (
                                 <GenreCard key={genre.id} genre={genre} mobile />
                             ))}
                         </div>
-                    </div>
-                )}
-
-                {/* Tablet: Grid 3 columns */}
-                {!showAll && (
-                    <div className="hidden md:grid lg:hidden grid-cols-3 gap-3">
-                        {displayGenres.slice(0, 6).map((genre) => (
-                            <GenreCard key={genre.id} genre={genre} />
-                        ))}
                     </div>
                 )}
 

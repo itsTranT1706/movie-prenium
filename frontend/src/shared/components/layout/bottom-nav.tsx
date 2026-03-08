@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { Home, Search, Heart, User, X, Loader2 } from 'lucide-react';
+import { Home, Search, Heart, User, X, Loader2, Users } from 'lucide-react';
 import { NavigationLink } from '@/shared/components/ui';
 import { useAuth } from '@/features/auth';
 import { apiClient } from '@/shared/lib/api';
@@ -51,13 +51,13 @@ export function BottomNav() {
             onClick: () => setIsSearchOpen(true)
         },
         {
-            href: user ? '/profile?tab=favorites' : '/login',
-            icon: Heart,
-            label: 'Favorites',
-            isActive: pathname.includes('/profile') && pathname.includes('favorites')
+            href: '/watch-together',
+            icon: Users,
+            label: 'Xem chung',
+            isActive: pathname === '/watch-together'
         },
         {
-            href: user ? '/profile' : '/login',
+            href: user ? '/profile' : `/login?redirect=${encodeURIComponent(pathname)}`,
             icon: User,
             label: 'Account',
             isActive: pathname === '/profile'
@@ -183,7 +183,7 @@ export function BottomNav() {
                             ) : searchResults.length > 0 ? (
                                 <>
                                     <div className="grid grid-cols-2 gap-3">
-                                        {searchResults.slice(0, 20).map((movie, index) => (
+                                        {searchResults.slice(0, 6).map((movie, index) => (
                                             <div
                                                 key={movie.id || movie.slug}
                                                 onClick={() => {

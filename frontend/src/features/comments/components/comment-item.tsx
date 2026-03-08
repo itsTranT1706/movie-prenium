@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { toast } from 'sonner';
 import { useAuth } from '@/features/auth';
 import { apiClient } from '@/shared/lib/api';
@@ -14,11 +14,13 @@ import { cn } from '@/shared/lib/utils';
 
 interface CommentItemProps {
     comment: Comment;
-    onUpdate: () => void;
+    onDelete: (commentId: string) => Promise<void>;
+    onEdit: (commentId: string, content: string, isSpoiler: boolean) => Promise<void>;
+    onReply: (parentId: string, content: string, isSpoiler: boolean) => Promise<void>;
     isReply?: boolean;
 }
 
-export function CommentItem({ comment, onUpdate, isReply = false }: CommentItemProps) {
+export function CommentItem({ comment, onDelete, onEdit, onReply, isReply = false }: CommentItemProps) {
     const { user } = useAuth();
     const [showReplyForm, setShowReplyForm] = useState(false);
     const [showReplies, setShowReplies] = useState(true);
@@ -26,14 +28,14 @@ export function CommentItem({ comment, onUpdate, isReply = false }: CommentItemP
     const [showSpoiler, setShowSpoiler] = useState(false);
     const [submitting, setSubmitting] = useState(false);
 
-    // Optimistic UI state
+    // Optimistic UI state for votes
     const [optimisticUpvotes, setOptimisticUpvotes] = useState(comment.upvotes);
     const [optimisticDownvotes, setOptimisticDownvotes] = useState(comment.downvotes);
 
     const isOwner = user?.id === comment.userId;
     const hasReplies = comment.replies && comment.replies.length > 0;
 
-    // Sync optimistic state with actual data
+    // Sync optimistic state with prop changes
     useEffect(() => {
         setOptimisticUpvotes(comment.upvotes);
         setOptimisticDownvotes(comment.downvotes);
@@ -73,9 +75,9 @@ export function CommentItem({ comment, onUpdate, isReply = false }: CommentItemP
 
         try {
             await apiClient.voteComment(comment.id, voteType);
-            onUpdate();
+            // Vote is self-contained — no need to re-fetch anything
         } catch (error: any) {
-            // Rollback on error
+            // Rollback
             setOptimisticUpvotes(prevUpvotes);
             setOptimisticDownvotes(prevDownvotes);
             toast.error(error.message || 'Không thể vote');
@@ -83,42 +85,25 @@ export function CommentItem({ comment, onUpdate, isReply = false }: CommentItemP
     };
 
     const handleDelete = async () => {
-        if (!confirm('Bạn có chắc muốn xóa bình luận này?')) {
-            return;
-        }
-
-        try {
-            await apiClient.deleteComment(comment.id);
-            toast.success('Đã xóa bình luận');
-            onUpdate();
-        } catch (error: any) {
-            toast.error(error.message || 'Không thể xóa bình luận');
-        }
+        if (!confirm('Bạn có chắc muốn xóa bình luận này?')) return;
+        await onDelete(comment.id);
     };
 
     const handleEdit = async (content: string, isSpoiler: boolean) => {
+        setSubmitting(true);
         try {
-            setSubmitting(true);
-            await apiClient.updateComment(comment.id, { content, isSpoiler });
-            toast.success('Đã cập nhật bình luận');
+            await onEdit(comment.id, content, isSpoiler);
             setIsEditing(false);
-            onUpdate();
-        } catch (error: any) {
-            toast.error(error.message || 'Không thể cập nhật bình luận');
         } finally {
             setSubmitting(false);
         }
     };
 
     const handleReply = async (content: string, isSpoiler: boolean) => {
+        setSubmitting(true);
         try {
-            setSubmitting(true);
-            await apiClient.createReply(comment.id, { content, isSpoiler });
-            toast.success('Đã trả lời bình luận');
+            await onReply(comment.id, content, isSpoiler);
             setShowReplyForm(false);
-            onUpdate();
-        } catch (error: any) {
-            toast.error(error.message || 'Không thể trả lời');
         } finally {
             setSubmitting(false);
         }
@@ -195,7 +180,7 @@ export function CommentItem({ comment, onUpdate, isReply = false }: CommentItemP
                     {!isEditing && (
                         <div className="flex items-center gap-4 mt-2">
 
-                            {/* Vote buttons & Actions - Reference Style */}
+                            {/* Vote buttons & Actions */}
                             <div className="flex items-center gap-4">
                                 <div className="flex items-center gap-1 bg-white/5 rounded-full p-1 pl-2 pr-1">
                                     <button
@@ -305,7 +290,12 @@ export function CommentItem({ comment, onUpdate, isReply = false }: CommentItemP
                     {/* Replies List */}
                     {!isReply && hasReplies && showReplies && (
                         <div className="mt-3">
-                            <ReplyList replies={comment.replies!} onUpdate={onUpdate} />
+                            <ReplyList
+                                replies={comment.replies!}
+                                onDelete={onDelete}
+                                onEdit={onEdit}
+                                onReply={onReply}
+                            />
                         </div>
                     )}
                 </div>

@@ -1,7 +1,8 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { toast } from 'sonner';
+import { MessageSquareText } from 'lucide-react';
 import { useAuth, useRequireAuth } from '@/features/auth';
 import { apiClient } from '@/shared/lib/api';
 import type { Comment } from '@/features/comments';
@@ -14,8 +15,8 @@ interface CommentSectionProps {
 
 /**
  * Reusable Comment Section Component
- * Handles authentication, comment input, and comment list display
- * Used in both movie detail and watch pages
+ * Uses optimistic updates for all actions (vote/reply/edit/delete)
+ * to avoid full re-fetches and provide a smooth UX.
  */
 export function CommentSection({ movieId }: CommentSectionProps) {
     const { user } = useAuth();
@@ -26,7 +27,6 @@ export function CommentSection({ movieId }: CommentSectionProps) {
 
     // Fetch comments on mount
     useEffect(() => {
-        // console.log('🎬 CommentSection mounted with movieId:', movieId);
         fetchComments();
         fetchCommentCount();
     }, [movieId]);
@@ -34,12 +34,10 @@ export function CommentSection({ movieId }: CommentSectionProps) {
     const fetchComments = async () => {
         try {
             setLoading(true);
-            // console.log('📡 Fetching comments for movieId:', movieId);
-            const comments = await apiClient.getMovieComments(movieId);
-            // console.log('✅ Comments response:', comments);
-            setComments(comments);
+            const result = await apiClient.getMovieComments(movieId);
+            setComments(result);
         } catch (error) {
-            console.error('❌ Error fetching comments:', error);
+            console.error('Error fetching comments:', error);
             toast.error('Không thể tải bình luận');
         } finally {
             setLoading(false);
@@ -55,13 +53,13 @@ export function CommentSection({ movieId }: CommentSectionProps) {
         }
     };
 
+    // ─── Submit new comment (optimistic) ───
     const handleSubmitComment = async (content: string, isSpoiler: boolean) => {
         if (!user) {
             toast.error('Vui lòng đăng nhập để bình luận');
             return;
         }
 
-        // Create optimistic comment
         const optimisticComment: Comment = {
             id: `temp-${Date.now()}`,
             movieId,
@@ -81,7 +79,7 @@ export function CommentSection({ movieId }: CommentSectionProps) {
             replies: [],
         };
 
-        // Optimistic update - add to top of list immediately
+        // Optimistic: add to top immediately
         setComments(prev => [optimisticComment, ...prev]);
         setCommentCount(prev => prev + 1);
 
@@ -93,13 +91,13 @@ export function CommentSection({ movieId }: CommentSectionProps) {
                 isSpoiler,
             });
 
-            // Replace optimistic comment with real one
+            // Replace optimistic with real comment
             setComments(prev => prev.map(c =>
                 c.id === optimisticComment.id ? newComment : c
             ));
             toast.success('Bình luận đã được đăng!');
         } catch (error: any) {
-            // Rollback on error
+            // Rollback
             setComments(prev => prev.filter(c => c.id !== optimisticComment.id));
             setCommentCount(prev => prev - 1);
             console.error('Error submitting comment:', error);
@@ -109,23 +107,127 @@ export function CommentSection({ movieId }: CommentSectionProps) {
         }
     };
 
-    const handleCommentUpdate = async () => {
-        await fetchComments();
-        await fetchCommentCount();
-    };
+    // ─── Delete comment (optimistic) ───
+    const handleDeleteComment = useCallback(async (commentId: string) => {
+        // Save for rollback
+        const prevComments = comments;
+        const prevCount = commentCount;
+
+        // Optimistic: remove immediately
+        setComments(prev => prev.filter(c => c.id !== commentId));
+        setCommentCount(prev => Math.max(0, prev - 1));
+
+        try {
+            await apiClient.deleteComment(commentId);
+            toast.success('Đã xóa bình luận');
+        } catch (error: any) {
+            // Rollback
+            setComments(prevComments);
+            setCommentCount(prevCount);
+            toast.error(error.message || 'Không thể xóa bình luận');
+        }
+    }, [comments, commentCount]);
+
+    // ─── Edit comment (optimistic) ───
+    const handleEditComment = useCallback(async (commentId: string, content: string, isSpoiler: boolean) => {
+        // Save for rollback
+        const prevComments = comments;
+
+        // Optimistic: update in place
+        setComments(prev => prev.map(c =>
+            c.id === commentId
+                ? { ...c, content, isSpoiler, updatedAt: new Date().toISOString() }
+                : c
+        ));
+
+        try {
+            await apiClient.updateComment(commentId, { content, isSpoiler });
+            toast.success('Đã cập nhật bình luận');
+        } catch (error: any) {
+            // Rollback
+            setComments(prevComments);
+            toast.error(error.message || 'Không thể cập nhật bình luận');
+        }
+    }, [comments]);
+
+    // ─── Reply to comment (optimistic) ───
+    const handleReplyComment = useCallback(async (parentId: string, content: string, isSpoiler: boolean) => {
+        if (!user) return;
+
+        const optimisticReply: Comment = {
+            id: `temp-reply-${Date.now()}`,
+            movieId,
+            content,
+            isSpoiler,
+            userId: user.id,
+            parentId,
+            user: {
+                id: user.id,
+                name: user.name || 'Bạn',
+                avatar: user.avatar || null,
+            },
+            upvotes: 0,
+            downvotes: 0,
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+        };
+
+        // Optimistic: add reply into parent's replies
+        setComments(prev => prev.map(c =>
+            c.id === parentId
+                ? { ...c, replies: [...(c.replies || []), optimisticReply] }
+                : c
+        ));
+        setCommentCount(prev => prev + 1);
+
+        try {
+            const newReply = await apiClient.createReply(parentId, { content, isSpoiler });
+            // Replace optimistic reply with real one
+            setComments(prev => prev.map(c =>
+                c.id === parentId
+                    ? {
+                        ...c,
+                        replies: (c.replies || []).map(r =>
+                            r.id === optimisticReply.id ? newReply : r
+                        )
+                    }
+                    : c
+            ));
+            toast.success('Đã trả lời bình luận');
+        } catch (error: any) {
+            // Rollback
+            setComments(prev => prev.map(c =>
+                c.id === parentId
+                    ? { ...c, replies: (c.replies || []).filter(r => r.id !== optimisticReply.id) }
+                    : c
+            ));
+            setCommentCount(prev => prev - 1);
+            toast.error(error.message || 'Không thể trả lời');
+        }
+    }, [user, movieId]);
 
     return (
         <div>
-            <h2 className="text-xl font-bold text-white mb-2">
-                Bình luận {commentCount > 0 && `(${commentCount})`}
-            </h2>
+            <div className="flex flex-col mb-8">
+                <div className="flex items-baseline gap-3 mb-1">
+                    <h2 className="text-2xl font-bold text-white tracking-tight">Cộng đồng thảo luận</h2>
+                    {commentCount > 0 && (
+                        <span className="text-sm font-medium text-zinc-500">
+                            {commentCount.toLocaleString()} bình luận
+                        </span>
+                    )}
+                </div>
+                <p className="text-zinc-500 text-sm">
+                    Hãy cùng chia sẻ cảm xúc và góc nhìn của mình nhé!
+                </p>
+            </div>
 
             {/* Comment Input */}
             <div className="mb-6">
                 <CommentForm
                     onSubmit={handleSubmitComment}
                     submitting={submitting}
-                    placeholder="Thêm bình luận..."
+                    placeholder="Chia sẻ ngay cảm nhận của mình nhé..."
                 />
             </div>
 
@@ -136,15 +238,25 @@ export function CommentSection({ movieId }: CommentSectionProps) {
                         <div className="inline-block w-6 h-6 border-2 border-white/20 border-t-white rounded-full animate-spin" />
                     </div>
                 ) : comments.length === 0 ? (
-                    <p className="text-gray-500 text-sm text-center py-8">
-                        Chưa có bình luận nào. Hãy là người đầu tiên bình luận!
-                    </p>
+                    <div className="flex flex-col items-center justify-center py-20 text-center animate-in fade-in slide-in-from-bottom-4 duration-700">
+                        <div className="w-20 h-20 bg-zinc-900/50 rounded-full flex items-center justify-center mb-6 border border-white/5">
+                            <MessageSquareText className="w-10 h-10 text-zinc-700" />
+                        </div>
+                        <h3 className="text-xl font-bold text-zinc-200 mb-2 tracking-tight">
+                            Chưa có bình luận nào
+                        </h3>
+                        <p className="text-zinc-500 text-sm max-w-xs leading-relaxed">
+                            Hãy là người đầu tiên chia sẻ cảm nhận của mình về bộ phim này nhé!
+                        </p>
+                    </div>
                 ) : (
                     comments.map((comment, index) => (
                         <div key={comment.id}>
                             <CommentItem
                                 comment={comment}
-                                onUpdate={handleCommentUpdate}
+                                onDelete={handleDeleteComment}
+                                onEdit={handleEditComment}
+                                onReply={handleReplyComment}
                             />
                             {index < comments.length - 1 && (
                                 <div className="border-t border-white/5" />

@@ -2,6 +2,7 @@
 
 import React, { use } from 'react';
 import { WatchTogetherProvider } from '@/features/watch-together/context/watch-together-context';
+import { useLoading } from '@/shared/contexts';
 import { WatchPartyControls } from '@/features/watch-together/components/watch-party-controls';
 import { VideoGrid } from '@/features/watch-together/components/video-grid';
 import { WatchPageClient } from '@/features/watch'; // Assuming we reuse this or creating a new client?
@@ -24,6 +25,7 @@ export default function WatchTogetherPage({ params }: PageProps) {
     const [room, setRoom] = React.useState<any>(null);
     const [movie, setMovie] = React.useState<any>(null);
     const [loading, setLoading] = React.useState(true);
+    const { hideLoading } = useLoading();
 
     React.useEffect(() => {
         async function fetchData() {
@@ -52,20 +54,14 @@ export default function WatchTogetherPage({ params }: PageProps) {
                 console.error('Error fetching watch party data:', e);
             } finally {
                 setLoading(false);
+                hideLoading();
             }
         }
         fetchData();
     }, [id]);
 
     if (loading) {
-        return (
-            <div className="flex h-screen items-center justify-center bg-black text-white">
-                <div className="flex flex-col items-center gap-4">
-                    <div className="h-8 w-8 animate-spin rounded-full border-4 border-red-500 border-t-transparent"></div>
-                    <p>Đang tải phòng...</p>
-                </div>
-            </div>
-        );
+        return null; // Global overlay is already showing
     }
 
     if (!room) {

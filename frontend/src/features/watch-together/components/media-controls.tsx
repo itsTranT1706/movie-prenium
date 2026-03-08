@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { useWatchTogether } from '../context/watch-together-context';
 import { Button } from './ui/button';
 import { Video, VideoOff, Mic, MicOff } from 'lucide-react';
+import { motion } from 'framer-motion';
 import { toast } from 'sonner';
 
 export const MediaControls = () => {
@@ -42,41 +43,67 @@ export const MediaControls = () => {
     };
 
     return (
-        <div className="flex items-center gap-2 p-2 bg-black/60 rounded-full backdrop-blur-md border border-white/10 shadow-lg transition-all hover:bg-black/70">
-            <Button
-                size="icon"
-                variant={isVideoEnabled ? "default" : "destructive"}
+        <div className="flex items-center p-1.5 bg-[#141414]/90 backdrop-blur-xl rounded-2xl border border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.5)] transition-all hover:border-white/20">
+            {/* Camera Toggle */}
+            <button
                 onClick={handleToggleVideo}
-                className={`h-12 w-12 rounded-full transition-all duration-300 ${isVideoEnabled
-                    ? 'bg-gray-700 hover:bg-gray-600 text-white'
-                    : 'bg-red-500 hover:bg-red-600 text-white shadow-[0_0_15px_rgba(239,68,68,0.5)]'
-                    } active:scale-90 hover:scale-105`}
-                title={isVideoEnabled ? "Tắt camera" : "Bật camera"}
                 disabled={!localTracks.videoTrack}
+                className={`
+                    group relative h-11 w-11 flex items-center justify-center rounded-xl transition-all duration-300
+                    ${isVideoEnabled 
+                        ? 'text-white bg-white/5 hover:bg-white/10' 
+                        : 'text-zinc-500 hover:text-white hover:bg-white/5'
+                    }
+                    disabled:opacity-20 disabled:cursor-not-allowed active:scale-90
+                `}
+                title={isVideoEnabled ? "Tắt camera" : "Bật camera"}
             >
-                {isVideoEnabled ? (
-                    <Video className="h-5 w-5" />
-                ) : (
-                    <VideoOff className="h-5 w-5" />
+                <motion.div
+                    whileHover={{ 
+                        rotate: [0, -10, 10, -10, 10, 0],
+                        scale: 1.1,
+                        transition: { duration: 0.4 } 
+                    }}
+                    className="flex items-center justify-center w-full h-full"
+                >
+                    {isVideoEnabled ? <Video className="h-5 w-5" /> : <VideoOff className="h-5 w-5" />}
+                </motion.div>
+                {!isVideoEnabled && (
+                    <div className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-white/40 group-hover:bg-white/60 transition-colors" />
                 )}
-            </Button>
-            <Button
-                size="icon"
-                variant={isAudioEnabled ? "default" : "destructive"}
+            </button>
+
+            {/* Divider */}
+            <div className="w-[1px] h-6 bg-white/10 mx-1.5" />
+
+            {/* Audio Toggle */}
+            <button
                 onClick={handleToggleAudio}
-                className={`h-12 w-12 rounded-full transition-all duration-300 ${isAudioEnabled
-                    ? 'bg-gray-700 hover:bg-gray-600 text-white'
-                    : 'bg-red-500 hover:bg-red-600 text-white shadow-[0_0_15px_rgba(239,68,68,0.5)]'
-                    } active:scale-90 hover:scale-105`}
-                title={isAudioEnabled ? "Tắt mic" : "Bật mic"}
                 disabled={!localTracks.audioTrack}
+                className={`
+                    group relative h-11 w-11 flex items-center justify-center rounded-xl transition-all duration-300
+                    ${isAudioEnabled 
+                        ? 'text-white bg-white/5 hover:bg-white/10' 
+                        : 'text-zinc-500 hover:text-white hover:bg-white/5'
+                    }
+                    disabled:opacity-20 disabled:cursor-not-allowed active:scale-90
+                `}
+                title={isAudioEnabled ? "Tắt mic" : "Bật mic"}
             >
-                {isAudioEnabled ? (
-                    <Mic className="h-5 w-5" />
-                ) : (
-                    <MicOff className="h-5 w-5" />
+                <motion.div
+                    whileHover={{ 
+                        rotate: [0, -10, 10, -10, 10, 0],
+                        scale: 1.1,
+                        transition: { duration: 0.4 } 
+                    }}
+                    className="flex items-center justify-center w-full h-full"
+                >
+                    {isAudioEnabled ? <Mic className="h-5 w-5" /> : <MicOff className="h-5 w-5" />}
+                </motion.div>
+                {!isAudioEnabled && (
+                    <div className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-white/40 group-hover:bg-white/60 transition-colors" />
                 )}
-            </Button>
+            </button>
         </div>
     );
 };

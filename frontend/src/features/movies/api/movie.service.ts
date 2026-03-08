@@ -63,9 +63,7 @@ class MovieService extends BaseApiClient {
         countries?: string[];
         yearFrom?: number;
         yearTo?: number;
-        qualities?: string[];
         languages?: string[];
-        status?: string[];
         type?: string;
         page?: number;
         limit?: number;
@@ -77,9 +75,7 @@ class MovieService extends BaseApiClient {
         if (filters.countries?.length) params.append('countries', filters.countries.join(','));
         if (filters.yearFrom) params.append('yearFrom', filters.yearFrom.toString());
         if (filters.yearTo) params.append('yearTo', filters.yearTo.toString());
-        if (filters.qualities?.length) params.append('qualities', filters.qualities.join(','));
         if (filters.languages?.length) params.append('languages', filters.languages.join(','));
-        if (filters.status?.length) params.append('status', filters.status.join(','));
         if (filters.type) params.append('type', filters.type);
         if (filters.page) params.append('page', filters.page.toString());
         if (filters.limit) params.append('limit', filters.limit.toString());

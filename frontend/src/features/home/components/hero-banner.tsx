@@ -3,7 +3,7 @@
 import { useState, useMemo, useRef } from 'react';
 import { Play, Plus, Info } from 'lucide-react';
 import { NavigationLink } from '@/shared/components/ui';
-import { getRandomImage } from '@/shared/lib/utils/image-utils';
+import { optimizeImageUrl } from '@/shared/lib/utils/image-utils';
 
 // Swiper
 import { Swiper, SwiperSlide } from 'swiper/react';
@@ -47,8 +47,8 @@ export default function HeroBanner({ movies, isLoading }: HeroBannerProps) {
         if (!movies) return [];
         return movies.map(movie => ({
             ...movie,
-            displayBackdrop: getRandomImage(movie.backdrops, movie.backdropUrl),
-            displayPoster: getRandomImage(movie.posters, movie.posterUrl)
+            displayBackdrop: optimizeImageUrl(movie.backdropUrl, 'w1280'),
+            displayPoster: optimizeImageUrl(movie.posterUrl, 'w500')
         }));
     }, [movies]);
 
@@ -237,7 +237,7 @@ export default function HeroBanner({ movies, isLoading }: HeroBannerProps) {
                                                         className="block transition-all duration-300 hover:scale-105 hover:brightness-110"
                                                     >
                                                         <img
-                                                            src={movie.logoUrl}
+                                                            src={optimizeImageUrl(movie.logoUrl, 'w500')}
                                                             alt={movie.title}
                                                             className="max-h-16 lg:max-h-24 w-auto object-contain object-left drop-shadow-xl cursor-pointer"
                                                             loading="eager"

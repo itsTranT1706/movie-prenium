@@ -5,10 +5,12 @@ import { CommentItem } from './comment-item';
 
 interface ReplyListProps {
     replies: Comment[];
-    onUpdate: () => void;
+    onDelete: (commentId: string) => Promise<void>;
+    onEdit: (commentId: string, content: string, isSpoiler: boolean) => Promise<void>;
+    onReply: (parentId: string, content: string, isSpoiler: boolean) => Promise<void>;
 }
 
-export function ReplyList({ replies, onUpdate }: ReplyListProps) {
+export function ReplyList({ replies, onDelete, onEdit, onReply }: ReplyListProps) {
     if (!replies || replies.length === 0) {
         return null;
     }
@@ -17,7 +19,13 @@ export function ReplyList({ replies, onUpdate }: ReplyListProps) {
         <div className="space-y-0 border-l-2 border-white/10 pl-0">
             {replies.map((reply, index) => (
                 <div key={reply.id}>
-                    <CommentItem comment={reply} onUpdate={onUpdate} isReply={true} />
+                    <CommentItem
+                        comment={reply}
+                        onDelete={onDelete}
+                        onEdit={onEdit}
+                        onReply={onReply}
+                        isReply={true}
+                    />
                     {index < replies.length - 1 && (
                         <div className="border-t border-white/5 ml-8" />
                     )}

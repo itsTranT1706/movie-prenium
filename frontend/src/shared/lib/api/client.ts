@@ -19,6 +19,7 @@ const setAccessToken = (token: string | null) => {
     userService.setAccessToken(token);
     watchHistoryService.setAccessToken(token);
     commentService.setAccessToken(token);
+    watchTogetherService.setAccessToken(token);
 };
 
 const getAccessToken = () => authService.getAccessToken();

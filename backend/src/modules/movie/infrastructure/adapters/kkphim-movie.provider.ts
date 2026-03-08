@@ -88,7 +88,7 @@ export class KKPhimMovieProvider implements MovieProviderPort {
   private readonly baseUrl = 'https://phimapi.com';
   private readonly cdnImageUrl = 'https://phimimg.com';
 
-  constructor(private readonly httpService: HttpService) {}
+  constructor(private readonly httpService: HttpService) { }
 
   /**
    * Search movies by query
@@ -274,11 +274,12 @@ export class KKPhimMovieProvider implements MovieProviderPort {
       sortField?: 'modified.time' | '_id' | 'year';
       sortType?: 'desc' | 'asc';
       sortLang?: 'vietsub' | 'thuyet-minh' | 'long-tieng';
+      category?: string;
       country?: string;
       year?: number;
       limit?: number;
     },
-  ): Promise<Movie[]> {
+  ): Promise<{ movies: Movie[]; totalPages: number; currentPage: number }> {
     try {
       const params = new URLSearchParams();
       params.append('page', page.toString());
@@ -287,6 +288,7 @@ export class KKPhimMovieProvider implements MovieProviderPort {
       if (filters?.sortField) params.append('sort_field', filters.sortField);
       if (filters?.sortType) params.append('sort_type', filters.sortType);
       if (filters?.sortLang) params.append('sort_lang', filters.sortLang);
+      if (filters?.category) params.append('category', filters.category);
       if (filters?.country) params.append('country', filters.country);
       if (filters?.year) params.append('year', filters.year.toString());
 
@@ -297,17 +299,20 @@ export class KKPhimMovieProvider implements MovieProviderPort {
         await this.httpService.axiosRef.get<KKPhimApiResponse>(url);
 
       if (!response.data?.status || !response.data?.data?.items) {
-        return [];
+        return { movies: [], totalPages: 1, currentPage: 1 };
       }
 
       const cdnUrl =
         response.data.data.APP_DOMAIN_CDN_IMAGE || this.cdnImageUrl;
-      return response.data.data.items.map((movie: KKPhimMovie) =>
+      const movies = response.data.data.items.map((movie: KKPhimMovie) =>
         this.mapToMovie(movie, undefined, cdnUrl),
       );
+      const totalPages = response.data.data.params?.pagination?.totalPages || 1;
+      const currentPage = response.data.data.params?.pagination?.currentPage || 1;
+      return { movies, totalPages, currentPage };
     } catch (error) {
       this.logger.error(`Get by genre failed: ${error.message}`);
-      return [];
+      return { movies: [], totalPages: 1, currentPage: 1 };
     }
   }
 
@@ -323,10 +328,11 @@ export class KKPhimMovieProvider implements MovieProviderPort {
       sortType?: 'desc' | 'asc';
       sortLang?: 'vietsub' | 'thuyet-minh' | 'long-tieng';
       category?: string;
+      country?: string;
       year?: number;
       limit?: number;
     },
-  ): Promise<Movie[]> {
+  ): Promise<{ movies: Movie[]; totalPages: number; currentPage: number }> {
     try {
       const params = new URLSearchParams();
       params.append('page', page.toString());
@@ -336,6 +342,7 @@ export class KKPhimMovieProvider implements MovieProviderPort {
       if (filters?.sortType) params.append('sort_type', filters.sortType);
       if (filters?.sortLang) params.append('sort_lang', filters.sortLang);
       if (filters?.category) params.append('category', filters.category);
+      if (filters?.country) params.append('country', filters.country);
       if (filters?.year) params.append('year', filters.year.toString());
 
       const url = `${this.baseUrl}/v1/api/quoc-gia/${encodeURIComponent(country)}?${params.toString()}`;
@@ -345,17 +352,20 @@ export class KKPhimMovieProvider implements MovieProviderPort {
         await this.httpService.axiosRef.get<KKPhimApiResponse>(url);
 
       if (!response.data?.status || !response.data?.data?.items) {
-        return [];
+        return { movies: [], totalPages: 1, currentPage: 1 };
       }
 
       const cdnUrl =
         response.data.data.APP_DOMAIN_CDN_IMAGE || this.cdnImageUrl;
-      return response.data.data.items.map((movie: KKPhimMovie) =>
+      const movies = response.data.data.items.map((movie: KKPhimMovie) =>
         this.mapToMovie(movie, undefined, cdnUrl),
       );
+      const totalPages = response.data.data.params?.pagination?.totalPages || 1;
+      const currentPage = response.data.data.params?.pagination?.currentPage || 1;
+      return { movies, totalPages, currentPage };
     } catch (error) {
       this.logger.error(`Get by country failed: ${error.message}`);
-      return [];
+      return { movies: [], totalPages: 1, currentPage: 1 };
     }
   }
 
@@ -486,7 +496,7 @@ export class KKPhimMovieProvider implements MovieProviderPort {
       year?: number;
       limit?: number;
     },
-  ): Promise<Movie[]> {
+  ): Promise<{ movies: Movie[]; totalPages: number; currentPage: number }> {
     try {
       const params = new URLSearchParams();
       params.append('page', page.toString());
@@ -506,17 +516,20 @@ export class KKPhimMovieProvider implements MovieProviderPort {
         await this.httpService.axiosRef.get<KKPhimApiResponse>(url);
 
       if (!response.data?.status || !response.data?.data?.items) {
-        return [];
+        return { movies: [], totalPages: 1, currentPage: 1 };
       }
 
       const cdnUrl =
         response.data.data.APP_DOMAIN_CDN_IMAGE || this.cdnImageUrl;
-      return response.data.data.items.map((movie: KKPhimMovie) =>
+      const movies = response.data.data.items.map((movie: KKPhimMovie) =>
         this.mapToMovie(movie, undefined, cdnUrl),
       );
+      const totalPages = response.data.data.params?.pagination?.totalPages || 1;
+      const currentPage = response.data.data.params?.pagination?.currentPage || 1;
+      return { movies, totalPages, currentPage };
     } catch (error) {
       this.logger.error(`Get by type (advanced) failed: ${error.message}`);
-      return [];
+      return { movies: [], totalPages: 1, currentPage: 1 };
     }
   }
 

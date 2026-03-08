@@ -2,7 +2,8 @@
 
 import { useState, useMemo, useEffect } from 'react';
 import { SlidersHorizontal, PanelLeftClose, PanelLeft } from 'lucide-react';
-import { FilterSidebar, FilterState } from './filter-sidebar';
+import { FilterSidebar } from './filter-sidebar';
+import { FilterState } from '@/shared/constants/filter-options';
 import { MobileFilterDrawer } from './mobile-filter-drawer';
 import { ChevronRight } from 'lucide-react';
 import { MoviePagination } from './movie-pagination';
@@ -15,7 +16,6 @@ interface Movie {
     backdropUrl?: string;
     releaseDate?: string;
     rating?: number;
-    quality?: string;
     genres?: string[];
 }
 
@@ -39,9 +39,7 @@ export function MoviesPageClient({
         genres: [],
         countries: [],
         yearRange: [1990, 2026],
-        qualities: [],
         languages: [],
-        status: [],
     });
     const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
     const [isSidebarOpen, setIsSidebarOpen] = useState(true);
@@ -78,13 +76,6 @@ export function MoviesPageClient({
                 }
             }
 
-            // Quality filter
-            if (filters.qualities.length > 0) {
-                if (!movie.quality || !filters.qualities.includes(movie.quality)) {
-                    return false;
-                }
-            }
-
             return true;
         });
     }, [movies, filters]);
@@ -103,9 +94,9 @@ export function MoviesPageClient({
                 >
                     <SlidersHorizontal className="w-4 h-4" />
                     <span className="text-sm">Filters</span>
-                    {(filters.genres.length + filters.countries.length + filters.qualities.length) > 0 && (
+                    {(filters.genres.length + filters.countries.length) > 0 && (
                         <span className="bg-white text-black text-xs px-2 py-0.5 rounded-full font-medium">
-                            {filters.genres.length + filters.countries.length + filters.qualities.length}
+                            {filters.genres.length + filters.countries.length}
                         </span>
                     )}
                 </button>

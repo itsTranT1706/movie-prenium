@@ -38,17 +38,44 @@ export interface ButtonProps
     extends React.ButtonHTMLAttributes<HTMLButtonElement>,
     VariantProps<typeof buttonVariants> {
     asChild?: boolean
+    loading?: boolean
+    loadingText?: string
 }
 
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-    ({ className, variant, size, asChild = false, ...props }, ref) => {
-        const Comp = asChild ? Slot : "button"
+    ({ className, variant, size, asChild = false, loading, loadingText, children, ...props }, ref) => {
+        if (asChild) {
+            return (
+                <Slot
+                    className={cn(buttonVariants({ variant, size, className }))}
+                    ref={ref}
+                    {...props}
+                >
+                    {children}
+                </Slot>
+            )
+        }
+
         return (
-            <Comp
-                className={cn(buttonVariants({ variant, size, className }))}
+            <button
+                className={cn(buttonVariants({ variant, size, className }), "relative")}
                 ref={ref}
+                disabled={loading || props.disabled}
                 {...props}
-            />
+            >
+                {loading ? (
+                    <div className="flex items-center justify-center gap-2">
+                        <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent opacity-60" />
+                        {loadingText && (
+                            <span className="text-[10px] font-bold tracking-[0.2em] uppercase opacity-70">
+                                {loadingText}
+                            </span>
+                        )}
+                    </div>
+                ) : (
+                    children
+                )}
+            </button>
         )
     }
 )

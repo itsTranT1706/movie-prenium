@@ -112,7 +112,7 @@ class CommentService extends BaseApiClient {
     async voteComment(commentId: string, voteType: 'upvote' | 'downvote'): Promise<Comment> {
         const response = await this.request<Comment>(`/comments/${commentId}/vote`, {
             method: 'POST',
-            body: JSON.stringify({ voteType }),
+            body: JSON.stringify({ voteType: voteType.toUpperCase() }),
         });
         return response.data!;
     }

@@ -129,7 +129,7 @@ export default async function HomePage() {
   return (
     <div className="min-h-screen bg-[#0a0a0a]">
       {/* Hero Banner - Always visible */}
-      <div className="hidden md:block">
+      <div className="hidden lg:block">
         <HeroBanner
           movies={featuredMovies}
           isLoading={false}
@@ -138,7 +138,7 @@ export default async function HomePage() {
       </div>
 
       {/* Hero Banner - Mobile (Vertical Carousel) */}
-      <div className="md:hidden">
+      <div className="lg:hidden">
         <MobileHeroCarousel
           movies={featuredMovies}
         />

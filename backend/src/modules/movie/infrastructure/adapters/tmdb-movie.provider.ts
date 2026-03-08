@@ -23,7 +23,7 @@ export class TMDBMovieProvider implements MovieProviderPort {
   constructor(
     private readonly tmdbClient: TMDBApiClient,
     private readonly tmdbConfig: TMDBConfigService,
-  ) {}
+  ) { }
 
   /**
    * Search movies by query string
@@ -139,16 +139,35 @@ export class TMDBMovieProvider implements MovieProviderPort {
         for (let i = 0; i < response.results.length; i++) {
           const tmdbMovie = response.results[i];
 
-          // Only fetch images for first 6 movies on page 1
+          // Only fetch images and videos for first 6 movies on page 1
           if (page === 1 && i < HERO_BANNER_COUNT) {
             try {
-              const images = await this.tmdbClient.getMovieImages(tmdbMovie.id);
-              movies.push(
-                this.mapToMovie(tmdbMovie, false, undefined, 'movie', images),
+              const details = await this.tmdbClient.getMovieDetails(
+                tmdbMovie.id,
+                'images,videos'
               );
-            } catch (imgError) {
+
+              const trailer =
+                details.videos?.results?.find(
+                  (video: any) =>
+                    video.site === 'YouTube' &&
+                    (video.type === 'Trailer' || video.type === 'Teaser') &&
+                    video.official,
+                ) ||
+                details.videos?.results?.find(
+                  (video: any) =>
+                    video.site === 'YouTube' &&
+                    (video.type === 'Trailer' || video.type === 'Teaser'),
+                );
+
+              const trailerUrl = trailer ? `https://www.youtube.com/watch?v=${trailer.key}` : undefined;
+
+              movies.push(
+                this.mapToMovie(details, false, trailerUrl, 'movie', details.images),
+              );
+            } catch (detailError) {
               this.logger.warn(
-                `Failed to fetch images for movie ${tmdbMovie.id}: ${imgError}`,
+                `Failed to fetch details for movie ${tmdbMovie.id}: ${detailError}`,
               );
               movies.push(this.mapToMovie(tmdbMovie));
             }
@@ -184,32 +203,76 @@ export class TMDBMovieProvider implements MovieProviderPort {
   }
 
   /**
-   * Enrich first N movies with logo data from TMDB images API
+   * Enrich first N items with details (images, videos) from TMDB details API
    */
-  private async enrichWithLogos(
-    tmdbMovies: any[],
+  private async enrichWithDetails(
+    tmdbItems: any[],
     count = 10,
+    mediaType: 'movie' | 'tv' = 'movie',
   ): Promise<Movie[]> {
     const movies: Movie[] = [];
 
-    for (let i = 0; i < tmdbMovies.length; i++) {
-      const tmdbMovie = tmdbMovies[i];
+    for (let i = 0; i < tmdbItems.length; i++) {
+      const tmdbItem = tmdbItems[i];
 
-      // Only fetch images for first N movies
+      // Only fetch details for first N items
       if (i < count) {
         try {
-          const images = await this.tmdbClient.getMovieImages(tmdbMovie.id);
-          movies.push(
-            this.mapToMovie(tmdbMovie, false, undefined, 'movie', images),
-          );
-        } catch (imgError) {
+          // Fetch full details with images and videos
+          const details =
+            mediaType === 'tv'
+              ? await this.tmdbClient.getTVShowDetails(
+                tmdbItem.id,
+                'images,videos',
+              )
+              : await this.tmdbClient.getMovieDetails(
+                tmdbItem.id,
+                'images,videos',
+              );
+
+          // Find trailer
+          const trailer =
+            details.videos?.results?.find(
+              (video: any) =>
+                video.site === 'YouTube' &&
+                (video.type === 'Trailer' || video.type === 'Teaser') &&
+                video.official,
+            ) ||
+            details.videos?.results?.find(
+              (video: any) =>
+                video.site === 'YouTube' &&
+                (video.type === 'Trailer' || video.type === 'Teaser'),
+            );
+
+          const trailerUrl = trailer
+            ? `https://www.youtube.com/watch?v=${trailer.key}`
+            : undefined;
+
+          if (mediaType === 'tv') {
+            movies.push(
+              this.mapTVShowToMovie(details, trailerUrl, details.images),
+            );
+          } else {
+            movies.push(
+              this.mapToMovie(details, false, trailerUrl, 'movie', details.images),
+            );
+          }
+        } catch (detailError) {
           this.logger.warn(
-            `Failed to fetch images for movie ${tmdbMovie.id}: ${imgError}`,
+            `Failed to fetch details for ${mediaType} ${tmdbItem.id}: ${detailError}`,
           );
-          movies.push(this.mapToMovie(tmdbMovie));
+          movies.push(
+            mediaType === 'tv'
+              ? this.mapTVShowToMovie(tmdbItem)
+              : this.mapToMovie(tmdbItem),
+          );
         }
       } else {
-        movies.push(this.mapToMovie(tmdbMovie));
+        movies.push(
+          mediaType === 'tv'
+            ? this.mapTVShowToMovie(tmdbItem)
+            : this.mapToMovie(tmdbItem),
+        );
       }
     }
 
@@ -232,13 +295,33 @@ export class TMDBMovieProvider implements MovieProviderPort {
       }
 
       const response = await this.tmdbClient.getTopRatedMovies(page);
-      // Enrich first 6 movies with logos on page 1 (only for movies for now)
+      // Enrich first 10 movies with details on page 1 (only for movies for now)
       if (page === 1) {
-        return this.enrichWithLogos(response.results, 10);
+        return this.enrichWithDetails(response.results, 10);
       }
       return response.results.map((movie) => this.mapToMovie(movie));
     } catch (error) {
       this.logger.error(`Failed to get top rated ${mediaType}s: ${error}`);
+      return [];
+    }
+  }
+
+  /**
+   * Get trending Anime Shows (Japanese Animation)
+   */
+  async getAnimeShows(page = 1): Promise<Movie[]> {
+    this.logger.log(`Getting anime shows, page: ${page}`);
+
+    try {
+      const response = await this.tmdbClient.discoverAnimeShows(page);
+
+      // Enrich first 8 movies with details on page 1 for the frontend Showcase
+      if (page === 1) {
+        return this.enrichWithDetails(response.results, 8, 'tv');
+      }
+      return response.results.map((show) => this.mapTVShowToMovie(show));
+    } catch (error) {
+      this.logger.error(`Failed to get anime shows: ${error}`);
       return [];
     }
   }
@@ -277,8 +360,8 @@ export class TMDBMovieProvider implements MovieProviderPort {
 
     try {
       const response = await this.tmdbClient.getTrendingMovies(timeWindow);
-      // Enrich first 6 movies with logos
-      return this.enrichWithLogos(response.results, 10);
+      // Enrich first 10 movies with details
+      return this.enrichWithDetails(response.results, 10);
     } catch (error) {
       this.logger.error(`Failed to get trending movies: ${error}`);
       return [];
@@ -294,9 +377,9 @@ export class TMDBMovieProvider implements MovieProviderPort {
 
     try {
       const response = await this.tmdbClient.getUpcomingMovies(page);
-      // Enrich first 6 movies with logos on page 1
+      // Enrich first 10 movies with details on page 1
       if (page === 1) {
-        return this.enrichWithLogos(response.results, 10);
+        return this.enrichWithDetails(response.results, 10);
       }
       return response.results.map((movie) => this.mapToMovie(movie));
     } catch (error) {
@@ -337,15 +420,15 @@ export class TMDBMovieProvider implements MovieProviderPort {
       posterUrl: this.tmdbConfig.getImageUrl(tmdbMovie.poster_path),
       backdropUrl: this.tmdbConfig.getImageUrl(
         tmdbMovie.backdrop_path,
-        'original',
+        'w1280',
       ),
       logoUrl: images?.logos?.[0]?.file_path
-        ? this.tmdbConfig.getImageUrl(images.logos[0].file_path, 'original')
+        ? this.tmdbConfig.getImageUrl(images.logos[0].file_path, 'w500')
         : undefined,
       backdrops:
         images?.backdrops
           ?.map(
-            (b) => this.tmdbConfig.getImageUrl(b.file_path, 'original') || '',
+            (b) => this.tmdbConfig.getImageUrl(b.file_path, 'w780') || '',
           )
           .filter(Boolean) || [],
       posters:
@@ -388,9 +471,9 @@ export class TMDBMovieProvider implements MovieProviderPort {
     const duration =
       tvShow.episode_run_time && tvShow.episode_run_time.length > 0
         ? Math.round(
-            tvShow.episode_run_time.reduce((a, b) => a + b, 0) /
-              tvShow.episode_run_time.length,
-          )
+          tvShow.episode_run_time.reduce((a, b) => a + b, 0) /
+          tvShow.episode_run_time.length,
+        )
         : undefined;
 
     return Movie.create(uuidv4(), {
@@ -402,15 +485,15 @@ export class TMDBMovieProvider implements MovieProviderPort {
       posterUrl: this.tmdbConfig.getImageUrl(tvShow.poster_path),
       backdropUrl: this.tmdbConfig.getImageUrl(
         tvShow.backdrop_path,
-        'original',
+        'w1280',
       ),
       logoUrl: images?.logos?.[0]?.file_path
-        ? this.tmdbConfig.getImageUrl(images.logos[0].file_path, 'original')
+        ? this.tmdbConfig.getImageUrl(images.logos[0].file_path, 'w500')
         : undefined,
       backdrops:
         images?.backdrops
           ?.map(
-            (b) => this.tmdbConfig.getImageUrl(b.file_path, 'original') || '',
+            (b) => this.tmdbConfig.getImageUrl(b.file_path, 'w780') || '',
           )
           .filter(Boolean) || [],
       posters:
@@ -479,7 +562,7 @@ export class TMDBMovieProvider implements MovieProviderPort {
               posterUrl: this.tmdbConfig.getImageUrl(item.poster_path),
               backdropUrl: this.tmdbConfig.getImageUrl(
                 item.backdrop_path,
-                'original',
+                'w1280',
               ),
               releaseDate: item.release_date
                 ? new Date(item.release_date)
@@ -502,7 +585,7 @@ export class TMDBMovieProvider implements MovieProviderPort {
               posterUrl: this.tmdbConfig.getImageUrl(item.poster_path),
               backdropUrl: this.tmdbConfig.getImageUrl(
                 item.backdrop_path,
-                'original',
+                'w1280',
               ),
               releaseDate: tvItem.first_air_date
                 ? new Date(tvItem.first_air_date)

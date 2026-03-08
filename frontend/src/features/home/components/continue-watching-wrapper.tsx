@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { Play, ChevronRight, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import Image from 'next/image';
+import { NavigationLink } from '@/shared/components/ui';
 import { useAuth } from '@/features/auth';
 import { apiClient } from '@/shared/lib/api';
 
@@ -161,7 +162,7 @@ export function ContinueWatchingWrapper() {
                                     key={item.id || movie.id}
                                     className="group relative flex-shrink-0 w-[180px] sm:w-[220px] lg:w-[260px] 2xl:w-[320px]"
                                 >
-                                    <Link href={`/watch/${movieLink}${item.serverName ? `?server=${item.serverName}` : ''}${item.episodeNumber ? `${item.serverName ? '&' : '?'}episode=e${item.episodeNumber}` : ''}`}>
+                                    <NavigationLink href={`/watch/${movieLink}${item.serverName ? `?server=${item.serverName}` : ''}${item.episodeNumber ? `${item.serverName ? '&' : '?'}episode=e${item.episodeNumber}` : ''}`}>
                                         {/* Thumbnail */}
                                         <div className="relative aspect-video overflow-hidden rounded-md bg-gray-800 ring-1 ring-white/5">
                                             {/* Fallback background - always present */}
@@ -192,7 +193,7 @@ export function ContinueWatchingWrapper() {
                                             </div>
 
                                         </div>
-                                    </Link>
+                                    </NavigationLink>
 
                                     {/* Remove button */}
                                     <button

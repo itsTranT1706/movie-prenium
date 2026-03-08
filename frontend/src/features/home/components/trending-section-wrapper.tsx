@@ -17,6 +17,12 @@ export default function TrendingSectionWrapper() {
 
 
     useEffect(() => {
+        // Skip fetching on mobile/tablet to save bandwidth
+        if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+            setLoading(false);
+            return;
+        }
+
         const fetchData = async () => {
             try {
                 // console.log('🔄 Fetching trending section data...');

@@ -157,24 +157,53 @@ export function CommunityPulse({ movie, comments }: CommunityPulseProps) {
                 {/* Score Section - Centered on mobile */}
                 <div className="flex flex-col md:flex-row items-center gap-3 md:gap-6 w-full">
                     <div className="relative w-16 md:w-20 h-auto flex flex-col items-center justify-center flex-shrink-0 gap-1 md:gap-2">
-                        <img
-                            src="/—Pngtree—hand drawn a box of_4564089.png"
-                            alt="Score Box"
-                            className="w-12 md:w-16 h-12 md:h-16 object-contain drop-shadow-lg"
-                        />
+                        {/* Popcorn Bucket with Floating Animation */}
+                        <motion.div
+                            animate={{ 
+                                y: [0, -6, 0],
+                                rotate: [0, 2, -2, 0]
+                            }}
+                            transition={{ 
+                                duration: 4, 
+                                repeat: Infinity, 
+                                ease: "easeInOut" 
+                            }}
+                        >
+                            <img
+                                src="/—Pngtree—hand drawn a box of_4564089.png"
+                                alt="Score Box"
+                                className="w-12 md:w-16 h-12 md:h-16 object-contain drop-shadow-[0_10px_15px_rgba(0,0,0,0.5)]"
+                            />
+                        </motion.div>
                         <div className="flex flex-col items-center justify-center -mt-1">
-                            <span className={`text-base md:text-lg font-bold tracking-tight ${textColorClass}`}>
+                            <motion.span 
+                                animate={{ 
+                                    scale: [1, 1.05, 1],
+                                    opacity: [0.8, 1, 0.8]
+                                }}
+                                transition={{ 
+                                    duration: 2, 
+                                    repeat: Infinity, 
+                                    ease: "easeInOut" 
+                                }}
+                                className={`text-base md:text-lg font-bold tracking-tight ${textColorClass}`}
+                            >
                                 {(communityScore).toFixed(0)}%
-                            </span>
+                            </motion.span>
                         </div>
                     </div>
 
                     <div className="flex flex-col items-center md:items-start md:mr-auto">
-                        <h3 className="text-xs md:text-sm font-semibold text-white tracking-wide uppercase">Nhịp đập cộng đồng</h3>
+                        <div className="flex items-center gap-2">
+                            <h3 className="text-xs md:text-sm font-semibold text-white tracking-wide uppercase">Nhịp đập cộng đồng</h3>
+                        </div>
                         <div className="flex items-center gap-2 mt-1">
-                            <span className="px-2 md:px-2.5 py-0.5 md:py-1 rounded-full text-[9px] md:text-[10px] font-bold bg-white/10 text-white/70 border border-white/10 shadow-[0_0_10px_-4px_rgba(255,255,255,0.1)] backdrop-blur-md">
+                            <motion.span 
+                                whileHover={{ scale: 1.05 }}
+                                className="px-2 md:px-2.5 py-0.5 md:py-1 rounded-full text-[9px] md:text-[10px] font-bold bg-white/10 text-white/70 border border-white/10 shadow-[0_0_10px_-4px_rgba(255,255,255,0.1)] backdrop-blur-md cursor-default"
+                            >
                                 {totalVotes.toLocaleString()} Reactions
-                            </span>
+                            </motion.span>
                         </div>
                     </div>
                 </div>

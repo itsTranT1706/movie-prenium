@@ -17,7 +17,7 @@ export interface MovieProviderPort {
     page?: number,
     mediaType?: 'movie' | 'tv',
   ): Promise<Movie[]>;
-  getMoviesByGenre(genre: string, page?: number): Promise<Movie[]>;
+  getMoviesByGenre(genre: string, page?: number): Promise<Movie[] | { movies: Movie[]; totalPages: number; currentPage: number }>;
   getTrendingMovies(timeWindow?: 'day' | 'week'): Promise<Movie[]>;
   getUpcomingMovies(page?: number): Promise<Movie[]>;
   getCinemaMovies?(page?: number, limit?: number): Promise<Movie[]>;

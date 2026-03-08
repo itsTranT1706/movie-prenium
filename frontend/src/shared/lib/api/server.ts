@@ -22,6 +22,7 @@ interface ApiResponse<T> {
 interface Movie {
     id: string;
     externalId?: string;
+    slug?: string;
     title: string;
     originalTitle?: string;
     mediaType?: 'movie' | 'tv';
@@ -156,8 +157,19 @@ export const serverApi = {
     /**
      * Get movies by type (phim-bo, phim-le, hoat-hinh, tv-shows)
      */
-    async getMoviesByType(type: string, page: number = 1): Promise<Movie[]> {
-        const result = await serverFetch<Movie[]>(`/movies/type/${type}?page=${page}`);
+    async getMoviesByType(type: string, page: number = 1, limit?: number): Promise<Movie[]> {
+        const queryParams = new URLSearchParams({ page: String(page) });
+        if (limit) queryParams.append('limit', String(limit));
+        
+        const result = await serverFetch<Movie[]>(`/movies/type/${type}?${queryParams.toString()}`);
+        return result.data || [];
+    },
+
+    /**
+     * Get trending Japanese Anime Shows
+     */
+    async getAnimeTrending(page: number = 1): Promise<Movie[]> {
+        const result = await serverFetch<Movie[]>(`/movies/anime/trending?page=${page}`);
         return result.data || [];
     },
 

@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Star, Play, Info, Plus } from 'lucide-react';
 import { cn } from '@/shared/lib/utils';
 import { NavigationLink } from '@/shared/components/ui';
+import { optimizeImageUrl } from '@/shared/lib/utils/image-utils';
 
 interface FeaturedMovie {
     id: string;
@@ -114,7 +115,7 @@ export function MobileHeroCarousel({ movies }: MobileHeroCarouselProps) {
             <div className="absolute inset-0 z-0">
                 <div
                     className="absolute inset-0 bg-cover bg-center transition-all duration-700 blur-2xl opacity-50 scale-110"
-                    style={{ backgroundImage: `url(${activeMovie.posterUrl || activeMovie.backdropUrl})` }}
+                    style={{ backgroundImage: `url(${optimizeImageUrl(activeMovie.posterUrl || activeMovie.backdropUrl, 'w500')})` }}
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-[#0a0a0a] via-black/40 to-black/30" />
                 <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-transparent to-transparent" />
@@ -156,7 +157,7 @@ export function MobileHeroCarousel({ movies }: MobileHeroCarouselProps) {
                                     }}
                                 >
                                     <img
-                                        src={item.posterUrl}
+                                        src={optimizeImageUrl(item.posterUrl, 'w500')}
                                         alt={item.title}
                                         className="w-full h-full object-cover"
                                         draggable={false}

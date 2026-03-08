@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
-import { Play, Plus, Check, Star, Clock, Calendar, ArrowLeft, AlertCircle } from 'lucide-react';
+import { Play, Plus, Check, Star, Clock, Calendar, ArrowLeft, AlertCircle, Loader2 } from 'lucide-react';
 import { NavigationLink, LazySection, ExpandableText, MovieMetaBadges, MovieRow, GenreTags } from '@/shared/components/ui';
 import { toast } from 'sonner';
 import { CommentSection } from '@/features/comments';
@@ -154,7 +154,7 @@ export function MovieDetailClient({
                                 releaseDate={movie.releaseDate}
                                 duration={movie.duration}
                                 quality={movie.quality}
-                                className="flex-nowrap md:flex-wrap justify-center md:justify-start overflow-x-auto pb-2 md:pb-0 scrollbar-hide"
+                                className="flex-nowrap md:flex-wrap justify-center md:justify-start overflow-x-auto pb-2 md:pb-0 scrollbar-hide mb-4"
                             />
 
                             <GenreTags genres={movie.genres} className="flex-nowrap md:flex-wrap justify-center md:justify-start overflow-x-auto pb-2 md:pb-0 scrollbar-hide" />
@@ -196,7 +196,7 @@ export function MovieDetailClient({
                                 >
                                     {isLoadingFavorite ? (
                                         <>
-                                            <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                                            <Loader2 className="w-5 h-5 animate-spin" />
                                             <span>Đang xử lý...</span>
                                         </>
                                     ) : isFavorite ? (
@@ -350,7 +350,7 @@ export function MovieDetailClient({
                                                 </p>
                                             </div>
                                         </div>
-                                        <h3 className="text-xl font-bold text-white mb-4">Các bản chiếu</h3>
+                                        <h3 className="text-2xl font-bold text-white tracking-tight mb-4">Các bản chiếu</h3>
                                         <div className="relative overflow-hidden rounded-xl bg-[#1e1e1e] border border-white/10 w-full max-w-[300px]">
                                             <div className="aspect-[2.2/1] relative">
                                                 {/* Background Image with Overlay */}
@@ -400,6 +400,7 @@ export function MovieDetailClient({
                                 <div className="mb-8">
                                     <ShortsCarousel
                                         title="Shorts liên quan"
+                                        titleClassName="text-2xl font-bold text-white tracking-tight"
                                         mode="related"
                                         query={`${movie.title} shorts`}
                                         className="py-0"
@@ -430,8 +431,8 @@ function TrailerEmbed({ url, title }: { url: string; title: string }) {
 
     return (
         <div>
-            <h3 className="text-lg font-bold text-white mb-4 flex items-center gap-2">
-                <Play className="w-4 h-4 text-red-500 fill-red-500" />
+            <h3 className="text-2xl font-bold text-white tracking-tight mb-4 flex items-center gap-2">
+                <Play className="w-5 h-5 text-red-600 fill-red-600" />
                 Trailer
             </h3>
             <div className="relative aspect-video rounded-xl overflow-hidden border border-white/10 shadow-lg bg-black group cursor-pointer">

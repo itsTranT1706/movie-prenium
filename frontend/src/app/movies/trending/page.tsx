@@ -1,24 +1,31 @@
-import { MoviesTrendingPage } from '@/features/movies';
+import { MoviesFilterPage } from '@/features/movies';
 import { serverApi } from '@/shared/lib/api/server';
 
 
 // Force dynamic rendering for this page
 export const dynamic = 'force-dynamic';
 
-export default async function TrendingMoviesPage() {
+export default async function TrendingPage() {
     let trendingMovies: any[] = [];
 
     try {
-        trendingMovies = await serverApi.getTrendingMovies('week');
-        // console.log('🔥 Loaded trending movies:', trendingMovies.length);
+        // Fetch popular movies as a proxy for trending on KKPhim
+        trendingMovies = await serverApi.getPopularMovies(1);
     } catch (error) {
-        console.error('❌ Failed to fetch trending movies:', error);
+        console.error('Failed to fetch trending movies:', error);
     }
 
-    return <MoviesTrendingPage initialMovies={trendingMovies} />;
+    return (
+        <MoviesFilterPage
+            initialMovies={trendingMovies}
+            pageTitle="Phim Trending Tuần Này"
+            showTrendingBadge={true}
+            enablePagination={false}
+        />
+    );
 }
 
 export const metadata = {
-    title: 'Phim Trending - Movie Streaming',
-    description: 'Xem phim trending tuần này, phim hot nhất hiện nay',
+    title: 'Phim Trending Tốt Nhất - Movie Streaming',
+    description: 'Danh sách các bộ phim đang được xem nhiều nhất tuần này',
 };

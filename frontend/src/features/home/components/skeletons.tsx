@@ -3,16 +3,20 @@ import { SkeletonLoading } from "@/shared/components/ui";
 export function UpcomingMoviesSkeleton() {
     return (
         <section className="py-4 lg:py-6">
-            <div className="container">
+            <div className="w-full px-4 md:px-12 lg:px-16 2xl:px-12">
                 <div className="flex items-center justify-between mb-4">
-                    <div className="h-6 w-32 bg-white/10 rounded animate-pulse" />
+                    <div className="h-8 w-48 bg-white/5 border-l-4 border-[#ff2020] animate-pulse rounded-r" />
                 </div>
-                <div className="flex gap-4 overflow-hidden">
+                <div className="flex gap-3 lg:gap-4 overflow-hidden">
                     {Array.from({ length: 6 }).map((_, i) => (
                         <div key={i} className="flex-shrink-0">
-                            <div className="w-56 lg:w-64 xl:w-72 aspect-[16/10] bg-white/10 rounded-xl animate-pulse mb-2" />
-                            <div className="h-4 w-3/4 bg-white/10 rounded animate-pulse mb-1" />
-                            <div className="h-3 w-1/2 bg-white/10 rounded animate-pulse" />
+                            <div className="relative w-56 lg:w-64 xl:w-72 aspect-[16/10] bg-white/5 rounded-xl animate-pulse overflow-hidden">
+                                <div className="absolute bottom-0 left-0 w-20 h-6 bg-white/10 rounded-tr-xl" />
+                            </div>
+                            <div className="mt-2 space-y-1.5">
+                                <div className="h-4 w-40 bg-white/5 rounded animate-pulse" />
+                                <div className="h-3 w-24 bg-white/5 rounded animate-pulse" />
+                            </div>
                         </div>
                     ))}
                 </div>

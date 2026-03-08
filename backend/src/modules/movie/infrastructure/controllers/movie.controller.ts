@@ -23,7 +23,7 @@ import {
   GetMoviesByActorUseCase,
   GetActorProfileUseCase,
 } from '../../application';
-import { KKPhimMovieProvider } from '../adapters';
+import { KKPhimMovieProvider, TMDBMovieProvider } from '../adapters';
 
 @Public()
 @Controller('movies')
@@ -45,7 +45,8 @@ export class MovieController {
     private readonly getMoviesByActorUseCase: GetMoviesByActorUseCase,
     private readonly getActorProfileUseCase: GetActorProfileUseCase,
     private readonly kkphimProvider: KKPhimMovieProvider,
-  ) {}
+    private readonly tmdbProvider: TMDBMovieProvider,
+  ) { }
 
   @Get('search')
   async searchMovies(@Query('q') query: string, @Query('page') page = 1) {
@@ -88,12 +89,10 @@ export class MovieController {
     @Query('countries') countries?: string,
     @Query('yearFrom') yearFrom?: string,
     @Query('yearTo') yearTo?: string,
-    @Query('qualities') qualities?: string,
     @Query('languages') languages?: string,
-    @Query('status') status?: string,
     @Query('type') type?: string,
     @Query('page') page = 1,
-    @Query('limit') limit = 24,
+    @Query('limit') limit = 18,
   ) {
     const filters = {
       search: search || undefined,
@@ -101,9 +100,7 @@ export class MovieController {
       countries: countries ? countries.split(',').filter(Boolean) : undefined,
       yearFrom: yearFrom ? parseInt(yearFrom) : undefined,
       yearTo: yearTo ? parseInt(yearTo) : undefined,
-      qualities: qualities ? qualities.split(',').filter(Boolean) : undefined,
       languages: languages ? languages.split(',').filter(Boolean) : undefined,
-      status: status ? status.split(',').filter(Boolean) : undefined,
       type: type || undefined,
       page: Number(page),
       limit: Number(limit),
@@ -198,6 +195,20 @@ export class MovieController {
       Number(page),
       Number(limit),
     );
+
+    return {
+      success: true,
+      data: movies.map(this.toResponse),
+    };
+  }
+
+  /**
+   * Get trending Anime Shows (Japanese Animation)
+   * @param page - Page number (default: 1)
+   */
+  @Get('anime/trending')
+  async getAnimeTrending(@Query('page') page = 1) {
+    const movies = await this.tmdbProvider.getAnimeShows(Number(page));
 
     return {
       success: true,

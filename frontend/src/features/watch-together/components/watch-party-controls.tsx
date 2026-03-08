@@ -6,6 +6,7 @@ import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { ScrollArea } from './ui/scroll-area';
 import { Send, Users, MessageSquare, StickyNote, Image as ImageIcon, LogOut, Popcorn } from 'lucide-react';
+import { motion } from 'framer-motion';
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
 import { useAuth } from '@/features/auth';
 import { useRouter } from 'next/navigation';
@@ -153,7 +154,7 @@ export const WatchPartyControls = () => {
                     >
                         Chat
                         {activeTab === 'chat' && (
-                            <div className="absolute bottom-[-1px] left-0 right-0 h-0.5 bg-red-500 rounded-t-full shadow-[0_0_8px_rgba(239,68,68,0.5)]" />
+                            <div className="absolute bottom-[-1px] left-0 right-0 h-0.5 bg-white rounded-t-full shadow-[0_0_12px_rgba(255,255,255,0.3)]" />
                         )}
                     </button>
                     <button
@@ -163,21 +164,11 @@ export const WatchPartyControls = () => {
                     >
                         Participants ({participants.length})
                         {activeTab === 'participants' && (
-                            <div className="absolute bottom-[-1px] left-0 right-0 h-0.5 bg-red-500 rounded-t-full shadow-[0_0_8px_rgba(239,68,68,0.5)]" />
+                            <div className="absolute bottom-[-1px] left-0 right-0 h-0.5 bg-white rounded-t-full shadow-[0_0_12px_rgba(255,255,255,0.3)]" />
                         )}
                     </button>
                 </div>
 
-                {/* Leave Button - Only show for OWNER */}
-                {isOwner && (
-                    <button
-                        onClick={handleLeave}
-                        className="p-2 rounded-full transition-colors text-red-500 hover:bg-red-500/10 hover:text-red-400"
-                        title="Kết thúc phòng (End Party)"
-                    >
-                        <LogOut className="h-5 w-5" />
-                    </button>
-                )}
             </div>
 
             {/* Content Area */}
@@ -188,8 +179,8 @@ export const WatchPartyControls = () => {
                             className="flex-1 overflow-y-auto p-4 space-y-4 scrollbar-thin scrollbar-thumb-[#1a1b1e] scrollbar-track-transparent"
                         >
                             <div className="flex flex-col items-center justify-center p-8 mt-4 mb-6 mx-2 relative overflow-hidden">
-                                <div className="absolute top-0 inset-x-0 h-[100px] bg-gradient-to-b from-[#e50914]/5 to-transparent pointer-events-none" />
-                                <div className="w-20 h-20 bg-[#e50914]/5 rounded-full flex items-center justify-center mb-4 relative z-10">
+                                <div className="absolute top-0 inset-x-0 h-[100px] bg-gradient-to-b from-white/5 to-transparent pointer-events-none" />
+                                <div className="w-20 h-20 bg-white/5 rounded-full flex items-center justify-center mb-4 relative z-10">
                                     <img
                                         src="/popcorn.png"
                                         alt="Popcorn"
@@ -208,13 +199,12 @@ export const WatchPartyControls = () => {
                                 if (msg.type === 'SYSTEM') {
                                     return (
                                         <div key={msg.id || i} className="flex justify-center my-1.5">
-                                            <span className="text-xs text-gray-400 px-3 py-1 rounded-full bg-white/5 border border-white/5">
+                                            <span className="text-xs text-white/40 px-3 py-1 rounded-full bg-white/5 border border-white/10 backdrop-blur-sm">
                                                 {msg.content}
                                             </span>
                                         </div>
                                     );
                                 }
-
                                 const isMe = msg.userId === user?.id;
                                 const prevMsg = messages[i - 1];
                                 const showHeader = i === 0 ||
@@ -264,38 +254,7 @@ export const WatchPartyControls = () => {
                             <div ref={messagesEndRef} />
                         </div>
 
-                        {/* Typing Indicator */}
-                        {typingUsers.length > 0 && (
-                            <div className="absolute bottom-[80px] left-5 flex items-center gap-2 mb-2 px-3 py-1.5 rounded-full bg-[#1e1e1e]/90 text-xs text-gray-400 z-10 animate-in fade-in slide-in-from-bottom-2 border border-white/5 shadow-lg">
-                                <div className="flex -space-x-1.5">
-                                    {typingUsers.slice(0, 3).map((u) => (
-                                        <Avatar key={u.userId} className="w-5 h-5 border-[1.5px] border-[#1e1e1e] shadow-sm relative z-10">
-                                            <AvatarImage src={u.user?.avatar} />
-                                            <AvatarFallback className="bg-[#5865F2] text-[9px] text-white font-medium">
-                                                {u.user?.name?.[0]?.toUpperCase() || 'U'}
-                                            </AvatarFallback>
-                                        </Avatar>
-                                    ))}
-                                    {typingUsers.length > 3 && (
-                                        <div className="w-5 h-5 rounded-full bg-[#2a2a2a] border-[1.5px] border-[#1e1e1e] flex items-center justify-center text-[9px] font-bold text-gray-300 z-20">
-                                            +{typingUsers.length - 3}
-                                        </div>
-                                    )}
-                                </div>
-                                <span className="ml-1">
-                                    <span className="font-semibold text-gray-300">
-                                        {typingUsers.map(u => u.user.name).slice(0, 3).join(', ')}
-                                        {typingUsers.length > 3 ? ` và ${typingUsers.length - 3} người khác` : ''}
-                                    </span>
-                                    {' '}đang soạn tin...
-                                </span>
-                                <div className="flex gap-[3px] ml-0.5 opacity-80 pt-1">
-                                    <span className="w-1 h-1 bg-gray-400 rounded-full animate-bounce [animation-delay:-0.3s]" />
-                                    <span className="w-1 h-1 bg-gray-400 rounded-full animate-bounce [animation-delay:-0.15s]" />
-                                    <span className="w-1 h-1 bg-gray-400 rounded-full animate-bounce" />
-                                </div>
-                            </div>
-                        )}
+
 
                         {/* Giphy Picker Popover */}
                         {showGiphy && (
@@ -341,30 +300,47 @@ export const WatchPartyControls = () => {
                                 )}
                             </div>
 
-                            <div className="flex items-center gap-2 p-2 bg-[#2b2d31] rounded-xl shadow-lg border border-[#1e1f22]">
-                                <div className="flex-1 flex gap-2 w-full">
+                            <div className="flex items-center gap-2 p-1.5 bg-[#141414] rounded-2xl shadow-2xl border border-white/10 transition-all focus-within:border-white/20">
+                                <div className="flex-1 flex items-center gap-1">
                                     <button
+                                        type="button"
                                         onClick={() => setShowGiphy(!showGiphy)}
-                                        className={`p-2 rounded-lg hover:bg-white/10 transition-colors ${showGiphy ? 'text-indigo-400 bg-white/5' : 'text-gray-400'}`}
-                                        title="Send GIF"
+                                        className={`p-2.5 rounded-xl transition-all duration-300 ${showGiphy ? 'text-white bg-white/10' : 'text-zinc-500 hover:text-white hover:bg-white/5'}`}
+                                        title="Gửi GIF"
                                     >
-                                        <StickyNote className="h-5 w-5" />
+                                        <motion.div
+                                            whileHover={{ rotate: [0, -10, 10, -10, 10, 0], scale: 1.1 }}
+                                            transition={{ duration: 0.4 }}
+                                        >
+                                            <StickyNote className="h-5 w-5" />
+                                        </motion.div>
                                     </button>
                                     <input
                                         value={inputValue}
                                         onChange={handleInputChange}
                                         onKeyDown={(e) => e.key === 'Enter' && handleSend()}
-                                        placeholder={`Message #${activeTab}`}
-                                        className="flex-1 bg-[#111214] border border-white/10 rounded-lg px-4 py-2 text-sm text-gray-100 placeholder-gray-500 focus:border-white/30 focus:outline-none transition-all shadow-inner"
+                                        placeholder={`Nhắn tin trong #${activeTab}...`}
+                                        className="flex-1 bg-transparent border-none text-[15px] text-gray-100 placeholder-zinc-600 focus:ring-0 py-2 outline-none h-11"
                                     />
                                 </div>
                                 <button
                                     onClick={handleSend}
                                     disabled={!inputValue.trim()}
-                                    className={`p-2.5 rounded-full hover:bg-white/10 active:scale-95 transition-all duration-200 mr-1 ${inputValue.trim() ? 'text-white bg-indigo-500 hover:bg-indigo-600 shadow-md' : 'text-gray-500 cursor-not-allowed'
-                                        }`}
+                                    className={`
+                                        p-2.5 rounded-xl transition-all duration-300 mr-0.5
+                                        ${inputValue.trim() 
+                                            ? 'text-black bg-white hover:bg-zinc-200 shadow-[0_4px_15px_rgba(255,255,255,0.1)]' 
+                                            : 'text-zinc-600 bg-white/5 cursor-not-allowed'
+                                        }
+                                        active:scale-95
+                                    `}
                                 >
-                                    <Send className="h-5 w-5" />
+                                    <motion.div
+                                        whileHover={inputValue.trim() ? { rotate: [0, -10, 10, -10, 10, 0], scale: 1.1 } : {}}
+                                        transition={{ duration: 0.4 }}
+                                    >
+                                        <Send className="h-5 w-5" />
+                                    </motion.div>
                                 </button>
                             </div>
                         </div>

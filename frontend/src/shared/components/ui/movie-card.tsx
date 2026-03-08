@@ -4,7 +4,8 @@ import { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { Play } from 'lucide-react';
 import { HoverPreviewCard, MoviePreviewData } from '@/shared/components/ui';
-import { getRandomImage } from '@/shared/lib/utils/image-utils';
+import { getRandomImage, optimizeImageUrl } from '@/shared/lib/utils/image-utils';
+import { useMediaQuery } from '@/shared/hooks/use-media-query';
 
 export interface Movie {
     id: string;
@@ -92,14 +93,19 @@ function getBadgeColor(type: string): string {
 export default function MovieCard({ movie, enablePreview = true, priority = false, layout = 'poster', aspectRatioClass }: MovieCardProps) {
     const [imageLoaded, setImageLoaded] = useState(false);
     const [imageError, setImageError] = useState(false);
+    const isDesktop = useMediaQuery('(min-width: 1024px)');
 
     // Default aspects
     const defaultAspect = layout === 'backdrop' ? 'aspect-[16/10]' : 'aspect-[2/3]';
     const aspectClass = aspectRatioClass || defaultAspect;
 
-    // Use backdrop normally for backdrop layout, else use poster
-    const displayPoster = useMemo(() => layout === 'backdrop' ? getRandomImage(movie.backdrops, movie.backdropUrl || movie.posterUrl) : getRandomImage(movie.posters, movie.posterUrl), [movie, layout]);
-    const displayBackdrop = useMemo(() => getRandomImage(movie.backdrops, movie.backdropUrl), [movie]);
+    // Use backdrop normally for backdrop layout, else use poster. Optimize sizes.
+    const rawPoster = layout === 'backdrop' ? getRandomImage(movie.backdrops, movie.backdropUrl || movie.posterUrl) : getRandomImage(movie.posters, movie.posterUrl);
+    const rawBackdrop = getRandomImage(movie.backdrops, movie.backdropUrl);
+
+    // Use w500 for posters, w780 for backdrops in this component size
+    const displayPoster = useMemo(() => optimizeImageUrl(rawPoster, layout === 'backdrop' ? 'w780' : 'w500'), [rawPoster, layout]);
+    const displayBackdrop = useMemo(() => optimizeImageUrl(rawBackdrop, 'w780'), [rawBackdrop]);
 
     // Use externalId (TMDB ID) for links, fallback to internal ID
     const movieLink = movie.externalId || movie.id;
@@ -236,8 +242,8 @@ export default function MovieCard({ movie, enablePreview = true, priority = fals
         </div>
     );
 
-    // Wrap with HoverPreviewCard if enabled
-    if (enablePreview) {
+    // Wrap with HoverPreviewCard if enabled and on desktop
+    if (enablePreview && isDesktop) {
         return (
             <HoverPreviewCard movie={previewData} delay={600}>
                 {cardContent}

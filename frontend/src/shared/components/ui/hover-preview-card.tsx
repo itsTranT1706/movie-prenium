@@ -5,9 +5,10 @@ import { createPortal } from 'react-dom';
 import { getYouTubeVideoId } from '@/shared/lib/utils/youtube';
 import { GenreTags } from '@/shared/components/ui';
 import { NavigationLink } from './navigation-link';
-import { Play, Heart, Info, Volume2, VolumeX, Check } from 'lucide-react';
+import { Play, Heart, Info, Volume2, VolumeX, Check, Loader2 } from 'lucide-react';
 import { apiClient } from '@/shared/lib/api';
 import { useAuth } from '@/features/auth';
+import { useFavorite } from '@/shared/hooks/use-favorite';
 
 export interface MoviePreviewData {
     id: string;
@@ -52,10 +53,16 @@ interface HoverPreviewCardProps {
 export function HoverPreviewCard({
     movie,
     children,
-    delay = 500,
+    delay = 800,
     disabled = false,
 }: HoverPreviewCardProps) {
     const { isAuthenticated } = useAuth();
+    const { isFavorite, isLoadingFavorite, toggleFavorite } = useFavorite(movie.externalId || movie.id, {
+        movieData: {
+            title: movie.title,
+            posterUrl: movie.posterUrl,
+        },
+    });
     const [isVisible, setIsVisible] = useState(false);
     const [isRendered, setIsRendered] = useState(false); // Controls mounting for exit animation
     const [isMuted, setIsMuted] = useState(true);
@@ -63,9 +70,28 @@ export function HoverPreviewCard({
     const [isMounted, setIsMounted] = useState(false);
     const [trailerUrl, setTrailerUrl] = useState<string | undefined>(movie.trailerUrl);
     const [isLoadingTrailer, setIsLoadingTrailer] = useState(false);
+    const [backdropLoaded, setBackdropLoaded] = useState(false);
+    const [showTrailer, setShowTrailer] = useState(false);
     const triggerRef = useRef<HTMLDivElement>(null);
     const previewRef = useRef<HTMLDivElement>(null);
+    const iframeRef = useRef<HTMLIFrameElement>(null);
     const timeoutRef = useRef<NodeJS.Timeout | null>(null);
+    const trailerRevealTimerRef = useRef<NodeJS.Timeout | null>(null);
+
+    // Toggle mute/unmute via YouTube IFrame API postMessage (no iframe reload)
+    const toggleMute = (e: React.MouseEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const iframe = iframeRef.current;
+        if (iframe?.contentWindow) {
+            const command = isMuted ? 'unMute' : 'mute';
+            iframe.contentWindow.postMessage(
+                JSON.stringify({ event: 'command', func: command, args: [] }),
+                '*'
+            );
+        }
+        setIsMuted(!isMuted);
+    };
 
     // Check if component is mounted (for portal)
     useEffect(() => {
@@ -82,7 +108,6 @@ export function HoverPreviewCard({
                     const tmdbId = movie.externalId || movie.id;
                     const response = await apiClient.getMovieDetails(tmdbId, true);
                     if (response.success && response.data?.trailerUrl) {
-                        // console.log(`✅ Loaded trailer for ${movie.title}:`, response.data.trailerUrl);
                         setTrailerUrl(response.data.trailerUrl);
                     }
                 } catch (error) {
@@ -96,6 +121,38 @@ export function HoverPreviewCard({
 
     }, [isVisible, trailerUrl, isLoadingTrailer, movie.externalId, movie.id, movie.title]);
 
+    // Reveal trailer with delay to allow iframe to buffer behind the backdrop
+    const youtubeVideoId = trailerUrl ? getYouTubeVideoId(trailerUrl) : null;
+    useEffect(() => {
+        if (isVisible && youtubeVideoId && backdropLoaded) {
+            // Wait for iframe to buffer behind the backdrop before crossfading
+            trailerRevealTimerRef.current = setTimeout(() => {
+                setShowTrailer(true);
+            }, 1800); // 1.8s gives YouTube time to start playing
+        } else {
+            setShowTrailer(false);
+        }
+        return () => {
+            if (trailerRevealTimerRef.current) {
+                clearTimeout(trailerRevealTimerRef.current);
+            }
+        };
+    }, [isVisible, youtubeVideoId, backdropLoaded]);
+
+    // Preload backdrop image
+    const mediaSrc = movie.backdropUrl || movie.posterUrl || '';
+    useEffect(() => {
+        if (!isVisible || !mediaSrc) return;
+        setBackdropLoaded(false);
+        const img = new Image();
+        img.src = mediaSrc;
+        if (img.complete) {
+            setBackdropLoaded(true);
+        } else {
+            img.onload = () => setBackdropLoaded(true);
+        }
+    }, [isVisible, mediaSrc]);
+
     // Handle mounting/unmounting with delay for animation
     useEffect(() => {
         if (isVisible) {
@@ -103,6 +160,8 @@ export function HoverPreviewCard({
         } else {
             const timer = setTimeout(() => {
                 setIsRendered(false);
+                setBackdropLoaded(false);
+                setShowTrailer(false);
             }, 300); // Match transition duration
             return () => clearTimeout(timer);
         }
@@ -135,14 +194,10 @@ export function HoverPreviewCard({
     const handleMouseLeave = () => {
         if (timeoutRef.current) {
             clearTimeout(timeoutRef.current);
+            timeoutRef.current = null;
         }
         setIsVisible(false);
     };
-
-    // Get media source - prioritize trailer
-    const hasTrailer = trailerUrl;
-    const youtubeVideoId = hasTrailer ? getYouTubeVideoId(trailerUrl!) : null;
-    const mediaSrc = movie.backdropUrl || movie.posterUrl || '';
 
     // Preview content to be rendered via portal
     const previewContent = (
@@ -172,36 +227,51 @@ export function HoverPreviewCard({
                     }
                 `}
             >
-                {/* Media Section - Video or Image */}
-                <div className="relative w-full h-[280px] overflow-hidden">
-                    {youtubeVideoId ? (
-                        <>
-                            <div className="absolute inset-0 overflow-hidden">
-                                <iframe
-                                    src={`https://www.youtube.com/embed/${youtubeVideoId}?autoplay=1&mute=${isMuted ? 1 : 0}&controls=0&showinfo=0&rel=0&modestbranding=1&loop=1&playlist=${youtubeVideoId}&playsinline=1&iv_load_policy=3&disablekb=1&fs=0`}
-                                    className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[140%] h-[140%] pointer-events-none"
-                                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                                    style={{ border: 'none', minWidth: '140%', minHeight: '140%' }}
-                                />
-                            </div>
-                            {/* Mute toggle */}
-                            <button
-                                onClick={(e) => {
-                                    e.preventDefault();
-                                    e.stopPropagation();
-                                    setIsMuted(!isMuted);
-                                }}
-                                className="absolute bottom-3 right-3 z-10 w-9 h-9 rounded-full bg-black/60 hover:bg-black/80 flex items-center justify-center text-white/80 hover:text-white transition-all"
-                            >
-                                {isMuted ? <VolumeX className="w-5 h-5" /> : <Volume2 className="w-5 h-5" />}
-                            </button>
-                        </>
-                    ) : (
-                        <img
-                            src={mediaSrc}
-                            alt={movie.title}
-                            className="w-full h-full object-cover"
+                {/* Media Section - Layered Crossfade: Backdrop → Trailer */}
+                <div className="relative w-full h-[280px] overflow-hidden bg-[#181818]">
+                    {/* Shimmer skeleton placeholder (visible while backdrop loads) */}
+                    {!backdropLoaded && (
+                        <div
+                            className="absolute inset-0"
+                            style={{
+                                background: 'linear-gradient(90deg, #1a1a1a 25%, #2a2a2a 37%, #1a1a1a 63%)',
+                                backgroundSize: '400% 100%',
+                                animation: 'shimmer 1.4s ease infinite',
+                            }}
                         />
+                    )}
+                    {/* Layer 1: Backdrop Image (always rendered, base layer) */}
+                    <img
+                        src={mediaSrc}
+                        alt={movie.title}
+                        className="absolute inset-0 w-full h-full object-cover transition-opacity duration-700"
+                        style={{ opacity: backdropLoaded ? 1 : 0 }}
+                    />
+
+                    {/* Layer 2: YouTube Trailer (mounted on top, crossfades in) */}
+                    {youtubeVideoId && (
+                        <div
+                            className="absolute inset-0 overflow-hidden transition-opacity duration-700"
+                            style={{ opacity: showTrailer ? 1 : 0 }}
+                        >
+                            <iframe
+                                ref={iframeRef}
+                                src={`https://www.youtube.com/embed/${youtubeVideoId}?autoplay=1&mute=1&controls=0&showinfo=0&rel=0&modestbranding=1&loop=1&playlist=${youtubeVideoId}&playsinline=1&iv_load_policy=3&disablekb=1&fs=0&enablejsapi=1&origin=${typeof window !== 'undefined' ? window.location.origin : ''}`}
+                                className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[140%] h-[140%] pointer-events-none"
+                                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                style={{ border: 'none', minWidth: '140%', minHeight: '140%' }}
+                            />
+                        </div>
+                    )}
+
+                    {/* Mute toggle - only show when trailer is visible */}
+                    {showTrailer && youtubeVideoId && (
+                        <button
+                            onClick={toggleMute}
+                            className="absolute bottom-3 right-3 z-10 w-9 h-9 rounded-full bg-black/60 hover:bg-black/80 flex items-center justify-center text-white/80 hover:text-white transition-all"
+                        >
+                            {isMuted ? <VolumeX className="w-5 h-5" /> : <Volume2 className="w-5 h-5" />}
+                        </button>
                     )}
                     {/* Logo overlay at bottom-left - Protected from context menu */}
                     {movie.logoUrl && (
@@ -239,6 +309,27 @@ export function HoverPreviewCard({
                             <span>Xem ngay</span>
                         </NavigationLink>
 
+                        <button
+                            onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                toggleFavorite();
+                            }}
+                            disabled={isLoadingFavorite}
+                            className={`w-10 h-10 rounded-full border-2 flex items-center justify-center transition-colors ${isFavorite
+                                ? 'border-white bg-white/10 text-white hover:bg-white/20'
+                                : 'border-gray-500 hover:border-white text-white'
+                                }`}
+                            title={isFavorite ? 'Xóa khỏi danh sách yêu thích' : 'Thêm vào danh sách yêu thích'}
+                        >
+                            {isLoadingFavorite
+                                ? <Loader2 className="w-4 h-4 animate-spin" />
+                                : isFavorite
+                                    ? <Check className="w-4 h-4" />
+                                    : <Heart className="w-4 h-4" />
+                            }
+                        </button>
+
                         <NavigationLink
                             href={`/movies/${movie.externalId || movie.id}`}
                             className="w-10 h-10 rounded-full border-2 border-gray-500 hover:border-white flex items-center justify-center text-white transition-colors"
@@ -274,7 +365,7 @@ export function HoverPreviewCard({
 
                     {/* Genres */}
                     {movie.genres && movie.genres.length > 0 && (
-                        <GenreTags genres={movie.genres} className="justify-center" />
+                        <GenreTags genres={movie.genres} />
                     )}
                 </div>
             </div>

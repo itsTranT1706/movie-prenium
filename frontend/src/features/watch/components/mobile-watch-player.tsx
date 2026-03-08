@@ -55,13 +55,17 @@ export function MobileWatchPlayer({ videoUrl, title, posterUrl, movieId }: Mobil
                     }}
                     className="relative w-full aspect-video overflow-hidden shadow-2xl origin-top"
                 >
-                    <iframe
-                        src={videoUrl}
-                        className="w-full h-full object-cover"
-                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                        allowFullScreen
-                        title={title}
-                    />
+                    {videoUrl ? (
+                        <iframe
+                            src={videoUrl}
+                            className="w-full h-full object-cover"
+                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                            allowFullScreen
+                            title={title}
+                        />
+                    ) : (
+                        <div className="w-full h-full bg-black" />
+                    )}
 
                     {/* Gradient Overlay for controls visibility */}
                     <div className="absolute top-0 w-full h-16 bg-gradient-to-b from-black/80 to-transparent pointer-events-none" />

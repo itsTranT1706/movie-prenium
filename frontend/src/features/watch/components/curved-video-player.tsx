@@ -1,7 +1,6 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
-import { Maximize, Minimize } from 'lucide-react';
+import { useRef } from 'react';
 
 interface CurvedVideoPlayerProps {
     videoUrl: string;
@@ -10,58 +9,9 @@ interface CurvedVideoPlayerProps {
 }
 
 export function CurvedVideoPlayer({ videoUrl, title, posterUrl }: CurvedVideoPlayerProps) {
-    const [isFullscreen, setIsFullscreen] = useState(false);
     const containerRef = useRef<HTMLDivElement>(null);
     const iframeRef = useRef<HTMLIFrameElement>(null);
 
-    useEffect(() => {
-        const handleFullscreenChange = () => {
-            setIsFullscreen(!!document.fullscreenElement);
-        };
-
-        document.addEventListener('fullscreenchange', handleFullscreenChange);
-        document.addEventListener('webkitfullscreenchange', handleFullscreenChange);
-        document.addEventListener('mozfullscreenchange', handleFullscreenChange);
-        document.addEventListener('MSFullscreenChange', handleFullscreenChange);
-
-        return () => {
-            document.removeEventListener('fullscreenchange', handleFullscreenChange);
-            document.removeEventListener('webkitfullscreenchange', handleFullscreenChange);
-            document.removeEventListener('mozfullscreenchange', handleFullscreenChange);
-            document.removeEventListener('MSFullscreenChange', handleFullscreenChange);
-        };
-    }, []);
-
-    const toggleFullscreen = async () => {
-        if (!containerRef.current) return;
-
-        try {
-            if (!document.fullscreenElement) {
-                // Try different fullscreen methods for browser compatibility
-                if (containerRef.current.requestFullscreen) {
-                    await containerRef.current.requestFullscreen();
-                } else if ((containerRef.current as any).webkitRequestFullscreen) {
-                    await (containerRef.current as any).webkitRequestFullscreen();
-                } else if ((containerRef.current as any).mozRequestFullScreen) {
-                    await (containerRef.current as any).mozRequestFullScreen();
-                } else if ((containerRef.current as any).msRequestFullscreen) {
-                    await (containerRef.current as any).msRequestFullscreen();
-                }
-            } else {
-                if (document.exitFullscreen) {
-                    await document.exitFullscreen();
-                } else if ((document as any).webkitExitFullscreen) {
-                    await (document as any).webkitExitFullscreen();
-                } else if ((document as any).mozCancelFullScreen) {
-                    await (document as any).mozCancelFullScreen();
-                } else if ((document as any).msExitFullscreen) {
-                    await (document as any).msExitFullscreen();
-                }
-            }
-        } catch (error) {
-            console.error('Fullscreen error:', error);
-        }
-    };
     return (
         <div ref={containerRef} className="relative w-full group flex justify-center">
             {/* SVG Clip Path Definition - Curved bottom (lõm từ trên xuống) */}
@@ -86,21 +36,20 @@ export function CurvedVideoPlayer({ videoUrl, title, posterUrl }: CurvedVideoPla
             <div
                 className="relative overflow-hidden flex items-center justify-center bg-black/40"
                 style={{
-                    width: isFullscreen ? '100vw' : '100%',
+                    width: '100%',
                     maxWidth: 'none',
-                    aspectRatio: isFullscreen ? 'auto' : '2.1/1',
-                    height: isFullscreen ? '100vh' : 'auto',
+                    aspectRatio: '2.1/1',
+                    height: 'auto',
                 }}
             >
                 {/* LAYER 1: Cinematic Ambient Backdrop (Blur) */}
-                {!isFullscreen && posterUrl && (
+                {posterUrl && (
                     <div
                         className="absolute inset-0 z-0 bg-cover bg-center opacity-60 blur-3xl scale-110 pointer-events-none transition-opacity duration-700"
                         style={{
                             backgroundImage: `url(${posterUrl})`,
                         }}
                     >
-                        {/* Overlay to darken slightly so video pops */}
                         <div className="absolute inset-0 bg-black/20" />
                     </div>
                 )}
@@ -108,57 +57,45 @@ export function CurvedVideoPlayer({ videoUrl, title, posterUrl }: CurvedVideoPla
                 {/* Outer glow effect - Apple style */}
                 <div className="absolute -inset-1 sm:-inset-2 bg-gradient-to-b from-blue-500/10 via-purple-500/5 to-transparent rounded-[24px] sm:rounded-[32px] blur-xl sm:blur-2xl z-0" />
 
-                {/* LAYER 2: Video Player (16:9) - Centered & Uncropped */}
+                {/* LAYER 2: Video Player (16:9) */}
                 <div
                     className="relative z-10 w-full rounded-[24px] sm:rounded-[32px] overflow-hidden shadow-2xl"
                     style={{
                         aspectRatio: '16/9',
-                        height: isFullscreen ? '100%' : '100%',
-                        maxHeight: '100%', // Ensure it fits within the 2.1:1 container
-                        width: 'auto', // Allow width to adjust based on height standard
+                        height: '100%',
+                        maxHeight: '100%',
+                        width: 'auto',
                         margin: '0 auto',
-                        clipPath: isFullscreen ? 'none' : 'url(#curved-video-clip)',
+                        clipPath: 'url(#curved-video-clip)',
                     }}
                 >
-                    <div className="relative w-full h-full bg-black">
-                        <iframe
-                            ref={iframeRef}
-                            src={videoUrl}
-                            className="absolute inset-0 w-full h-full"
-                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                            allowFullScreen
-                            title={title}
-                        />
-
-                        {/* LAYER 3: Controls Overlay */}
-                        <div className="absolute top-2 right-2 sm:top-4 sm:right-4 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity duration-300 z-20">
-                            <button
-                                onClick={toggleFullscreen}
-                                className="relative p-2 sm:p-3 rounded-xl sm:rounded-2xl backdrop-blur-xl bg-white/10 border border-white/20 hover:bg-white/20 active:bg-white/25 transition-all duration-200 shadow-lg hover:scale-105 active:scale-95"
-                                style={{
-                                    boxShadow: 'inset 0 1px 1px 0 rgba(255, 255, 255, 0.3), 0 4px 16px rgba(0, 0, 0, 0.3)',
-                                }}
-                                aria-label={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
-                            >
-                                {isFullscreen ? (
-                                    <Minimize className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
-                                ) : (
-                                    <Maximize className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
-                                )}
-                            </button>
-                        </div>
+                    {/* Video zone — top 87%. Ends ABOVE the clipPath curve (Y=0.88) */}
+                    <div className="absolute inset-0 bg-black" style={{ bottom: '13%' }}>
+                        {videoUrl && (
+                            <iframe
+                                ref={iframeRef}
+                                src={videoUrl}
+                                className="absolute inset-0 w-full h-full"
+                                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                allowFullScreen
+                                title={title}
+                            />
+                        )}
                     </div>
 
-                    {/* Inner glass frame - subtle highlight for video */}
-                    {!isFullscreen && (
-                        <div
-                            className="absolute inset-[1.5px] sm:inset-[2px] pointer-events-none rounded-[22px] sm:rounded-[30px] z-20"
-                            style={{
-                                clipPath: 'url(#curved-video-clip)',
-                                border: '1px solid rgba(255, 255, 255, 0.1)',
-                            }}
-                        />
-                    )}
+                    {/* Gradient padding zone — bottom 13%, where the clipPath curve cuts */}
+                    <div className="absolute left-0 right-0 bottom-0 pointer-events-none" style={{ height: '13%' }}>
+                        <div className="w-full h-full bg-gradient-to-b from-black via-black/80 to-black/40" />
+                    </div>
+
+                    {/* Inner glass frame - subtle highlight */}
+                    <div
+                        className="absolute inset-[1.5px] sm:inset-[2px] pointer-events-none rounded-[22px] sm:rounded-[30px] z-20"
+                        style={{
+                            clipPath: 'url(#curved-video-clip)',
+                            border: '1px solid rgba(255, 255, 255, 0.1)',
+                        }}
+                    />
                 </div>
             </div>
         </div>

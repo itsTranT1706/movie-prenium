@@ -309,8 +309,21 @@ export class TMDBApiClient {
   /**
    * Get movie details by ID
    */
-  async getMovieDetails(movieId: number | string): Promise<TMDBMovie> {
-    return this.get<TMDBMovie>(`/movie/${movieId}`);
+  async getMovieDetails(
+    movieId: number | string,
+    appendToResponse?: string,
+  ): Promise<TMDBMovie & any> {
+    const params: Record<string, string> = {};
+    if (appendToResponse) {
+      params['append_to_response'] = appendToResponse;
+      if (appendToResponse.includes('images')) {
+        params['include_image_language'] = 'en,vi,null';
+      }
+      if (appendToResponse.includes('videos')) {
+        params['include_video_language'] = 'en,vi,null';
+      }
+    }
+    return this.get<TMDBMovie & any>(`/movie/${movieId}`, params);
   }
 
   /**
@@ -330,6 +343,19 @@ export class TMDBApiClient {
     return this.get<TMDBSearchResponse>('/discover/movie', {
       with_genres: genreId,
       page,
+    });
+  }
+
+  /**
+   * Discover Japanese Anime Shows
+   */
+  async discoverAnimeShows(page = 1): Promise<TMDBTVSearchResponse> {
+    return this.get<TMDBTVSearchResponse>('/discover/tv', {
+      with_genres: 16, // Animation
+      with_original_language: 'ja',
+      page,
+      sort_by: 'popularity.desc',
+      'vote_count.gte': 50, // Filter out low quality/obscure anime
     });
   }
 
@@ -375,8 +401,21 @@ export class TMDBApiClient {
   /**
    * Get TV show details by ID
    */
-  async getTVShowDetails(tvId: number | string): Promise<TMDBTVShow> {
-    return this.get<TMDBTVShow>(`/tv/${tvId}`);
+  async getTVShowDetails(
+    tvId: number | string,
+    appendToResponse?: string,
+  ): Promise<TMDBTVShow & any> {
+    const params: Record<string, string> = {};
+    if (appendToResponse) {
+      params['append_to_response'] = appendToResponse;
+      if (appendToResponse.includes('images')) {
+        params['include_image_language'] = 'en,vi,null';
+      }
+      if (appendToResponse.includes('videos')) {
+        params['include_video_language'] = 'en,vi,null';
+      }
+    }
+    return this.get<TMDBTVShow & any>(`/tv/${tvId}`, params);
   }
 
   /**

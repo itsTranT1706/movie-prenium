@@ -33,10 +33,10 @@ export function useRequireAuth() {
                 // User is authenticated, execute action immediately
                 action();
             } else {
-                // User is not authenticated, show simple toast
                 const currentPath = window.location.pathname + window.location.search;
 
                 toast.error(message, { duration: 4000 });
+                router.push(`/login?redirect=${encodeURIComponent(currentPath)}`);
             }
         },
         [isAuthenticated, router]

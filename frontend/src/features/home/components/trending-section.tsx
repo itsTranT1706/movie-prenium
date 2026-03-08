@@ -88,7 +88,7 @@ export default function TrendingSection({
     };
 
     return (
-        <section className="py-4 lg:py-6 bg-[#0a0a0a]">
+        <section className="hidden lg:block py-4 lg:py-6 bg-[#0a0a0a]">
             {/* ... keeping simplified wrapper content ... */}
             <div className="w-full px-4 md:px-12 lg:px-16 2xl:px-12">
                 {/* Top border divider */}

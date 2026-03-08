@@ -13,6 +13,7 @@ import { MovieCard } from '@/features/movies';
 import { NavigationLink } from '@/shared/components/ui';
 import { useLoading } from '@/shared/contexts';
 import { NewBadge } from '@/shared/components/ui/new-badge';
+import { GENRES, COUNTRIES } from '@/shared/constants/filter-options';
 
 interface Notification {
     id: string;
@@ -91,8 +92,7 @@ export default function Header() {
     const [searchQuery, setSearchQuery] = useState('');
     const [searchResults, setSearchResults] = useState<Movie[]>([]);
     const [isSearching, setIsSearching] = useState(false);
-    const [visibleCount, setVisibleCount] = useState(8); // Initially show 8 items
-    const [isLoadingMore, setIsLoadingMore] = useState(false);
+    const MAX_VISIBLE_RESULTS = 4;
     const searchInputRef = useRef<HTMLInputElement>(null);
     const searchContainerRef = useRef<HTMLDivElement>(null);
 
@@ -108,13 +108,11 @@ export default function Header() {
     useEffect(() => {
         if (!searchQuery.trim()) {
             setSearchResults([]);
-            setVisibleCount(8); // Reset when query changes
             return;
         }
 
         const timeoutId = setTimeout(async () => {
             setIsSearching(true);
-            setVisibleCount(8); // Reset visible count for new search
             try {
                 const response = await apiClient.searchMovies(searchQuery);
                 if (response.success && response.data) {
@@ -133,28 +131,6 @@ export default function Header() {
         return () => clearTimeout(timeoutId);
     }, [searchQuery]);
 
-    // Infinite scroll handler for search container
-    useEffect(() => {
-        const container = searchContainerRef.current;
-        if (!container || !isSearchOpen) return;
-
-        const handleSearchScroll = () => {
-            const { scrollTop, scrollHeight, clientHeight } = container;
-            // Load more when scrolled to bottom (with 100px threshold)
-            if (scrollHeight - scrollTop - clientHeight < 100 && !isLoadingMore && visibleCount < searchResults.length) {
-                setIsLoadingMore(true);
-                // Simulate loading delay for smooth UX
-                setTimeout(() => {
-                    setVisibleCount(prev => Math.min(prev + 8, searchResults.length));
-                    setIsLoadingMore(false);
-                }, 200);
-            }
-        };
-
-        container.addEventListener('scroll', handleSearchScroll);
-        return () => container.removeEventListener('scroll', handleSearchScroll);
-    }, [isSearchOpen, isLoadingMore, visibleCount, searchResults.length]);
-
     // Focus search input when modal opens
     useEffect(() => {
         if (isSearchOpen && searchInputRef.current) {
@@ -169,7 +145,6 @@ export default function Header() {
                 setIsSearchOpen(false);
                 setSearchQuery('');
                 setSearchResults([]);
-                setVisibleCount(8);
             }
         };
         window.addEventListener('keydown', handleKeyDown);
@@ -181,7 +156,6 @@ export default function Header() {
         setIsSearchOpen(false);
         setSearchQuery('');
         setSearchResults([]);
-        setVisibleCount(8);
         const identifier = movie.externalId || movie.slug;
         router.push(`/movies/${identifier}`);
     };
@@ -191,13 +165,12 @@ export default function Header() {
         setIsSearchOpen(false);
         setSearchQuery('');
         setSearchResults([]);
-        setVisibleCount(8);
     }, []);
 
     // Memoize visible results to prevent recalculation
     const visibleResults = useMemo(() =>
-        searchResults.slice(0, visibleCount),
-        [searchResults, visibleCount]
+        searchResults.slice(0, MAX_VISIBLE_RESULTS),
+        [searchResults]
     );
 
     const handleLogout = () => {
@@ -211,69 +184,6 @@ export default function Header() {
         { href: '/movies', label: 'Movies' },
         { href: '/series', label: 'Series' },
 
-    ];
-
-    const genres = [
-        { name: 'Hành Động', slug: 'hanh-dong' },
-        { name: 'Cổ Trang', slug: 'co-trang' },
-        { name: 'Chiến Tranh', slug: 'chien-tranh' },
-        { name: 'Viễn Tưởng', slug: 'vien-tuong' },
-        { name: 'Kinh Dị', slug: 'kinh-di' },
-        { name: 'Tài Liệu', slug: 'tai-lieu' },
-        { name: 'Bí Ẩn', slug: 'bi-an' },
-        { name: 'Tình Cảm', slug: 'tinh-cam' },
-        { name: 'Tâm Lý', slug: 'tam-ly' },
-        { name: 'Thể Thao', slug: 'the-thao' },
-        { name: 'Phiêu Lưu', slug: 'phieu-luu' },
-        { name: 'Âm Nhạc', slug: 'am-nhac' },
-        { name: 'Gia Đình', slug: 'gia-dinh' },
-        { name: 'Học Đường', slug: 'hoc-duong' },
-        { name: 'Hài Hước', slug: 'hai-huoc' },
-        { name: 'Hình Sự', slug: 'hinh-su' },
-        { name: 'Võ Thuật', slug: 'vo-thuat' },
-        { name: 'Khoa Học', slug: 'khoa-hoc' },
-        { name: 'Thần Thoại', slug: 'than-thoai' },
-        { name: 'Chính Kịch', slug: 'chinh-kich' },
-        { name: 'Kinh Điển', slug: 'kinh-dien' },
-    ];
-
-    const countries = [
-        { name: 'Hàn Quốc', slug: 'han-quoc' },
-        { name: 'Trung Quốc', slug: 'trung-quoc' },
-        { name: 'Nhật Bản', slug: 'nhat-ban' },
-        { name: 'Thái Lan', slug: 'thai-lan' },
-        { name: 'Âu Mỹ', slug: 'au-my' },
-        { name: 'Đài Loan', slug: 'dai-loan' },
-        { name: 'Hồng Kông', slug: 'hong-kong' },
-        { name: 'Ấn Độ', slug: 'an-do' },
-        { name: 'Anh', slug: 'anh' },
-        { name: 'Pháp', slug: 'phap' },
-        { name: 'Canada', slug: 'canada' },
-        { name: 'Quốc Gia Khác', slug: 'quoc-gia-khac' },
-        { name: 'Đức', slug: 'duc' },
-        { name: 'Tây Ban Nha', slug: 'tay-ban-nha' },
-        { name: 'Thổ Nhĩ Kỳ', slug: 'tho-nhi-ky' },
-        { name: 'Hà Lan', slug: 'ha-lan' },
-        { name: 'Indonesia', slug: 'indonesia' },
-        { name: 'Nga', slug: 'nga' },
-        { name: 'Mexico', slug: 'mexico' },
-        { name: 'Ba Lan', slug: 'ba-lan' },
-        { name: 'Úc', slug: 'uc' },
-        { name: 'Thụy Điển', slug: 'thuy-dien' },
-        { name: 'Malaysia', slug: 'malaysia' },
-        { name: 'Brazil', slug: 'brazil' },
-        { name: 'Philippines', slug: 'philippines' },
-        { name: 'Bồ Đào Nha', slug: 'bo-dao-nha' },
-        { name: 'Ý', slug: 'y' },
-        { name: 'Đan Mạch', slug: 'dan-mach' },
-        { name: 'UAE', slug: 'uae' },
-        { name: 'Na Uy', slug: 'na-uy' },
-        { name: 'Thụy Sĩ', slug: 'thuy-si' },
-        { name: 'Châu Phi', slug: 'chau-phi' },
-        { name: 'Nam Phi', slug: 'nam-phi' },
-        { name: 'Ukraina', slug: 'ukraina' },
-        { name: 'Ả Rập Xê Út', slug: 'a-rap-xe-ut' },
-        { name: 'Việt Nam', slug: 'viet-nam' },
     ];
 
     return (
@@ -319,7 +229,7 @@ export default function Header() {
                                 {isGenresOpen && (
                                     <div className="absolute top-full left-0 mt-2 w-56 bg-black/90 backdrop-blur-md border border-white/10 rounded shadow-xl py-2 z-50">
                                         <div className="grid grid-cols-2 gap-1 px-2">
-                                            {genres.map((genre) => (
+                                            {GENRES.map((genre) => (
                                                 <NavigationLink
                                                     key={genre.slug}
                                                     href={`/genre/${genre.slug}`}
@@ -347,7 +257,7 @@ export default function Header() {
                                 {isCountriesOpen && (
                                     <div className="absolute top-full left-0 mt-2 w-96 bg-black/90 backdrop-blur-md border border-white/10 rounded shadow-xl py-2 z-50">
                                         <div className="grid grid-cols-3 gap-1 px-2">
-                                            {countries.map((country) => (
+                                            {COUNTRIES.map((country) => (
                                                 <NavigationLink
                                                     key={country.slug}
                                                     href={`/country/${country.slug}`}
@@ -553,7 +463,7 @@ export default function Header() {
                                 </div>
                             ) : (
                                 <NavigationLink
-                                    href="/login"
+                                    href={`/login?redirect=${encodeURIComponent(pathname)}`}
                                     className="px-4 py-1.5 bg-red-600 hover:bg-red-700 text-white text-sm font-bold rounded transition-colors shadow-lg shadow-red-900/20"
                                 >
                                     Đăng nhập
@@ -647,8 +557,8 @@ export default function Header() {
                                         <>
                                             <p className="text-gray-400 text-sm mb-4">
                                                 Tìm thấy {searchResults.length} kết quả
-                                                {visibleCount < searchResults.length && (
-                                                    <span className="text-gray-600"> • Hiển thị {visibleCount}/{searchResults.length}</span>
+                                                {MAX_VISIBLE_RESULTS < searchResults.length && (
+                                                    <span className="text-gray-600"> • Hiển thị {visibleResults.length}/{searchResults.length}</span>
                                                 )}
                                             </p>
                                             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 sm:gap-5">
@@ -687,19 +597,6 @@ export default function Header() {
                                                     </div>
                                                 ))}
                                             </div>
-                                            {/* Loading more indicator */}
-                                            {isLoadingMore && (
-                                                <div className="flex items-center justify-center py-6">
-                                                    <Loader2 className="w-6 h-6 text-red-500 animate-spin" />
-                                                    <span className="ml-2 text-gray-400 text-sm">Đang tải thêm...</span>
-                                                </div>
-                                            )}
-                                            {/* Scroll hint */}
-                                            {visibleCount < searchResults.length && !isLoadingMore && (
-                                                <div className="flex items-center justify-center py-4">
-                                                    <span className="text-gray-600 text-sm">↓ Cuộn xuống để xem thêm</span>
-                                                </div>
-                                            )}
                                             {/* View All Button - Netflix Premium Style */}
                                             <div className="flex justify-center mt-8 pt-6 border-t border-white/[0.08]">
                                                 <button

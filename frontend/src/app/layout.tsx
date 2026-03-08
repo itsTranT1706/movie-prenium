@@ -65,11 +65,11 @@ export default function RootLayout({
         <LoadingProvider>
           <NavigationLoadingProvider>
             <AuthProviderWrapper>
-              {/* Fixed Header - hidden on mobile via CSS inside Header */}
-              <Header />
-
-              {/* Mobile Top Category Navigation */}
-              <MobileTopNav />
+              {/* Header - hidden on watch-together routes */}
+              <ConditionalRender hiddenPrefixes={['/watch-together/']}>
+                <Header />
+                <MobileTopNav />
+              </ConditionalRender>
 
               {/* Main Content - padding for mobile navs */}
               <main className="min-h-screen pt-12 lg:pt-0 pb-16 lg:pb-0">

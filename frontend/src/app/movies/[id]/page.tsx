@@ -14,20 +14,36 @@ export default async function MovieDetailPage({ params }: { params: Promise<{ id
     let movie: any = null;
     let initialCast: any[] = [];
 
+    console.log('[MovieDetailPage] Fetching movie with ID:', id);
+
     try {
         // Fetch movie details and cast data concurrently to minimize TTFB
         const [movieResult, castResult] = await Promise.all([
-            serverApi.getMovieDetails(id),
-            serverApi.getMovieCast(id)
+            serverApi.getMovieDetails(id).catch(err => {
+                console.error('[MovieDetailPage] Failed to fetch movie details:', err);
+                return null;
+            }),
+            serverApi.getMovieCast(id).catch(err => {
+                console.error('[MovieDetailPage] Failed to fetch cast:', err);
+                return [];
+            })
         ]);
 
         movie = movieResult;
         initialCast = castResult || [];
+
+        console.log('[MovieDetailPage] Movie result:', {
+            found: !!movie,
+            title: movie?.title,
+            hasDescription: !!movie?.description,
+            hasSources: !!movie?.sources?.length
+        });
     } catch (error) {
-        console.error('Failed to fetch movie details or cast:', error);
+        console.error('[MovieDetailPage] Unexpected error:', error);
     }
 
     if (!movie) {
+        console.error('[MovieDetailPage] Movie not found, redirecting to 404. ID:', id);
         notFound();
     }
 

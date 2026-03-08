@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Send } from 'lucide-react';
 import { useAuth, useRequireAuth } from '@/features/auth';
+import { cn } from '@/shared/lib/utils';
 
 interface CommentFormProps {
     onSubmit: (content: string, isSpoiler: boolean) => Promise<void>;
@@ -15,7 +16,7 @@ interface CommentFormProps {
 export function CommentForm({
     onSubmit,
     submitting,
-    placeholder = 'Thêm bình luận...',
+    placeholder = 'Bộ phim này có để lại ấn tượng gì cho bạn không? Chia sẻ ngay cảm nhận của mình nhé...',
     buttonText = 'Đăng',
     onCancel,
 }: CommentFormProps) {
@@ -69,77 +70,87 @@ export function CommentForm({
     };
 
     return (
-        <div>
-            <textarea
-                placeholder={placeholder}
-                value={content}
-                onChange={handleContentChange}
-                onClick={handleTextareaClick}
-                disabled={submitting}
-                className="w-full bg-white/5 border border-white/10 rounded px-4 py-3 text-white text-sm placeholder:text-gray-500 focus:outline-none focus:border-white/20 resize-none disabled:opacity-50 disabled:cursor-not-allowed"
-                rows={3}
-            />
+        <div className="relative group">
+            <div className={cn(
+                "flex flex-col w-full bg-[#141414] border border-white/10 rounded-lg overflow-hidden transition-all duration-300",
+                "focus-within:border-white/30 focus-within:shadow-[0_0_20px_rgba(255,255,255,0.05)]",
+                submitting && "opacity-60 cursor-not-allowed"
+            )}>
+                <textarea
+                    placeholder={placeholder}
+                    value={content}
+                    onChange={handleContentChange}
+                    onClick={handleTextareaClick}
+                    disabled={submitting}
+                    className="w-full bg-transparent px-4 py-4 text-white text-base placeholder:text-zinc-600 focus:outline-none resize-none min-h-[120px]"
+                />
 
-            {user && (
-                <div className="flex items-center justify-between mt-2">
-                    <div className="flex items-center gap-4">
-                        <div className="flex items-center gap-3">
-                            <button
-                                type="button"
-                                role="switch"
-                                aria-checked={isSpoiler}
-                                onClick={() => setIsSpoiler(!isSpoiler)}
-                                disabled={submitting}
-                                className={`
-                                    relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent 
-                                    transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-white/20
-                                    ${isSpoiler ? 'bg-red-600' : 'bg-zinc-700'}
-                                    disabled:opacity-50 disabled:cursor-not-allowed
-                                `}
-                            >
+                {user && (
+                    <div className="flex items-center justify-between px-4 py-3 bg-black/40 border-t border-white/5">
+                        <div className="flex items-center gap-6">
+                            <div className="flex items-center gap-3">
+                                <button
+                                    type="button"
+                                    role="switch"
+                                    aria-checked={isSpoiler}
+                                    onClick={() => setIsSpoiler(!isSpoiler)}
+                                    disabled={submitting}
+                                    className={cn(
+                                        "relative inline-flex h-5 w-10 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent",
+                                        "transition-colors duration-200 ease-in-out focus:outline-none",
+                                        isSpoiler ? 'bg-white' : 'bg-zinc-700'
+                                    )}
+                                >
+                                    <span
+                                        aria-hidden="true"
+                                        className={cn(
+                                            "pointer-events-none inline-block h-4 w-4 transform rounded-full shadow ring-0 transition duration-200 ease-in-out",
+                                            isSpoiler ? 'translate-x-5 bg-black' : 'translate-x-0 bg-white'
+                                        )}
+                                    />
+                                </button>
                                 <span
-                                    aria-hidden="true"
-                                    className={`
-                                        pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 
-                                        transition duration-200 ease-in-out
-                                        ${isSpoiler ? 'translate-x-5' : 'translate-x-0'}
-                                    `}
-                                />
-                            </button>
-                            <span
-                                className="text-xs text-gray-400 cursor-pointer select-none hover:text-gray-300 transition-colors"
-                                onClick={() => !submitting && setIsSpoiler(!isSpoiler)}
-                            >
-                                Đánh dấu spoiler
+                                    className="text-xs font-medium text-zinc-400 cursor-pointer select-none hover:text-zinc-200 transition-colors"
+                                    onClick={() => !submitting && setIsSpoiler(!isSpoiler)}
+                                >
+                                    Đánh dấu spoiler
+                                </span>
+                            </div>
+
+                            <span className={cn(
+                                "text-[10px] font-mono tracking-wider",
+                                charCount > MAX_LENGTH * 0.9 ? 'text-red-500' : 'text-zinc-600'
+                            )}>
+                                {charCount}/{MAX_LENGTH}
                             </span>
                         </div>
 
-                        <span className={`text-xs ${charCount > MAX_LENGTH * 0.9 ? 'text-yellow-500' : 'text-gray-500'}`}>
-                            {charCount}/{MAX_LENGTH}
-                        </span>
-                    </div>
-
-                    <div className="flex gap-2">
-                        {onCancel && (
+                        <div className="flex gap-3">
+                            {onCancel && (
+                                <button
+                                    onClick={handleCancel}
+                                    disabled={submitting}
+                                    className="px-4 py-1.5 text-zinc-400 text-sm font-medium hover:text-white transition-colors disabled:opacity-50"
+                                >
+                                    Hủy
+                                </button>
+                            )}
                             <button
-                                onClick={handleCancel}
-                                disabled={submitting}
-                                className="px-4 py-2 text-zinc-400 text-sm font-medium hover:text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                                onClick={handleSubmit}
+                                disabled={!content.trim() || submitting}
+                                className={cn(
+                                    "flex items-center gap-2 px-6 py-1.5 bg-white text-black text-sm font-bold rounded transition-all",
+                                    "hover:bg-zinc-200 active:scale-95 disabled:opacity-50 disabled:bg-zinc-800 disabled:text-zinc-500 disabled:scale-100",
+                                    "shadow-[0_0_10px_rgba(255,255,255,0.1)]"
+                                )}
                             >
-                                Hủy
+                                <Send className="w-3.5 h-3.5" />
+                                {submitting ? 'Đang gửi...' : buttonText}
                             </button>
-                        )}
-                        <button
-                            onClick={handleSubmit}
-                            disabled={!content.trim() || submitting}
-                            className="flex items-center gap-2 px-6 py-2 bg-white text-black text-sm font-bold rounded hover:bg-gray-200 transition-colors disabled:opacity-50 disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-500"
-                        >
-                            <Send className="w-3.5 h-3.5" />
-                            {submitting ? 'Đang gửi...' : buttonText}
-                        </button>
+                        </div>
                     </div>
-                </div>
-            )}
+                )}
+            </div>
         </div>
     );
 }

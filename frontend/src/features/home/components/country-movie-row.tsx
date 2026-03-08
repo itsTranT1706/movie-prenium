@@ -165,7 +165,7 @@ function CountryMovieRow({
                                         href={`/movies/${movie.externalId || movie.id}`}
                                         className="country-movie-card group/card block w-full"
                                     >
-                                        <div className="relative w-full aspect-[16/10] rounded-lg overflow-hidden">
+                                        <div className="relative w-full aspect-video rounded-lg overflow-hidden">
                                             <BackdropImage
                                                 src={movie.backdropUrl}
                                                 alt={movie.title}

@@ -9,14 +9,15 @@ export class GetMoviesByCountryUseCase {
     private readonly kkphimProvider: KKPhimMovieProvider,
     @Inject(MOVIE_REPOSITORY)
     private readonly movieRepository: MovieRepositoryPort,
-  ) {}
+  ) { }
 
   async execute(country: string, page = 1): Promise<Result<Movie[]>> {
     try {
-      const movies = await this.kkphimProvider.getMoviesByCountry(
+      const result = await this.kkphimProvider.getMoviesByCountry(
         country,
         page,
       );
+      const movies = result.movies;
 
       // Cache movies with smart merge strategy
       await Promise.all(

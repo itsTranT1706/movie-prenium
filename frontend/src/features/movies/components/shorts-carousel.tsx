@@ -9,11 +9,18 @@ import { cn } from '@/shared/lib/utils';
 interface ShortsCarouselProps {
     mode?: 'random' | 'related';
     title: string;
+    titleClassName?: string;
     query?: string;
     className?: string;
 }
 
-export function ShortsCarousel({ mode = 'random', title, query, className }: ShortsCarouselProps) {
+export function ShortsCarousel({ 
+    mode = 'random', 
+    title, 
+    titleClassName,
+    query, 
+    className 
+}: ShortsCarouselProps) {
     const [shorts, setShorts] = useState<YoutubeShort[]>([]);
     const [selectedShort, setSelectedShort] = useState<YoutubeShort | null>(null);
     const [isLoading, setIsLoading] = useState(true);
@@ -51,8 +58,11 @@ export function ShortsCarousel({ mode = 'random', title, query, className }: Sho
             <div className="container px-0 relative">
                 {/* Header - Sleek & Minimal */}
                 <div className="flex items-center justify-between mb-4 px-4 md:px-0">
-                    <h2 className="text-lg font-bold text-white flex items-center gap-2 uppercase tracking-wide">
-                        <span className="w-1 h-6 bg-red-600 rounded-full shadow-[0_0_10px_rgba(220,38,38,0.5)]"></span>
+                    <h2 className={cn(
+                        "text-lg font-bold text-white flex items-center gap-2 tracking-wide",
+                        titleClassName
+                    )}>
+                        {!titleClassName && <span className="w-1 h-6 bg-red-600 rounded-full shadow-[0_0_10px_rgba(220,38,38,0.5)]"></span>}
                         <span className="text-shadow-sm">{title}</span>
                     </h2>
                 </div>

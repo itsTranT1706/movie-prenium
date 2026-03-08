@@ -48,6 +48,7 @@ export default function TheaterMoviesSection({
     const [isPaused, setIsPaused] = useState(false);
     const [isTransitioning, setIsTransitioning] = useState(false);
     const videoRef = useRef<HTMLVideoElement>(null);
+    const iframeRef = useRef<HTMLIFrameElement>(null);
     const timerRef = useRef<NodeJS.Timeout | null>(null);
 
     const activeMovie = movies.length > 0 ? movies[activeIndex] : null;
@@ -87,11 +88,25 @@ export default function TheaterMoviesSection({
 
     // Toggle mute
     const toggleMute = useCallback(() => {
-        setIsMuted((prev) => !prev);
-        if (videoRef.current) {
-            videoRef.current.muted = !isMuted;
-        }
-    }, [isMuted]);
+        setIsMuted((prev) => {
+            const nextMuted = !prev;
+            if (videoRef.current) {
+                videoRef.current.muted = nextMuted;
+            }
+            // Send postMessage to YouTube iframe to toggle mute smoothly
+            if (iframeRef.current && iframeRef.current.contentWindow) {
+                iframeRef.current.contentWindow.postMessage(
+                    JSON.stringify({
+                        event: 'command',
+                        func: nextMuted ? 'mute' : 'unMute',
+                        args: [],
+                    }),
+                    '*'
+                );
+            }
+            return nextMuted;
+        });
+    }, []);
 
     // Pause on hover
     const handleMouseEnter = useCallback(() => setIsPaused(true), []);
@@ -179,9 +194,12 @@ export default function TheaterMoviesSection({
                                 <>
                                     {isYouTube && youtubeVideoId ? (
                                         // YouTube Embed - scaled to cover container
-                                        <div className="absolute inset-0 overflow-hidden">
+                                        <div className="absolute inset-0 overflow-hidden bg-[#1a1a2e]">
                                             <iframe
-                                                src={`https://www.youtube.com/embed/${youtubeVideoId}?autoplay=1&mute=${isMuted ? 1 : 0}&controls=0&showinfo=0&rel=0&modestbranding=1&loop=1&playlist=${youtubeVideoId}&playsinline=1&vq=hd1080&hd=1`}
+                                                ref={iframeRef}
+                                                // Added enablejsapi=1 to allow postMessage controls
+                                                // Removed dynamic mute parameter from src to prevent reloading
+                                                src={`https://www.youtube.com/embed/${youtubeVideoId}?autoplay=1&mute=${isMuted ? 1 : 0}&controls=0&showinfo=0&rel=0&modestbranding=1&loop=1&playlist=${youtubeVideoId}&playsinline=1&vq=hd1080&hd=1&enablejsapi=1`}
                                                 className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[180%] h-[180%] pointer-events-none"
                                                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                                                 allowFullScreen

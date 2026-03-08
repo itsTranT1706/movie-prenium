@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
-import { Play, Heart, AlertCircle, ChevronRight, Loader2 } from 'lucide-react';
+import { Play, Heart, AlertCircle, ChevronRight, Loader2, Check } from 'lucide-react';
 import { NavigationLink } from '@/shared/components/ui';
 import { useAuth, useRequireAuth } from '@/features/auth';
 import { apiClient } from '@/shared/lib/api';
@@ -71,8 +71,10 @@ function FavoriteButton({ movie, favoriteIds }: { movie: AnimeMovie; favoriteIds
         >
             {isLoadingFavorite ? (
                 <Loader2 className="w-5 h-5 animate-spin" />
+            ) : isFavorite ? (
+                <Check className="w-5 h-5 text-white" />
             ) : (
-                <Heart className={`w-5 h-5 ${isFavorite ? 'fill-red-500 text-red-500' : 'fill-current'}`} />
+                <Heart className="w-5 h-5" />
             )}
         </button>
     );
@@ -190,7 +192,7 @@ export default function AnimeShowcaseSection({ movies = [] }: AnimeShowcaseSecti
                                             <div className="w-full md:w-2/3 lg:w-1/2 flex flex-col justify-end md:justify-center items-start md:items-start text-left h-auto md:h-full pt-16 md:pt-0">
                                                 {/* Title or Logo */}
                                                 <Link
-                                                    href={`/movies/${movie.externalId || movie.slug || movie.id}`}
+                                                    href={`/movies/${movie.slug || movie.externalId || movie.id}`}
                                                     className="block group w-full mb-4 md:mb-6 pb-2"
                                                 >
                                                     {movie.logoUrl ? (
@@ -268,7 +270,7 @@ export default function AnimeShowcaseSection({ movies = [] }: AnimeShowcaseSecti
                                                 {/* Action Buttons */}
                                                 <div className="flex flex-col w-full gap-3 sm:flex-row sm:w-auto">
                                                     <NavigationLink
-                                                        href={`/watch/${movie.externalId || movie.slug || movie.id}`}
+                                                        href={`/watch/${movie.slug || movie.externalId || movie.id}`}
                                                         className="flex items-center justify-center gap-2 px-6 py-3 bg-white hover:bg-white/80 text-black font-bold text-sm lg:text-base rounded-md transition-all active:scale-95 shadow-lg w-full sm:w-auto"
                                                     >
                                                         <Play className="w-5 h-5 fill-black" />
@@ -278,7 +280,7 @@ export default function AnimeShowcaseSection({ movies = [] }: AnimeShowcaseSecti
                                                         <div className="flex rounded-md overflow-hidden border border-white/10 bg-[#2f2f2f]">
                                                             <FavoriteButton movie={movie} favoriteIds={favoriteIds} />
                                                             <NavigationLink
-                                                                href={`/movies/${movie.externalId || movie.slug || movie.id}`}
+                                                                href={`/movies/${movie.slug || movie.externalId || movie.id}`}
                                                                 className="flex items-center justify-center w-12 h-12 hover:bg-[#3d3d3d] text-[#b3b3b3] hover:text-white transition-colors"
                                                                 aria-label="Thông tin chi tiết"
                                                             >

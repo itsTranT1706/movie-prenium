@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Heart, Plus, Star, Calendar, Clock, Users, Loader2 } from 'lucide-react';
+import { Heart, Plus, Star, Calendar, Clock, Users, Loader2, Check } from 'lucide-react';
 import { NavigationLink, ExpandableText, MovieMetaBadges, GenreTags } from '@/shared/components/ui';
 import { toast } from 'sonner';
 import { RoomCreationModal } from '@/features/watch-together/components/room-creation-modal';
@@ -316,7 +316,7 @@ export function WatchPageClient({
                                                 episodeNumber={episodeNumber}
                                                 serverIndex={sourceIndex}
                                                 trigger={
-                                                    <button className="w-10 h-10 flex items-center justify-center bg-white/10 hover:bg-white/20 text-white rounded-full transition-colors" title="Xem cùng nhau">
+                                                    <button className="w-10 h-10 flex items-center justify-center border-2 border-gray-500 hover:border-white bg-white/10 hover:bg-white/20 text-white rounded-full transition-all" title="Xem cùng nhau">
                                                         <Users className="w-5 h-5" />
                                                     </button>
                                                 }
@@ -324,7 +324,7 @@ export function WatchPageClient({
                                         ) : (
                                             <button
                                                 onClick={() => toast.error('Vui lòng đăng nhập để tạo phòng xem chung')}
-                                                className="w-10 h-10 flex items-center justify-center bg-white/10 hover:bg-white/20 text-white rounded-full transition-colors"
+                                                className="w-10 h-10 flex items-center justify-center border-2 border-gray-500 hover:border-white bg-white/10 hover:bg-white/20 text-white rounded-full transition-all"
                                                 title="Xem cùng nhau"
                                             >
                                                 <Users className="w-5 h-5" />
@@ -334,19 +334,20 @@ export function WatchPageClient({
                                         <button
                                             onClick={handleToggleFavorite}
                                             disabled={isLoadingFavorite}
-                                            className={`w-10 h-10 flex items-center justify-center rounded-full transition-all ${isFavorite
-                                                ? 'bg-red-600 text-white hover:bg-red-700'
-                                                : 'bg-white/10 hover:bg-white/20 text-white'
+                                            className={`w-10 h-10 flex items-center justify-center rounded-full border-2 transition-all ${isFavorite
+                                                ? 'border-white bg-white/10 text-white hover:bg-white/20'
+                                                : 'border-gray-500 hover:border-white bg-white/10 hover:bg-white/20 text-white'
                                                 }`}
                                             title={isFavorite ? "Bỏ yêu thích" : "Thêm vào yêu thích"}
                                         >
-                                            {isLoadingFavorite ? (
-                                                <Loader2 className="w-5 h-5 animate-spin" />
-                                            ) : (
-                                                <Heart className={`w-5 h-5 ${isFavorite ? 'fill-current' : ''}`} />
-                                            )}
+                                            {isLoadingFavorite
+                                                ? <Loader2 className="w-5 h-5 animate-spin" />
+                                                : isFavorite
+                                                    ? <Check className="w-5 h-5" />
+                                                    : <Heart className="w-5 h-5" />
+                                            }
                                         </button>
-                                        <button onClick={handleAddToList} className="w-10 h-10 flex items-center justify-center bg-white/10 hover:bg-white/20 text-white rounded-full transition-colors" title="Thêm vào danh sách">
+                                        <button onClick={handleAddToList} className="w-10 h-10 flex items-center justify-center border-2 border-gray-500 hover:border-white bg-white/10 hover:bg-white/20 text-white rounded-full transition-all" title="Thêm vào danh sách">
                                             <Plus className="w-5 h-5" />
                                         </button>
                                     </div>

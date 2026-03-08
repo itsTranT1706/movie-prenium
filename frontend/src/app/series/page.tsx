@@ -1,103 +1,137 @@
-import { NavigationLink } from '@/shared/components/ui';
+import { NavigationLink, AnimatedShapeCard } from '@/shared/components/ui';
 import { serverApi } from '@/shared/lib/api/server';
 import { MoviesGrid } from '@/features/movies';
-import { StageSpotlight } from '@/shared/components/ui/stage-spotlight';
-import { AnimatedShapeCard } from '@/shared/components/ui/animated-shape-card';
+import { SeriesHeroCarousel } from '@/features/movies/components/series-hero-carousel';
 
 // Force dynamic rendering for this page
 export const dynamic = 'force-dynamic';
 
-// Series types configuration
+// Series types configuration with cinematic descriptions and gradients for mobile cards
 const SERIES_TYPES = [
     {
         slug: 'phim-bo',
         name: 'Phim Bộ',
-        description: 'Phim nhiều tập, phim truyền hình dài tập',
+        description: 'Bật mode cày xuyên đêm! Khám phá ngay kho KDrama và series truyền hình gây nghiện nhất từ khắp thế giới.',
         iconName: 'Tv' as const,
-        gradient: 'from-purple-500 to-pink-500'
+        gradient: 'from-red-600 to-rose-700'
     },
     {
         slug: 'phim-le',
         name: 'Phim Lẻ',
-        description: 'Phim điện ảnh, phim chiếu rạp',
+        description: 'Mang rạp chiếu về tận giường! Thưởng thức ngay các bom tấn hành động và siêu phẩm điện ảnh không thể rời mắt.',
         iconName: 'Film' as const,
-        gradient: 'from-blue-500 to-cyan-500'
+        gradient: 'from-blue-600 to-indigo-700'
     },
     {
         slug: 'tv-shows',
         name: 'TV Shows',
-        description: 'Chương trình truyền hình, game show, reality show',
+        description: 'Xả stress cực đã! Bắt trend tức thì với các game show, talk show và chương trình truyền hình thực tế hot nhất.',
         iconName: 'Play' as const,
-        gradient: 'from-green-500 to-emerald-500'
+        gradient: 'from-amber-500 to-orange-600'
     },
     {
         slug: 'hoat-hinh',
         name: 'Hoạt Hình',
-        description: 'Anime, phim hoạt hình',
+        description: 'Đắm chìm vào thế giới kỳ diệu! Mở xem ngay các siêu phẩm Anime và hoạt hình đỉnh cao từ những studio huyền thoại.',
         iconName: 'Sparkles' as const,
-        gradient: 'from-orange-500 to-yellow-500'
+        gradient: 'from-purple-600 to-pink-600'
     },
 ];
 
 export default async function SeriesPage() {
-    // Fetch initial movies for the first type (phim-bo)
-    let initialMovies: any[] = [];
+    // Fetch featured movies for each type to use as backdrops
+    let categoriesWithData: any[] = [];
+    let initialSeriesMovies: any[] = [];
 
     try {
-        initialMovies = await serverApi.getMoviesByType('phim-bo', 1);
+        // Fetch all categories in parallel with optimized limits
+        const results = await Promise.all(
+            SERIES_TYPES.map(async (type) => {
+                // Fetch 16 movies for Phim Bo (grid), 5 for others (backdrops/buffer)
+                const limit = type.slug === 'phim-bo' ? 16 : 5;
+                const movies = await serverApi.getMoviesByType(type.slug, 1, limit);
+                const firstMovie = movies[0];
+
+                // Fetch full details for the first movie to ensure trailerUrl is present
+                let featuredMovie = null;
+                if (firstMovie) {
+                    try {
+                        const identifier = firstMovie.slug || firstMovie.externalId || firstMovie.id;
+                        const details = await serverApi.getMovieDetails(identifier);
+                        featuredMovie = {
+                            backdropUrl: details?.backdropUrl || firstMovie.backdropUrl,
+                            title: details?.title || firstMovie.title,
+                            trailerUrl: details?.trailerUrl || firstMovie.trailerUrl
+                        };
+                    } catch (e) {
+                        featuredMovie = {
+                            backdropUrl: firstMovie.backdropUrl,
+                            title: firstMovie.title,
+                            trailerUrl: firstMovie.trailerUrl
+                        };
+                    }
+                }
+
+                return {
+                    ...type,
+                    featuredMovie,
+                    allMovies: movies || []
+                };
+            })
+        );
+        categoriesWithData = results;
+
+        // Use the first category's movies for the grid below (already limited to 16 from server)
+        initialSeriesMovies = results.find(r => r.slug === 'phim-bo')?.allMovies || [];
     } catch (error) {
-        console.error('Failed to fetch series:', error);
+        console.error('Failed to fetch series categories:', error);
     }
 
     return (
-        <main className="min-h-screen bg-[#0a0a0a] pt-20 pb-10 relative overflow-hidden">
-            {/* Stage Spotlight Effect - Reusable Component */}
-            <StageSpotlight color="purple" intensity="medium" />
+        <main className="min-h-screen bg-[#0a0a0a] pb-10 relative overflow-hidden">
+            {/* Desktop: Hero Carousel */}
+            <section className="hidden lg:block mb-8">
+                <SeriesHeroCarousel categories={categoriesWithData} />
+            </section>
 
-            <div className="container relative z-10">
-                {/* Page Header */}
-                <div className="mb-8">
-                    <h1 className="text-3xl lg:text-4xl font-bold text-white mb-2">
-                        Series & TV Shows
-                    </h1>
-                    <p className="text-gray-400">
-                        Khám phá bộ sưu tập phim bộ, phim lẻ, TV shows và hoạt hình
-                    </p>
-                </div>
-
-                {/* Series Type Cards */}
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-5 mb-10">
-                    {SERIES_TYPES.map((type, index) => (
+            {/* Mobile: 4 Static Category Cards (Ban đầu) */}
+            <section className="lg:hidden px-4 pt-24 pb-8 mb-4">
+                <div className="grid grid-cols-2 gap-4">
+                    {categoriesWithData.map((category, index) => (
                         <AnimatedShapeCard
-                            key={type.slug}
-                            href={`/series/${type.slug}`}
-                            iconName={type.iconName}
-                            title={type.name}
-                            description={type.description}
-                            gradient={type.gradient}
+                            key={category.slug}
+                            href={`/series/${category.slug}`}
+                            iconName={category.iconName}
+                            title={category.name}
+                            description={category.description}
+                            gradient={category.gradient}
                             index={index}
                         />
                     ))}
                 </div>
+            </section>
 
-                {/* Divider */}
-                <div className="border-t border-white/10 mb-8" />
-
-                {/* Featured Series - Phim Bộ */}
-                <div className="mb-6">
-                    <div className="flex items-center justify-between mb-4">
-                        <h2 className="text-xl lg:text-2xl font-bold text-white">
-                            Phim Bộ Mới Nhất
-                        </h2>
-                        <NavigationLink
-                            href="/series/phim-bo"
-                            className="text-sm text-gray-400 hover:text-white transition-colors"
-                        >
-                            Xem tất cả →
-                        </NavigationLink>
+            <div className="container relative z-10 px-4 md:px-6">
+                {/* Featured Series Rows */}
+                <div className="space-y-16">
+                    {/* Phim Bộ Section */}
+                    <div className="mb-6">
+                        <div className="flex items-center justify-between mb-4">
+                            <h2 className="text-xl lg:text-3xl font-bold text-white tracking-tight">
+                                Phim Bộ Mới Nhất
+                            </h2>
+                            <NavigationLink
+                                href="/series/phim-bo"
+                                className="text-sm font-semibold text-gray-400 hover:text-white transition-colors bg-white/5 px-4 py-2 rounded-full hover:bg-white/10"
+                                loadingType="fade"
+                            >
+                                Xem tất cả
+                            </NavigationLink>
+                        </div>
+                        <MoviesGrid initialMovies={initialSeriesMovies} />
                     </div>
 
-                    <MoviesGrid initialMovies={initialMovies} />
+                    {/* Additional rows could be added here for other categories */}
                 </div>
             </div>
         </main>
