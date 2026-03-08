@@ -32,8 +32,11 @@ export default async function TypePage({ params, searchParams }: TypePageProps) 
 
     // Fetch initial movies for the type
     let initialMovies: any[] = [];
+    let initialTotalPages = 1;
     try {
-        initialMovies = await serverApi.getMoviesByType(typeConfig.apiSlug, currentPage);
+        const result = await serverApi.getMoviesByType(typeConfig.apiSlug, currentPage);
+        initialMovies = result.movies;
+        initialTotalPages = result.totalPages;
     } catch (error) {
         console.error('Failed to fetch movies by type:', error);
     }
@@ -42,6 +45,7 @@ export default async function TypePage({ params, searchParams }: TypePageProps) 
         <MoviesFilterPage
             initialMovies={initialMovies}
             initialPage={currentPage}
+            initialTotalPages={initialTotalPages}
             pageTitle={typeConfig.name}
             baseUrl={`/series/${slug}`}
             initialFilters={{ type: typeConfig.apiSlug }}

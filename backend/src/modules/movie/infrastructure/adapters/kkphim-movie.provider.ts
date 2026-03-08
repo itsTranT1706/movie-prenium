@@ -555,7 +555,10 @@ export class KKPhimMovieProvider implements MovieProviderPort {
   /**
    * Get movies by type (phim-bo, phim-le, hoat-hinh, tv-shows)
    */
-  async getMoviesByType(type: string, page = 1): Promise<Movie[]> {
+  async getMoviesByType(
+    type: string,
+    page = 1,
+  ): Promise<{ movies: Movie[]; totalPages: number; currentPage: number }> {
     try {
       const url = `${this.baseUrl}/v1/api/danh-sach/${type}?page=${page}&limit=24`;
       this.logger.debug(`Getting by type: ${url}`);
@@ -564,17 +567,22 @@ export class KKPhimMovieProvider implements MovieProviderPort {
         await this.httpService.axiosRef.get<KKPhimApiResponse>(url);
 
       if (!response.data?.status || !response.data?.data?.items) {
-        return [];
+        return { movies: [], totalPages: 1, currentPage: 1 };
       }
 
       const cdnUrl =
         response.data.data.APP_DOMAIN_CDN_IMAGE || this.cdnImageUrl;
-      return response.data.data.items.map((movie: KKPhimMovie) =>
+      const movies = response.data.data.items.map((movie: KKPhimMovie) =>
         this.mapToMovie(movie, undefined, cdnUrl),
       );
+      const totalPages = response.data.data.params?.pagination?.totalPages || 1;
+      const currentPage =
+        response.data.data.params?.pagination?.currentPage || 1;
+
+      return { movies, totalPages, currentPage };
     } catch (error) {
       this.logger.error(`Get by type failed: ${error.message}`);
-      return [];
+      return { movies: [], totalPages: 1, currentPage: 1 };
     }
   }
 

@@ -58,13 +58,11 @@ export function MobileWatchContent({
                         <div className="mb-6">
                             <div className="flex items-center justify-between mb-4">
                                 <h2 className="text-white text-lg font-bold">Danh sách tập</h2>
-                                {seasons.length > 1 && (
-                                    <SeasonSelector
-                                        seasons={seasons}
-                                        selectedSeasonId={selectedSeasonId}
-                                        onSelect={setSelectedSeasonId}
-                                    />
-                                )}
+                                <SeasonSelector
+                                    seasons={seasons}
+                                    selectedSeasonId={selectedSeasonId}
+                                    onSelect={setSelectedSeasonId}
+                                />
                             </div>
 
                             <div className="space-y-3">

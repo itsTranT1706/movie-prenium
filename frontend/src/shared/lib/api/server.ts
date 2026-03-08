@@ -157,12 +157,16 @@ export const serverApi = {
     /**
      * Get movies by type (phim-bo, phim-le, hoat-hinh, tv-shows)
      */
-    async getMoviesByType(type: string, page: number = 1, limit?: number): Promise<Movie[]> {
+    async getMoviesByType(type: string, page: number = 1, limit?: number): Promise<{ movies: Movie[], totalPages: number, page: number }> {
         const queryParams = new URLSearchParams({ page: String(page) });
         if (limit) queryParams.append('limit', String(limit));
         
         const result = await serverFetch<Movie[]>(`/movies/type/${type}?${queryParams.toString()}`);
-        return result.data || [];
+        return {
+            movies: result.data || [],
+            totalPages: result.pagination?.totalPages || 1,
+            page: result.pagination?.page || page
+        };
     },
 
     /**

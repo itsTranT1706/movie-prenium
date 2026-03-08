@@ -15,6 +15,7 @@ import { FILTER_DEFAULTS, hasActiveFilters, countActiveFilters } from '@/shared/
 export interface MoviesFilterPageProps {
     initialMovies?: Movie[];
     initialPage?: number;
+    initialTotalPages?: number;
     pageTitle?: string;
     baseUrl?: string;
     initialSearchQuery?: string;
@@ -27,6 +28,7 @@ export interface MoviesFilterPageProps {
 export function MoviesFilterPage({
     initialMovies = [],
     initialPage = 1,
+    initialTotalPages = 1,
     pageTitle = 'Phim Phổ Biến',
     baseUrl = '/movies',
     initialSearchQuery = '',
@@ -47,7 +49,7 @@ export function MoviesFilterPage({
     const [movieType] = useState<string | undefined>(initialFilters.type);
     const [movies, setMovies] = useState<Movie[]>(initialMovies);
     const [currentPage, setCurrentPage] = useState(initialPage);
-    const [totalPages, setTotalPages] = useState(1);
+    const [totalPages, setTotalPages] = useState(initialTotalPages);
     const [isLoading, setIsLoading] = useState(false);
     const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
     const [isSidebarOpen, setIsSidebarOpen] = useState(true);

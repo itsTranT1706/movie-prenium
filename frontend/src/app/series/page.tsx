@@ -49,7 +49,7 @@ export default async function SeriesPage() {
             SERIES_TYPES.map(async (type) => {
                 // Fetch 16 movies for Phim Bo (grid), 5 for others (backdrops/buffer)
                 const limit = type.slug === 'phim-bo' ? 16 : 5;
-                const movies = await serverApi.getMoviesByType(type.slug, 1, limit);
+                const { movies } = await serverApi.getMoviesByType(type.slug, 1, limit);
                 const firstMovie = movies[0];
 
                 // Fetch full details for the first movie to ensure trailerUrl is present

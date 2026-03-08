@@ -20,7 +20,7 @@ import { ParticipantRole, Prisma } from '@prisma/client';
 
 @Injectable()
 export class PrismaRoomRepository implements IRoomRepository {
-  constructor(private prisma: PrismaService) {}
+  constructor(private prisma: PrismaService) { }
 
   async create(data: CreateRoomData): Promise<Room> {
     const now = Date.now();
@@ -366,9 +366,9 @@ export class PrismaRoomRepository implements IRoomRepository {
       joinedAt: prismaParticipant.joinedAt,
       user: prismaParticipant.user
         ? {
-            name: prismaParticipant.user.name,
-            avatar: prismaParticipant.user.avatar,
-          }
+          name: prismaParticipant.user.name,
+          avatar: prismaParticipant.user.avatar,
+        }
         : undefined,
     };
   }
@@ -383,9 +383,9 @@ export class PrismaRoomRepository implements IRoomRepository {
       createdAt: prismaMessage.createdAt,
       user: prismaMessage.user
         ? {
-            name: prismaMessage.user.name,
-            avatar: prismaMessage.user.avatar,
-          }
+          name: prismaMessage.user.name,
+          avatar: prismaMessage.user.avatar,
+        }
         : undefined,
     };
   }

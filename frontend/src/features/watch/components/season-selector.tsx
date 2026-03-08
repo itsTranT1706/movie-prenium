@@ -36,11 +36,16 @@ export function SeasonSelector({ seasons, selectedSeasonId, onSelect }: SeasonSe
     return (
         <div className="relative" ref={containerRef}>
             <button
-                onClick={() => setIsOpen(!isOpen)}
-                className="flex items-center gap-2 bg-zinc-800/80 backdrop-blur-md text-white text-sm font-medium px-4 py-2 rounded-lg border border-white/10 hover:bg-zinc-700/80 transition-colors shadow-sm"
+                onClick={() => seasons.length > 1 && setIsOpen(!isOpen)}
+                className={cn(
+                    "flex items-center gap-2 bg-zinc-800/80 backdrop-blur-md text-white text-sm font-medium px-4 py-2 rounded-lg border border-white/10 transition-colors shadow-sm",
+                    seasons.length > 1 ? "hover:bg-zinc-700/80" : "cursor-default"
+                )}
             >
                 <span className="truncate max-w-[150px]">{selectedSeason?.name || 'Chọn Server'}</span>
-                <ChevronDown className={cn("w-4 h-4 text-gray-400 transition-transform duration-200", isOpen && "rotate-180")} />
+                {seasons.length > 1 && (
+                    <ChevronDown className={cn("w-4 h-4 text-gray-400 transition-transform duration-200", isOpen && "rotate-180")} />
+                )}
             </button>
 
             <AnimatePresence>

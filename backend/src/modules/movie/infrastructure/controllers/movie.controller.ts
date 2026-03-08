@@ -341,14 +341,18 @@ export class MovieController {
   @Get('type/:type')
   async getMoviesByType(@Param('type') type: string, @Query('page') page = 1) {
     try {
-      const movies = await this.kkphimProvider.getMoviesByType(
-        type,
-        Number(page),
-      );
+      const { movies, totalPages, currentPage } =
+        await this.kkphimProvider.getMoviesByType(type, Number(page));
 
       return {
         success: true,
         data: movies.map(this.toResponse),
+        pagination: {
+          total: movies.length, // KKPhim doesn't give total items for type list usually, but MoviesFilterPage uses totalPages
+          page: currentPage,
+          totalPages,
+          limit: 24,
+        },
       };
     } catch (error) {
       throw new HttpException(
