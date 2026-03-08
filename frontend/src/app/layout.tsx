@@ -28,6 +28,7 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
+  metadataBase: new URL('https://phephim-vn.vercel.app'),
   title: "PhePhim - Premium Movie Streaming",
   description: "Discover, stream, and enjoy your favorite movies and series in HD & 4K",
   manifest: "/manifest.json",
@@ -39,18 +40,24 @@ export const metadata: Metadata = {
   openGraph: {
     title: "PhePhim - Premium Movie Streaming",
     description: "Xem phim MIỄN PHÍ tốc độ cao, cập nhật liên tục bom tấn & phim bộ hay nhất",
-    url: "https://phephim-vn.vercel.app/", // Đổi thành domain thật khi lên production
+    url: "https://phephim-vn.vercel.app/",
     siteName: "PhePhim",
     images: [
       {
-        url: "/og-image.png", // Đường dẫn tới file ảnh trong folder public/
+        url: "https://phephim-vn.vercel.app/share-preview.png?v=1",
         width: 1200,
-        height: 630, // Kích thước tỷ lệ vàng cho thẻ share
+        height: 630,
         alt: "Giao diện trang chủ PhePhim",
       },
     ],
     locale: "vi_VN",
     type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "PhePhim - Premium Movie Streaming",
+    description: "Xem phim MIỄN PHÍ tốc độ cao, cập nhật liên tục bom tấn & phim bộ hay nhất",
+    images: ["https://phephim-vn.vercel.app/share-preview.png?v=1"],
   },
 };
 
