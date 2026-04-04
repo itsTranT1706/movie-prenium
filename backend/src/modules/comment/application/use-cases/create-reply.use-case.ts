@@ -20,6 +20,7 @@ export interface CreateReplyInput {
   userId: string;
   parentId: string;
   content: string;
+  imageUrl?: string;
   isSpoiler?: boolean;
 }
 
@@ -82,6 +83,7 @@ export class CreateReplyUseCase {
       userId: input.userId,
       movieId: parentComment.movieId,
       content: trimmedContent,
+      imageUrl: input.imageUrl,
       isSpoiler: input.isSpoiler ?? false,
       parentId: input.parentId,
     });

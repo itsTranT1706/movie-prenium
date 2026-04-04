@@ -39,7 +39,6 @@ export class MovieController {
     private readonly getTrendingMoviesUseCase: GetTrendingMoviesUseCase,
     private readonly getUpcomingMoviesUseCase: GetUpcomingMoviesUseCase,
     private readonly getMovieDetailsUseCase: GetMovieDetailsUseCase,
-
     private readonly filterMoviesUseCase: FilterMoviesUseCase,
     private readonly getMovieCastUseCase: GetMovieCastUseCase,
     private readonly getMoviesByActorUseCase: GetMoviesByActorUseCase,
@@ -49,6 +48,7 @@ export class MovieController {
   ) { }
 
   @Get('search')
+  @Public()
   async searchMovies(@Query('q') query: string, @Query('page') page = 1) {
     const result = await this.searchMoviesUseCase.execute({
       query,
@@ -64,25 +64,12 @@ export class MovieController {
 
     return {
       success: true,
-      data: result.value.map(this.toResponse),
+      data: result.value.map((movie) => this.toResponse(movie)),
     };
   }
 
-  /**
-   * Filter movies with multiple criteria
-   * @param search - Search query
-   * @param genres - Genre slugs (comma-separated)
-   * @param countries - Country slugs (comma-separated)
-   * @param yearFrom - Start year
-   * @param yearTo - End year
-   * @param qualities - Quality values (comma-separated)
-   * @param languages - Language values (comma-separated)
-   * @param status - Status values (comma-separated)
-   * @param type - Movie type (phim-bo, phim-le, hoat-hinh, tv-shows)
-   * @param page - Page number
-   * @param limit - Items per page
-   */
   @Get('filter')
+  @Public()
   async filterMovies(
     @Query('search') search?: string,
     @Query('genres') genres?: string,
@@ -119,7 +106,7 @@ export class MovieController {
 
     return {
       success: true,
-      data: movies.map(this.toResponse),
+      data: movies.map((movie) => this.toResponse(movie)),
       pagination: {
         total,
         page: currentPage,
@@ -130,9 +117,9 @@ export class MovieController {
   }
 
   @Get('popular')
+  @Public()
   async getPopularMovies(
     @Query('page') page = 1,
-    @Query('limit') limit = 24,
     @Query('mediaType') mediaType: 'movie' | 'tv' = 'movie',
   ) {
     const result = await this.getPopularMoviesUseCase.execute(
@@ -147,26 +134,14 @@ export class MovieController {
       );
     }
 
-    const movies = result.value;
-    const currentPage = Number(page);
-
-    // TMDB popular movies have many pages (usually 500+)
-    // We'll show pagination up to page 10 for performance
-    const totalPages = currentPage < 10 ? currentPage + 1 : 10;
-
     return {
       success: true,
-      data: movies.map(this.toResponse),
-      pagination: {
-        total: movies.length,
-        page: currentPage,
-        totalPages,
-        limit: Number(limit),
-      },
+      data: result.value.map((movie) => this.toResponse(movie)),
     };
   }
 
   @Get('top-rated')
+  @Public()
   async getTopRatedMovies(
     @Query('page') page = 1,
     @Query('mediaType') mediaType: 'movie' | 'tv' = 'movie',
@@ -185,11 +160,12 @@ export class MovieController {
 
     return {
       success: true,
-      data: result.value.map(this.toResponse),
+      data: result.value.map((movie) => this.toResponse(movie)),
     };
   }
 
   @Get('cinema')
+  @Public()
   async getCinemaMovies(@Query('page') page = 1, @Query('limit') limit = 24) {
     const movies = await this.getCinemaMoviesUseCase.execute(
       Number(page),
@@ -198,30 +174,23 @@ export class MovieController {
 
     return {
       success: true,
-      data: movies.map(this.toResponse),
+      data: movies.map((movie) => this.toResponse(movie)),
     };
   }
 
-  /**
-   * Get trending Anime Shows (Japanese Animation)
-   * @param page - Page number (default: 1)
-   */
   @Get('anime/trending')
+  @Public()
   async getAnimeTrending(@Query('page') page = 1) {
     const movies = await this.tmdbProvider.getAnimeShows(Number(page));
 
     return {
       success: true,
-      data: movies.map(this.toResponse),
+      data: movies.map((movie) => this.toResponse(movie)),
     };
   }
 
-  /**
-   * Get movies by genre
-   * @param genre - Genre slug (e.g., 'hanh-dong', 'tinh-cam')
-   * @param page - Page number (default: 1)
-   */
   @Get('genre/:genre')
+  @Public()
   async getMoviesByGenre(
     @Param('genre') genre: string,
     @Query('page') page = 1,
@@ -240,16 +209,12 @@ export class MovieController {
 
     return {
       success: true,
-      data: result.value.map(this.toResponse),
+      data: result.value.map((movie) => this.toResponse(movie)),
     };
   }
 
-  /**
-   * Get movies by country
-   * @param country - Country slug (e.g., 'han-quoc', 'trung-quoc', 'au-my')
-   * @param page - Page number (default: 1)
-   */
   @Get('country/:country')
+  @Public()
   async getMoviesByCountry(
     @Param('country') country: string,
     @Query('page') page = 1,
@@ -268,55 +233,32 @@ export class MovieController {
 
     return {
       success: true,
-      data: result.value.map(this.toResponse),
+      data: result.value.map((movie) => this.toResponse(movie)),
     };
   }
 
-  /**
-   * Get trending movies
-   * @param timeWindow - 'day' or 'week' (default: 'week')
-   */
   @Get('trending')
+  @Public()
   async getTrendingMovies(
     @Query('timeWindow') timeWindow: 'day' | 'week' = 'week',
   ) {
-    console.log(
-      '📡 [MovieController] Getting trending movies, timeWindow:',
-      timeWindow,
-    );
     const result = await this.getTrendingMoviesUseCase.execute(timeWindow);
 
     if (result.isFailure) {
-      console.error(
-        '❌ [MovieController] Trending movies failed:',
-        result.error,
-      );
       throw new HttpException(
         result.error.message,
         HttpStatus.INTERNAL_SERVER_ERROR,
       );
     }
 
-    console.log(
-      '✅ [MovieController] Trending movies count:',
-      result.value.length,
-    );
-    const response = {
+    return {
       success: true,
-      data: result.value.map(this.toResponse),
+      data: result.value.map((movie) => this.toResponse(movie)),
     };
-    console.log(
-      '📤 [MovieController] Returning trending movies:',
-      response.data.length,
-    );
-    return response;
   }
 
-  /**
-   * Get upcoming movies
-   * @param page - Page number (default: 1)
-   */
   @Get('upcoming')
+  @Public()
   async getUpcomingMovies(@Query('page') page = 1) {
     const result = await this.getUpcomingMoviesUseCase.execute(Number(page));
 
@@ -329,16 +271,12 @@ export class MovieController {
 
     return {
       success: true,
-      data: result.value.map(this.toResponse),
+      data: result.value.map((movie) => this.toResponse(movie)),
     };
   }
 
-  /**
-   * Get movies by type (phim-bo, phim-le, hoat-hinh, tv-shows)
-   * @param type - Type slug (e.g., 'phim-bo', 'phim-le', 'hoat-hinh', 'tv-shows')
-   * @param page - Page number (default: 1)
-   */
   @Get('type/:type')
+  @Public()
   async getMoviesByType(@Param('type') type: string, @Query('page') page = 1) {
     try {
       const { movies, totalPages, currentPage } =
@@ -346,9 +284,9 @@ export class MovieController {
 
       return {
         success: true,
-        data: movies.map(this.toResponse),
+        data: movies.map((movie) => this.toResponse(movie)),
         pagination: {
-          total: movies.length, // KKPhim doesn't give total items for type list usually, but MoviesFilterPage uses totalPages
+          total: movies.length,
           page: currentPage,
           totalPages,
           limit: 24,
@@ -363,12 +301,23 @@ export class MovieController {
   }
 
   /**
-   * Get streaming sources for a movie
-   * @param id - TMDB ID of the movie
-   * @returns Streaming sources from KKPhim
+   * Helper to extract TMDB ID from identifier string if it contains the .tmdb. flag
+   * Allows URLs like 'zootopia-2.tmdb.2n9c' to resolve directly to TMDB ID '12345'
    */
+  private extractId(identifier: string): string {
+    const tmdbMatch = identifier.match(/(.+)\.tmdb\.([0-9a-z]+)$/i);
+    if (tmdbMatch) {
+      const hashId = tmdbMatch[2];
+      const numericId = parseInt(hashId, 36);
+      return isNaN(numericId) ? identifier : String(numericId);
+    }
+    return identifier;
+  }
+
   @Get(':id/streams')
-  async getMovieStreams(@Param('id') tmdbId: string) {
+  @Public()
+  async getMovieStreams(@Param('id') id: string) {
+    const tmdbId = this.extractId(id);
     const result = await this.getMovieStreamsUseCase.execute(tmdbId);
 
     if (result.isFailure) {
@@ -393,38 +342,29 @@ export class MovieController {
     };
   }
 
-  /**
-   * Get movie details by TMDB ID
-   * @param id - TMDB ID of the movie
-   * @returns Movie metadata from TMDB with streaming sources from KKPhim
-   */
   @Get(':id')
+  @Public()
   async getMovieDetails(
-    @Param('id') tmdbId: string,
+    @Param('id') id: string,
     @Query('preview') preview?: string,
   ) {
     const isPreview = preview === 'true';
+    const tmdbId = this.extractId(id);
     const result = await this.getMovieDetailsUseCase.execute(tmdbId, {
       preview: isPreview,
     });
 
     if (result.isFailure) {
       const errorMessage = result.error.message || 'Movie not found';
-
-      // Handle rate limit errors with retry-after header
       if (errorMessage.includes('Too many requests')) {
         throw new HttpException(
           'Too many requests. Please try again later.',
           HttpStatus.TOO_MANY_REQUESTS,
         );
       }
-
-      // Handle not found errors
       if (errorMessage.includes('not found')) {
         throw new HttpException('Movie not found', HttpStatus.NOT_FOUND);
       }
-
-      // Generic error
       throw new HttpException(errorMessage, HttpStatus.INTERNAL_SERVER_ERROR);
     }
 
@@ -435,7 +375,6 @@ export class MovieController {
     const { movie, sources } = result.value;
 
     if (isPreview) {
-      // Return simplified DTO for preview
       return {
         success: true,
         data: this.toPreviewResponse(movie),
@@ -463,13 +402,11 @@ export class MovieController {
     };
   }
 
-  /**
-   * Get movie cast
-   * @param id - TMDB ID of the movie
-   */
   @Get(':id/cast')
+  @Public()
   async getMovieCast(@Param('id') id: string) {
-    const result = await this.getMovieCastUseCase.execute(id);
+    const tmdbId = this.extractId(id);
+    const result = await this.getMovieCastUseCase.execute(tmdbId);
 
     if (result.isFailure) {
       throw new HttpException(
@@ -484,11 +421,8 @@ export class MovieController {
     };
   }
 
-  /**
-   * Get movies by actor
-   * @param actorId - TMDB Person ID
-   */
   @Get('actor/:actorId')
+  @Public()
   async getMoviesByActor(@Param('actorId') actorId: string) {
     const result = await this.getMoviesByActorUseCase.execute(actorId);
 
@@ -501,15 +435,12 @@ export class MovieController {
 
     return {
       success: true,
-      data: result.value.map(this.toResponse),
+      data: result.value.map((movie) => this.toResponse(movie)),
     };
   }
 
-  /**
-   * Get actor profile (details + movies)
-   * @param actorId - TMDB Person ID
-   */
   @Get('actor/:actorId/profile')
+  @Public()
   async getActorProfile(@Param('actorId') actorId: string) {
     const result = await this.getActorProfileUseCase.execute(actorId);
 
@@ -526,31 +457,40 @@ export class MovieController {
       success: true,
       data: {
         ...profile,
-        movies: profile.movies.map(this.toResponse),
+        movies: profile.movies.map((movie) => this.toResponse(movie)),
       },
     };
   }
 
   private toPreviewResponse(movie: any) {
+    const releaseDate = movie.releaseDate instanceof Date ? movie.releaseDate : 
+                       (movie.releaseDate ? new Date(movie.releaseDate) : null);
+    
     return {
       id: movie.id,
       externalId: movie.externalId,
+      slug: movie.slug,
       title: movie.title,
       originalTitle: movie.originalTitle,
+      description: movie.description,
       posterUrl: movie.posterUrl,
       backdropUrl: movie.backdropUrl,
+      logoUrl: movie.logoUrl,
       trailerUrl: movie.trailerUrl,
       releaseDate: movie.releaseDate,
+      year: releaseDate ? releaseDate.getFullYear() : undefined,
       duration: movie.duration,
       rating: movie.rating,
       genres: movie.genres,
       quality: movie.quality,
       episodeCurrent: movie.episodeCurrent,
-      // Exclude description, cast, director, country, lang, sources
     };
   }
 
   private toResponse(movie: any) {
+    const releaseDate = movie.releaseDate instanceof Date ? movie.releaseDate : 
+                       (movie.releaseDate ? new Date(movie.releaseDate) : null);
+
     return {
       id: movie.id,
       externalId: movie.externalId,
@@ -566,6 +506,7 @@ export class MovieController {
       posters: movie.posters || [],
       trailerUrl: movie.trailerUrl,
       releaseDate: movie.releaseDate,
+      year: releaseDate ? releaseDate.getFullYear() : undefined,
       duration: movie.duration,
       rating: movie.rating,
       genres: movie.genres,
@@ -575,6 +516,7 @@ export class MovieController {
       quality: movie.quality,
       lang: movie.lang,
       episodeCurrent: movie.episodeCurrent,
+      provider: movie.provider,
     };
   }
 }

@@ -4,6 +4,7 @@ import { useState, useMemo, useRef } from 'react';
 import { Play, Plus, Info } from 'lucide-react';
 import { NavigationLink } from '@/shared/components/ui';
 import { optimizeImageUrl } from '@/shared/lib/utils/image-utils';
+import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
 
 // Swiper
 import { Swiper, SwiperSlide } from 'swiper/react';
@@ -15,6 +16,7 @@ import 'swiper/css/effect-fade';
 interface FeaturedMovie {
     id: string;
     externalId?: string;
+    slug?: string;
     title: string;
     description: string;
     backdropUrl: string;
@@ -149,7 +151,7 @@ export default function HeroBanner({ movies, isLoading }: HeroBannerProps) {
                                         {movie.logoUrl ? (
                                             <>
                                                 <NavigationLink
-                                                    href={`/movies/${movie.externalId || movie.id}`}
+                                                    href={`/movies/${getWatchUrlId(movie) || movie.externalId || movie.id}`}
                                                     className="block transition-all duration-300 hover:scale-105 hover:brightness-110"
                                                 >
                                                     <img
@@ -207,15 +209,25 @@ export default function HeroBanner({ movies, isLoading }: HeroBannerProps) {
 
                                     {/* CTA Buttons - Mobile */}
                                     <div className="flex flex-col w-full gap-3">
+                                        {getWatchUrlId(movie) ? (
+                                            <NavigationLink
+                                                href={`/watch/${getWatchUrlId(movie)}`}
+                                                className="flex items-center justify-center gap-2 w-full px-8 py-3.5 bg-white hover:bg-gray-200 text-black font-bold text-base rounded-lg transition-all active:scale-95 shadow-lg"
+                                            >
+                                                <Play className="w-5 h-5 fill-black" />
+                                                <span>Xem Phim</span>
+                                            </NavigationLink>
+                                        ) : (
+                                            <button
+                                                disabled
+                                                className="flex items-center justify-center gap-2 w-full px-8 py-3.5 bg-white/20 text-white/50 font-bold text-base rounded-lg cursor-not-allowed"
+                                            >
+                                                <Play className="w-5 h-5 fill-white/50" />
+                                                <span>Sắp chiếu</span>
+                                            </button>
+                                        )}
                                         <NavigationLink
-                                            href={`/watch/${movie.externalId || movie.id}`}
-                                            className="flex items-center justify-center gap-2 w-full px-8 py-3.5 bg-white hover:bg-gray-200 text-black font-bold text-base rounded-lg transition-all active:scale-95 shadow-lg"
-                                        >
-                                            <Play className="w-5 h-5 fill-black" />
-                                            <span>Xem Phim</span>
-                                        </NavigationLink>
-                                        <NavigationLink
-                                            href={`/movies/${movie.externalId || movie.id}`}
+                                            href={`/movies/${getWatchUrlId(movie) || movie.externalId || movie.id}`}
                                             className="flex items-center justify-center gap-2 w-full px-6 py-3.5 bg-white/20 hover:bg-white/30 text-white font-semibold text-base rounded-lg backdrop-blur-sm transition-all active:scale-95"
                                         >
                                             <Info className="w-5 h-5" />
@@ -233,7 +245,7 @@ export default function HeroBanner({ movies, isLoading }: HeroBannerProps) {
                                             {movie.logoUrl ? (
                                                 <div className="flex flex-col items-start">
                                                     <NavigationLink
-                                                        href={`/movies/${movie.externalId || movie.id}`}
+                                                        href={`/movies/${getWatchUrlId(movie) || movie.externalId || movie.id}`}
                                                         className="block transition-all duration-300 hover:scale-105 hover:brightness-110"
                                                     >
                                                         <img
@@ -291,15 +303,25 @@ export default function HeroBanner({ movies, isLoading }: HeroBannerProps) {
 
                                         {/* CTA Buttons */}
                                         <div className="flex gap-3">
+                                            {getWatchUrlId(movie) ? (
+                                                <NavigationLink
+                                                    href={`/watch/${getWatchUrlId(movie)}`}
+                                                    className="inline-flex items-center gap-2 px-6 lg:px-8 py-2 md:py-2.5 bg-white text-black font-bold text-xs md:text-sm rounded hover:bg-gray-200 transition-all active:scale-95"
+                                                >
+                                                    <Play className="w-5 h-5 fill-black" />
+                                                    <span>Play</span>
+                                                </NavigationLink>
+                                            ) : (
+                                                <button
+                                                    disabled
+                                                    className="inline-flex items-center gap-2 px-6 lg:px-8 py-2 md:py-2.5 bg-white/20 text-white/50 font-bold text-xs md:text-sm rounded cursor-not-allowed"
+                                                >
+                                                    <Play className="w-5 h-5 fill-white/50" />
+                                                    <span>Upcoming</span>
+                                                </button>
+                                            )}
                                             <NavigationLink
-                                                href={`/watch/${movie.externalId || movie.id}`}
-                                                className="inline-flex items-center gap-2 px-6 lg:px-8 py-2 md:py-2.5 bg-white text-black font-bold text-xs md:text-sm rounded hover:bg-gray-200 transition-all active:scale-95"
-                                            >
-                                                <Play className="w-5 h-5 fill-black" />
-                                                <span>Play</span>
-                                            </NavigationLink>
-                                            <NavigationLink
-                                                href={`/movies/${movie.externalId || movie.id}`}
+                                                href={`/movies/${getWatchUrlId(movie) || movie.externalId || movie.id}`}
                                                 className="inline-flex items-center gap-2 px-4 lg:px-5 py-2 md:py-2.5 bg-gray-500/40 hover:bg-gray-500/60 text-white font-semibold text-xs md:text-sm rounded backdrop-blur-sm transition-all active:scale-95"
                                             >
                                                 <Plus className="w-5 h-5" />

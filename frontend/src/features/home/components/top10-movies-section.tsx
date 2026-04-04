@@ -3,9 +3,14 @@
 import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
 import { HoverPreviewCard, Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from '@/shared/components/ui';
+import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
+import { formatLanguageBadges, getBadgeColor } from '@/shared/lib/utils/movie';
 
 interface Top10Movie {
     id: string;
+    externalId?: string;
+    slug?: string;
+    provider?: string;
     rank: number;
     title: string;
     subtitle?: string;
@@ -17,136 +22,13 @@ interface Top10Movie {
     lang?: string;
     isNew?: boolean;
     episodeCurrent?: string;
+    logoUrl?: string;
 }
 
 interface Top10MoviesSectionProps {
     title?: string;
     movies?: Top10Movie[];
 }
-
-// Default top 10 movies
-const defaultTop10Movies: Top10Movie[] = [
-    {
-        id: 'top1',
-        rank: 1,
-        title: 'Avatar: Lửa và Tro Tàn',
-        subtitle: 'Avatar: Fire and Ash',
-        posterUrl: 'https://image.tmdb.org/t/p/w342/3WPf7DnKqbGxPLhoBr0Bl1R8rsn.jpg',
-        ageRating: 'T13',
-        year: 2025,
-        duration: '3h 12m',
-        lang: 'Vietsub + Thuyết Minh',
-        quality: 'CAM',
-    },
-    {
-        id: 'top2',
-        rank: 2,
-        title: 'Phi Vụ Động Trời 2',
-        subtitle: 'Zootopia 2',
-        posterUrl: 'https://image.tmdb.org/t/p/w342/8Vt6mWEReuy4Of61Lnj5Xj704m8.jpg',
-        ageRating: 'K',
-        year: 2025,
-        duration: '1h 50m',
-        lang: 'Vietsub + Thuyết Minh',
-        quality: 'CAM',
-    },
-    {
-        id: 'top3',
-        rank: 3,
-        title: 'Ngọn Đồi Câm Lặng',
-        subtitle: 'Silent Hill',
-        posterUrl: 'https://image.tmdb.org/t/p/w342/74xTEgt7R36Fvez8tKL8rLj5Bjs.jpg',
-        ageRating: 'T18',
-        year: 2006,
-        duration: '2h 05m',
-        lang: 'Vietsub',
-        quality: 'HD',
-    },
-    {
-        id: 'top4',
-        rank: 4,
-        title: 'Avatar 2: Dòng Chảy Của Nước',
-        subtitle: 'Avatar: The Way of Water',
-        posterUrl: 'https://image.tmdb.org/t/p/w342/t6HIqrRAclMCA60NsSmeqe9RmNV.jpg',
-        ageRating: 'T16',
-        year: 2022,
-        duration: '3h 12m',
-        lang: 'Vietsub + Thuyết Minh',
-        quality: 'HD',
-    },
-    {
-        id: 'top5',
-        rank: 5,
-        title: 'Avatar',
-        subtitle: 'Avatar',
-        posterUrl: 'https://image.tmdb.org/t/p/w342/jRXYjXNq0Cs2TcJjLkki24MLp7u.jpg',
-        ageRating: 'T16',
-        year: 2009,
-        duration: '2h 42m',
-        lang: 'Vietsub + Thuyết Minh',
-        quality: 'HD',
-    },
-    {
-        id: 'top6',
-        rank: 6,
-        title: 'Ranh Giới Tội Ác',
-        subtitle: 'The Rip',
-        posterUrl: 'https://image.tmdb.org/t/p/w342/vZloFAK7NmvMGKE7LsyBnq43j2k.jpg',
-        ageRating: 'T18',
-        year: 2026,
-        duration: '1h 52m',
-        lang: 'Vietsub',
-        quality: 'CAM',
-    },
-    {
-        id: 'top7',
-        rank: 7,
-        title: 'Deadpool & Wolverine',
-        subtitle: 'Deadpool & Wolverine',
-        posterUrl: 'https://image.tmdb.org/t/p/w342/8cdWjvZQUExUUTzyp4t6EDMubfO.jpg',
-        ageRating: 'T18',
-        year: 2024,
-        duration: '2h 08m',
-        lang: 'Vietsub + Thuyết Minh',
-        quality: 'HD',
-    },
-    {
-        id: 'top8',
-        rank: 8,
-        title: 'Venom: Kèo Cuối',
-        subtitle: 'Venom: The Last Dance',
-        posterUrl: 'https://image.tmdb.org/t/p/w342/k42Owka8v91Iy0JpBRpXVYQJGhO.jpg',
-        ageRating: 'T13',
-        year: 2024,
-        duration: '1h 49m',
-        lang: 'Vietsub + Thuyết Minh',
-        quality: 'HD',
-    },
-    {
-        id: 'top9',
-        rank: 9,
-        title: 'Thunderbolts*',
-        subtitle: 'Thunderbolts*',
-        posterUrl: 'https://image.tmdb.org/t/p/w342/oSxPbO5CbCuJXvLcLR8eqUCaj9M.jpg',
-        ageRating: 'T13',
-        year: 2025,
-        duration: '2h 07m',
-        lang: 'Vietsub + Thuyết Minh',
-        quality: 'CAM',
-    },
-    {
-        id: 'top10',
-        rank: 10,
-        title: 'Dune: Part Two',
-        subtitle: 'Dune: Part Two',
-        posterUrl: 'https://image.tmdb.org/t/p/w342/8b8R8l88Qje9dn9OE8PY05Nxl1X.jpg',
-        ageRating: 'T13',
-        year: 2024,
-        duration: '2h 46m',
-        lang: 'Vietsub + Thuyết Minh',
-        quality: 'HD',
-    },
-];
 
 /**
  * Get rank number color based on position
@@ -164,40 +46,10 @@ function getRankGradient(rank: number): string {
     }
 }
 
-/**
- * Format language badges from lang string
- */
-function formatLanguageBadges(lang?: string): string[] {
-    if (!lang) return [];
-    const badges: string[] = [];
-    const langLower = lang.toLowerCase();
-    if (langLower.includes('vietsub')) badges.push('VS');
-    if (langLower.includes('thuyết minh') || langLower.includes('thuyet minh')) badges.push('TM');
-    if (langLower.includes('lồng tiếng') || langLower.includes('long tieng')) badges.push('LT');
-    if (langLower.includes('phụ đề') || langLower.includes('phu de')) badges.push('PĐ');
-    return badges;
-}
 
-/**
- * Get badge color based on type
- */
-function getBadgeColor(type: string): string {
-    switch (type) {
-        case 'TM': return 'bg-[#E50914]';
-        case 'LT': return 'bg-[#2563eb]';
-        case 'VS':
-        case 'PĐ':
-        default: return 'bg-[#1f1f1f]';
-    }
-}
-
-/**
- * Top 10 Movies Section Component
- * Ranked horizontal carousel with glowing hover effect using shadcn/ui carousel
- */
 export default function Top10MoviesSection({
-    title = 'Top 10 phim lẻ hôm nay',
-    movies = defaultTop10Movies,
+    title = 'Top 10 Phim Lẻ',
+    movies = [],
 }: Top10MoviesSectionProps) {
 
     return (
@@ -253,11 +105,12 @@ export default function Top10MoviesSection({
                                                 duration: movie.duration,
                                                 ageRating: movie.ageRating,
                                                 quality: movie.quality,
+                                                logoUrl: movie.logoUrl,
                                             }}
                                             delay={600}
                                         >
                                             <Link
-                                                href={`/movie/${movie.id}`}
+                                                href={`/movies/${getWatchUrlId(movie as any) || movie.externalId || movie.id}`}
                                                 className="top10-card group/card block"
                                             >
                                                 {/* Glow Effect Container */}

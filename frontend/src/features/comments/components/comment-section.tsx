@@ -54,7 +54,7 @@ export function CommentSection({ movieId }: CommentSectionProps) {
     };
 
     // ─── Submit new comment (optimistic) ───
-    const handleSubmitComment = async (content: string, isSpoiler: boolean) => {
+    const handleSubmitComment = async (content: string, isSpoiler: boolean, imageUrl?: string, type?: string) => {
         if (!user) {
             toast.error('Vui lòng đăng nhập để bình luận');
             return;
@@ -64,6 +64,8 @@ export function CommentSection({ movieId }: CommentSectionProps) {
             id: `temp-${Date.now()}`,
             movieId,
             content,
+            imageUrl: imageUrl || null,
+            type: type || 'TEXT',
             isSpoiler,
             userId: user.id,
             parentId: null,
@@ -88,6 +90,8 @@ export function CommentSection({ movieId }: CommentSectionProps) {
             const newComment = await apiClient.createComment({
                 movieId,
                 content,
+                imageUrl,
+                type,
                 isSpoiler,
             });
 
@@ -151,13 +155,15 @@ export function CommentSection({ movieId }: CommentSectionProps) {
     }, [comments]);
 
     // ─── Reply to comment (optimistic) ───
-    const handleReplyComment = useCallback(async (parentId: string, content: string, isSpoiler: boolean) => {
+    const handleReplyComment = useCallback(async (parentId: string, content: string, isSpoiler: boolean, imageUrl?: string, type?: string) => {
         if (!user) return;
 
         const optimisticReply: Comment = {
             id: `temp-reply-${Date.now()}`,
             movieId,
             content,
+            imageUrl: imageUrl || null,
+            type: type || 'TEXT',
             isSpoiler,
             userId: user.id,
             parentId,
@@ -181,7 +187,7 @@ export function CommentSection({ movieId }: CommentSectionProps) {
         setCommentCount(prev => prev + 1);
 
         try {
-            const newReply = await apiClient.createReply(parentId, { content, isSpoiler });
+            const newReply = await apiClient.createReply(parentId, { content, isSpoiler, imageUrl, type });
             // Replace optimistic reply with real one
             setComments(prev => prev.map(c =>
                 c.id === parentId

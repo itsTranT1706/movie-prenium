@@ -165,11 +165,8 @@ export const RoomCreationModal: React.FC<RoomCreationModalProps> = ({
 
                                     <div className="flex items-center justify-between p-4 rounded-2xl bg-[#141414] border border-white/10 hover:border-white/20 transition-all group/toggle">
                                         <div className="flex items-center gap-4">
-                                            <div className={`p-2.5 rounded-xl transition-all duration-500 ${isPrivate
-                                                ? 'bg-amber-500/10 text-amber-500 ring-1 ring-amber-500/20'
-                                                : 'bg-emerald-500/10 text-emerald-400 ring-1 ring-emerald-500/20'
-                                                }`}>
-                                                {isPrivate ? <Lock className="h-5 w-5" /> : <Globe className="h-5 w-5" />}
+                                            <div className="flex items-center justify-center w-11 h-11 rounded-xl bg-white/5 border border-white/10 text-white transition-all duration-300">
+                                                {isPrivate ? <Lock className="h-5 w-5" /> : <Clapperboard className="h-5 w-5" />}
                                             </div>
                                             <div>
                                                 <p className="text-sm font-bold text-white tracking-wide">
@@ -186,10 +183,10 @@ export const RoomCreationModal: React.FC<RoomCreationModalProps> = ({
                                             onClick={handleToggle}
                                             className={`
                                                 relative w-12 h-6 rounded-full transition-all duration-500 p-1
-                                                ${isPrivate ? 'bg-amber-500' : 'bg-zinc-700'}
+                                                ${isPrivate ? 'bg-white' : 'bg-zinc-800'}
                                             `}
                                         >
-                                            <div className={`w-4 h-4 rounded-full bg-white transition-all duration-500 shadow-md transform ${isPrivate ? 'translate-x-6' : 'translate-x-0'}`} />
+                                            <div className={`w-4 h-4 rounded-full transition-all duration-500 shadow-md transform ${isPrivate ? 'translate-x-6 bg-black' : 'translate-x-0 bg-white'}`} />
                                         </button>
                                     </div>
                                 </div>

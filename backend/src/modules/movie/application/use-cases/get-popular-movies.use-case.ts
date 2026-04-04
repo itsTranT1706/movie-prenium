@@ -50,14 +50,13 @@ export class GetPopularMoviesUseCase {
       }
 
       // Cache movies with smart merge strategy
-      // The repository will preserve existing trailerUrl if new data doesn't have it
-      // This allows list API to cache basic info while detail API adds trailer later
-      await Promise.all(
+      // The repository will preserve existing trailerUrl and slug if new data doesn't have it
+      const enrichedMovies = await Promise.all(
         movies.map((movie) => this.movieRepository.save(movie)),
       );
 
-      // Return movies to controller
-      return Result.ok(movies);
+      // Return enriched movies to controller
+      return Result.ok(enrichedMovies);
     } catch (error) {
       this.logger.error(`Error in GetPopularMoviesUseCase: ${error}`);
 

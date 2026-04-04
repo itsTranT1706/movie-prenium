@@ -54,6 +54,9 @@ export const SyncVideoPlayer: React.FC<SyncVideoPlayerProps> = ({
 
         // Determine if URL is M3U8
         const isM3U8 = videoUrl.includes('.m3u8') || videoUrl.includes('m3u8');
+        
+        // Check if on mobile to reduce control bar clutter
+        const isMobileDevice = typeof window !== 'undefined' && window.innerWidth <= 768;
 
         const art = new Artplayer({
             container: artRef.current,
@@ -63,17 +66,17 @@ export const SyncVideoPlayer: React.FC<SyncVideoPlayerProps> = ({
             isLive: false,
             muted: false,
             autoplay: false,
-            pip: true,
+            pip: !isMobileDevice, // Hide PIP on mobile to save space
             autoSize: true,
             autoMini: !isOwnerOrModerator, // Disable mini player for viewers
-            screenshot: true, // Allow screenshot for everyone
+            screenshot: !isMobileDevice, // Hide screenshot on mobile
             setting: true, // Allow settings
             loop: false,
             flip: isOwnerOrModerator,
             playbackRate: isOwnerOrModerator,
             aspectRatio: isOwnerOrModerator,
             fullscreen: true,
-            fullscreenWeb: true,
+            fullscreenWeb: !isMobileDevice, // Hide Web Fullscreen on mobile
             subtitleOffset: isOwnerOrModerator,
             miniProgressBar: true,
             mutex: true,
@@ -91,7 +94,7 @@ export const SyncVideoPlayer: React.FC<SyncVideoPlayerProps> = ({
             ] : [], // Disable context menu
             airplay: true,
             controls: (totalEpisodes && totalEpisodes > 1) ? [
-                ...(isOwnerOrModerator ? [{
+                ...(isOwnerOrModerator && !isMobileDevice ? [{
                     name: 'prev-episode',
                     position: 'right',
                     index: 1,
@@ -106,9 +109,9 @@ export const SyncVideoPlayer: React.FC<SyncVideoPlayerProps> = ({
                     name: 'episode-indicator',
                     position: 'right',
                     index: 2,
-                    html: `<div style="display:flex;align-items:center;justify-content:center;padding:6px 16px;border-radius:999px;background:rgba(0,0,0,0.6);border:1px solid rgba(255,255,255,0.08);backdrop-filter:blur(8px);margin:0 2px"><span style="font-size:14px;color:rgba(255,255,255,0.95);white-space:nowrap;font-weight:600">Tập ${currentEpisode || 1}</span></div>`,
+                    html: `<div style="display:flex;align-items:center;justify-content:center;padding:${isMobileDevice ? '4px 10px' : '6px 16px'};border-radius:999px;background:rgba(0,0,0,0.6);border:1px solid rgba(255,255,255,0.08);backdrop-filter:blur(8px);margin:0 2px"><span style="font-size:${isMobileDevice ? '12px' : '14px'};color:rgba(255,255,255,0.95);white-space:nowrap;font-weight:600">Tập ${currentEpisode || 1}</span></div>`,
                 },
-                ...(isOwnerOrModerator ? [{
+                ...(isOwnerOrModerator && !isMobileDevice ? [{
                     name: 'next-episode',
                     position: 'right',
                     index: 3,

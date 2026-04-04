@@ -82,7 +82,10 @@ export default async function MovieDetailPage({ params }: { params: Promise<{ id
         similarMovies = popularMovies.slice(0, 6).map((m) => ({
             id: m.id,
             externalId: m.externalId,
+            slug: m.slug,
+            provider: m.provider,
             title: m.title,
+            originalTitle: m.originalTitle || m.subtitle,
             posterUrl: m.posterUrl,
             rating: m.rating,
             year: m.releaseDate ? new Date(m.releaseDate).getFullYear() : undefined,
@@ -94,12 +97,16 @@ export default async function MovieDetailPage({ params }: { params: Promise<{ id
 
     // Sample top weekly movies
     const topWeeklyMovies = similarMovies.slice(0, 6).map((m, i) => ({
-        id: m.externalId || m.id,
+        id: m.id,
+        externalId: m.externalId,
+        slug: m.slug,
         title: m.title,
-        subtitle: '',
+        subtitle: m.originalTitle || '',
         posterUrl: m.posterUrl,
         season: 'T13',
         episode: `${m.year || 2024}`,
+        quality: m.quality || 'HD',
+        year: m.year,
     }));
 
     return (

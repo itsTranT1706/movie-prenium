@@ -5,54 +5,22 @@ import { useWatchTogether } from '../context/watch-together-context';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { ScrollArea } from './ui/scroll-area';
-import { Send, Users, MessageSquare, StickyNote, Image as ImageIcon, LogOut, Popcorn } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { Send, Users, MessageSquare, StickyNote, Image as ImageIcon, LogOut, Popcorn, X, Loader2, ThumbsUp, Plus } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
+import {
+    Dialog,
+    DialogContent,
+    DialogHeader,
+    DialogTitle,
+} from "@/shared/components/ui/dialog";
 import { useAuth } from '@/features/auth';
 import { useRouter } from 'next/navigation';
-import { GiphyFetch } from '@giphy/js-fetch-api';
-import { Grid } from '@giphy/react-components';
-
-// Simple Popover Component internal for now or use library if available
-// We will use a custom absolute div for Giphy Picker
-
-const gf = new GiphyFetch(process.env.NEXT_PUBLIC_GIPHY_API_KEY || 'asDqhAHzyHownQyFDeIXnUNXok1USLZ4');
-
-const GiphyPicker = ({ onSelect, onClose }: { onSelect: (gif: any, e: any) => void; onClose: () => void }) => {
-    const [term, setTerm] = useState('');
-    const fetchGifs = (offset: number) => {
-        return term ? gf.search(term, { offset, limit: 10 }) : gf.trending({ offset, limit: 10 });
-    };
-
-    return (
-        <div className="absolute bottom-16 right-4 z-50 w-[320px] h-[400px] bg-[#1a1b1e] border border-[#2b2d31] rounded-xl shadow-2xl flex flex-col overflow-hidden animate-in fade-in zoom-in duration-200">
-            <div className="p-3 border-b border-[#2b2d31] bg-[#111214] flex gap-2">
-                <input
-                    autoFocus
-                    value={term}
-                    onChange={(e) => setTerm(e.target.value)}
-                    placeholder="Search GIFs..."
-                    className="flex-1 bg-[#2b2d31] border-none text-white h-9 rounded px-3 text-sm focus:ring-1 focus:ring-indigo-500 outline-none"
-                />
-                <button onClick={onClose} className="text-gray-400 hover:text-white px-2">✕</button>
-            </div>
-            <div className="flex-1 overflow-y-auto p-2 scrollbar-thin scrollbar-thumb-[#2b2d31]">
-                <Grid
-                    width={300}
-                    columns={2}
-                    fetchGifs={fetchGifs}
-                    key={term}
-                    onGifClick={onSelect}
-                    noLink
-                    hideAttribution
-                />
-            </div>
-            <div className="p-1 bg-[#111214] flex justify-center border-t border-[#2b2d31]">
-                <div className="text-[10px] text-gray-500">Powered by GIPHY</div>
-            </div>
-        </div>
-    );
-};
+import { GiphyPicker } from '@/shared/components/giphy-picker';
+import apiClient from '@/shared/lib/api/client';
+import { toast } from 'sonner';
+import { cn } from '@/shared/lib/utils';
+import { ZoomableImage } from '@/shared/components/zoomable-image';
 
 export const WatchPartyControls = () => {
     const { messages, sendMessage, participants, leaveRoom, typingUsers, sendTyping } = useWatchTogether();
@@ -60,8 +28,15 @@ export const WatchPartyControls = () => {
     const [inputValue, setInputValue] = useState('');
     const [activeTab, setActiveTab] = useState<'chat' | 'participants'>('chat');
     const [showGiphy, setShowGiphy] = useState(false);
+    const [selectedImage, setSelectedImage] = useState<File | null>(null);
+    const [imagePreview, setImagePreview] = useState<string | null>(null);
+    const [isUploading, setIsUploading] = useState(false);
+    const [zoomedImage, setZoomedImage] = useState<string | null>(null);
+    const [showPlusMenu, setShowPlusMenu] = useState(false);
+
     const messagesEndRef = useRef<HTMLDivElement>(null);
     const pickerRef = useRef<HTMLDivElement>(null);
+    const fileInputRef = useRef<HTMLInputElement>(null);
     const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
     // Filter valid messages
@@ -86,19 +61,82 @@ export const WatchPartyControls = () => {
         return () => document.removeEventListener('mousedown', handleClickOutside);
     }, [showGiphy]);
 
-    const handleSend = () => {
-        if (!inputValue.trim()) return;
-        sendMessage(inputValue);
-        setInputValue('');
-        if (typingTimeoutRef.current) {
-            clearTimeout(typingTimeoutRef.current);
-            typingTimeoutRef.current = null;
+    const handleImageSelect = (file: File) => {
+        if (!file.type.startsWith('image/')) {
+            toast.error('Chỉ chấp nhận file ảnh');
+            return;
         }
-        sendTyping(false);
+        if (file.size > 10 * 1024 * 1024) {
+            toast.error('Dung lượng ảnh tối đa là 10MB');
+            return;
+        }
+
+        setSelectedImage(file);
+        const reader = new FileReader();
+        reader.onload = () => setImagePreview(reader.result as string);
+        reader.readAsDataURL(file);
+    };
+
+    const handlePaste = (e: React.ClipboardEvent) => {
+        const items = e.clipboardData.items;
+        for (let i = 0; i < items.length; i++) {
+            if (items[i].type.indexOf('image') !== -1) {
+                const file = items[i].getAsFile();
+                if (file) handleImageSelect(file);
+                break;
+            }
+        }
+    };
+
+    const removeImage = () => {
+        setSelectedImage(null);
+        setImagePreview(null);
+        if (fileInputRef.current) fileInputRef.current.value = '';
+    };
+
+    const handleSend = async () => {
+        if (!inputValue.trim() && selectedImage) {
+            toast.error('Vui lòng nhập lời nhắn cho hình ảnh này');
+            return;
+        }
+        if (!inputValue.trim() && !selectedImage) return;
+
+        try {
+            let finalImageUrl = null;
+
+            if (selectedImage) {
+                setIsUploading(true);
+                const response = await apiClient.uploadImage(selectedImage);
+                finalImageUrl = response.data.url;
+                sendMessage(finalImageUrl, 'IMAGE');
+                removeImage();
+            }
+
+            if (inputValue.trim()) {
+                sendMessage(inputValue);
+                setInputValue('');
+            }
+
+            if (typingTimeoutRef.current) {
+                clearTimeout(typingTimeoutRef.current);
+                typingTimeoutRef.current = null;
+            }
+            sendTyping(false);
+        } catch (error) {
+            console.error('Failed to send message:', error);
+            toast.error('Không thể gửi tin nhắn. Vui lòng thử lại.');
+        } finally {
+            setIsUploading(false);
+        }
     };
 
     const handleGifSelect = (gif: any, e: any) => {
         e.preventDefault();
+        if (!inputValue.trim()) {
+            toast.error('Vui lòng nhập văn bản trước khi chọn GIF');
+            return;
+        }
+
         const gifUrl = gif.images.original.url;
         sendMessage(gifUrl); // Send raw URL, renderer will handle it
         setShowGiphy(false);
@@ -124,7 +162,7 @@ export const WatchPartyControls = () => {
     };
 
     const isGifUrl = (text: string) => {
-        return text.match(/^https?:\/\/.*giphy\.com\/media/);
+        return !!text.match(/^https?:\/\/.*giphy\.com\/media/);
     };
 
     // Determine if I am the owner
@@ -238,12 +276,19 @@ export const WatchPartyControls = () => {
                                                 </div>
                                             )}
 
-                                            {isGif ? (
-                                                <div className="mt-1 rounded-lg overflow-hidden max-w-[280px] border border-white/10 shadow-lg">
-                                                    <img src={msg.content} alt="GIF" className="w-full h-auto object-cover" />
-                                                </div>
+                                            {isGif || msg.type === 'IMAGE' ? (
+                                                <ZoomableImage 
+                                                    src={msg.content} 
+                                                    alt="Chat media" 
+                                                    containerClassName="mt-1 max-w-[280px] shadow-2xl"
+                                                    disabled={isGif}
+                                                    maxHeight="320px"
+                                                />
                                             ) : (
-                                                <p className={`text-[15px] leading-[1.375rem] text-gray-100 whitespace-pre-wrap ${!showHeader ? 'text-gray-300' : ''}`}>
+                                                <p className={cn(
+                                                    "text-[15px] leading-[1.375rem] transition-colors",
+                                                    showHeader ? "text-gray-100" : "text-gray-300"
+                                                )}>
                                                     {msg.content}
                                                 </p>
                                             )}
@@ -254,124 +299,181 @@ export const WatchPartyControls = () => {
                             <div ref={messagesEndRef} />
                         </div>
 
-
-
                         {/* Giphy Picker Popover */}
                         {showGiphy && (
-                            <div ref={pickerRef}>
+                            <div ref={pickerRef} className="z-[60]">
                                 <GiphyPicker onSelect={handleGifSelect} onClose={() => setShowGiphy(false)} />
                             </div>
                         )}
 
                         {/* Input Area */}
-                        <div className="px-4 pb-6 pt-2 bg-[#1a1b1e] border-t border-[#2b2d31] shrink-0">
+                        <div className="px-4 pb-6 pt-2 bg-[#1a1b1e] border-t border-white/5 shrink-0">
+                            {/* Image Preview */}
+                            {imagePreview && (
+                                <div className="mb-3 relative inline-block group/preview">
+                                    <div className="rounded-xl overflow-hidden border border-white/5 shadow-2xl max-w-[200px] bg-black/20">
+                                        <img src={imagePreview} alt="Preview" className="w-full h-auto object-contain" />
+                                        {isUploading && (
+                                            <div className="absolute inset-0 flex items-center justify-center bg-black/40 backdrop-blur-[2px]">
+                                                <Loader2 className="w-6 h-6 text-white animate-spin" />
+                                            </div>
+                                        )}
+                                    </div>
+                                    {!isUploading && (
+                                        <button 
+                                            onClick={removeImage}
+                                            className="absolute -top-2 -right-2 p-1.5 bg-zinc-900/90 border border-white/10 rounded-full text-white hover:bg-white/10 transition-all shadow-2xl z-20 hover:scale-110"
+                                        >
+                                            <X className="w-3.5 h-3.5" />
+                                        </button>
+                                    )}
+                                </div>
+                            )}
+
                             {/* Typing Indicator */}
                             <div className="h-[20px] flex items-center px-1 mb-1">
                                 {typingUsers.length > 0 && (
-                                    <div className="flex items-center gap-2 text-[11.5px] font-medium text-gray-400 animate-in fade-in slide-in-from-bottom-1">
-                                        <div className="flex -space-x-1.5">
-                                            {typingUsers.slice(0, 3).map((u) => (
-                                                <Avatar key={u.userId} className="w-4 h-4 border-[1px] border-[#1a1b1e] shadow-sm relative z-10">
-                                                    <AvatarImage src={u.user?.avatar} />
-                                                    <AvatarFallback className="bg-[#5865F2] text-[8px] text-white font-semibold flex items-center justify-center">
-                                                        {u.user?.name?.[0]?.toUpperCase() || 'U'}
-                                                    </AvatarFallback>
-                                                </Avatar>
-                                            ))}
-                                            {typingUsers.length > 3 && (
-                                                <div className="w-4 h-4 rounded-full bg-[#2a2a2a] border-[1px] border-[#1a1b1e] flex items-center justify-center text-[8px] font-bold text-gray-300 z-20">
-                                                    +{typingUsers.length - 3}
-                                                </div>
-                                            )}
-                                        </div>
-                                        <span className="ml-1 tracking-wide">
-                                            <span className="font-semibold text-white/80">
-                                                {typingUsers.map(u => u.user.name).slice(0, 3).join(', ')}
-                                                {typingUsers.length > 3 ? ` và ${typingUsers.length - 3} người khác` : ''}
+                                    <div className="flex items-center gap-2 text-[11px] font-medium text-zinc-500 animate-in fade-in slide-in-from-bottom-1 uppercase tracking-tight">
+                                        <span className="ml-1">
+                                            <span className="text-zinc-300">
+                                                {typingUsers.map(u => u.user.name).slice(0, 2).join(', ')}
+                                                {typingUsers.length > 2 ? ` và ${typingUsers.length - 2} người khác` : ''}
                                             </span>
-                                            {' '}đang soạn tin...
+                                            {' '}đang soạn...
                                         </span>
-                                        <div className="flex gap-[3px] ml-1 opacity-80 mt-[3px]">
-                                            <span className="w-1 h-1 bg-gray-400 rounded-full animate-bounce [animation-delay:-0.3s]" />
-                                            <span className="w-1 h-1 bg-gray-400 rounded-full animate-bounce [animation-delay:-0.15s]" />
-                                            <span className="w-1 h-1 bg-gray-400 rounded-full animate-bounce" />
-                                        </div>
                                     </div>
                                 )}
                             </div>
 
-                            <div className="flex items-center gap-2 p-1.5 bg-[#141414] rounded-2xl shadow-2xl border border-white/10 transition-all focus-within:border-white/20">
-                                <div className="flex-1 flex items-center gap-1">
-                                    <button
-                                        type="button"
-                                        onClick={() => setShowGiphy(!showGiphy)}
-                                        className={`p-2.5 rounded-xl transition-all duration-300 ${showGiphy ? 'text-white bg-white/10' : 'text-zinc-500 hover:text-white hover:bg-white/5'}`}
-                                        title="Gửi GIF"
-                                    >
-                                        <motion.div
-                                            whileHover={{ rotate: [0, -10, 10, -10, 10, 0], scale: 1.1 }}
-                                            transition={{ duration: 0.4 }}
+                            <div className="flex items-center gap-2 p-1.5 bg-black/40 rounded-xl border border-white/5 transition-all focus-within:border-white/10 focus-within:bg-black/60">
+                                <div className="flex-1 flex items-center relative gap-1">
+                                    <input 
+                                        type="file"
+                                        ref={fileInputRef}
+                                        className="hidden"
+                                        accept="image/*"
+                                        onChange={(e) => {
+                                            const file = e.target.files?.[0];
+                                            if (file) handleImageSelect(file);
+                                            setShowPlusMenu(false);
+                                        }}
+                                    />
+                                    
+                                    <div className="relative flex items-center">
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowPlusMenu(!showPlusMenu)}
+                                            className={cn(
+                                                "p-2.5 rounded-lg transition-all duration-300",
+                                                showPlusMenu ? 'text-white' : 'text-zinc-500 hover:text-white'
+                                            )}
                                         >
-                                            <StickyNote className="h-5 w-5" />
-                                        </motion.div>
-                                    </button>
+                                            <motion.div 
+                                                animate={{ rotate: showPlusMenu ? 45 : 0 }}
+                                                transition={{ type: "spring", stiffness: 200, damping: 20 }}
+                                            >
+                                                <Plus className="h-5 w-5" />
+                                            </motion.div>
+                                        </button>
+
+                                        <AnimatePresence>
+                                            {showPlusMenu && (
+                                                <>
+                                                    <motion.div 
+                                                        initial={{ opacity: 0 }}
+                                                        animate={{ opacity: 1 }}
+                                                        exit={{ opacity: 0 }}
+                                                        className="fixed inset-0 z-40"
+                                                        onClick={() => setShowPlusMenu(false)}
+                                                    />
+                                                    <motion.div
+                                                        initial={{ opacity: 0, y: 10, scale: 0.98 }}
+                                                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                                                        exit={{ opacity: 0, y: 10, scale: 0.98 }}
+                                                        className="absolute bottom-full left-0 mb-4 w-52 bg-zinc-900/95 backdrop-blur-2xl border border-white/10 rounded-xl shadow-[0_20px_50px_rgba(0,0,0,0.5)] overflow-hidden z-50 p-1"
+                                                    >
+                                                        <button
+                                                            onClick={(e) => {
+                                                                e.stopPropagation();
+                                                                fileInputRef.current?.click();
+                                                                setShowPlusMenu(false);
+                                                            }}
+                                                            className="w-full flex items-center gap-3 p-2.5 text-[13px] font-medium text-zinc-400 hover:text-white hover:bg-white/5 rounded-lg transition-all duration-200 group"
+                                                        >
+                                                            <ImageIcon className="h-4 w-4 text-zinc-400 group-hover:text-white transition-colors" />
+                                                            <span className="uppercase tracking-wider">Thêm hình ảnh</span>
+                                                        </button>
+                                                        
+                                                        <button
+                                                            onClick={(e) => {
+                                                                e.stopPropagation();
+                                                                setShowGiphy(true);
+                                                                setShowPlusMenu(false);
+                                                            }}
+                                                            className="w-full flex items-center gap-3 p-2.5 text-[13px] font-medium text-zinc-400 hover:text-white hover:bg-white/5 rounded-lg transition-all duration-200 group"
+                                                        >
+                                                            <StickyNote className="h-4 w-4 text-zinc-400 group-hover:text-white transition-colors" />
+                                                            <span className="uppercase tracking-wider">Tìm kiếm GIF</span>
+                                                        </button>
+                                                    </motion.div>
+                                                </>
+                                            )}
+                                        </AnimatePresence>
+                                    </div>
+
                                     <input
                                         value={inputValue}
                                         onChange={handleInputChange}
                                         onKeyDown={(e) => e.key === 'Enter' && handleSend()}
-                                        placeholder={`Nhắn tin trong #${activeTab}...`}
-                                        className="flex-1 bg-transparent border-none text-[15px] text-gray-100 placeholder-zinc-600 focus:ring-0 py-2 outline-none h-11"
+                                        onPaste={handlePaste}
+                                        placeholder={`Nhắn tin...`}
+                                        className="flex-1 bg-transparent border-none text-[15px] text-zinc-200 placeholder-zinc-600 focus:ring-0 py-2 outline-none h-11"
                                     />
                                 </div>
                                 <button
                                     onClick={handleSend}
-                                    disabled={!inputValue.trim()}
-                                    className={`
-                                        p-2.5 rounded-xl transition-all duration-300 mr-0.5
-                                        ${inputValue.trim() 
-                                            ? 'text-black bg-white hover:bg-zinc-200 shadow-[0_4px_15px_rgba(255,255,255,0.1)]' 
-                                            : 'text-zinc-600 bg-white/5 cursor-not-allowed'
-                                        }
-                                        active:scale-95
-                                    `}
+                                    disabled={(!inputValue.trim() && !selectedImage) || isUploading}
+                                    className={cn(
+                                        "p-2.5 rounded-lg transition-all duration-300 mr-0.5",
+                                        (inputValue.trim() || selectedImage) && !isUploading
+                                            ? "bg-white text-black hover:bg-zinc-200 shadow-[0_4px_15px_rgba(255,255,255,0.1)] active:scale-95" 
+                                            : "text-zinc-700 bg-white/5 cursor-not-allowed opacity-30"
+                                    )}
                                 >
-                                    <motion.div
-                                        whileHover={inputValue.trim() ? { rotate: [0, -10, 10, -10, 10, 0], scale: 1.1 } : {}}
-                                        transition={{ duration: 0.4 }}
-                                    >
-                                        <Send className="h-5 w-5" />
-                                    </motion.div>
+                                    <Send className="h-4.5 w-4.5" />
                                 </button>
                             </div>
                         </div>
                     </div>
                 ) : (
                     <div className="h-full overflow-y-auto p-3 scrollbar-thin scrollbar-thumb-[#1a1b1e]">
-                        <div className="mb-2 uppercase text-xs font-bold text-gray-400 px-2">
-                            Online — {participants.length}
+                        <div className="mb-2 uppercase text-xs font-bold text-zinc-500 px-2 tracking-wider">
+                            Đang trực tuyến — {participants.length}
                         </div>
                         <div className="space-y-0.5">
                             {participants.map(p => (
-                                <div key={p.id} className="flex items-center gap-3 p-2 rounded hover:bg-[#35373c] cursor-pointer group transition-colors">
+                                <div key={p.id} className="flex items-center gap-3 p-2 rounded-lg hover:bg-white/5 cursor-pointer group transition-all">
                                     <div className="relative">
-                                        <Avatar className="h-8 w-8">
+                                        <Avatar className="h-8 w-8 border border-white/5 shadow-lg">
                                             <AvatarImage src={p.user?.avatar} />
-                                            <AvatarFallback className="bg-[#5865F2] text-white text-xs">
+                                            <AvatarFallback className="bg-zinc-800 text-white text-xs font-bold">
                                                 {p.user?.name?.[0]}
                                             </AvatarFallback>
                                         </Avatar>
-                                        <div className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 rounded-full border-2 border-[#2b2d31]" />
+                                        <div className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-green-500 rounded-full border-2 border-[#1a1b1e]" />
                                     </div>
                                     <div className="flex-1 min-w-0">
                                         <div className="flex items-center justify-between">
-                                            <p className={`text-[15px] font-medium truncate ${p.role === 'OWNER' ? 'text-[#eab308]' : 'text-gray-300 group-hover:text-white'
-                                                }`}>
+                                            <p className={cn(
+                                                "text-[14px] font-medium truncate transition-colors",
+                                                p.role === 'OWNER' ? 'text-amber-500' : 'text-zinc-400 group-hover:text-white'
+                                            )}>
                                                 {p.user?.name}
-                                                {p.id === user?.id && <span className="text-gray-500 ml-1 text-xs font-normal">(You)</span>}
+                                                {p.userId === user?.id && <span className="text-zinc-600 ml-1 text-xs font-normal lowercase">(Bạn)</span>}
                                             </p>
                                         </div>
                                         {p.role !== 'VIEWER' && (
-                                            <span className="text-[10px] font-bold uppercase tracking-wide px-1.5 py-px rounded bg-[#1e1f22] text-gray-400 border border-white/5 inline-block mt-0.5">
+                                            <span className="text-[9px] font-bold uppercase tracking-widest px-1.5 py-px rounded-sm bg-white/5 text-zinc-500 border border-white/5 inline-block mt-0.5">
                                                 {p.role}
                                             </span>
                                         )}

@@ -1,6 +1,7 @@
 'use client';
 
 import { NavigationLink } from '@/shared/components/ui';
+import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
 
 interface TopWeeklyMoviesSidebarProps {
     movies: any[];
@@ -20,7 +21,7 @@ export function TopWeeklyMoviesSidebar({ movies, title = 'Top phim tuần này' 
                 {movies.map((item: any, index: number) => (
                     <NavigationLink
                         key={item.id}
-                        href={`/movies/${item.id}`}
+                        href={`/movies/${getWatchUrlId(item)}`}
                         className="group flex items-center relative pl-8 pr-2 py-2 hover:bg-white/5 rounded-lg transition-colors"
                     >
                         {/* Big Outlined Rank Number */}

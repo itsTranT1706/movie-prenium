@@ -62,17 +62,17 @@ export function SeriesHeroCarousel({ categories }: SeriesHeroCarouselProps) {
     const Icon = ICON_MAP[activeCategory.iconName];
 
     useEffect(() => {
+        // Reset state on index change
         setShowVideo(false);
         setIsShrunk(false);
         
-        // Only start transitions if a trailer exists
-        if (!activeCategory.featuredMovie?.trailerUrl) return;
-
         // Timer for the actual presentation of the video (cross-fade)
+        // Wait 3s for background preloading to finish
         const videoTransitionTimer = setTimeout(() => {
             setShowVideo(true);
-        }, 2500);
+        }, 3000);
 
+        // Timer for shrinking title elements
         const shrinkTimer = setTimeout(() => {
             setIsShrunk(true);
         }, 8000); 
@@ -81,7 +81,7 @@ export function SeriesHeroCarousel({ categories }: SeriesHeroCarouselProps) {
             clearTimeout(videoTransitionTimer);
             clearTimeout(shrinkTimer);
         };
-    }, [currentIndex, activeCategory.featuredMovie?.trailerUrl]);
+    }, [currentIndex]);
 
     const toggleMute = () => {
         if (!videoRef.current) return;
@@ -101,6 +101,43 @@ export function SeriesHeroCarousel({ categories }: SeriesHeroCarouselProps) {
         }, 8000);
         return () => clearInterval(timer);
     }, [isAutoPlaying, categories.length, showVideo]);
+
+    // Handle volume synchronization when video loads or index changes
+    useEffect(() => {
+        if (!showVideo || !videoRef.current) return;
+
+        const syncVolume = () => {
+            if (videoRef.current?.contentWindow) {
+                // Send both unMute/mute AND playVideo commands for extra robustness
+                videoRef.current.contentWindow.postMessage(
+                    JSON.stringify({ 
+                        event: 'command', 
+                        func: isMuted ? 'mute' : 'unMute', 
+                        args: [] 
+                    }), 
+                    '*'
+                );
+                // Also ensure play state if unmuted (browser autoplay hack)
+                if (!isMuted) {
+                    videoRef.current.contentWindow.postMessage(
+                        JSON.stringify({ event: 'command', func: 'playVideo', args: [] }), 
+                        '*'
+                    );
+                }
+            }
+        };
+
+        // Multi-trigger synchronization to catch the player whenever it's ready
+        const t1 = setTimeout(syncVolume, 500);
+        const t2 = setTimeout(syncVolume, 1500);
+        const t3 = setTimeout(syncVolume, 3000);
+
+        return () => {
+            clearTimeout(t1);
+            clearTimeout(t2);
+            clearTimeout(t3);
+        };
+    }, [showVideo, currentIndex, isMuted]);
 
     return (
         <div 
@@ -139,7 +176,7 @@ export function SeriesHeroCarousel({ categories }: SeriesHeroCarouselProps) {
                                 className="absolute inset-0 z-0 overflow-hidden bg-black"
                             >
                                 {(() => {
-                                    const youtube = getYouTubeEmbedUrl(activeCategory.featuredMovie.trailerUrl);
+                                    const youtube = getYouTubeEmbedUrl(activeCategory.featuredMovie!.trailerUrl);
                                     if (!youtube) return null;
                                     
                                     return (
@@ -257,7 +294,7 @@ export function SeriesHeroCarousel({ categories }: SeriesHeroCarouselProps) {
                                 className="flex items-center gap-3 px-8 py-3 bg-white text-black rounded-md hover:bg-white/90 transition-all font-bold group/btn active:scale-95"
                                 loadingType="fade"
                             >
-                                <Play className="w-6 h-6 fill-current" />
+                                <Play className="w-5 h-5 fill-current" />
                                 <span className="text-lg">Khám phá ngay</span>
                             </NavigationLink>
                         </motion.div>

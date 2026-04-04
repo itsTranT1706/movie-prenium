@@ -33,6 +33,7 @@ export class PrismaTopBannerRepository implements TopBannerRepository {
     const banner = await this.prisma.topBanner.create({
       data: {
         externalId: data.externalId,
+        slug: data.slug,
         title: data.title,
         originalTitle: data.originalTitle,
         mediaType: data.mediaType,
@@ -57,6 +58,7 @@ export class PrismaTopBannerRepository implements TopBannerRepository {
       where: { id },
       data: {
         externalId: data.externalId,
+        slug: data.slug,
         title: data.title,
         originalTitle: data.originalTitle,
         mediaType: data.mediaType,
@@ -86,6 +88,7 @@ export class PrismaTopBannerRepository implements TopBannerRepository {
     return {
       id: banner.id,
       externalId: banner.externalId,
+      slug: banner.slug,
       title: banner.title,
       originalTitle: banner.originalTitle,
       mediaType: banner.mediaType,

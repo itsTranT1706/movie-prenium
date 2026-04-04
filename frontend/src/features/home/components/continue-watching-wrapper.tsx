@@ -7,6 +7,7 @@ import Image from 'next/image';
 import { NavigationLink } from '@/shared/components/ui';
 import { useAuth } from '@/features/auth';
 import { apiClient } from '@/shared/lib/api';
+import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
 
 /**
  * Format server name to friendly Vietnamese label
@@ -148,7 +149,10 @@ export function ContinueWatchingWrapper() {
                             const movie = item.movie;
                             if (!movie) return null;
 
-                            const movieLink = movie.externalId || movie.id;
+                            const watchId = getWatchUrlId(movie);
+                            if (!watchId) return null; // Fallback for invalid items
+
+                            const movieLink = watchId;
                             const episodeInfo = item.episodeNumber ? `Tập ${item.episodeNumber}` : undefined;
                             const friendlyServerName = item.serverDisplayName || formatServerName(item.serverName);
 

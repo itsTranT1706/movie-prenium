@@ -19,3 +19,4 @@ export { CountryMoviesWrapper } from './components/country-movies-wrapper';
 export { default as GenreCardGrid } from './components/genre-card-grid';
 export * from './components/skeletons';
 export { default as AnimeShowcaseWrapper } from './components/anime-showcase-wrapper';
+export { default as DynamicCuratedSections } from './components/dynamic-curated-sections';

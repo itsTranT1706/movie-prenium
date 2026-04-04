@@ -29,7 +29,7 @@ const clearAccessToken = () => setAccessToken(null);
 const setToken = setAccessToken;
 const getToken = getAccessToken;
 
-// Export unified API client for backward compatibility
+// Define unified API client
 export const apiClient = {
     // Token management (new API)
     setAccessToken,
@@ -102,8 +102,24 @@ export const apiClient = {
     // Watch Together
     createRoom: watchTogetherService.createRoom.bind(watchTogetherService),
     getRoom: watchTogetherService.getRoom.bind(watchTogetherService),
+    getMyRooms: watchTogetherService.getMyRooms.bind(watchTogetherService),
+    getRoomByCode: watchTogetherService.getRoomByCode.bind(watchTogetherService),
+    deleteRoom: watchTogetherService.deleteRoom.bind(watchTogetherService),
+
+    // Images
+    uploadImage: async (file: File) => {
+        const formData = new FormData();
+        formData.append('image', file);
+        return authService.request<any>('/images/upload', {
+            method: 'POST',
+            body: formData,
+            // Don't set Content-Type header, browser will set it with boundary
+            headers: {}, 
+        });
+    },
 };
 
+// Export as default for convenience
 export default apiClient;
 
 // Re-export services

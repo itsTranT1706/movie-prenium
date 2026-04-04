@@ -1,10 +1,15 @@
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
+import dynamic from 'next/dynamic';
 import { Play, Plus, Check, Star, Clock, Calendar, ArrowLeft, AlertCircle, Loader2 } from 'lucide-react';
 import { NavigationLink, LazySection, ExpandableText, MovieMetaBadges, MovieRow, GenreTags } from '@/shared/components/ui';
 import { toast } from 'sonner';
-import { CommentSection } from '@/features/comments';
+
+const CommentSection = dynamic(() => import('@/features/comments').then(mod => mod.CommentSection), {
+    ssr: false,
+    loading: () => <div className="animate-pulse bg-white/5 h-40 rounded-lg" />
+});
 import { EpisodeSelector } from '@/features/watch';
 import { CommunityPulse } from './community-pulse';
 import { MovieCastList } from './movie-cast-list';
@@ -16,6 +21,7 @@ import { useFavorite } from '@/shared/hooks/use-favorite';
 import { apiClient } from '@/shared/lib/api';
 import { getRandomImage } from '@/shared/lib/utils/image-utils';
 import { getYouTubeVideoId } from '@/shared/lib/utils/youtube';
+import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
 
 import { useRef } from 'react';
 import { motion, useScroll, useTransform } from 'framer-motion';
@@ -40,19 +46,24 @@ export function MovieDetailClient({
 }: MovieDetailClientProps) {
     const { user, isAuthenticated } = useAuth();
     const requireAuth = useRequireAuth();
+    const [mounted, setMounted] = useState(false);
+
+    useEffect(() => {
+        setMounted(true);
+    }, []);
 
     const { isFavorite, isLoadingFavorite, toggleFavorite } = useFavorite(movie?.externalId || movie?.id, {
         movieData: {
-            title: movie.title,
-            originalTitle: movie.originalTitle || movie.subtitle,
+            title: movie?.title,
+            originalTitle: movie?.originalTitle || movie?.subtitle,
             mediaType: 'movie',
-            description: movie.description,
-            posterUrl: movie.posterUrl,
-            backdropUrl: movie.backdropUrl,
-            releaseDate: movie.year ? `${movie.year}-01-01` : undefined,
-            duration: movie.duration,
-            rating: movie.rating,
-            genres: movie.genres || [],
+            description: movie?.description,
+            posterUrl: movie?.posterUrl,
+            backdropUrl: movie?.backdropUrl,
+            releaseDate: movie?.year ? `${movie?.year}-01-01` : undefined,
+            duration: movie?.duration,
+            rating: movie?.rating,
+            genres: movie?.genres || [],
         }
     });
 
@@ -60,9 +71,14 @@ export function MovieDetailClient({
     const { scrollY } = useScroll();
     const scale = useTransform(scrollY, [0, 500], [1, 1.15]); // Scales from 1 to 1.15 over 500px scroll
 
-    // Randomize images on mount/prop change
-    const displayBackdrop = useMemo(() => getRandomImage(movie.backdrops, movie.backdropUrl || movie.posterUrl), [movie]);
-    const displayPoster = useMemo(() => getRandomImage(movie.posters, movie.posterUrl), [movie]);
+    // Randomize images on mount/prop change to avoid hydration mismatch
+    const [displayBackdrop, setDisplayBackdrop] = useState(movie.backdropUrl || movie.posterUrl);
+    const [displayPoster, setDisplayPoster] = useState(movie.posterUrl);
+
+    useEffect(() => {
+        setDisplayBackdrop(getRandomImage(movie.backdrops, movie.backdropUrl || movie.posterUrl));
+        setDisplayPoster(getRandomImage(movie.posters, movie.posterUrl));
+    }, [movie]);
 
     const handleSubmitComment = (text: string) => {
         console.log('Submitting comment:', text);
@@ -169,9 +185,9 @@ export function MovieDetailClient({
 
                             {/* CTA - Full width on mobile */}
                             <div className="flex flex-col sm:flex-row gap-3 mb-6">
-                                {seasons && seasons.length > 0 ? (
+                                {seasons && seasons.length > 0 && getWatchUrlId(movie) ? (
                                     <NavigationLink
-                                        href={`/watch/${movie.externalId || movie.id}`}
+                                        href={`/watch/${getWatchUrlId(movie)}`}
                                         className="flex items-center justify-center gap-2 px-6 py-3 md:py-2.5 bg-white text-black font-bold text-sm rounded-lg md:rounded hover:bg-gray-200 transition-colors w-full sm:w-auto"
                                     >
                                         <Play className="w-5 h-5 fill-black" />
@@ -194,7 +210,7 @@ export function MovieDetailClient({
                                         : 'bg-gray-700/50 text-white hover:bg-gray-700'
                                         } disabled:opacity-50 disabled:cursor-not-allowed`}
                                 >
-                                    {isLoadingFavorite ? (
+                                    {isLoadingFavorite || !mounted ? (
                                         <>
                                             <Loader2 className="w-5 h-5 animate-spin" />
                                             <span>Đang xử lý...</span>
@@ -329,14 +345,16 @@ export function MovieDetailClient({
                                     <EpisodeSelector
                                         movieId={movie.id}
                                         externalId={movie.externalId}
+                                        slug={movie.slug}
+                                        provider={movie.provider}
                                         seasons={seasons}
                                         currentSeasonId="server1"
                                         currentEpisodeId="e1"
                                         showSubtitleToggle={true}
                                         showAutoPlay={false}
                                         basePath="movies"
-                                        mediaType={movie.mediaType}
-                                        movieTitle={movie.title}
+                                        mediaType={movie?.mediaType}
+                                        movieTitle={movie?.title}
                                         backdropUrl={displayBackdrop}
                                     />
                                 ) : (
@@ -357,7 +375,7 @@ export function MovieDetailClient({
                                                 <div className="absolute inset-0 z-0">
                                                     <img
                                                         src={displayBackdrop}
-                                                        alt={movie.title}
+                                                        alt={movie?.title}
                                                         className="w-full h-full object-cover opacity-50"
                                                     />
                                                     <div className="absolute inset-0 bg-gradient-to-r from-[#202020] via-[#202020]/95 to-transparent" />
@@ -372,7 +390,7 @@ export function MovieDetailClient({
 
                                                     {/* Title */}
                                                     <h4 className="text-sm font-bold text-white mb-3 line-clamp-1 pr-8">
-                                                        {movie.title}
+                                                        {movie?.title}
                                                     </h4>
 
                                                     {/* Button */}
@@ -387,7 +405,7 @@ export function MovieDetailClient({
 
                                 {/* Comments Section */}
                                 <div className="mt-12 pt-8 border-t border-white/10">
-                                    <CommentSection movieId={movie.externalId || movie.id} />
+                                    <CommentSection movieId={movie?.externalId || movie?.id} />
                                 </div>
                             </div>
 
@@ -402,7 +420,7 @@ export function MovieDetailClient({
                                         title="Shorts liên quan"
                                         titleClassName="text-2xl font-bold text-white tracking-tight"
                                         mode="related"
-                                        query={`${movie.title} shorts`}
+                                        query={`${movie?.title} shorts`}
                                         className="py-0"
                                     />
                                 </div>

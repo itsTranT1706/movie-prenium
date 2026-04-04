@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import { PrismaModule } from './shared/infrastructure/prisma';
+import { PrismaModule } from '@/shared/infrastructure/prisma/prisma.module';
 import { TMDBModule } from './shared/infrastructure/tmdb';
 
 // Domain Modules
@@ -16,6 +16,9 @@ import { CommentModule } from './modules/comment/infrastructure/comment.module';
 import { TopBannerModule } from './modules/top-banner/infrastructure/top-banner.module';
 import { YoutubeModule } from './modules/youtube/youtube.module';
 import { WatchTogetherModule } from './modules/watch-together/watch-together.module';
+import { CuratedMovieModule } from './modules/curated-movie/infrastructure/curated-movie.module';
+import { CuratedListModule } from './modules/curated-list/infrastructure/curated-list.module';
+import { ImageModule } from './modules/image/image.module';
 
 @Module({
   imports: [
@@ -46,6 +49,11 @@ import { WatchTogetherModule } from './modules/watch-together/watch-together.mod
 
     // Watch Together Module
     WatchTogetherModule,
+
+    // Curated Movie Module
+    CuratedMovieModule,
+    CuratedListModule,
+    ImageModule,
   ],
   controllers: [],
   providers: [],

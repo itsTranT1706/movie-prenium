@@ -5,6 +5,8 @@ export interface RecentComment {
     userId: string;
     movieId: string;
     content: string;
+    imageUrl?: string | null;
+    type?: string;
     isSpoiler: boolean;
     upvotes: number;
     downvotes: number;
@@ -18,6 +20,9 @@ export interface RecentComment {
     movie?: {
         id: string;
         title: string;
+        slug?: string;
+        externalId?: string;
+        provider?: string;
     };
     parent?: {
         id: string;
@@ -31,11 +36,15 @@ export interface RecentComment {
 export interface CreateCommentDto {
     movieId: string;
     content: string;
+    imageUrl?: string;
+    type?: string;
     isSpoiler?: boolean;
 }
 
 export interface CreateReplyDto {
     content: string;
+    imageUrl?: string;
+    type?: string;
     isSpoiler?: boolean;
 }
 
@@ -50,6 +59,8 @@ export interface Comment {
     movieId: string;
     parentId: string | null;
     content: string;
+    imageUrl?: string | null;
+    type?: string;
     isSpoiler: boolean;
     upvotes: number;
     downvotes: number;
@@ -74,7 +85,12 @@ class CommentService extends BaseApiClient {
             method: 'POST',
             body: JSON.stringify(dto),
         });
-        return response.data!;
+        
+        if (!response.success || !response.data) {
+            throw new Error(response.error || 'Không thể tạo bình luận');
+        }
+        
+        return response.data;
     }
 
     async createReply(commentId: string, dto: CreateReplyDto): Promise<Comment> {
@@ -82,7 +98,12 @@ class CommentService extends BaseApiClient {
             method: 'POST',
             body: JSON.stringify(dto),
         });
-        return response.data!;
+        
+        if (!response.success || !response.data) {
+            throw new Error(response.error || 'Không thể gửi trả lời');
+        }
+        
+        return response.data;
     }
 
     async getMovieComments(movieId: string): Promise<Comment[]> {
@@ -100,7 +121,12 @@ class CommentService extends BaseApiClient {
             method: 'PATCH',
             body: JSON.stringify(dto),
         });
-        return response.data!;
+        
+        if (!response.success || !response.data) {
+            throw new Error(response.error || 'Không thể cập nhật bình luận');
+        }
+        
+        return response.data;
     }
 
     async deleteComment(commentId: string): Promise<void> {
@@ -114,7 +140,12 @@ class CommentService extends BaseApiClient {
             method: 'POST',
             body: JSON.stringify({ voteType: voteType.toUpperCase() }),
         });
-        return response.data!;
+        
+        if (!response.success || !response.data) {
+            throw new Error(response.error || 'Không thể bình chọn');
+        }
+        
+        return response.data;
     }
 }
 

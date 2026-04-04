@@ -34,12 +34,12 @@ export class GetCinemaMoviesUseCase {
         const movies = await this.movieProvider.getCinemaMovies(page, limit);
         this.logger.log(`Found ${movies.length} cinema movies`);
 
-        // Cache movies with smart merge strategy
-        await Promise.all(
+        // Cache movies with smart merge strategy and return enriched ones
+        const enrichedMovies = await Promise.all(
           movies.map((movie) => this.movieRepository.save(movie)),
         );
 
-        return movies;
+        return enrichedMovies;
       }
 
       this.logger.warn('Provider does not support getCinemaMovies');

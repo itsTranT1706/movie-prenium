@@ -4,6 +4,8 @@ import { useState, useId } from 'react';
 import Link from 'next/link';
 import { ChevronRight, ChevronLeft } from 'lucide-react';
 import { HoverPreviewCard } from '@/shared/components/ui';
+import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
+import { formatLanguageBadges, getBadgeColor } from '@/shared/lib/utils/movie';
 import { Swiper, SwiperSlide } from 'swiper/react';
 import { Navigation } from 'swiper/modules';
 import 'swiper/css';
@@ -21,6 +23,8 @@ interface CountryMovie {
     lang?: string;
     isNew?: boolean;
     episodeCurrent?: string;
+    logoUrl?: string;
+    slug?: string;
 }
 
 interface CountryMovieRowProps {
@@ -40,24 +44,6 @@ const TITLE_GRADIENTS = [
     'from-emerald-400 via-teal-500 to-cyan-500',    // 4: Emerald/Teal
 ];
 
-/** Format language string into short pill labels */
-function formatLanguageBadges(lang?: string): string[] {
-    if (!lang) return [];
-    const badges: string[] = [];
-    const l = lang.toLowerCase();
-    if (l.includes('vietsub')) badges.push('VS');
-    if (l.includes('thuyết minh') || l.includes('thuyet minh')) badges.push('TM');
-    if (l.includes('lồng tiếng') || l.includes('long tieng')) badges.push('LT');
-    if (l.includes('phụ đề') || l.includes('phu de')) badges.push('PĐ');
-    return badges;
-}
-
-/** Badge background color by type */
-function badgeColor(type: string): string {
-    if (type === 'TM') return 'bg-[#E50914]';
-    if (type === 'LT') return 'bg-[#2563eb]';
-    return 'bg-[#1f1f1f]';
-}
 
 /** Backdrop image card with skeleton loading */
 function BackdropImage({ src, alt, priority = false }: { src: string; alt: string; priority?: boolean }) {
@@ -158,11 +144,13 @@ function CountryMovieRow({
                                         subtitle: movie.subtitle,
                                         backdropUrl: movie.backdropUrl,
                                         posterUrl: movie.backdropUrl,
+                                        logoUrl: movie.logoUrl,
+                                        slug: movie.slug,
                                     }}
                                     delay={600}
                                 >
                                     <Link
-                                        href={`/movies/${movie.externalId || movie.id}`}
+                                        href={`/movies/${getWatchUrlId(movie as any) || movie.externalId || movie.id}`}
                                         className="country-movie-card group/card block w-full"
                                     >
                                         <div className="relative w-full aspect-video rounded-lg overflow-hidden">
@@ -199,7 +187,7 @@ function CountryMovieRow({
                                                         {langBadges.map((badge) => (
                                                             <div
                                                                 key={badge}
-                                                                className={`px-2 py-1.5 ${badgeColor(badge)} text-white flex items-center gap-1 font-extrabold shadow-sm`}
+                                                                className={`px-2 py-1.5 ${getBadgeColor(badge)} text-white flex items-center gap-1 font-extrabold shadow-sm`}
                                                             >
                                                                 <span>{badge}</span>
                                                                 {movie.episodeCurrent && (

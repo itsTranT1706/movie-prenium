@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { Result } from '@/shared/domain';
-import { Movie } from '../../domain';
+import { Movie, MOVIE_REPOSITORY, MovieRepositoryPort } from '../../domain';
 import { KKPhimMovieProvider } from '../../infrastructure/adapters';
+import { Inject } from '@nestjs/common';
 
 export interface FilterMoviesDto {
   search?: string;
@@ -17,7 +18,11 @@ export interface FilterMoviesDto {
 
 @Injectable()
 export class FilterMoviesUseCase {
-  constructor(private readonly kkphimProvider: KKPhimMovieProvider) { }
+  constructor(
+    private readonly kkphimProvider: KKPhimMovieProvider,
+    @Inject(MOVIE_REPOSITORY)
+    private readonly movieRepository: MovieRepositoryPort,
+  ) { }
 
   async execute(
     filters: FilterMoviesDto,
@@ -171,9 +176,14 @@ export class FilterMoviesUseCase {
         `Pagination: page ${page}/${totalPages}, showing ${total} movies`,
       );
 
+      // Save each movie to repository for caching and return enriched movies
+      const enrichedMovies = await Promise.all(
+        filteredMovies.map((movie) => this.movieRepository.save(movie)),
+      );
+
       return Result.ok({
-        movies: filteredMovies,
-        total,
+        movies: enrichedMovies,
+        total: enrichedMovies.length,
         page,
         totalPages,
       });

@@ -8,6 +8,7 @@ import {
 export interface UpdateTopBannerInput {
   id: string;
   externalId?: string;
+  slug?: string;
   title?: string;
   originalTitle?: string;
   mediaType?: 'MOVIE' | 'TV';
@@ -46,6 +47,7 @@ export class UpdateTopBannerUseCase {
 
       if (input.externalId !== undefined)
         updateData.externalId = input.externalId;
+      if (input.slug !== undefined) updateData.slug = input.slug;
       if (input.title !== undefined) updateData.title = input.title;
       if (input.originalTitle !== undefined)
         updateData.originalTitle = input.originalTitle;

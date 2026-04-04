@@ -1,5 +1,6 @@
 import BaseApiClient from '@/shared/lib/api/base-client';
 import { Movie, MovieWithSources, StreamSource, MovieCast, ActorProfile } from '@/types';
+import { parseWatchUrlId } from '@/shared/lib/utils/movie-url';
 
 class MovieService extends BaseApiClient {
     async searchMovies(query: string, page = 1) {
@@ -41,20 +42,24 @@ class MovieService extends BaseApiClient {
     }
 
     async getMovieDetails(slug: string, preview?: boolean) {
+        const parsedSlug = parseWatchUrlId(slug);
         const query = preview ? '?preview=true' : '';
-        return this.request<MovieWithSources>(`/movies/${slug}${query}`);
+        return this.request<MovieWithSources>(`/movies/${parsedSlug}${query}`);
     }
 
     async getMovieCast(id: string) {
-        return this.request<MovieCast[]>(`/movies/${id}/cast`);
+        const parsedId = parseWatchUrlId(id);
+        return this.request<MovieCast[]>(`/movies/${parsedId}/cast`);
     }
 
     async getMoviesByActor(actorId: string) {
-        return this.request<Movie[]>(`/movies/actor/${actorId}`);
+        const parsedActorId = parseWatchUrlId(actorId);
+        return this.request<Movie[]>(`/movies/actor/${parsedActorId}`);
     }
 
     async getActorProfile(actorId: string) {
-        return this.request<ActorProfile>(`/movies/actor/${actorId}/profile`);
+        const parsedActorId = parseWatchUrlId(actorId);
+        return this.request<ActorProfile>(`/movies/actor/${parsedActorId}/profile`);
     }
 
     async filterMovies(filters: {

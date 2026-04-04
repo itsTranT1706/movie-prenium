@@ -1148,7 +1148,14 @@ body {
 .art-controls-left {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 0px; /* Changed to 0 to allow grouping controls */
+}
+
+/* Add margin right to custom controls to separate them from the icon pill */
+.art-controls-right .art-control-prev-episode,
+.art-controls-right .art-control-episode-indicator,
+.art-controls-right .art-control-next-episode {
+    margin-right: 8px !important;
 }
 
 .art-controls-right {
@@ -1157,14 +1164,10 @@ body {
 
 .art-controls-left {
     padding-left: 12px;
+    gap: 4px; /* Keep gap for left controls */
 }
 
-/* Base style for all standard ArtPlayer icons */
-.art-controls-right .art-control-screenshot,
-.art-controls-right .art-control-setting,
-.art-controls-right .art-control-pip,
-.art-controls-right .art-control-fullscreenWeb,
-.art-controls-right .art-control-fullscreen,
+/* Base style for Play and Volume (Left controls keep circle) */
 .art-controls-left .art-control-playAndPause,
 .art-controls-left .art-control-volume {
     display: flex !important;
@@ -1179,6 +1182,70 @@ body {
     transition: all 0.2s ease;
     margin: 0 !important;
     padding: 0 !important;
+}
+
+/* Grouped pill style for Right controls icons */
+.art-controls-right .art-control-screenshot,
+.art-controls-right .art-control-setting,
+.art-controls-right .art-control-pip,
+.art-controls-right .art-control-fullscreenWeb,
+.art-controls-right .art-control-fullscreen {
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    width: 38px !important;
+    height: 34px !important;
+    background: rgba(0, 0, 0, 0.6) !important;
+    backdrop-filter: blur(8px);
+    transition: background 0.2s ease, filter 0.2s ease;
+    margin: 0 !important;
+    padding: 0 !important;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    /* Remove default borders between items */
+    border-left: none;
+    border-right: none;
+}
+
+/* Hover effects for the grouped icons */
+.art-controls-right .art-control-screenshot:hover,
+.art-controls-right .art-control-setting:hover,
+.art-controls-right .art-control-pip:hover,
+.art-controls-right .art-control-fullscreenWeb:hover,
+.art-controls-right .art-control-fullscreen:hover {
+    background: rgba(255, 255, 255, 0.15) !important;
+}
+
+/* Add dividers between items in the pill */
+.art-controls-right .art-control-setting,
+.art-controls-right .art-control-pip,
+.art-controls-right .art-control-fullscreenWeb,
+.art-controls-right .art-control-fullscreen {
+    position: relative;
+}
+
+/* Left border radius for the first visible item in the group */
+.art-controls-right .art-control-screenshot {
+    border-top-left-radius: 50px;
+    border-bottom-left-radius: 50px;
+    border-left: 1px solid rgba(255, 255, 255, 0.08);
+    padding-left: 4px !important;
+}
+
+/* Fallbacks for first item if previous items are hidden (like on mobile) */
+.art-controls-right .art-control-screenshot[style*="display: none"] + .art-control-setting {
+    border-top-left-radius: 50px;
+    border-bottom-left-radius: 50px;
+    border-left: 1px solid rgba(255, 255, 255, 0.08);
+    padding-left: 4px !important;
+}
+
+/* Right border radius for the last item (always fullscreen) */
+.art-controls-right .art-control-fullscreen {
+    border-top-right-radius: 50px;
+    border-bottom-right-radius: 50px;
+    border-right: 1px solid rgba(255, 255, 255, 0.08);
+    padding-right: 4px !important;
 }
 
 /* Scale down the SVGs slightly to fit the new circular buttons */

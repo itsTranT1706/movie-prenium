@@ -41,6 +41,8 @@ export class WatchTogetherGateway
 
   private heartbeatIntervals: Map<string, NodeJS.Timeout> = new Map();
   private clientRoomMap: Map<string, { userId: string; roomId: string }> = new Map();
+  private userSocketMap: Map<string, string> = new Map(); // userId -> socketId
+  private disconnectTimeouts: Map<string, NodeJS.Timeout> = new Map(); // userId -> Timeout
 
   constructor(
     private readonly joinRoomUseCase: JoinRoomUseCase,
@@ -58,26 +60,47 @@ export class WatchTogetherGateway
   }
 
   async handleDisconnect(client: Socket) {
-    console.log(`Client disconnected: ${client.id}`);
+    const socketId = client.id;
+    const info = this.clientRoomMap.get(socketId);
 
-    // Handle user leaving room on disconnect
-    const info = this.clientRoomMap.get(client.id);
-    if (info) {
-      console.log(`Auto-leaving room ${info.roomId} for user ${info.userId} due to disconnect`);
+    if (!info) {
+      console.log(`Client disconnected (no room info): ${socketId}`);
+      return;
+    }
+
+    const { userId, roomId } = info;
+    console.log(`Client disconnected: ${socketId} (User: ${userId}, Room: ${roomId})`);
+
+    // Check if this is the active socket for the user
+    if (this.userSocketMap.get(userId) !== socketId) {
+      console.log(`Ignoring disconnect for ghost socket: ${socketId}`);
+      this.clientRoomMap.delete(socketId);
+      return;
+    }
+
+    // This IS the active socket, start the grace period
+    console.log(`Starting 15s grace period for user ${userId} in room ${roomId}`);
+    
+    const timeout = setTimeout(async () => {
+      console.log(`Grace period expired for user ${userId}. Finalizing leave.`);
       try {
-        await this.leaveRoomUseCase.execute(info.userId, info.roomId);
+        await this.leaveRoomUseCase.execute(userId, roomId);
 
         // Stop heartbeat if no more clients in room
-        const roomSockets = await this.server.in(info.roomId).fetchSockets();
+        const roomSockets = await this.server.in(roomId).fetchSockets();
         if (roomSockets.length === 0) {
-          this.stopHeartbeatSync(info.roomId);
+          this.stopHeartbeatSync(roomId);
         }
       } catch (error) {
-        console.error('Error auto-leaving room on disconnect:', error);
+        console.error('Error in final leave after grace period:', error);
       } finally {
-        this.clientRoomMap.delete(client.id);
+        this.disconnectTimeouts.delete(userId);
+        this.userSocketMap.delete(userId);
+        this.clientRoomMap.delete(socketId);
       }
-    }
+    }, 15000); // 15 seconds
+
+    this.disconnectTimeouts.set(userId, timeout);
   }
 
   @SubscribeMessage('joinRoom')
@@ -92,6 +115,14 @@ export class WatchTogetherGateway
     const { userId, roomId, password } = payload;
 
     try {
+      // Clear any pending disconnect timeout for this user
+      const pendingTimeout = this.disconnectTimeouts.get(userId);
+      if (pendingTimeout) {
+        console.log(`Clearing pending disconnect timeout for user ${userId} on joinRoom`);
+        clearTimeout(pendingTimeout);
+        this.disconnectTimeouts.delete(userId);
+      }
+
       // Join socket to room channel
       client.join(roomId);
 
@@ -101,11 +132,9 @@ export class WatchTogetherGateway
         client.id,
       );
 
-      // Broadcast to other participants
-      client.to(roomId).emit('participant-joined', result.participant);
-
       // Track connection in memory
       this.clientRoomMap.set(client.id, { userId, roomId });
+      this.userSocketMap.set(userId, client.id);
 
       // Send initial timeline state to the joining user
       if (result.room.syncState) {
@@ -129,6 +158,9 @@ export class WatchTogetherGateway
 
       // Start heartbeat sync for this room if not already started
       this.startHeartbeatSync(roomId);
+
+      // Broadcast to all other participants in the room
+      this.server.to(roomId).emit('participant-joined', result.participant);
 
       return {
         event: 'joinedRoom',
@@ -161,9 +193,18 @@ export class WatchTogetherGateway
     @MessageBody() payload: { roomId: string; userId: string; isIntentionalClose?: boolean },
   ) {
     const { roomId, userId, isIntentionalClose } = payload;
+    
+    // Clear pending timeout if exists
+    const pendingTimeout = this.disconnectTimeouts.get(userId);
+    if (pendingTimeout) {
+      clearTimeout(pendingTimeout);
+      this.disconnectTimeouts.delete(userId);
+    }
+
     await this.leaveRoomUseCase.execute(userId, roomId, isIntentionalClose);
     client.leave(roomId);
     this.clientRoomMap.delete(client.id);
+    this.userSocketMap.delete(userId);
 
     // Stop heartbeat if no more clients in room
     const roomSockets = await this.server.in(roomId).fetchSockets();
@@ -201,6 +242,68 @@ export class WatchTogetherGateway
     this.server.in(roomId).emit('timeline-sync', timelineSync);
   }
 
+  @SubscribeMessage('rejoinRoom')
+  async handleRejoinRoom(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: { roomId: string; userId: string },
+  ) {
+    const { roomId, userId } = payload;
+    console.log(`Rejoining room: ${roomId} for user: ${userId}`);
+
+    // Check if we still have a pending disconnect for this user
+    const pendingTimeout = this.disconnectTimeouts.get(userId);
+    if (!pendingTimeout) {
+      // If no timeout found, they might have been kicked already or never disconnected
+      // We check if they are actually in the room in the DB
+      const room = await this.getRoomUseCase.execute(roomId);
+      const isParticipant = room?.participants?.some(p => p.userId === userId);
+      
+      if (!isParticipant) {
+        console.log(`Rejoin failed: User ${userId} no longer in room ${roomId}`);
+        return { status: 'expired' };
+      }
+    }
+
+    // Clear the timeout - they are back!
+    if (pendingTimeout) {
+      clearTimeout(pendingTimeout);
+      this.disconnectTimeouts.delete(userId);
+      console.log(`Cleared disconnect timeout for rejoining user ${userId}`);
+    }
+
+    // Join new socket to the channel
+    client.join(roomId);
+    
+    // Update maps
+    this.clientRoomMap.set(client.id, { userId, roomId });
+    this.userSocketMap.set(userId, client.id);
+
+    // Get current state to catch them up
+    const room = await this.getRoomUseCase.execute(roomId);
+    if (room && room.syncState) {
+      const currentServerTime = Date.now();
+      const elapsed = (currentServerTime - Number(room.syncState.serverTime)) / 1000;
+      const currentVideoTime = room.syncState.state === 'playing'
+        ? room.syncState.videoTime + (elapsed * room.syncState.playbackRate)
+        : room.syncState.videoTime;
+
+      client.emit('timeline-sync', {
+        state: room.syncState.state,
+        videoTime: currentVideoTime,
+        serverTime: currentServerTime,
+        playbackRate: room.syncState.playbackRate,
+      });
+    }
+
+    // Broadcast to room that the user has successfully rejoined
+    const participant = room?.participants?.find(p => p.userId === userId);
+    if (participant) {
+      this.server.to(roomId).emit('participant-joined', participant);
+    }
+
+    return { status: 'success' };
+  }
+
   @SubscribeMessage('ping')
   handlePing(
     @ConnectedSocket() client: Socket,
@@ -219,6 +322,55 @@ export class WatchTogetherGateway
   ) {
     const { roomId, userId, message } = payload;
     await this.sendChatMessageUseCase.execute(userId, roomId, message);
+  }
+
+  @SubscribeMessage('changeEpisode')
+  async handleChangeEpisode(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: { roomId: string; userId: string; currentEpisode: number; serverIndex: number },
+  ) {
+    const { roomId, userId, currentEpisode, serverIndex } = payload;
+    
+    // Authorization check: Only OWNER or MODERATOR can change episode
+    const room = await this.getRoomUseCase.execute(roomId);
+    if (!room) return;
+
+    const participant = room.participants?.find(p => p.userId === userId);
+    if (!participant || (participant.role !== 'OWNER' && participant.role !== 'MODERATOR')) {
+      console.log(`Unauthorized change episode attempt by user ${userId} in room ${roomId}`);
+      return;
+    }
+
+    console.log(`[Gateway] Changing episode in room ${roomId} to EP: ${currentEpisode}, Server: ${serverIndex}`);
+    
+    // Determine if we should preserve video time (e.g. only changing server on the same episode)
+    let newVideoTime = 0;
+    if (room.currentEpisode === currentEpisode && room.syncState) {
+        // Calculate current video time based on stored state
+        const storedServerTime = Number(room.syncState.serverTime);
+        const currentServerTime = Date.now();
+        const elapsed = (currentServerTime - storedServerTime) / 1000; // seconds
+
+        newVideoTime = room.syncState.state === 'playing'
+            ? room.syncState.videoTime + (elapsed * room.syncState.playbackRate)
+            : room.syncState.videoTime;
+        
+        console.log(`[Gateway] Preserving video time at ${newVideoTime}s for server switch.`);
+    }
+    
+    // Update repository
+    await this.roomRepository.updateEpisode(roomId, currentEpisode, serverIndex, newVideoTime);
+
+    // Broadcast event to ALL users in the room
+    this.server.to(roomId).emit('episodeChanged', { currentEpisode, serverIndex });
+
+    // Broadcast a paused timeline-sync to reset video times for everyone
+    this.server.to(roomId).emit('timeline-sync', {
+        state: 'paused',
+        videoTime: newVideoTime,
+        serverTime: Date.now(),
+        playbackRate: 1.0,
+    });
   }
 
   /**

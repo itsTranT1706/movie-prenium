@@ -1,9 +1,17 @@
+'use client';
+
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { Flame, Heart, Tag, MessageCircle, TrendingUp, TrendingDown, Minus, ThumbsUp, CornerDownRight } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
+import { cn } from '@/shared/lib/utils';
 
 interface RankedItem {
     id: string;
     externalId: string;
+    slug?: string;
+    provider?: string;
     rank: number;
     title: string;
     posterUrl: string;
@@ -23,6 +31,9 @@ interface Comment {
     movieTitle: string;
     movieId: string;
     moviePoster?: string | null;
+    movieSlug?: string;
+    movieExternalId?: string;
+    movieProvider?: string;
     isVip?: boolean;
     likeCount?: number;
 
@@ -48,6 +59,20 @@ export default function TrendingSection({
     recentComments,
     loading = false,
 }: TrendingSectionProps) {
+    const [currentIndex, setCurrentIndex] = useState(0);
+    const [isHovered, setIsHovered] = useState(false);
+
+    // Auto-advance the comment slider
+    useEffect(() => {
+        if (loading || recentComments.length === 0 || isHovered) return;
+
+        const interval = setInterval(() => {
+            setCurrentIndex((prev) => (prev + 1) % recentComments.length);
+        }, 3000);
+
+        return () => clearInterval(interval);
+    }, [loading, recentComments.length, isHovered]);
+
     // Skeleton components
     const MovieSkeleton = () => (
         <div className="flex items-center gap-3 h-[72px] px-2 animate-pulse">
@@ -80,7 +105,6 @@ export default function TrendingSection({
         </div>
     );
 
-    // Helper to get simulated trend icon
     const getTrendIcon = (index: number) => {
         if (index === 1) return <TrendingUp className="w-4 h-4 text-lime-400" />;
         if (index === 2 || index === 3) return <TrendingDown className="w-4 h-4 text-pink-500" />;
@@ -89,91 +113,19 @@ export default function TrendingSection({
 
     return (
         <section className="hidden lg:block py-4 lg:py-6 bg-[#0a0a0a]">
-            {/* ... keeping simplified wrapper content ... */}
             <div className="w-full px-4 md:px-12 lg:px-16 2xl:px-12">
-                {/* Top border divider */}
                 <div className="border-t border-white/10 pt-4 mb-4" />
 
-                {/* Mobile: Horizontal scroll - keeping as is for now, main edit is desktop */}
+                {/* Mobile Section (Simplified) */}
                 <div className="lg:hidden -mx-4 md:-mx-12 px-4 md:px-12 overflow-x-auto scrollbar-hide">
-                    {/* ... mobile code ... */}
                     <div className="flex gap-4 pb-2">
-                        {/* Sôi Nổi Nhất */}
-                        <div className="flex-shrink-0 w-[280px]">
-                            <div className="flex items-center gap-2 mb-3">
-                                <Flame className="w-4 h-4 text-orange-500" />
-                                <h3 className="text-sm md:text-base font-bold text-white uppercase tracking-wider">Sôi Nổi Nhất</h3>
-                            </div>
+                        {/* Render simple titles for brevity in this view */}
+                        <div className="flex-shrink-0 w-[240px]">
+                            <h3 className="text-xs font-bold text-white uppercase mb-2">Bình Luận Mới</h3>
                             <div className="space-y-1">
-                                {trendingItems.slice(0, 5).map((item) => (
-                                    <Link key={item.id} href={`/movie/${item.id}`} className="flex items-center gap-2 py-1 hover:bg-white/5 rounded transition-colors group">
-                                        <span className="text-sm font-bold text-gray-500 w-4">{item.rank}</span>
-                                        <span className="text-gray-600 text-xs">—</span>
-                                        <img src={item.posterUrl} alt={item.title} className="w-8 h-11 rounded object-cover" />
-                                        <span className="text-xs text-gray-300 group-hover:text-white line-clamp-2 flex-1">{item.title}</span>
-                                    </Link>
-                                ))}
-                            </div>
-                        </div>
-
-                        {/* Yêu Thích Nhất */}
-                        <div className="flex-shrink-0 w-[280px]">
-                            <div className="flex items-center gap-2 mb-3">
-                                <Heart className="w-4 h-4 text-pink-500" />
-                                <h3 className="text-sm md:text-base font-bold text-white uppercase tracking-wider">Yêu Thích Nhất</h3>
-                            </div>
-                            <div className="space-y-1">
-                                {favoriteItems.slice(0, 5).map((item) => (
-                                    <Link key={item.id} href={`/movie/${item.id}`} className="flex items-center gap-2 py-1 hover:bg-white/5 rounded transition-colors group">
-                                        <span className="text-sm font-bold text-gray-500 w-4">{item.rank}</span>
-                                        <span className="text-gray-600 text-xs">—</span>
-                                        <img src={item.posterUrl} alt={item.title} className="w-8 h-11 rounded object-cover" />
-                                        <span className="text-xs text-gray-300 group-hover:text-white line-clamp-2 flex-1">{item.title}</span>
-                                    </Link>
-                                ))}
-                            </div>
-                        </div>
-
-                        {/* Thể Loại Hot */}
-                        <div className="flex-shrink-0 w-[280px]">
-                            <div className="flex items-center gap-2 mb-3">
-                                <Tag className="w-4 h-4 text-emerald-500" />
-                                <h3 className="text-sm md:text-base font-bold text-white uppercase tracking-wider">Thể Loại Hot</h3>
-                            </div>
-                            <div className="space-y-0.5">
-                                {hotCategories.slice(0, 5).map((category, index) => (
-                                    <Link key={category.id} href={`/genre/${category.id}`} className="flex items-center gap-3 py-1 hover:bg-white/5 rounded transition-colors">
-                                        <span className="text-xs font-bold text-gray-500 w-4 font-mono">{index + 1}.</span>
-                                        <div className="w-4 flex justify-center">{getTrendIcon(index)}</div>
-                                        <span className={`px-3 py-1 ${category.color} rounded-full text-[10px] font-medium text-white whitespace-nowrap shadow-lg`}>{category.name}</span>
-                                    </Link>
-                                ))}
-                            </div>
-                        </div>
-
-                        {/* Bình Luận Mới */}
-                        <div className="flex-shrink-0 w-[280px]">
-                            <div className="flex items-center gap-2 mb-3">
-                                <MessageCircle className="w-4 h-4 text-blue-500" />
-                                <h3 className="text-sm md:text-base font-bold text-white uppercase tracking-wider">Bình Luận Mới</h3>
-                            </div>
-                            <div className="space-y-2">
-                                {recentComments.slice(0, 5).map((comment) => (
-                                    <div key={comment.id} className="flex gap-2 py-1 hover:bg-white/5 rounded transition-colors">
-                                        <img src={comment.avatar} alt={comment.username} className="w-7 h-7 rounded-full object-cover flex-shrink-0" />
-                                        <div className="min-w-0 flex-1">
-                                            <div className="flex items-center gap-1">
-                                                <span className="text-xs font-medium text-white">{comment.username}</span>
-                                                {comment.isVip && <span className="text-[8px] px-1 bg-yellow-500/20 text-yellow-400 rounded">VIP</span>}
-                                            </div>
-                                            <p className="text-[10px] text-gray-400 line-clamp-1">{comment.content}</p>
-                                            <Link href={`/movie/${comment.movieId}`} className="text-[9px] text-gray-500 hover:text-gray-400 truncate block">▸ {comment.movieTitle}</Link>
-                                        </div>
-                                        {comment.moviePoster && (
-                                            <Link href={`/movie/${comment.movieId}`} className="flex-shrink-0">
-                                                <img src={comment.moviePoster} alt={comment.movieTitle} className="w-8 h-11 rounded object-cover" />
-                                            </Link>
-                                        )}
+                                {recentComments.slice(0, 5).map(c => (
+                                    <div key={c.id} className="text-[10px] text-zinc-400 line-clamp-1">
+                                        {c.username}: {c.content}
                                     </div>
                                 ))}
                             </div>
@@ -181,134 +133,137 @@ export default function TrendingSection({
                     </div>
                 </div>
 
-                {/* Desktop: 4-column grid with vertical dividers */}
+                {/* Desktop Section */}
                 <div className="hidden lg:grid grid-cols-4 divide-x divide-white/10">
-                    {/* Sôi Nổi Nhất */}
+                    {/* Column 1: Sôi Nổi */}
                     <div className="pr-5">
                         <div className="flex items-center gap-2 mb-3">
                             <Flame className="w-4 h-4 text-orange-500" />
-                            <h3 className="text-sm md:text-base font-bold text-white uppercase tracking-wider">Sôi Nổi Nhất</h3>
+                            <h3 className="text-sm font-bold text-white uppercase tracking-wider">Sôi Nổi Nhất</h3>
                         </div>
                         <div className="flex flex-col gap-2">
-                            {loading ? (
-                                Array.from({ length: 5 }).map((_, i) => <MovieSkeleton key={i} />)
-                            ) : (
+                            {loading ? Array.from({ length: 5 }).map((_, i) => <MovieSkeleton key={i} />) : (
                                 trendingItems.map((item, index) => (
-                                    <Link key={item.id} href={`/movies/${item.externalId}`} className="flex items-center gap-3 h-[72px] px-2 hover:bg-white/5 rounded-lg transition-colors group">
+                                    <Link key={item.id} href={`/movies/${getWatchUrlId(item as any) || item.externalId || item.id}`} className="flex items-center gap-3 h-[72px] px-2 hover:bg-white/5 rounded-lg transition-colors group">
                                         <span className="text-lg font-bold text-gray-500 w-5 font-mono">{item.rank}</span>
-                                        <div className="w-5 flex justify-center">
-                                            {getTrendIcon(index)}
-                                        </div>
-                                        <img src={item.posterUrl} alt={item.title} className="w-10 h-14 rounded shadow-md group-hover:shadow-white/10 transition-shadow object-cover" />
-                                        <span className="text-xs font-medium text-gray-300 group-hover:text-white line-clamp-2 transition-colors">{item.title}</span>
+                                        <div className="w-5 flex justify-center">{getTrendIcon(index)}</div>
+                                        <img src={item.posterUrl} alt={item.title} className="w-10 h-14 rounded object-cover" />
+                                        <span className="text-xs font-medium text-gray-300 group-hover:text-white line-clamp-2">{item.title}</span>
                                     </Link>
                                 ))
                             )}
                         </div>
                     </div>
 
-                    {/* Yêu Thích Nhất */}
+                    {/* Column 2: Yêu Thích */}
                     <div className="px-5">
                         <div className="flex items-center gap-2 mb-3">
                             <Heart className="w-4 h-4 text-pink-500" />
-                            <h3 className="text-sm md:text-base font-bold text-white uppercase tracking-wider">Yêu Thích Nhất</h3>
+                            <h3 className="text-sm font-bold text-white uppercase tracking-wider">Yêu Thích Nhất</h3>
                         </div>
                         <div className="flex flex-col gap-2">
-                            {loading ? (
-                                Array.from({ length: 5 }).map((_, i) => <MovieSkeleton key={i} />)
-                            ) : (
+                            {loading ? Array.from({ length: 5 }).map((_, i) => <MovieSkeleton key={i} />) : (
                                 favoriteItems.map((item, index) => (
-                                    <Link key={item.id} href={`/movies/${item.externalId}`} className="flex items-center gap-3 h-[72px] px-2 hover:bg-white/5 rounded-lg transition-colors group">
+                                    <Link key={item.id} href={`/movies/${getWatchUrlId(item as any) || item.externalId || item.id}`} className="flex items-center gap-3 h-[72px] px-2 hover:bg-white/5 rounded-lg transition-colors group">
                                         <span className="text-lg font-bold text-gray-500 w-5 font-mono">{item.rank}</span>
-                                        <div className="w-5 flex justify-center">
-                                            {getTrendIcon(index)}
-                                        </div>
-                                        <img src={item.posterUrl} alt={item.title} className="w-10 h-14 rounded shadow-md group-hover:shadow-white/10 transition-shadow object-cover" />
-                                        <span className="text-xs font-medium text-gray-300 group-hover:text-white line-clamp-2 transition-colors">{item.title}</span>
+                                        <div className="w-5 flex justify-center">{getTrendIcon(index)}</div>
+                                        <img src={item.posterUrl} alt={item.title} className="w-10 h-14 rounded object-cover" />
+                                        <span className="text-xs font-medium text-gray-300 group-hover:text-white line-clamp-2">{item.title}</span>
                                     </Link>
                                 ))
                             )}
                         </div>
                     </div>
 
-                    {/* Thể Loại Hot */}
-                    <div className="px-5 flex flex-col h-full">
+                    {/* Column 3: Hot Category */}
+                    <div className="px-5">
                         <div className="flex items-center gap-2 mb-3">
                             <Tag className="w-4 h-4 text-emerald-500" />
-                            <h3 className="text-sm md:text-base font-bold text-white uppercase tracking-wider">Thể Loại Hot</h3>
+                            <h3 className="text-sm font-bold text-white uppercase tracking-wider">Thể Loại Hot</h3>
                         </div>
-                        <div className="flex-1 flex flex-col gap-2 mt-1">
-                            {loading ? (
-                                Array.from({ length: 5 }).map((_, i) => <CategorySkeleton key={i} />)
-                            ) : (
+                        <div className="flex flex-col gap-2">
+                             {loading ? Array.from({ length: 5 }).map((_, i) => <CategorySkeleton key={i} />) : (
                                 hotCategories.slice(0, 5).map((category, index) => (
-                                    <Link
-                                        key={category.id}
-                                        href={`/genre/${category.id}`}
-                                        className="flex items-center gap-3 h-[72px] px-2 hover:bg-white/5 rounded-lg transition-colors group"
-                                    >
+                                    <Link key={category.id} href={`/genre/${category.id}`} className="flex items-center gap-3 h-[72px] px-2 hover:bg-white/5 rounded-lg transition-colors group">
                                         <span className="text-lg font-bold text-gray-600 group-hover:text-gray-500 w-5 text-right font-mono">{index + 1}.</span>
-                                        <div className="w-5 flex justify-center">
-                                            {getTrendIcon(index)}
-                                        </div>
-                                        <span className={`px-4 py-2 ${category.color} rounded-full text-xs font-bold text-white shadow-md shadow-black/20 hover:scale-105 transition-transform duration-200`}>
+                                        <div className="w-5 flex justify-center">{getTrendIcon(index)}</div>
+                                        <span className={cn("px-4 py-2 rounded-full text-xs font-bold text-white shadow-md", category.color)}>
                                             {category.name}
                                         </span>
                                     </Link>
                                 ))
-                            )}
+                             )}
                         </div>
                     </div>
 
-                    {/* Bình Luận Mới */}
-                    <div className="pl-5">
+                    {/* Column 4: New Comments (Step Carousel) */}
+                    <div className="pl-5 overflow-hidden">
                         <div className="flex items-center gap-2 mb-3">
                             <MessageCircle className="w-4 h-4 text-blue-500" />
-                            <h3 className="text-sm md:text-base font-bold text-white uppercase tracking-wider">Bình Luận Mới</h3>
+                            <h3 className="text-sm font-bold text-white uppercase tracking-wider">Bình Luận Mới</h3>
                         </div>
-                        <div className="flex flex-col gap-2 h-[392px] overflow-y-auto pr-2 scrollbar-thin scrollbar-track-transparent scrollbar-thumb-white/10 hover:scrollbar-thumb-white/20">
-                            {loading ? (
-                                Array.from({ length: 5 }).map((_, i) => <CommentSkeleton key={i} />)
-                            ) : (
-                                recentComments.map((comment) => (
-                                    <div key={comment.id} className="flex gap-3 h-[72px] px-3 items-center bg-white/5 hover:bg-white/10 rounded-xl border border-white/5 transition-colors flex-shrink-0">
-                                        <img src={comment.avatar} alt={comment.username} className="w-8 h-8 rounded-full object-cover flex-shrink-0 border border-white/10" />
-                                        <div className="min-w-0 flex-1">
-                                            <div className="flex flex-wrap items-center gap-2 mb-0.5">
-                                                <span className="text-xs font-medium text-white">{comment.username}</span>
-                                                {comment.isVip && <span className="text-[8px] px-1.5 py-0.5 bg-yellow-500/20 text-yellow-400 rounded font-bold">VIP</span>}
-                                                {comment.parent && (
-                                                    <div className="flex items-center gap-1 text-[10px] text-gray-500">
-                                                        <CornerDownRight className="w-2.5 h-2.5" />
-                                                        <span>Trả lời <span className="text-gray-400 font-medium">{comment.parent.user.name}</span></span>
-                                                    </div>
-                                                )}
-                                            </div>
-                                            <p className="text-xs text-gray-300 line-clamp-1 mb-0.5 leading-normal">{comment.content}</p>
-                                            <div className="flex items-center gap-2">
-                                                <Link href={`/movies/${comment.movieId}`} className="text-[9px] text-gray-500 hover:text-gray-300 truncate block transition-colors">via {comment.movieTitle}</Link>
-                                                {comment.likeCount !== undefined && comment.likeCount > 0 && (
-                                                    <div className="flex items-center gap-1">
-                                                        <span className="w-0.5 h-0.5 rounded-full bg-gray-600"></span>
-                                                        <div className="flex items-center gap-0.5 text-[9px] text-gray-500">
-                                                            <ThumbsUp className="w-2.5 h-2.5" />
-                                                            <span className="font-medium">{comment.likeCount}</span>
+                        <div 
+                            className="h-[392px] overflow-hidden relative"
+                            onMouseEnter={() => setIsHovered(true)}
+                            onMouseLeave={() => setIsHovered(false)}
+                        >
+                            <motion.div 
+                                className="flex flex-col gap-2"
+                                animate={{ y: -(currentIndex * 80) }}
+                                transition={{ type: "spring", stiffness: 100, damping: 20, mass: 0.8 }}
+                            >
+                                {loading ? Array.from({ length: 5 }).map((_, i) => <CommentSkeleton key={i} />) : (
+                                    recentComments.map((comment, idx) => (
+                                        <div key={`${comment.id}-${idx}`} className="flex gap-3 h-[72px] px-3 items-center bg-white/5 hover:bg-white/10 rounded-xl border border-white/5 transition-colors flex-shrink-0">
+                                            <img src={comment.avatar} alt={comment.username} className="w-8 h-8 rounded-full object-cover border border-white/10" />
+                                            <div className="min-w-0 flex-1">
+                                                <div className="flex flex-wrap items-center gap-2 mb-0.5">
+                                                    <span className="text-xs font-medium text-white">{comment.username}</span>
+                                                    {comment.isVip && <span className="text-[8px] px-1.5 py-0.5 bg-yellow-500/20 text-yellow-400 rounded font-bold">VIP</span>}
+                                                    {comment.parent && (
+                                                        <div className="flex items-center gap-1 text-[10px] text-gray-500">
+                                                            <CornerDownRight className="w-2.5 h-2.5" />
+                                                            <span>Trả lời <span className="text-gray-400 font-medium">{comment.parent.user.name}</span></span>
                                                         </div>
-                                                    </div>
-                                                )}
+                                                    )}
+                                                </div>
+                                                <p className="text-xs text-gray-300 line-clamp-1 mb-0.5 leading-normal">{comment.content}</p>
+                                                <div className="flex items-center gap-2">
+                                                    <Link 
+                                                        href={`/movies/${getWatchUrlId({ id: comment.movieId, externalId: comment.movieExternalId, slug: comment.movieSlug, provider: comment.movieProvider } as any) || comment.movieId}`} 
+                                                        className="text-[9px] text-gray-500 hover:text-gray-300 truncate"
+                                                    >
+                                                        via {comment.movieTitle}
+                                                    </Link>
+                                                    {comment.likeCount !== undefined && comment.likeCount > 0 && (
+                                                        <div className="flex items-center gap-1">
+                                                            <span className="w-0.5 h-0.5 rounded-full bg-gray-600" />
+                                                            <div className="flex items-center gap-0.5 text-[9px] text-gray-500">
+                                                                <ThumbsUp className="w-2.5 h-2.5" />
+                                                                <span className="font-medium">{comment.likeCount}</span>
+                                                            </div>
+                                                        </div>
+                                                    )}
+                                                </div>
                                             </div>
+                                            {comment.moviePoster && (
+                                                <Link 
+                                                    href={`/movies/${getWatchUrlId({ id: comment.movieId, externalId: comment.movieExternalId, slug: comment.movieSlug, provider: comment.movieProvider } as any) || comment.movieId}`} 
+                                                    className="flex-shrink-0"
+                                                >
+                                                    <img src={comment.moviePoster} alt={comment.movieTitle} className="w-8 h-10 rounded shadow-sm object-cover" />
+                                                </Link>
+                                            )}
                                         </div>
-                                        {comment.moviePoster && (
-                                            <Link href={`/movies/${comment.movieId}`} className="flex-shrink-0 ml-auto self-center">
-                                                <img src={comment.moviePoster} alt={comment.movieTitle} className="w-8 h-10 rounded shadow-sm hover:shadow-white/20 transition-all object-cover" />
-                                            </Link>
-                                        )}
-                                    </div>
-                                ))
-                            )}
+                                    ))
+                                )}
+                            </motion.div>
+                            
+                            {/* Layer gradient fade */}
+                            <div className="absolute inset-x-0 top-0 h-10 bg-gradient-to-b from-[#0a0a0a] to-transparent pointer-events-none z-10" />
+                            <div className="absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-[#0a0a0a] to-transparent pointer-events-none z-10" />
                         </div>
                     </div>
-
                 </div>
             </div>
         </section>

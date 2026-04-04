@@ -36,6 +36,7 @@ export interface Movie {
     lang?: string;
     episodeCurrent?: string;
     ageRating?: string;
+    provider?: string;
 }
 
 export interface MovieWithSources extends Movie {
@@ -85,3 +86,9 @@ export interface ActorProfile {
     movies: Movie[];
 }
 
+export interface CuratedMovie extends Movie {
+    order: number;
+    isActive: boolean;
+    listKey: string;
+    ageRating?: string;
+}

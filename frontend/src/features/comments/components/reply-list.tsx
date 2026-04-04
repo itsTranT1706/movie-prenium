@@ -6,8 +6,8 @@ import { CommentItem } from './comment-item';
 interface ReplyListProps {
     replies: Comment[];
     onDelete: (commentId: string) => Promise<void>;
-    onEdit: (commentId: string, content: string, isSpoiler: boolean) => Promise<void>;
-    onReply: (parentId: string, content: string, isSpoiler: boolean) => Promise<void>;
+    onEdit: (commentId: string, content: string, isSpoiler: boolean, imageUrl?: string) => Promise<void>;
+    onReply: (parentId: string, content: string, isSpoiler: boolean, imageUrl?: string, type?: string) => Promise<void>;
 }
 
 export function ReplyList({ replies, onDelete, onEdit, onReply }: ReplyListProps) {

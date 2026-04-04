@@ -29,7 +29,7 @@ export default function TrendingSectionWrapper() {
 
                 // Fetch all data in parallel
                 const [commentsResponse, popularResponse, trendingResponse] = await Promise.all([
-                    apiClient.get<RecentComment[]>('/comments/recent?limit=20'),
+                    apiClient.get<RecentComment[]>('/comments/recent?limit=10'),
                     apiClient.getPopularMovies(1),
                     apiClient.getTrendingMovies('day'),
                 ]);
@@ -46,6 +46,9 @@ export default function TrendingSectionWrapper() {
                     content: comment.content,
                     movieTitle: comment.movie?.title || 'Unknown Movie',
                     movieId: comment.movieId,
+                    movieSlug: comment.movie?.slug,
+                    movieExternalId: comment.movie?.externalId,
+                    movieProvider: comment.movie?.provider,
                     moviePoster: null, // comment.movie?.posterUrl is not available on type
                     isVip: false, // TODO: Add VIP status to API
                     likeCount: comment.upvotes,
@@ -63,6 +66,8 @@ export default function TrendingSectionWrapper() {
                 const popular = (Array.isArray(popularResults) ? popularResults : []).slice(0, 5).map((movie: any, index: number) => ({
                     id: movie.id,
                     externalId: movie.externalId,
+                    slug: movie.slug,
+                    provider: movie.provider,
                     rank: index + 1,
                     title: movie.title,
                     posterUrl: movie.posterUrl || 'https://via.placeholder.com/92x138?text=No+Image',
@@ -76,6 +81,8 @@ export default function TrendingSectionWrapper() {
                 const trending = (Array.isArray(trendingResults) ? trendingResults : []).slice(0, 5).map((movie: any, index: number) => ({
                     id: movie.id,
                     externalId: movie.externalId,
+                    slug: movie.slug,
+                    provider: movie.provider,
                     rank: index + 1,
                     title: movie.title,
                     posterUrl: movie.posterUrl || 'https://via.placeholder.com/92x138?text=No+Image',

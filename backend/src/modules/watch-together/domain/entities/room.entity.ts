@@ -22,6 +22,7 @@ export interface SyncState {
 
 export interface Room {
   id: string;
+  publicCode: string;
   ownerId: string;
   movieId: string;
   currentEpisode?: number;

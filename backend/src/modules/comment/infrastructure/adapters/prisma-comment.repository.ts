@@ -37,6 +37,8 @@ export class PrismaCommentRepository implements ICommentRepository {
           movieId: data.movieId,
           parentId: data.parentId ?? null,
           content: data.content,
+          type: (data.type as any) ?? 'TEXT',
+          imageUrl: data.imageUrl ?? null,
           isSpoiler: data.isSpoiler ?? false,
         },
         include: {
@@ -172,6 +174,9 @@ export class PrismaCommentRepository implements ICommentRepository {
             id: true,
             title: true,
             posterUrl: true,
+            slug: true,
+            externalId: true,
+            provider: true,
           },
         });
 
@@ -191,6 +196,9 @@ export class PrismaCommentRepository implements ICommentRepository {
               id: comment.movieId,
               title: 'Unknown Movie',
               posterUrl: null,
+              slug: 'unknown-movie',
+              externalId: comment.movieId,
+              provider: 'tmdb',
             };
           }
         }
@@ -214,7 +222,7 @@ export class PrismaCommentRepository implements ICommentRepository {
   // Helper to fetch movie from TMDB API
   private async fetchMovieFromTMDB(
     movieId: string,
-  ): Promise<{ id: string; title: string; posterUrl: string | null } | null> {
+  ): Promise<{ id: string; title: string; posterUrl: string | null; slug: string; externalId: string; provider: string } | null> {
     if (!this.tmdbApiKey) {
       console.warn('⚠️ TMDB API key not configured');
       return null;
@@ -234,12 +242,16 @@ export class PrismaCommentRepository implements ICommentRepository {
       }
 
       const data = await response.json();
+      const title = data.title || data.original_title || 'Unknown Movie';
       return {
         id: movieId,
-        title: data.title || data.original_title || 'Unknown Movie',
+        title,
         posterUrl: data.poster_path
           ? `${this.tmdbImageBaseUrl}${data.poster_path}`
           : null,
+        slug: title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, ''),
+        externalId: movieId,
+        provider: 'tmdb',
       };
     } catch (error) {
       console.error('❌ Error fetching from TMDB:', error);
@@ -396,6 +408,8 @@ export class PrismaCommentRepository implements ICommentRepository {
       movieId: comment.movieId,
       parentId: comment.parentId,
       content: comment.content,
+      type: comment.type,
+      imageUrl: comment.imageUrl,
       isSpoiler: comment.isSpoiler,
       upvotes: comment.upvotes,
       downvotes: comment.downvotes,
@@ -413,6 +427,9 @@ export class PrismaCommentRepository implements ICommentRepository {
             id: comment.movie.id,
             title: comment.movie.title,
             posterUrl: comment.movie.posterUrl,
+            slug: comment.movie.slug,
+            externalId: comment.movie.externalId,
+            provider: comment.movie.provider,
           }
         : undefined,
       parent: comment.parent ? this.mapToComment(comment.parent) : undefined,

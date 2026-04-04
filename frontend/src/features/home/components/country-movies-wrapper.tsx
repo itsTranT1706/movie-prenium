@@ -14,6 +14,9 @@ interface CountryMovie {
     lang?: string;
     isNew?: boolean;
     episodeCurrent?: string;
+    logoUrl?: string;
+    slug?: string;
+    provider?: string;
 }
 
 /**
@@ -40,6 +43,7 @@ export async function CountryMoviesWrapper() {
     const koreanMovies: CountryMovie[] = (koreanData || []).slice(0, 10).map((movie) => ({
         id: movie.id,
         externalId: movie.externalId,
+        slug: movie.slug,
         title: movie.title,
         subtitle: movie.originalTitle,
         backdropUrl: movie.backdropUrl || movie.posterUrl || '',
@@ -49,12 +53,15 @@ export async function CountryMoviesWrapper() {
         lang: movie.lang,
         isNew: true, // Assuming top new movies
         episodeCurrent: movie.episodeCurrent,
+        logoUrl: movie.logoUrl,
+        provider: movie.provider,
     }));
 
     // Map Chinese movies
     const chineseMovies: CountryMovie[] = (chineseData || []).slice(0, 10).map((movie) => ({
         id: movie.id,
         externalId: movie.externalId,
+        slug: movie.slug,
         title: movie.title,
         subtitle: movie.originalTitle,
         backdropUrl: movie.backdropUrl || movie.posterUrl || '',
@@ -64,12 +71,15 @@ export async function CountryMoviesWrapper() {
         lang: movie.lang,
         isNew: true,
         episodeCurrent: movie.episodeCurrent,
+        logoUrl: movie.logoUrl,
+        provider: movie.provider,
     }));
 
     // Map US/UK movies
     const usukMovies: CountryMovie[] = (usukData || []).slice(0, 10).map((movie) => ({
         id: movie.id,
         externalId: movie.externalId,
+        slug: movie.slug,
         title: movie.title,
         subtitle: movie.originalTitle,
         backdropUrl: movie.backdropUrl || movie.posterUrl || '',
@@ -79,6 +89,8 @@ export async function CountryMoviesWrapper() {
         lang: movie.lang,
         isNew: true,
         episodeCurrent: movie.episodeCurrent,
+        logoUrl: movie.logoUrl,
+        provider: movie.provider,
     }));
 
     return (

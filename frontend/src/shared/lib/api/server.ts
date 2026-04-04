@@ -2,6 +2,8 @@
  * Server-side API client for React Server Components
  * Fetches data on the server to reduce client-side API calls
  */
+import { parseWatchUrlId } from '@/shared/lib/utils/movie-url';
+import { CuratedMovie } from '@/types';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
 const API_PREFIX = '/api/v1';
@@ -40,6 +42,8 @@ interface Movie {
     episodeCurrent?: string;
     trailerUrl?: string;
     lang?: string;
+    provider?: string;
+    subtitle?: string;
 }
 
 interface TopBanner {
@@ -181,7 +185,8 @@ export const serverApi = {
      * Get movie details
      */
     async getMovieDetails(movieId: string): Promise<Movie | null> {
-        const result = await serverFetch<Movie>(`/movies/${movieId}`);
+        const slug = parseWatchUrlId(movieId);
+        const result = await serverFetch<Movie>(`/movies/${slug}`);
         return result.data || null;
     },
 
@@ -254,8 +259,32 @@ export const serverApi = {
      * @param id - TMDB ID or External ID of the movie
      */
     async getMovieCast(id: string): Promise<any[]> {
-        const result = await serverFetch<any[]>(`/movies/${id}/cast`);
+        const slug = parseWatchUrlId(id);
+        const result = await serverFetch<any[]>(`/movies/${slug}/cast`);
         return result.data || [];
+    },
+
+    /**
+     * Get curated movies by listKey (e.g., THEATER)
+     */
+    async getCuratedMovies(listKey: string): Promise<CuratedMovie[]> {
+        const result = await serverFetch<CuratedMovie[]>(`/curated-movies?listKey=${listKey}`);
+        return result.data || [];
+    },
+
+    /**
+     * Get all active curated lists
+     */
+    async getCuratedLists(): Promise<any[]> {
+        const result = await serverFetch<any[]>('/curated-lists?activeOnly=true');
+        return result.data || [];
+    },
+
+    /**
+     * Generic request for server-side fetching
+     */
+    async request<T>(endpoint: string): Promise<ApiResponse<T>> {
+        return serverFetch<T>(endpoint);
     }
 };
 

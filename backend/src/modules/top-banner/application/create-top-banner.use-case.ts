@@ -7,6 +7,7 @@ import {
 
 export interface CreateTopBannerInput {
   externalId?: string;
+  slug?: string;
   title: string;
   originalTitle?: string;
   mediaType?: 'MOVIE' | 'TV';
@@ -51,6 +52,7 @@ export class CreateTopBannerUseCase {
 
       const banner = await this.topBannerRepository.create({
         externalId: input.externalId || null,
+        slug: input.slug || null,
         title: input.title,
         originalTitle: input.originalTitle || null,
         mediaType: input.mediaType || 'MOVIE',

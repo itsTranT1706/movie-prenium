@@ -56,6 +56,7 @@ export class CommentController {
         userId: req.user.userId,
         movieId: dto.movieId,
         content: dto.content,
+        imageUrl: dto.imageUrl,
         isSpoiler: dto.isSpoiler,
       });
 
@@ -80,6 +81,7 @@ export class CommentController {
       userId: req.user.userId,
       parentId,
       content: dto.content,
+      imageUrl: dto.imageUrl,
       isSpoiler: dto.isSpoiler,
     });
 

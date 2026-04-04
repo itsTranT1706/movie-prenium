@@ -24,41 +24,22 @@ export class LeaveRoomUseCase {
       return; // Room doesn't exist, nothing to do
     }
 
-    // 2. Check if user is owner
-    if (room.ownerId === userId) {
-      if (isIntentionalClose) {
-        // Owner explicitly closing room -> Delete room
-        await this.roomRepository.delete(roomId);
-        await this.roomSyncService.broadcastRoomClosed(roomId);
-      } else {
-        // Owner just disconnected/left temporarily -> Remove participant but keep room
-        await this.roomRepository.removeParticipant(userId, roomId);
-        await this.roomSyncService.broadcastParticipantLeft(roomId, userId);
-      }
-    } else {
-      // Participant leaving -> Remove participant
-      await this.roomRepository.removeParticipant(userId, roomId);
-      await this.roomSyncService.broadcastParticipantLeft(roomId, userId);
+    if (isIntentionalClose && room.ownerId === userId) {
+      // Owner explicitly closed the room via "Leave Room" button
+      // Delete the room entirely. Prisma will handle cascading deletes for participants and messages.
+      await this.roomRepository.delete(roomId);
+      await this.roomSyncService.broadcastRoomClosed(roomId);
+      return;
     }
 
-    // 2. Check if user is owner
+    // 2. Remove participant regardless of owner status
+    await this.roomRepository.removeParticipant(userId, roomId);
+    
     if (room.ownerId === userId) {
-      if (isIntentionalClose) {
-        // Owner explicitly closing room -> Delete room
-        await this.roomRepository.delete(roomId);
-        await this.roomSyncService.broadcastRoomClosed(roomId);
-      } else {
-        // Owner just disconnected/left temporarily -> Remove participant but keep room
-        await this.roomRepository.removeParticipant(userId, roomId);
-        await this.roomSyncService.broadcastParticipantLeft(roomId, userId);
-      }
+      // Broadcast host-left if you want special UI handling
+      await this.roomSyncService.broadcastParticipantLeft(roomId, userId);
     } else {
-      // Participant leaving -> Remove participant
-      await this.roomRepository.removeParticipant(userId, roomId);
       await this.roomSyncService.broadcastParticipantLeft(roomId, userId);
     }
-
-    // Check if room is empty and maybe close it?
-    // This is handled above for owner, and could be extended for last participant
   }
 }

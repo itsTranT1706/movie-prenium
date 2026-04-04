@@ -19,6 +19,12 @@ export class PrismaMovieRepository implements MovieRepositoryPort {
     return this.toDomain(movie);
   }
 
+  async findBySlug(slug: string): Promise<Movie | null> {
+    const movie = await this.prisma.movie.findFirst({ where: { slug } });
+    if (!movie) return null;
+    return this.toDomain(movie);
+  }
+
   async findByExternalIdWithCache(externalId: string): Promise<Movie | null> {
     const movie = await this.prisma.movie.findUnique({ where: { externalId } });
 
@@ -38,26 +44,64 @@ export class PrismaMovieRepository implements MovieRepositoryPort {
 
   async findAll(): Promise<Movie[]> {
     const movies = await this.prisma.movie.findMany();
-    return movies.map(this.toDomain);
+    return movies.map((movie) => this.toDomain(movie));
   }
 
   async findByGenre(genre: string): Promise<Movie[]> {
     const movies = await this.prisma.movie.findMany({
       where: { genres: { has: genre } },
     });
-    return movies.map(this.toDomain);
+    return movies.map((movie) => this.toDomain(movie));
   }
 
-  async search(query: string): Promise<Movie[]> {
+  async search(query: string, limit = 20): Promise<Movie[]> {
     const movies = await this.prisma.movie.findMany({
       where: {
         OR: [
           { title: { contains: query, mode: 'insensitive' } },
-          { description: { contains: query, mode: 'insensitive' } },
+          { originalTitle: { contains: query, mode: 'insensitive' } },
         ],
       },
+      take: limit,
+      orderBy: { rating: 'desc' },
     });
-    return movies.map(this.toDomain);
+    return movies.map((movie) => this.toDomain(movie));
+  }
+
+  async fetchFiltered(
+    filters: any,
+  ): Promise<{ movies: Movie[]; total: number }> {
+    const where: any = {};
+
+    if (filters.search) {
+      where.OR = [
+        { title: { contains: filters.search, mode: 'insensitive' } },
+        { originalTitle: { contains: filters.search, mode: 'insensitive' } },
+      ];
+    }
+
+    if (filters.genre) {
+      where.genres = { has: filters.genre };
+    }
+
+    if (filters.mediaType) {
+      where.mediaType =
+        filters.mediaType === 'movie' ? MediaType.MOVIE : MediaType.TV;
+    }
+
+    const movies = await this.prisma.movie.findMany({
+      where,
+      take: filters.limit || 20,
+      skip: filters.offset || 0,
+      orderBy: { [filters.sortBy || 'createdAt']: filters.sortOrder || 'desc' },
+    });
+
+    const total = await this.prisma.movie.count({ where });
+
+    return {
+      movies: movies.map((movie) => this.toDomain(movie)),
+      total,
+    };
   }
 
   async save(entity: Movie): Promise<Movie> {
@@ -83,10 +127,13 @@ export class PrismaMovieRepository implements MovieRepositoryPort {
 
     const data = {
       externalId,
+      // Preserve existing slug if new one is not available
+      slug: entity.slug || existing?.slug || undefined,
       title: entity.title,
       originalTitle: entity.originalTitle,
       mediaType: entity.mediaType === 'movie' ? MediaType.MOVIE : MediaType.TV,
-      description: entity.description,
+      // Preserve existing description if new one is empty
+      description: entity.description || existing?.description || undefined,
       posterUrl: entity.posterUrl,
       backdropUrl: entity.backdropUrl,
       logoUrl: entity.logoUrl,
@@ -113,7 +160,7 @@ export class PrismaMovieRepository implements MovieRepositoryPort {
       create: { id: entity.id, ...data },
     });
 
-    return this.toDomain(movie);
+    return this.toDomain(movie, entity);
   }
 
   async delete(id: string): Promise<void> {
@@ -125,9 +172,10 @@ export class PrismaMovieRepository implements MovieRepositoryPort {
     return count > 0;
   }
 
-  private toDomain(raw: any): Movie {
+  private toDomain(raw: any, ephemeralEntity?: Movie): Movie {
     return Movie.create(raw.id, {
       externalId: raw.externalId,
+      slug: raw.slug || undefined,
       title: raw.title,
       originalTitle: raw.originalTitle,
       mediaType: raw.mediaType === MediaType.TV ? 'tv' : 'movie',
@@ -146,6 +194,15 @@ export class PrismaMovieRepository implements MovieRepositoryPort {
       streamUrl: raw.streamUrl,
       createdAt: raw.createdAt,
       updatedAt: raw.updatedAt,
+      // Map ephemeral fields from memory if provided (since they are not in DB)
+      quality: ephemeralEntity?.quality,
+      lang: ephemeralEntity?.lang,
+      episodeCurrent: ephemeralEntity?.episodeCurrent,
+      cast: ephemeralEntity?.cast,
+      director: ephemeralEntity?.director,
+      country: ephemeralEntity?.country,
+      imdbId: raw.imdbId,
+      originalLanguage: raw.originalLanguage || ephemeralEntity?.originalLanguage,
     });
   }
 }

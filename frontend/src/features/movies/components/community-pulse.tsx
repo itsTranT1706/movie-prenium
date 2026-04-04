@@ -59,6 +59,11 @@ export function CommunityPulse({ movie, comments }: CommunityPulseProps) {
     const [reviews, setReviews] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
     const [isReviewsExpanded, setIsReviewsExpanded] = useState(false);
+    const [mounted, setMounted] = useState(false);
+
+    useEffect(() => {
+        setMounted(true);
+    }, []);
 
     useEffect(() => {
         if (movie?.id || movie?.externalId) {
@@ -244,7 +249,7 @@ export function CommunityPulse({ movie, comments }: CommunityPulseProps) {
                                         )}
 
                                         <span className="text-[10px] text-white/30 ml-auto whitespace-nowrap">
-                                            {new Date(reviews[0].createdAt).toLocaleDateString()}
+                                            {mounted ? new Date(reviews[0].createdAt).toLocaleDateString() : ''}
                                         </span>
                                     </div>
                                     <p className="text-sm text-white/60 font-light italic leading-relaxed line-clamp-2">
@@ -303,7 +308,7 @@ export function CommunityPulse({ movie, comments }: CommunityPulseProps) {
                                                     </div>
                                                 )}
                                                 <span className="text-[10px] text-white/30 ml-auto whitespace-nowrap">
-                                                    {new Date(review.createdAt).toLocaleDateString()}
+                                                    {mounted ? new Date(review.createdAt).toLocaleDateString() : ''}
                                                 </span>
                                             </div>
                                             <p className="text-sm text-white/60 font-light leading-relaxed">

@@ -8,7 +8,7 @@ import { MediaControls } from '@/features/watch-together/components/media-contro
 import { SyncVideoPlayer } from '@/features/watch-together/components/sync-video-player';
 import { PasswordModal } from '@/features/watch-together/components/password-modal';
 import { Button } from '@/features/watch-together/components/ui/button';
-import { Copy, ArrowLeft, Lock, SkipBack, SkipForward, MessageSquare, ChevronDown, Users as UsersIcon, LogOut, X } from 'lucide-react';
+import { Copy, ArrowLeft, Lock, SkipBack, SkipForward, MessageSquare, ChevronDown, ChevronRight, Users as UsersIcon, LogOut, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'sonner';
 import { useRouter } from 'next/navigation';
@@ -17,14 +17,16 @@ import { useMediaQuery } from '@/shared/hooks/use-media-query';
 
 import { useAuth } from '@/features/auth';
 import { EpisodeListPanel } from '@/features/watch-together/components/episode-list-panel';
+import { useAudioDucking } from '@/features/watch-together/hooks/use-audio-ducking';
 
 interface WatchTogetherClientProps {
     roomId: string;
+    publicCode?: string;
     initialRoom?: any;
     movie?: any;
 }
 
-export const WatchTogetherClient = ({ roomId, initialRoom, movie }: WatchTogetherClientProps) => {
+export const WatchTogetherClient = ({ roomId, publicCode, initialRoom, movie }: WatchTogetherClientProps) => {
     const {
         joinRoom,
         isConnected,
@@ -37,6 +39,8 @@ export const WatchTogetherClient = ({ roomId, initialRoom, movie }: WatchTogethe
         clockOffset,
         getDrift,
         isSyncing,
+        isReconnecting,
+        videoElement,
         setVideoElement,
         messages,
         typingUsers
@@ -54,10 +58,24 @@ export const WatchTogetherClient = ({ roomId, initialRoom, movie }: WatchTogethe
     const [lastMessagePreview, setLastMessagePreview] = useState<string | null>(null);
     const [showPreview, setShowPreview] = useState(false);
     const [isExiting, setIsExiting] = useState(false);
+    const [showReconnecting, setShowReconnecting] = useState(false);
 
     // Episode State
     const [currentEpisode, setCurrentEpisode] = useState(initialRoom?.currentEpisode || 1);
     const [serverIdx, setServerIdx] = useState(initialRoom?.serverIndex || 0);
+
+    // Reconnecting Indicator Logic with 3s delay
+    useEffect(() => {
+        let timer: NodeJS.Timeout;
+        if (isReconnecting) {
+            timer = setTimeout(() => {
+                setShowReconnecting(true);
+            }, 3000); // 3 second delay
+        } else {
+            setShowReconnecting(false);
+        }
+        return () => clearTimeout(timer);
+    }, [isReconnecting]);
 
     // Calculate role permissions properly
     const activeRoom = contextRoom || initialRoom;
@@ -137,6 +155,16 @@ export const WatchTogetherClient = ({ roomId, initialRoom, movie }: WatchTogethe
 
     // Timeline sync is now handled by useTimelineSync hook in the context
     // No need for manual sync logic here
+
+    // Audio Ducking - Automatically lower movie volume when people speak
+    useAudioDucking({
+        agoraClient: agoraClient as any,
+        videoElement,
+        isEnabled: isConnected && hasJoined, // Only enable if actually in room
+        duckingVolume: 0.15, // Duck to 15% volume
+        restoreDelay: 1000, 
+        threshold: 15 // Sensitivity threshold
+    });
 
     // Store Artplayer instance (not just video element)
     const [artInstance, setArtInstance] = useState<any>(null);
@@ -271,8 +299,9 @@ export const WatchTogetherClient = ({ roomId, initialRoom, movie }: WatchTogethe
     };
 
     const handleCopyLink = () => {
-        navigator.clipboard.writeText(roomId);
-        toast.success('Đã sao chép mã phòng!');
+        const code = publicCode || roomId;
+        navigator.clipboard.writeText(code);
+        toast.success(`Đã sao chép mã phòng: ${code}`);
     };
 
     // Determine Video URL — Resolve correct episode stream
@@ -474,14 +503,18 @@ export const WatchTogetherClient = ({ roomId, initialRoom, movie }: WatchTogethe
                             transition={{ type: "spring", stiffness: 300, damping: 30 }}
                             className={`relative w-full md:w-80 lg:w-96 shrink-0 ${isMobile ? 'flex-1 min-h-0' : 'h-full'} border-t md:border-t-0 md:border-l border-white/10 z-[9999] bg-[#0a0a0a] overflow-hidden`}
                         >
+                            {/* Pull-in Chat Handle on the left edge */}
                             <motion.button 
-                                whileHover={{ rotate: 90, scale: 1.1 }}
-                                whileTap={{ scale: 0.9 }}
+                                initial={{ opacity: 0, x: -10 }}
+                                animate={{ opacity: 1, x: 0, transition: { delay: 0.2 } }}
+                                exit={{ opacity: 0, x: -10 }}
+                                whileHover={{ scale: 1.05, x: 2 }}
+                                whileTap={{ scale: 0.95 }}
                                 onClick={() => setShowChat(false)}
-                                className="absolute top-4 right-4 z-50 p-2 text-white/40 hover:text-white transition-colors bg-white/5 hover:bg-white/10 rounded-full backdrop-blur-md border border-white/10 group"
+                                className="absolute top-1/2 left-0 -translate-y-1/2 z-50 p-1 py-4 bg-[#141414]/90 hover:bg-[#1a1a1a] text-white/50 hover:text-white rounded-r-xl border-t border-b border-r border-white/10 shadow-2xl backdrop-blur-xl group flex items-center justify-center transition-all duration-300"
                                 title="Đóng chat"
                             >
-                                <X className="w-4 h-4 transition-transform group-hover:scale-110" />
+                                <ChevronRight className="w-4 h-4 transition-transform group-hover:translate-x-[2px]" />
                             </motion.button>
                             <WatchPartyControls />
                         </motion.div>
@@ -631,6 +664,30 @@ export const WatchTogetherClient = ({ roomId, initialRoom, movie }: WatchTogethe
                                             Hủy
                                         </button>
                                     )}
+                                </div>
+                            </motion.div>
+                        </motion.div>
+                    )}
+                </AnimatePresence>
+
+                {/* Reconnecting Overlay */}
+                <AnimatePresence>
+                    {showReconnecting && (
+                        <motion.div
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/40 backdrop-blur-[2px] pointer-events-none"
+                        >
+                            <motion.div
+                                initial={{ y: 20, opacity: 0 }}
+                                animate={{ y: 0, opacity: 1 }}
+                                className="bg-[#1a1a1a]/90 border border-white/10 px-6 py-4 rounded-2xl shadow-2xl flex flex-col items-center gap-3"
+                            >
+                                <div className="h-5 w-5 animate-spin rounded-full border-2 border-white/30 border-t-white"></div>
+                                <div className="flex flex-col items-center">
+                                    <p className="text-white font-medium text-sm">Đang kết nối lại...</p>
+                                    <p className="text-white/40 text-[11px]">Vui lòng chờ trong giây lát</p>
                                 </div>
                             </motion.div>
                         </motion.div>

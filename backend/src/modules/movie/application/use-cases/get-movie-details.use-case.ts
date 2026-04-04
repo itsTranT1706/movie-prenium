@@ -107,6 +107,8 @@ export class GetMovieDetailsUseCase {
           let description: string | undefined = movie.description;
           let trailerUrl: string | undefined = movie.trailerUrl;
           let logoUrl: string | undefined = movie.logoUrl;
+          let posterUrl: string | undefined = movie.posterUrl;
+          let backdropUrl: string | undefined = movie.backdropUrl;
           let backdrops: string[] = movie.backdrops || [];
           let posters: string[] = movie.posters || [];
 
@@ -119,6 +121,8 @@ export class GetMovieDetailsUseCase {
               description = description || tmdbTvShow.description;
               trailerUrl = trailerUrl || tmdbTvShow.trailerUrl;
               logoUrl = logoUrl || tmdbTvShow.logoUrl;
+              posterUrl = tmdbTvShow.posterUrl || posterUrl;
+              backdropUrl = tmdbTvShow.backdropUrl || backdropUrl;
               backdrops =
                 tmdbTvShow.backdrops && tmdbTvShow.backdrops.length > 0
                   ? tmdbTvShow.backdrops
@@ -136,6 +140,8 @@ export class GetMovieDetailsUseCase {
               description = description || tmdbMovie.description;
               trailerUrl = trailerUrl || tmdbMovie.trailerUrl;
               logoUrl = logoUrl || tmdbMovie.logoUrl;
+              posterUrl = tmdbMovie.posterUrl || posterUrl;
+              backdropUrl = tmdbMovie.backdropUrl || backdropUrl;
               backdrops =
                 tmdbMovie.backdrops && tmdbMovie.backdrops.length > 0
                   ? tmdbMovie.backdrops
@@ -159,8 +165,8 @@ export class GetMovieDetailsUseCase {
             originalTitle: movie.originalTitle,
             mediaType: movie.mediaType,
             description: description,
-            posterUrl: movie.posterUrl,
-            backdropUrl: movie.backdropUrl,
+            posterUrl: posterUrl,
+            backdropUrl: backdropUrl,
             logoUrl: logoUrl,
             backdrops,
             posters,
@@ -308,9 +314,9 @@ export class GetMovieDetailsUseCase {
           title: kkphimMovie.title,
           originalTitle: kkphimMovie.originalTitle,
           mediaType: kkphimMovie.mediaType,
-          description: kkphimMovie.description || tmdbData?.description,
-          posterUrl: kkphimMovie.posterUrl || tmdbData?.posterUrl,
-          backdropUrl: kkphimMovie.backdropUrl || tmdbData?.backdropUrl,
+          description: tmdbData?.description || kkphimMovie.description,
+          posterUrl: tmdbData?.posterUrl || kkphimMovie.posterUrl,
+          backdropUrl: tmdbData?.backdropUrl || kkphimMovie.backdropUrl,
           logoUrl: tmdbData?.logoUrl, // TMDB logoUrl
           backdrops: tmdbData?.backdrops || [], // TMDB backdrops
           posters: tmdbData?.posters || [], // TMDB posters

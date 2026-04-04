@@ -413,6 +413,7 @@ export class TMDBMovieProvider implements MovieProviderPort {
 
     return Movie.create(uuidv4(), {
       externalId: String(tmdbMovie.id),
+      slug: this.slugify(tmdbMovie.title),
       title: tmdbMovie.title,
       originalTitle: tmdbMovie.original_title || undefined,
       mediaType,
@@ -422,9 +423,7 @@ export class TMDBMovieProvider implements MovieProviderPort {
         tmdbMovie.backdrop_path,
         'w1280',
       ),
-      logoUrl: images?.logos?.[0]?.file_path
-        ? this.tmdbConfig.getImageUrl(images.logos[0].file_path, 'w500')
-        : undefined,
+      logoUrl: this.getBestLogoUrl(images?.logos, 'w500'),
       backdrops:
         images?.backdrops
           ?.map(
@@ -478,6 +477,7 @@ export class TMDBMovieProvider implements MovieProviderPort {
 
     return Movie.create(uuidv4(), {
       externalId: String(tvShow.id),
+      slug: this.slugify(tvShow.name),
       title: tvShow.name, // TV shows use 'name' instead of 'title'
       originalTitle: tvShow.original_name || undefined,
       mediaType: 'tv',
@@ -487,9 +487,7 @@ export class TMDBMovieProvider implements MovieProviderPort {
         tvShow.backdrop_path,
         'w1280',
       ),
-      logoUrl: images?.logos?.[0]?.file_path
-        ? this.tmdbConfig.getImageUrl(images.logos[0].file_path, 'w500')
-        : undefined,
+      logoUrl: this.getBestLogoUrl(images?.logos, 'w500'),
       backdrops:
         images?.backdrops
           ?.map(
@@ -513,6 +511,43 @@ export class TMDBMovieProvider implements MovieProviderPort {
       updatedAt: now,
     });
   }
+
+  /**
+   * Create a URL-friendly slug from string
+   */
+  private slugify(text: string): string {
+    return text
+      .toString()
+      .toLowerCase()
+      .normalize('NFD') // Normalize to decomposite accented characters
+      .replace(/[\u0300-\u036f]/g, '') // Remove accents
+      .replace(/[đĐ]/g, 'd')
+      .replace(/\s+/g, '-') // Replace spaces with -
+      .replace(/[^\w-]+/g, '') // Remove all non-word chars
+      .replace(/--+/g, '-') // Replace multiple - with single -
+      .replace(/^-+/, '') // Trim - from start of text
+      .replace(/-+$/, ''); // Trim - from end of text
+  }
+
+  /**
+   * Helper to get the best logo preferring Vietnamese, then English
+   */
+  private getBestLogoUrl(logos?: any[], size = 'w500'): string | undefined {
+    if (!logos || logos.length === 0) return undefined;
+
+    // 1. Prefer Vietnamese logo
+    const viLogo = logos.find((l) => l.iso_639_1 === 'vi');
+    if (viLogo) return this.tmdbConfig.getImageUrl(viLogo.file_path, size);
+
+    // 2. Fallback to English logo
+    const enLogo = logos.find((l) => l.iso_639_1 === 'en');
+    if (enLogo) return this.tmdbConfig.getImageUrl(enLogo.file_path, size);
+
+    // 3. Fallback to null (no specific language assigned) or the first one
+    const defaultLogo = logos.find((l) => !l.iso_639_1) || logos[0];
+    return this.tmdbConfig.getImageUrl(defaultLogo.file_path, size);
+  }
+
   /**
    * Get movie cast (credits)
    */

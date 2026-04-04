@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Play, ChevronLeft, ChevronRight, ChevronDown, Server } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { formatServerName } from '@/shared/lib/utils';
+import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
 interface Episode {
     id: string;
     number: number;
@@ -21,6 +22,8 @@ interface Season {
 interface EpisodeTabsProps {
     movieId: string;
     externalId?: string;
+    slug?: string;
+    provider?: string;
     seasons: Season[];
     currentSeasonId?: string;
     currentEpisodeId?: string;
@@ -29,6 +32,8 @@ interface EpisodeTabsProps {
 export function EpisodeTabs({
     movieId,
     externalId,
+    slug,
+    provider,
     seasons,
     currentSeasonId,
     currentEpisodeId,
@@ -43,7 +48,7 @@ export function EpisodeTabs({
     const dropdownRef = useRef<HTMLDivElement>(null);
 
     const selectedSeason = seasons.find((s) => s.id === selectedSeasonId);
-    const watchId = externalId || movieId;
+    const watchId = getWatchUrlId({ slug, externalId, provider, id: movieId }) || externalId || movieId;
 
     // Check scroll position
     const checkScroll = () => {

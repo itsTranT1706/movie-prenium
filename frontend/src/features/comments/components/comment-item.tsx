@@ -11,12 +11,13 @@ import { formatDistanceToNow } from 'date-fns';
 import { vi } from 'date-fns/locale';
 import { ArrowBigUp, ArrowBigDown, MessageSquare, Pencil, Trash2, MoreHorizontal } from 'lucide-react';
 import { cn } from '@/shared/lib/utils';
+import { ZoomableImage } from '@/shared/components/zoomable-image';
 
 interface CommentItemProps {
     comment: Comment;
     onDelete: (commentId: string) => Promise<void>;
-    onEdit: (commentId: string, content: string, isSpoiler: boolean) => Promise<void>;
-    onReply: (parentId: string, content: string, isSpoiler: boolean) => Promise<void>;
+    onEdit: (commentId: string, content: string, isSpoiler: boolean, imageUrl?: string) => Promise<void>;
+    onReply: (parentId: string, content: string, isSpoiler: boolean, imageUrl?: string, type?: string) => Promise<void>;
     isReply?: boolean;
 }
 
@@ -89,20 +90,20 @@ export function CommentItem({ comment, onDelete, onEdit, onReply, isReply = fals
         await onDelete(comment.id);
     };
 
-    const handleEdit = async (content: string, isSpoiler: boolean) => {
+    const handleEdit = async (content: string, isSpoiler: boolean, imageUrl?: string) => {
         setSubmitting(true);
         try {
-            await onEdit(comment.id, content, isSpoiler);
+            await onEdit(comment.id, content, isSpoiler, imageUrl);
             setIsEditing(false);
         } finally {
             setSubmitting(false);
         }
     };
 
-    const handleReply = async (content: string, isSpoiler: boolean) => {
+    const handleReply = async (content: string, isSpoiler: boolean, imageUrl?: string, type?: string) => {
         setSubmitting(true);
         try {
-            await onReply(comment.id, content, isSpoiler);
+            await onReply(comment.id, content, isSpoiler, imageUrl, type);
             setShowReplyForm(false);
         } finally {
             setSubmitting(false);
@@ -140,8 +141,8 @@ export function CommentItem({ comment, onDelete, onEdit, onReply, isReply = fals
                             {formatTime(comment.createdAt)}
                         </span>
                         {comment.isSpoiler && (
-                            <span className="text-[10px] px-1.5 py-0.5 bg-red-500/20 text-red-400 rounded">
-                                SPOILER
+                            <span className="text-[10px] font-bold tracking-widest px-2 py-0.5 bg-white/10 text-white/90 rounded-sm border border-white/5 uppercase">
+                                Spoiler
                             </span>
                         )}
                     </div>
@@ -173,6 +174,19 @@ export function CommentItem({ comment, onDelete, onEdit, onReply, isReply = fals
                             >
                                 {comment.content}
                             </p>
+
+                            {comment.imageUrl && (
+                                <ZoomableImage 
+                                    src={comment.imageUrl} 
+                                    alt="Comment attachment" 
+                                    containerClassName="mt-3"
+                                    isSpoiler={comment.isSpoiler}
+                                    showSpoiler={showSpoiler}
+                                    onSpoilerClick={() => setShowSpoiler(true)}
+                                    disabled={comment.type === 'GIF'}
+                                    maxHeight="420px"
+                                />
+                            )}
                         </div>
                     )}
 
@@ -252,10 +266,10 @@ export function CommentItem({ comment, onDelete, onEdit, onReply, isReply = fals
                                                     if (menu) menu.classList.add('hidden');
                                                     handleDelete();
                                                 }}
-                                                className="w-full px-3 py-2 text-left text-sm text-red-400 hover:bg-red-500/10 flex items-center gap-2"
+                                                className="w-full px-3 py-2 text-left text-sm text-zinc-400 hover:text-white hover:bg-white/5 flex items-center gap-2 transition-colors"
                                             >
                                                 <Trash2 className="w-4 h-4" />
-                                                Xóa
+                                                Xóa bình luận
                                             </button>
                                         </div>
                                     </div>

@@ -6,10 +6,12 @@ import { Star, Play, Info, Plus } from 'lucide-react';
 import { cn } from '@/shared/lib/utils';
 import { NavigationLink } from '@/shared/components/ui';
 import { optimizeImageUrl } from '@/shared/lib/utils/image-utils';
+import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
 
 interface FeaturedMovie {
     id: string;
     externalId?: string;
+    slug?: string;
     title: string;
     posterUrl: string;
     backdropUrl: string; // Used for background blur
@@ -215,16 +217,26 @@ export function MobileHeroCarousel({ movies }: MobileHeroCarouselProps) {
 
                     {/* Action Buttons */}
                     <div className="flex items-center justify-center gap-3 w-full max-w-sm mx-auto">
-                        <NavigationLink
-                            href={`/watch/${activeMovie.externalId || activeMovie.id}`}
-                            className="flex-1 h-10 flex items-center justify-center gap-2 bg-white text-black rounded-lg font-bold text-sm shadow-xl active:scale-95 transition-transform"
-                        >
-                            <Play className="w-4 h-4 fill-black" />
-                            <span>Play</span>
-                        </NavigationLink>
+                        {getWatchUrlId(activeMovie) ? (
+                            <NavigationLink
+                                href={`/watch/${getWatchUrlId(activeMovie)}`}
+                                className="flex-1 h-10 flex items-center justify-center gap-2 bg-white text-black rounded-lg font-bold text-sm shadow-xl active:scale-95 transition-transform"
+                            >
+                                <Play className="w-4 h-4 fill-black" />
+                                <span>Play</span>
+                            </NavigationLink>
+                        ) : (
+                            <button
+                                disabled
+                                className="flex-1 h-10 flex items-center justify-center gap-2 bg-white/20 text-white/50 border border-white/10 rounded-lg font-semibold text-sm cursor-not-allowed"
+                            >
+                                <Play className="w-4 h-4 fill-white/50" />
+                                <span>Upcoming</span>
+                            </button>
+                        )}
 
                         <NavigationLink
-                            href={`/movies/${activeMovie.externalId || activeMovie.id}`}
+                            href={`/movies/${getWatchUrlId(activeMovie) || activeMovie.externalId || activeMovie.id}`}
                             className="flex-1 h-10 flex items-center justify-center gap-2 bg-white/10 backdrop-blur-md text-white border border-white/10 rounded-lg font-semibold text-sm active:scale-95 transition-transform"
                         >
                             <Info className="w-4 h-4" />

@@ -8,11 +8,19 @@ import {
 
 export class CreateReplyDto {
   @IsString()
-  @IsNotEmpty({ message: 'Content cannot be empty' })
-  @MaxLength(1000, { message: 'Content cannot exceed 1000 characters' })
+  @IsNotEmpty({ message: 'Nội dung trả lời không được để trống' })
+  @MaxLength(1000, { message: 'Nội dung không được quá 1000 ký tự' })
   content: string;
 
   @IsBoolean()
   @IsOptional()
   isSpoiler?: boolean;
+
+  @IsString()
+  @IsOptional()
+  imageUrl?: string;
+
+  @IsString()
+  @IsOptional()
+  type?: string;
 }

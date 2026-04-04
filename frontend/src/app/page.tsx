@@ -3,7 +3,7 @@ import {
   MobileHeroCarousel,
   ContinueWatchingWrapper,
   GenreCardGrid,
-  TheaterMoviesWrapper,
+  DynamicCuratedSections,
   Top10MoviesWrapper,
   TrendingSectionWrapper,
   CountryMoviesWrapper,
@@ -14,7 +14,6 @@ import {
   Top10MoviesSkeleton,
   MovieRowSkeleton,
   TopTVShowsWrapper,
-  PopularTVShowsWrapper,
   AnimeShowcaseWrapper,
 } from '@/features/home';
 import { MovieRow } from '@/features/movies';
@@ -57,8 +56,11 @@ export default async function HomePage() {
   const topBannerMovies = (topBannerData || []).map((banner) => ({
     id: banner.id,
     externalId: banner.externalId,
+    slug: banner.slug,
+    provider: banner.provider,
     title: banner.title,
     description: banner.description || '',
+    logoUrl: banner.logoUrl,
     posterUrl: banner.posterUrl || '',
     backdropUrl: banner.backdropUrl || '',
     trailerUrl: banner.trailerUrl,
@@ -77,6 +79,8 @@ export default async function HomePage() {
     return {
       id: movie.id,
       externalId: movie.externalId,
+      slug: movie.slug,
+      provider: movie.provider,
       title: movie.title,
       description: movie.description || '',
       logoUrl: movie.logoUrl,
@@ -98,6 +102,8 @@ export default async function HomePage() {
   const popularMovies = (popularData || []).slice(0, 10).map((movie) => ({
     id: movie.id,
     externalId: movie.externalId,
+    slug: movie.slug,
+    provider: movie.provider,
     title: movie.title,
     description: movie.description || '',
     posterUrl: movie.posterUrl || '',
@@ -116,8 +122,8 @@ export default async function HomePage() {
     ageRating: '13+',
   }));
 
-  // Use popular movies for hero banner
-  const heroMovies = popularMovies;
+  // Use top banner movies for hero section, fallback to popular movies
+  const heroMovies = topBannerMovies.length > 0 ? topBannerMovies : popularMovies;
 
   const featuredMovies = heroMovies.slice(0, 6);
   // console.log('[HomePage] Featured movies for HeroBanner:', {
@@ -181,10 +187,8 @@ export default async function HomePage() {
           </LazySection>
         )}
 
-        {/* Theater Movies - Lazy loaded */}
-        <LazySection minHeight="300px" sectionKey="theater" loader={<TheaterMoviesSkeleton />}>
-          <TheaterMoviesWrapper />
-        </LazySection>
+        {/* Dynamic Curated Sections (Theater, Custom Lists, etc.) */}
+        <DynamicCuratedSections />
 
         {/* Top 10 Movies - Lazy loaded */}
         <LazySection minHeight="400px" sectionKey="top10" loader={<Top10MoviesSkeleton />}>
@@ -195,11 +199,6 @@ export default async function HomePage() {
         {/* Reusing MovieRowSkeleton as it is a simple row */}
         <LazySection minHeight="350px" sectionKey="top-tv" loader={<MovieRowSkeleton />}>
           <TopTVShowsWrapper />
-        </LazySection>
-
-        {/* Popular TV Shows - Lazy loaded */}
-        <LazySection minHeight="350px" sectionKey="popular-tv" loader={<MovieRowSkeleton />}>
-          <PopularTVShowsWrapper />
         </LazySection>
 
         {/* Anime Showcase - specific section */}

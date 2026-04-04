@@ -28,11 +28,10 @@ export default async function Top10MoviesWrapper() {
 
     // Map API data to Top10Movie format
     const top10Movies = trendingMovies.slice(0, 10).map((movie, index) => {
-        // console.log(`[Top10MoviesWrapper] Mapping movie ${index + 1}:`, {
-
-
         return {
-            id: movie.externalId || movie.id,
+            id: movie.id,
+            externalId: movie.externalId,
+            slug: movie.slug,
             rank: index + 1,
             title: movie.title,
             subtitle: movie.originalTitle || movie.title,
@@ -43,10 +42,11 @@ export default async function Top10MoviesWrapper() {
             lang: movie.lang, // Use actual lang from API
             episodeCurrent: movie.episodeCurrent,
             quality: movie.quality || 'HD',
+            provider: movie.provider,
         };
     });
 
     // console.log('[Top10MoviesWrapper] Rendering with movies:', top10Movies.length);
 
-    return <Top10MoviesSection movies={top10Movies} />;
+    return <Top10MoviesSection title="Top 10 Phim Lẻ" movies={top10Movies} />;
 }

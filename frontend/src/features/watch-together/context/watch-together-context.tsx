@@ -50,7 +50,7 @@ interface WatchTogetherContextType {
     joinRoom: (roomId: string, password?: string) => Promise<void>;
     leaveRoom: (isIntentionalClose?: boolean) => void;
     sendPlaybackControl: (control: PlaybackControl) => void;
-    sendMessage: (content: string) => void;
+    sendMessage: (content: string, type?: string) => void;
     toggleAudio: (enabled: boolean) => Promise<void>;
     toggleVideo: (enabled: boolean) => Promise<void>;
     typingUsers: Participant[];
@@ -68,6 +68,7 @@ interface WatchTogetherContextType {
     clockOffset: number;
     getDrift: () => number;
     isSyncing: boolean;
+    isReconnecting: boolean;
     videoElement: HTMLVideoElement | null;
     setVideoElement: (el: HTMLVideoElement | null) => void;
 }
@@ -88,6 +89,7 @@ export const WatchTogetherProvider: React.FC<{ children: React.ReactNode }> = ({
 
     const [messages, setMessages] = useState<Message[]>([]);
     const [isConnected, setIsConnected] = useState(false);
+    const [isReconnecting, setIsReconnecting] = useState(false);
     const [timelineState, setTimelineState] = useState<TimelineState | null>(null);
 
     const [typingUsers, setTypingUsers] = useState<Participant[]>([]);
@@ -160,12 +162,35 @@ export const WatchTogetherProvider: React.FC<{ children: React.ReactNode }> = ({
 
         const onConnect = () => {
             setIsConnected(true);
+            setIsReconnecting(false);
             console.log('Socket connected, socket.id:', socket.id);
+
+            // AUTO-REJOIN: If we were already in a room, rejoin silently
+            if (roomIdRef.current && user) {
+                console.log('Socket reconnected, attempting to rejoin room:', roomIdRef.current);
+                socket.emit('rejoinRoom', { 
+                    roomId: roomIdRef.current, 
+                    userId: user.id 
+                }, (response: any) => {
+                    if (response?.status === 'success') {
+                        console.log('Successfully rejoined room after reconnection');
+                    } else if (response?.status === 'expired') {
+                        console.warn('Rejoin failed: session expired. Leaving room.');
+                        toast.error('Kết nối mạng không ổn định, bạn đã bị ngắt kết nối khỏi phòng.');
+                        leaveRoom(false);
+                    }
+                });
+            }
         };
 
-        const onDisconnect = () => {
+        const onDisconnect = (reason: string) => {
             setIsConnected(false);
-            console.log('Socket disconnected');
+            console.log('Socket disconnected:', reason);
+            
+            // If it wasn't an intentional close, we are reconnecting
+            if (roomIdRef.current && reason !== 'io client disconnect') {
+                setIsReconnecting(true);
+            }
         };
 
         const playSound = (type: 'join' | 'leave' | 'message') => {
@@ -399,6 +424,13 @@ export const WatchTogetherProvider: React.FC<{ children: React.ReactNode }> = ({
                     setTimelineState(data.syncState);
                 }
 
+                // Initialize message history
+                if (data.messages && Array.isArray(data.messages)) {
+                    setMessages(data.messages);
+                } else {
+                    setMessages([]);
+                }
+
                 console.log('Joined room:', data);
 
                 // Agora Join
@@ -532,9 +564,13 @@ export const WatchTogetherProvider: React.FC<{ children: React.ReactNode }> = ({
         }
     };
 
-    const sendMessage = (content: string) => {
+    const sendMessage = (content: string, type: string = 'TEXT') => {
         if (socket && roomIdRef.current && user) {
-            socket.emit('chatMessage', { roomId: roomIdRef.current, userId: user.id, message: { content } });
+            socket.emit('chatMessage', { 
+                roomId: roomIdRef.current, 
+                userId: user.id, 
+                message: { content, type } 
+            });
         }
     };
 
@@ -579,6 +615,7 @@ export const WatchTogetherProvider: React.FC<{ children: React.ReactNode }> = ({
             participants,
             messages,
             isConnected,
+            isReconnecting,
             joinRoom,
             leaveRoom,
             sendPlaybackControl,

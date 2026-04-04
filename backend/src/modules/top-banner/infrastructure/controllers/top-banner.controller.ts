@@ -13,6 +13,7 @@ import {
   CreateTopBannerUseCase,
   UpdateTopBannerUseCase,
   DeleteTopBannerUseCase,
+  ReorderTopBannersUseCase,
 } from '../../application';
 import { RolesGuard, Roles } from '@/modules/auth/infrastructure/guards';
 import { Public } from '@/modules/auth/infrastructure/decorators/public.decorator';
@@ -24,7 +25,25 @@ export class TopBannerController {
     private readonly createTopBannerUseCase: CreateTopBannerUseCase,
     private readonly updateTopBannerUseCase: UpdateTopBannerUseCase,
     private readonly deleteTopBannerUseCase: DeleteTopBannerUseCase,
+    private readonly reorderTopBannersUseCase: ReorderTopBannersUseCase,
   ) {}
+
+  // Admin: Reorder banners
+  @Post('reorder')
+  @UseGuards(RolesGuard)
+  @Roles('ADMIN')
+  async reorderBanners(@Body() body: { ids: string[] }) {
+    const result = await this.reorderTopBannersUseCase.execute(body);
+
+    if (result.isFailure) {
+      return { success: false, error: result.error?.message };
+    }
+
+    return {
+      success: true,
+      message: 'Top banners reordered successfully',
+    };
+  }
 
   // Public: Get all active banners
   @Public()

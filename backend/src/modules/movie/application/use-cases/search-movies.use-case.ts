@@ -24,13 +24,13 @@ export class SearchMoviesUseCase {
         input.page || 1,
       );
 
-      // Save each movie to repository for caching
-      await Promise.all(
+      // Save each movie to repository for caching and return enriched movies
+      const enrichedMovies = await Promise.all(
         movies.map((movie) => this.movieRepository.save(movie)),
       );
 
       // Return movies to controller
-      return Result.ok(movies);
+      return Result.ok(enrichedMovies);
     } catch (error) {
       return Result.fail(error as Error);
     }

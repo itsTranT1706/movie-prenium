@@ -17,12 +17,12 @@ export class GetMoviesByGenreUseCase {
       const result = await this.kkphimProvider.getMoviesByGenre(genre, page);
       const movies = result.movies;
 
-      // Cache results in repository
-      await Promise.all(
+      // Cache results in repository and return enriched movies
+      const enrichedMovies = await Promise.all(
         movies.map((movie) => this.movieRepository.save(movie)),
       );
 
-      return Result.ok(movies);
+      return Result.ok(enrichedMovies);
     } catch (error) {
       return Result.fail(error as Error);
     }

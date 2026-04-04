@@ -9,10 +9,12 @@ import { Play, Heart, Info, Volume2, VolumeX, Check, Loader2 } from 'lucide-reac
 import { apiClient } from '@/shared/lib/api';
 import { useAuth } from '@/features/auth';
 import { useFavorite } from '@/shared/hooks/use-favorite';
+import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
 
 export interface MoviePreviewData {
     id: string;
     externalId?: string;
+    slug?: string;
     title: string;
     subtitle?: string;
     originalTitle?: string;
@@ -30,6 +32,7 @@ export interface MoviePreviewData {
     quality?: string;
     rating?: number;
     mediaType?: 'movie' | 'tv';
+    provider?: string;
 }
 
 interface HoverPreviewCardProps {
@@ -69,7 +72,7 @@ export function HoverPreviewCard({
     const [actualPosition, setActualPosition] = useState<'left' | 'right' | 'center'>('center');
     const [isMounted, setIsMounted] = useState(false);
     const [trailerUrl, setTrailerUrl] = useState<string | undefined>(movie.trailerUrl);
-    const [isLoadingTrailer, setIsLoadingTrailer] = useState(false);
+    const [logoUrl, setLogoUrl] = useState<string | undefined>(movie.logoUrl);
     const [backdropLoaded, setBackdropLoaded] = useState(false);
     const [showTrailer, setShowTrailer] = useState(false);
     const triggerRef = useRef<HTMLDivElement>(null);
@@ -99,27 +102,33 @@ export function HoverPreviewCard({
         return () => setIsMounted(false);
     }, []);
 
-    // Fetch trailer when preview becomes visible
+    const hasFetchedDataRef = useRef(false);
+
+    // Fetch missing data (trailer, logo) when preview becomes visible
     useEffect(() => {
-        if (isVisible && !trailerUrl && !isLoadingTrailer) {
-            const fetchTrailer = async () => {
+        if (isVisible && !hasFetchedDataRef.current && (!trailerUrl || !logoUrl)) {
+            const fetchData = async () => {
                 try {
-                    setIsLoadingTrailer(true);
+                    hasFetchedDataRef.current = true; // Mark as fetched immediately to prevent re-entry
                     const tmdbId = movie.externalId || movie.id;
                     const response = await apiClient.getMovieDetails(tmdbId, true);
-                    if (response.success && response.data?.trailerUrl) {
-                        setTrailerUrl(response.data.trailerUrl);
+                    if (response.success) {
+                        if (response.data?.trailerUrl) setTrailerUrl(response.data.trailerUrl);
+                        if (response.data?.logoUrl) setLogoUrl(response.data.logoUrl);
                     }
                 } catch (error) {
-                    console.error(`Failed to fetch trailer for ${movie.title}:`, error);
-                } finally {
-                    setIsLoadingTrailer(false);
+                    console.error(`Failed to fetch preview data for ${movie.title}:`, error);
                 }
             };
-            fetchTrailer();
+            fetchData();
         }
 
-    }, [isVisible, trailerUrl, isLoadingTrailer, movie.externalId, movie.id, movie.title]);
+        // Reset the ref when the card is hidden so it can fetch again if needed on next hover
+        if (!isVisible) {
+            hasFetchedDataRef.current = false;
+        }
+
+    }, [isVisible, trailerUrl, logoUrl, movie.externalId, movie.id, movie.title]);
 
     // Reveal trailer with delay to allow iframe to buffer behind the backdrop
     const youtubeVideoId = trailerUrl ? getYouTubeVideoId(trailerUrl) : null;
@@ -274,13 +283,13 @@ export function HoverPreviewCard({
                         </button>
                     )}
                     {/* Logo overlay at bottom-left - Protected from context menu */}
-                    {movie.logoUrl && (
+                    {logoUrl && (
                         <div
                             className="absolute bottom-4 left-4 z-10 max-w-[60%]"
                             onContextMenu={(e) => e.preventDefault()}
                         >
                             <img
-                                src={movie.logoUrl}
+                                src={logoUrl}
                                 alt={movie.title}
                                 className="max-h-14 w-auto object-contain drop-shadow-lg pointer-events-none select-none"
                                 draggable="false"
@@ -301,13 +310,23 @@ export function HoverPreviewCard({
 
                     {/* Action Buttons */}
                     <div className="flex items-center gap-2 mb-4">
-                        <NavigationLink
-                            href={`/watch/${movie.externalId || movie.id}`}
-                            className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-white hover:bg-gray-200 text-black font-semibold text-sm rounded transition-colors"
-                        >
-                            <Play className="w-4 h-4 fill-black" />
-                            <span>Xem ngay</span>
-                        </NavigationLink>
+                        {getWatchUrlId(movie) ? (
+                            <NavigationLink
+                                href={`/watch/${getWatchUrlId(movie)}`}
+                                className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-white hover:bg-gray-200 text-black font-semibold text-sm rounded transition-colors"
+                            >
+                                <Play className="w-4 h-4 fill-black" />
+                                <span>Xem ngay</span>
+                            </NavigationLink>
+                        ) : (
+                            <button
+                                disabled
+                                className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-white/20 text-white/50 font-semibold text-sm rounded cursor-not-allowed"
+                            >
+                                <Play className="w-4 h-4 fill-white/50" />
+                                <span>Sắp chiếu</span>
+                            </button>
+                        )}
 
                         <button
                             onClick={(e) => {
@@ -331,7 +350,7 @@ export function HoverPreviewCard({
                         </button>
 
                         <NavigationLink
-                            href={`/movies/${movie.externalId || movie.id}`}
+                            href={`/movies/${getWatchUrlId(movie) || movie.externalId || movie.id}`}
                             className="w-10 h-10 rounded-full border-2 border-gray-500 hover:border-white flex items-center justify-center text-white transition-colors"
                         >
                             <Info className="w-4 h-4" />

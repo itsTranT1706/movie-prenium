@@ -34,6 +34,7 @@ export interface JoinRoomResponse {
   agoraToken: string;
   agoraUid: number;
   syncState: SyncState;
+  messages: any[]; // Include previous messages here
 }
 
 @Injectable()
@@ -113,12 +114,16 @@ export class JoinRoomUseCase {
       throw new NotFoundException('Room not found after join');
     }
 
+    // Get recent chat messages (limit 50)
+    const messages = await this.roomRepository.findMessagesByRoomId(room.id, 50);
+
     return {
       room: updatedRoom,
       participant,
       agoraToken,
       agoraUid,
       syncState: updatedRoom.syncState,
+      messages: messages.reverse(), // Send chronological order
     };
   }
 }

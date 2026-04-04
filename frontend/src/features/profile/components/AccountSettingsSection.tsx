@@ -37,7 +37,6 @@ export const AccountSettingsSection: React.FC<AccountSettingsSectionProps> = ({
   const [profileForm, setProfileForm] = useState({
     name: user.name || '',
     email: user.email,
-    avatar: user.avatar || '',
   });
   const [profileLoading, setProfileLoading] = useState(false);
   const [profileSuccess, setProfileSuccess] = useState(false);
@@ -69,7 +68,6 @@ export const AccountSettingsSection: React.FC<AccountSettingsSectionProps> = ({
       // Only send name and avatar (email is read-only)
       await onUpdateProfile({
         name: profileForm.name,
-        avatar: profileForm.avatar,
       });
       setProfileSuccess(true);
       setTimeout(() => setProfileSuccess(false), 3000);
@@ -167,22 +165,7 @@ export const AccountSettingsSection: React.FC<AccountSettingsSectionProps> = ({
                 </div>
               </div>
 
-              <div>
-                <label htmlFor="avatar" className="block text-sm font-medium text-gray-300 mb-2">
-                  Avatar URL
-                </label>
-                <input
-                  id="avatar"
-                  type="url"
-                  value={profileForm.avatar}
-                  onChange={(e) => setProfileForm({ ...profileForm, avatar: e.target.value })}
-                  className="w-full h-12 px-4 bg-[#2a2a2a] border border-transparent focus:border-[#e50914] focus:ring-0 rounded text-white transition-colors outline-none placeholder:text-gray-600"
-                  placeholder="https://example.com/avatar.jpg"
-                />
-                <p className="mt-2 text-xs text-gray-500">
-                  Dán đường dẫn ảnh để thay đổi avatar của bạn
-                </p>
-              </div>
+              {/* Avatar URL input removed as per user request (moved to click-to-upload on avatar) */}
 
               {profileError && (
                 <div className="p-3 rounded bg-red-500/10 border border-red-500/20 text-red-500 text-sm">

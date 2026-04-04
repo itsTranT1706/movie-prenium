@@ -238,6 +238,8 @@ export function WatchPageClient({
                             <EpisodeTabs
                                 movieId={movie.id}
                                 externalId={movie.externalId}
+                                slug={movie.slug}
+                                provider={movie.provider}
                                 seasons={seasons}
                                 currentSeasonId={currentServerId}
                                 currentEpisodeId={currentEpisodeId}

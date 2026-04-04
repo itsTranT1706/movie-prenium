@@ -13,6 +13,8 @@ import { notFound } from 'next/navigation';
 // Or we create a dedicated WatchTogetherClient.
 // Given time constraints, let's create a dedicated simplified client for now.
 import { WatchTogetherClient } from './client';
+import { apiClient } from '@/shared/lib/api/client';
+import { ProtectedRoute } from '@/features/auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,24 +32,31 @@ export default function WatchTogetherPage({ params }: PageProps) {
     React.useEffect(() => {
         async function fetchData() {
             try {
-                const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
-                const baseUrl = apiUrl.includes('/api/v1') ? apiUrl : `${apiUrl}/api/v1`;
+                // Determine if it's a 6-digit public code or a UUID
+                const isCode = id.length === 6;
+                const endpoint = isCode ? `/watch-together/rooms/code/${id}` : `/watch-together/rooms/${id}`;
+                
+                // Use apiClient for standardized room fetching
+                const roomResponse = await apiClient.get<any>(endpoint);
+                console.log(`[Page] Room data (by ${isCode ? 'code' : 'id'}):`, roomResponse);
+                
+                if (roomResponse.success && roomResponse.data) {
+                    const roomData = roomResponse.data;
+                    setRoom(roomData);
 
-                const roomData = await fetch(`${baseUrl}/watch-together/rooms/${id}`).then(r => r.json());
-                console.log('[Page] Room data:', roomData);
-                setRoom(roomData);
-
-                // Always fetch full movie details separately (sources are not in room response)
-                if (roomData && roomData.movieId) {
-                    console.log('[Page] Fetching movie details:', roomData.movieId);
-                    try {
-                        const movieResponse = await fetch(`${baseUrl}/movies/${roomData.movieId}`).then(r => r.json());
-                        console.log('[Page] Movie response:', movieResponse);
-                        // API returns { success, data: { ...movie, sources } } — unwrap .data
-                        const movieData = movieResponse?.data || movieResponse;
-                        setMovie(movieData);
-                    } catch (err) {
-                        console.error('[Page] Failed to fetch movie:', err);
+                    // Fetch full movie details by movieId (TMDB ID or UUID)
+                    if (roomData.movieId) {
+                        console.log('[Page] Fetching movie details:', roomData.movieId);
+                        try {
+                            const movieResponse = await apiClient.get<any>(`/movies/${roomData.movieId}`);
+                            console.log('[Page] Movie response:', movieResponse);
+                            
+                            if (movieResponse.success && movieResponse.data) {
+                                setMovie(movieResponse.data);
+                            }
+                        } catch (err) {
+                            console.error('[Page] Failed to fetch movie:', err);
+                        }
                     }
                 }
             } catch (e) {
@@ -69,8 +78,10 @@ export default function WatchTogetherPage({ params }: PageProps) {
     }
 
     return (
-        <WatchTogetherProvider>
-            <WatchTogetherClient roomId={id} initialRoom={room} movie={movie} />
-        </WatchTogetherProvider>
+        <ProtectedRoute>
+            <WatchTogetherProvider>
+                <WatchTogetherClient roomId={room.id} publicCode={room.publicCode} initialRoom={room} movie={movie} />
+            </WatchTogetherProvider>
+        </ProtectedRoute>
     );
 }

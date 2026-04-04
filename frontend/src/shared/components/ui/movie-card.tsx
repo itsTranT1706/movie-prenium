@@ -6,10 +6,13 @@ import { Play } from 'lucide-react';
 import { HoverPreviewCard, MoviePreviewData } from '@/shared/components/ui';
 import { getRandomImage, optimizeImageUrl } from '@/shared/lib/utils/image-utils';
 import { useMediaQuery } from '@/shared/hooks/use-media-query';
+import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
+import { formatLanguageBadges, getBadgeColor } from '@/shared/lib/utils/movie';
 
 export interface Movie {
     id: string;
     externalId?: string;
+    slug?: string;
     title: string;
     originalTitle?: string;
     subtitle?: string;
@@ -29,6 +32,7 @@ export interface Movie {
     mediaType?: 'movie' | 'tv';
     episodeCurrent?: string;
     lang?: string;
+    provider?: string;
 }
 
 interface MovieCardProps {
@@ -43,44 +47,6 @@ interface MovieCardProps {
     aspectRatioClass?: string;
 }
 
-/**
- * Format language badges from lang string
- * KKPhim returns lang like "Vietsub", "Thuyết Minh", etc.
- */
-function formatLanguageBadges(lang?: string): string[] {
-    if (!lang) return [];
-
-    const badges: string[] = [];
-    const langLower = lang.toLowerCase();
-
-    if (langLower.includes('vietsub')) badges.push('VS');
-    if (langLower.includes('thuyết minh') || langLower.includes('thuyet minh')) badges.push('TM');
-    if (langLower.includes('lồng tiếng') || langLower.includes('long tieng')) badges.push('LT');
-    if (langLower.includes('phụ đề') || langLower.includes('phu de')) badges.push('PĐ');
-
-    return badges;
-}
-
-
-
-/**
- * Get badge color based on type
- * VS -> Dark Gray/Black (#1f1f1f)
- * TM -> Netflix Red (#E50914)
- * LT -> Royal Blue (#2563eb) - Distinct from TM
- */
-function getBadgeColor(type: string): string {
-    switch (type) {
-        case 'TM':
-            return 'bg-[#E50914]'; // Netflix Red
-        case 'LT':
-            return 'bg-[#2563eb]'; // Royal Blue
-        case 'VS':
-        case 'PĐ':
-        default:
-            return 'bg-[#1f1f1f]'; // Neutral Dark/Black
-    }
-}
 
 /**
  * Movie Card Component
@@ -107,8 +73,8 @@ export default function MovieCard({ movie, enablePreview = true, priority = fals
     const displayPoster = useMemo(() => optimizeImageUrl(rawPoster, layout === 'backdrop' ? 'w780' : 'w500'), [rawPoster, layout]);
     const displayBackdrop = useMemo(() => optimizeImageUrl(rawBackdrop, 'w780'), [rawBackdrop]);
 
-    // Use externalId (TMDB ID) for links, fallback to internal ID
-    const movieLink = movie.externalId || movie.id;
+    // Use slug.hash format for links, fallback to externalId or internal ID
+    const movieLink = getWatchUrlId(movie as any) || movie.externalId || movie.id;
 
     // Convert Movie to MoviePreviewData
     const previewData: MoviePreviewData = {
@@ -128,6 +94,8 @@ export default function MovieCard({ movie, enablePreview = true, priority = fals
         rating: movie.rating,
         mediaType: movie.mediaType,
         episodeCurrent: movie.episodeCurrent,
+        slug: movie.slug,
+        provider: movie.provider,
     };
 
     // Get language badges

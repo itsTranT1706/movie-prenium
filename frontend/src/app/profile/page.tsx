@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
-import { useAuth } from '@/features/auth';
+import { useAuth, ProtectedRoute } from '@/features/auth';
 import {
   ProfileHeroSection,
   ProfileLayout,
@@ -69,12 +69,7 @@ export default function ProfilePage() {
     }
   }, [searchParams]);
 
-  // Redirect to login if not authenticated
-  useEffect(() => {
-    if (!isLoading && !isAuthenticated) {
-      router.push('/login?redirect=/profile');
-    }
-  }, [isAuthenticated, isLoading, router]);
+  // Redirect to login handled by ProtectedRoute
 
   // Load favorites when component mounts or tab changes to favorites
   useEffect(() => {
@@ -311,7 +306,8 @@ export default function ProfilePage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#0a0a0a] pt-20">
+    <ProtectedRoute redirectTo="/login">
+      <div className="min-h-screen bg-[#0a0a0a] pt-20">
       <div>
         {/* Profile Header */}
         <ProfileHeroSection
@@ -362,5 +358,6 @@ export default function ProfilePage() {
         </ProfileLayout>
       </div>
     </div>
+    </ProtectedRoute>
   );
 }

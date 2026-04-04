@@ -1,9 +1,12 @@
 import { Module, forwardRef } from '@nestjs/common';
 import { CreateRoomUseCase } from './application/use-cases/create-room.use-case';
 import { GetRoomUseCase } from './application/use-cases/get-room.use-case';
+import { GetRoomByCodeUseCase } from './application/use-cases/get-room-by-code.use-case';
 import { JoinRoomUseCase } from './application/use-cases/join-room.use-case';
 import { GetPublicRoomsUseCase } from './application/use-cases/get-public-rooms.use-case';
+import { GetMyRoomsUseCase } from './application/use-cases/get-my-rooms.use-case';
 import { SyncPlaybackUseCase } from './application/use-cases/sync-playback.use-case';
+import { DeleteRoomUseCase } from './application/use-cases/delete-room.use-case';
 import { SendChatMessageUseCase } from './application/use-cases/send-chat-message.use-case';
 import { LeaveRoomUseCase } from './application/use-cases/leave-room.use-case';
 import { PrismaRoomRepository } from './infrastructure/adapters/prisma-room.repository';
@@ -14,7 +17,7 @@ import { ROOM_REPOSITORY } from './domain/ports/room.repository.port';
 import { AGORA_TOKEN_SERVICE } from './domain/ports/agora-token.service.port';
 import { ROOM_SYNC_SERVICE } from './domain/ports/room-sync.service.port';
 import { WatchTogetherController } from './infrastructure/controllers/watch-together.controller';
-import { PrismaModule } from '../../shared/infrastructure/prisma';
+import { PrismaModule } from '@/shared/infrastructure/prisma/prisma.module';
 import { AuthModule } from '../auth/infrastructure/auth.module';
 
 @Module({
@@ -24,9 +27,12 @@ import { AuthModule } from '../auth/infrastructure/auth.module';
     WatchTogetherGateway,
     CreateRoomUseCase,
     GetRoomUseCase,
+    GetRoomByCodeUseCase,
     GetPublicRoomsUseCase,
+    GetMyRoomsUseCase,
     JoinRoomUseCase,
     SyncPlaybackUseCase,
+    DeleteRoomUseCase,
     SendChatMessageUseCase,
     LeaveRoomUseCase,
     {

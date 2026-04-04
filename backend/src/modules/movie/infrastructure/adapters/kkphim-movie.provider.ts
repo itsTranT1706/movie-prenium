@@ -226,6 +226,9 @@ export class KKPhimMovieProvider implements MovieProviderPort {
     if (serverName.includes('Vietsub')) return 'Vietsub';
     if (serverName.includes('Thuyết Minh')) return 'Thuyết Minh';
     if (serverName.includes('Lồng Tiếng')) return 'Lồng Tiếng';
+    if (serverName.includes('Hà Nội (Engsub)')) return 'Hà Nội (Engsub)';
+    if (serverName.includes('Hà Nội')) return 'Thuyết Minh';
+    if (serverName.includes('Engsub')) return 'Engsub';
     return 'Vietsub';
   }
 

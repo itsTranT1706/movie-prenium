@@ -13,8 +13,10 @@ export interface IRoomRepository {
   // Room operations
   create(data: CreateRoomData): Promise<Room>;
   findById(id: string): Promise<Room | null>;
+  findByPublicCode(publicCode: string): Promise<Room | null>;
   findPublicRooms(limit: number, offset: number): Promise<Room[]>;
   findByOwnerId(ownerId: string): Promise<Room[]>;
+  findRoomsByOwner(ownerId: string, limit: number, offset: number): Promise<Room[]>;
   update(id: string, data: Partial<Room>): Promise<Room>;
   delete(id: string): Promise<void>;
   updateSyncState(roomId: string, syncState: SyncState): Promise<void>;
@@ -22,6 +24,7 @@ export interface IRoomRepository {
     roomId: string,
     currentEpisode: number,
     serverIndex: number,
+    videoTime?: number,
   ): Promise<void>;
 
   // Participant operations

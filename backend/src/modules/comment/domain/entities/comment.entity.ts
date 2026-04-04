@@ -4,6 +4,8 @@ export interface Comment {
   movieId: string;
   parentId: string | null;
   content: string;
+  type: string;
+  imageUrl: string | null;
   isSpoiler: boolean;
   upvotes: number;
   downvotes: number;
@@ -20,6 +22,9 @@ export interface Comment {
     id: string;
     title: string;
     posterUrl?: string | null;
+    slug?: string;
+    externalId?: string;
+    provider?: string;
   };
   parent?: Comment;
   replies?: Comment[];
@@ -35,6 +40,8 @@ export interface CreateCommentData {
   movieId: string;
   parentId?: string | null;
   content: string;
+  type?: string;
+  imageUrl?: string | null;
   isSpoiler?: boolean;
 }
 

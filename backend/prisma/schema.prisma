@@ -34,6 +34,7 @@ model User {
 model Movie {
   id               String         @id @default(uuid())
   externalId       String?        @unique
+  slug             String?
   title            String
   mediaType        MediaType      @default(MOVIE)
   description      String?
@@ -57,6 +58,7 @@ model Movie {
   favorites        Favorite[]
   watchHistory     WatchHistory[]
 
+  @@index([slug])
   @@map("movies")
 }
 
@@ -95,6 +97,8 @@ model Comment {
   movieId   String
   parentId  String?
   content   String
+  type      MessageType   @default(TEXT)
+  imageUrl  String?
   isSpoiler Boolean       @default(false)
   upvotes   Int           @default(0)
   downvotes Int           @default(0)
@@ -180,6 +184,7 @@ enum ReactionType {
 model TopBanner {
   id            String    @id @default(uuid())
   externalId    String?   @unique
+  slug          String?
   title         String
   originalTitle String?
   mediaType     MediaType @default(MOVIE)
@@ -199,11 +204,60 @@ model TopBanner {
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
+  @@index([slug])
   @@map("top_banners")
+}
+
+model CuratedMovie {
+  id            String    @id @default(uuid())
+  externalId    String?
+  slug          String?
+  title         String
+  originalTitle String?
+  mediaType     MediaType @default(MOVIE)
+  description   String?
+  posterUrl     String?
+  backdropUrl   String?
+  logoUrl       String?
+  trailerUrl    String?
+  releaseDate   DateTime?
+  duration      Int?
+  rating        Float?
+  genres        String[]
+  backdrops     String[]
+  posters       String[]
+  order         Int       @default(0)
+  listKey       String    // e.g., "THEATER", "UPCOMING"
+  list          CuratedList @relation(fields: [listKey], references: [key], onDelete: Cascade)
+  isActive      Boolean   @default(true)
+  ageRating     String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@unique([listKey, externalId])
+  @@index([listKey, order])
+  @@index([slug])
+  @@map("curated_movies")
+}
+
+model CuratedList {
+  id            String    @id @default(uuid())
+  key           String    @unique // machine name, e.g. "THEATER"
+  title         String    // display name
+  description   String?
+  layoutType    String    @default("POSTER_ROW") // "HERO_BANNER", "BACKDROP_ROW", "POSTER_ROW"
+  isActive      Boolean   @default(true)
+  order         Int       @default(0)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  movies        CuratedMovie[]
+
+  @@map("curated_lists")
 }
 
 model WatchTogetherRoom {
   id                  String                     @id @default(uuid())
+  publicCode          String                     @unique @default(cuid())
   ownerId             String
   movieId             String
   currentEpisode      Int                        @default(1)
@@ -283,5 +337,7 @@ enum ParticipantRole {
 enum MessageType {
   TEXT
   EMOJI
+  IMAGE
+  GIF
   SYSTEM
 }

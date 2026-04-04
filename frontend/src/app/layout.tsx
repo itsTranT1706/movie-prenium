@@ -8,6 +8,7 @@ import { LoadingProvider } from "@/shared/contexts";
 import { NavigationLoadingProvider } from "@/shared/components/providers";
 import { Toaster } from "sonner";
 import ConditionalRender from "@/shared/components/layout/conditional-render";
+import MainLayoutWrapper from "@/shared/components/layout/main-layout-wrapper";
 
 export const dynamic = 'force-dynamic';
 
@@ -71,30 +72,32 @@ export default function RootLayout({
       <body className="min-h-screen bg-black text-white font-sans antialiased">
         <LoadingProvider>
           <NavigationLoadingProvider>
-            <AuthProviderWrapper>
-              {/* Header - hidden on watch-together routes */}
-              <ConditionalRender hiddenPrefixes={['/watch-together/']}>
+              <AuthProviderWrapper>
+              {/* Header - hidden on watch-together and admin routes */}
+              <ConditionalRender hiddenPrefixes={['/watch-together/', '/admin/']}>
                 <Header />
                 <MobileTopNav />
               </ConditionalRender>
 
-              {/* Main Content - padding for mobile navs */}
-              <main className="min-h-screen pt-12 lg:pt-0 pb-16 lg:pb-0">
+              {/* Main Content - conditional padding for user/admin routes */}
+              <MainLayoutWrapper>
                 {children}
-              </main>
+              </MainLayoutWrapper>
 
               {/* Footer */}
-              <ConditionalRender hiddenRoutes={['/login', '/register']} hiddenPrefixes={['/watch-together/']}>
+              <ConditionalRender hiddenRoutes={['/login', '/register']} hiddenPrefixes={['/watch-together/', '/admin/']}>
                 <Footer />
               </ConditionalRender>
 
               {/* Mobile Bottom Navigation */}
-              <ConditionalRender hiddenRoutes={['/login', '/register']} hiddenPrefixes={['/watch-together/']}>
+              <ConditionalRender hiddenRoutes={['/login', '/register']} hiddenPrefixes={['/watch-together/', '/admin/']}>
                 <BottomNav />
               </ConditionalRender>
 
               {/* Scroll to Top Button */}
-              <ScrollToTop />
+              <ConditionalRender hiddenPrefixes={['/watch-together/', '/admin/']}>
+                <ScrollToTop />
+              </ConditionalRender>
 
               {/* Toast Notifications */}
               <Toaster

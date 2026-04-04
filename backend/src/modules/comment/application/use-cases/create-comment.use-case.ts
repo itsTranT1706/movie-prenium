@@ -19,6 +19,7 @@ export interface CreateCommentInput {
   userId: string;
   movieId: string;
   content: string;
+  imageUrl?: string;
   isSpoiler?: boolean;
 }
 
@@ -71,6 +72,7 @@ export class CreateCommentUseCase {
       userId: input.userId,
       movieId: input.movieId,
       content: trimmedContent,
+      imageUrl: input.imageUrl,
       isSpoiler: input.isSpoiler ?? false,
       parentId: null,
     });

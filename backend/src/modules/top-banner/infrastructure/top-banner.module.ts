@@ -5,6 +5,7 @@ import {
   CreateTopBannerUseCase,
   UpdateTopBannerUseCase,
   DeleteTopBannerUseCase,
+  ReorderTopBannersUseCase,
 } from '../application';
 import { PrismaTopBannerRepository } from './adapters';
 import { TopBannerController } from './controllers';
@@ -16,6 +17,7 @@ import { TopBannerController } from './controllers';
     CreateTopBannerUseCase,
     UpdateTopBannerUseCase,
     DeleteTopBannerUseCase,
+    ReorderTopBannersUseCase,
     {
       provide: TOP_BANNER_REPOSITORY,
       useClass: PrismaTopBannerRepository,

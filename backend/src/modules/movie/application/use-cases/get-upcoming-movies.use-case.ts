@@ -20,12 +20,12 @@ export class GetUpcomingMoviesUseCase {
     try {
       const movies = await this.tmdbProvider.getUpcomingMovies(page);
 
-      // Cache movies with smart merge strategy
-      await Promise.all(
+      // Cache movies with smart merge strategy and return enriched ones
+      const enrichedMovies = await Promise.all(
         movies.map((movie) => this.movieRepository.save(movie)),
       );
 
-      return Result.ok(movies);
+      return Result.ok(enrichedMovies);
     } catch (error) {
       return Result.fail(error as Error);
     }

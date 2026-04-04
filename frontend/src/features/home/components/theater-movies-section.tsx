@@ -4,14 +4,19 @@ import { useState, useRef, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { ChevronRight, ChevronLeft, Volume2, VolumeX } from 'lucide-react';
 import { getYouTubeVideoId } from '@/shared/lib/utils/youtube';
+import { cn } from '@/shared/lib/utils';
+import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
 
 export interface TheaterMovie {
     id: string;
+    externalId?: string;
+    slug?: string;
     title: string;
     subtitle?: string;
     backdropUrl?: string;
     trailerUrl?: string;
     posterUrl: string;
+    logoUrl?: string;
     ageRating?: string;
     year: number;
     duration?: string;
@@ -39,7 +44,7 @@ function isYouTubeUrl(url: string): boolean {
  * Auto-advances every 5s or when trailer ends
  */
 export default function TheaterMoviesSection({
-    title = 'Theater Movies is coming soon',
+    title,
     movies,
     autoPlayInterval = 4000,
 }: TheaterMoviesSectionProps) {
@@ -136,6 +141,50 @@ export default function TheaterMoviesSection({
         };
     }, [activeIndex, isPaused, hasTrailer, autoPlayInterval, goToNext, movies.length]);
 
+    // Volume Synchronization Effect
+    // Synchronize the player volume state whenever the movie changes or transition ends
+    useEffect(() => {
+        if (isTransitioning || !activeMovie) return;
+
+        const syncVolume = () => {
+            // For regular video elements
+            if (videoRef.current) {
+                videoRef.current.muted = isMuted;
+                if (!isMuted) videoRef.current.play().catch(() => {});
+            }
+
+            // For YouTube iframes
+            if (iframeRef.current && iframeRef.current.contentWindow) {
+                iframeRef.current.contentWindow.postMessage(
+                    JSON.stringify({
+                        event: 'command',
+                        func: isMuted ? 'mute' : 'unMute',
+                        args: [],
+                    }),
+                    '*'
+                );
+                // Also ensure play state if unmuted (browser autoplay hack)
+                if (!isMuted) {
+                    iframeRef.current.contentWindow.postMessage(
+                        JSON.stringify({ event: 'command', func: 'playVideo', args: [] }), 
+                        '*'
+                    );
+                }
+            }
+        };
+
+        // Multi-trigger synchronization to catch the player whenever it's ready
+        const t1 = setTimeout(syncVolume, 500);
+        const t2 = setTimeout(syncVolume, 1500);
+        const t3 = setTimeout(syncVolume, 3000);
+
+        return () => {
+            clearTimeout(t1);
+            clearTimeout(t2);
+            clearTimeout(t3);
+        };
+    }, [activeIndex, isMuted, isTransitioning, activeMovie]);
+
     // Show empty state if no movies
     if (movies.length === 0) {
         return null;
@@ -197,9 +246,7 @@ export default function TheaterMoviesSection({
                                         <div className="absolute inset-0 overflow-hidden bg-[#1a1a2e]">
                                             <iframe
                                                 ref={iframeRef}
-                                                // Added enablejsapi=1 to allow postMessage controls
-                                                // Removed dynamic mute parameter from src to prevent reloading
-                                                src={`https://www.youtube.com/embed/${youtubeVideoId}?autoplay=1&mute=${isMuted ? 1 : 0}&controls=0&showinfo=0&rel=0&modestbranding=1&loop=1&playlist=${youtubeVideoId}&playsinline=1&vq=hd1080&hd=1&enablejsapi=1`}
+                                                src={`https://www.youtube.com/embed/${youtubeVideoId}?autoplay=1&mute=1&controls=0&showinfo=0&rel=0&modestbranding=1&loop=1&playlist=${youtubeVideoId}&playsinline=1&vq=hd1080&hd=1&enablejsapi=1`}
                                                 className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[180%] h-[180%] pointer-events-none"
                                                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                                                 allowFullScreen
@@ -218,18 +265,27 @@ export default function TheaterMoviesSection({
                                             onEnded={handleTrailerEnd}
                                         />
                                     )}
-                                    {/* Mute toggle button */}
-                                    <button
-                                        onClick={toggleMute}
-                                        className="absolute bottom-4 right-4 z-10 w-9 h-9 rounded-full bg-black/60 hover:bg-black/80 flex items-center justify-center text-white/80 hover:text-white transition-all backdrop-blur-sm"
-                                        aria-label={isMuted ? 'Unmute' : 'Mute'}
-                                    >
-                                        {isMuted ? (
-                                            <VolumeX className="w-4 h-4" />
-                                        ) : (
-                                            <Volume2 className="w-4 h-4" />
-                                        )}
-                                    </button>
+                                    {/* Maturity Rating & Volume Overlay - Matching Series style */}
+                                    <div className="absolute bottom-[20%] right-0 flex items-center gap-4 z-40 pointer-events-none transition-all duration-700">
+                                        <button
+                                            onClick={toggleMute}
+                                            className={cn(
+                                                "p-2.5 bg-black/40 hover:bg-black/60 text-white rounded-full border border-white/10 backdrop-blur-md transition-all active:scale-95 group pointer-events-auto",
+                                                !isTransitioning ? "opacity-100 scale-100" : "opacity-0 scale-50 pointer-events-none"
+                                            )}
+                                            title={isMuted ? 'Bật âm thanh' : 'Tắt âm thanh'}
+                                        >
+                                            {isMuted ? (
+                                                <VolumeX className="w-5 h-5 text-white/80" />
+                                            ) : (
+                                                <Volume2 className="w-5 h-5 text-white group-hover:scale-110 transition-transform" />
+                                            )}
+                                        </button>
+                                        
+                                        <div className="py-1.5 pl-4 pr-10 md:pr-16 bg-black/30 border-l-[3px] border-zinc-400/80 text-white font-bold backdrop-blur-md text-sm md:text-base min-w-[80px]">
+                                            {activeMovie.ageRating || 'T16'}
+                                        </div>
+                                    </div>
                                 </>
                             ) : (
                                 // Fallback to backdrop if no trailer
@@ -267,10 +323,11 @@ export default function TheaterMoviesSection({
 
                         {/* Content Overlay - Poster + Info */}
                         <div className="absolute bottom-0 left-0 right-0 p-3 md:p-4 lg:p-6">
+                            
                             <div className="flex gap-3 md:gap-4 lg:gap-6 items-end">
                                 {/* Poster - Smaller on mobile */}
                                 <Link
-                                    href={`/movies/${activeMovie.id}`}
+                                    href={`/movies/${getWatchUrlId(activeMovie) ?? activeMovie.id}`}
                                     className="flex-shrink-0 w-16 md:w-24 lg:w-32 aspect-[2/3] rounded-md md:rounded-lg overflow-hidden shadow-2xl hover:scale-105 transition-transform"
                                 >
                                     <img
@@ -282,6 +339,21 @@ export default function TheaterMoviesSection({
 
                                 {/* Movie Info */}
                                 <div key={activeMovie.id} className="flex-1 min-w-0 pb-1 animate-slide-in-right">
+
+                                    {/* Logo — above genres row */}
+                                    {activeMovie.logoUrl && (
+                                        <Link
+                                            href={`/movies/${getWatchUrlId(activeMovie) ?? activeMovie.id}`}
+                                            className="block mb-2"
+                                        >
+                                            <img
+                                                src={activeMovie.logoUrl}
+                                                alt={activeMovie.title}
+                                                className="max-h-10 md:max-h-14 lg:max-h-16 w-auto max-w-[180px] md:max-w-[260px] object-contain object-left drop-shadow-[0_2px_12px_rgba(0,0,0,0.9)] hover:brightness-110 transition-all duration-200"
+                                            />
+                                        </Link>
+                                    )}
+
                                     {/* Genres - Hidden on small mobile */}
                                     {activeMovie.genres && activeMovie.genres.length > 0 && (
                                         <div className="hidden sm:flex items-center gap-2 mb-2 flex-wrap">
@@ -293,8 +365,8 @@ export default function TheaterMoviesSection({
                                         </div>
                                     )}
 
-                                    {/* Title - Responsive sizing */}
-                                    <Link href={`/movies/${activeMovie.id}`}>
+                                    {/* Title — always shown as text in the info row */}
+                                    <Link href={`/movies/${getWatchUrlId(activeMovie) ?? activeMovie.id}`}>
                                         <h3 className="text-sm md:text-lg lg:text-xl font-bold text-white hover:text-gray-200 transition-colors line-clamp-1">
                                             {activeMovie.title}
                                         </h3>

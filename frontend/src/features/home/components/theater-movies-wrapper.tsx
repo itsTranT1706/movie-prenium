@@ -9,35 +9,25 @@ export default async function TheaterMoviesWrapper() {
     let movies: TheaterMovie[] = [];
 
     try {
-        // Get popular movies (page 1)
-        const popularMovies = await serverApi.getPopularMovies(1);
+        // Fetch curated theater movies from our database
+        const curatedMovies = await serverApi.getCuratedMovies('THEATER');
 
-        // Take first 5 movies
-        const topMovies = popularMovies.slice(0, 5);
-
-        // Map movies directly as getPopularMovies now includes all necessary details
-        movies = topMovies.map((movie: any) => ({
+        // Map curated movies to the format expected by the section
+        movies = curatedMovies.map((movie) => ({
             id: movie.externalId || movie.id,
             title: movie.title,
             subtitle: movie.originalTitle !== movie.title ? movie.originalTitle : undefined,
-            backdropUrl: movie.backdropUrl,
-            trailerUrl: movie.trailerUrl,
+            backdropUrl: movie.backdropUrl || '',
+            trailerUrl: movie.trailerUrl || '',
             posterUrl: movie.posterUrl || '',
             year: movie.releaseDate ? new Date(movie.releaseDate).getFullYear() : new Date().getFullYear(),
             duration: movie.duration ? `${Math.floor(movie.duration / 60)}h ${movie.duration % 60}m` : undefined,
-            rating: movie.rating,
-            genres: movie.genres,
+            rating: movie.rating || 0,
+            genres: movie.genres || [],
+            ageRating: movie.ageRating || undefined,
         }));
-
-        // Server-side logging
-        // console.log('[Server] Theater movies loaded:', moviesWithDetails.map(m => ({
-        //     title: m.title,
-        //     hasTrailer: !!m.trailerUrl,
-        //     hasBackdrop: !!m.backdropUrl,
-        //     trailerUrl: m.trailerUrl,
-        // })));
     } catch (error) {
-        console.error('[Server] Failed to fetch theater movies:', error);
+        console.error('[Server] Failed to fetch curated theater movies:', error);
     }
 
     return <TheaterMoviesSection movies={movies} />;

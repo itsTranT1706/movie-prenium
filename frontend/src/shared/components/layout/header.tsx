@@ -126,7 +126,7 @@ export default function Header() {
             } finally {
                 setIsSearching(false);
             }
-        }, 300); // 300ms debounce
+        }, 500); // 500ms debounce
 
         return () => clearTimeout(timeoutId);
     }, [searchQuery]);
@@ -518,8 +518,20 @@ export default function Header() {
             {isSearchOpen && (
                 <div
                     ref={searchContainerRef}
-                    className="fixed inset-0 z-[60] bg-black/95 backdrop-blur-sm overflow-y-auto"
+                    className="fixed inset-0 z-[60] bg-black/90 backdrop-blur-2xl overflow-y-auto"
                 >
+                    {/* Cinematic Background Elements (Option 1) */}
+                    <div className="fixed inset-0 pointer-events-none overflow-hidden z-0">
+                        <div 
+                            className="absolute -top-[10%] -left-[10%] w-[50%] h-[50%] bg-white/5 blur-[120px] rounded-full animate-pulse" 
+                            style={{ animationDuration: '8s' }}
+                        />
+                        <div 
+                            className="absolute -bottom-[10%] -right-[10%] w-[50%] h-[50%] bg-slate-500/5 blur-[120px] rounded-full animate-pulse" 
+                            style={{ animationDuration: '10s' }}
+                        />
+                        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[60%] h-[60%] bg-white/[0.02] blur-[150px] rounded-full" />
+                    </div>
                     <div className="container py-6">
                         <button
                             onClick={closeSearch}
@@ -541,7 +553,7 @@ export default function Header() {
                                     value={searchQuery}
                                     onChange={(e) => setSearchQuery(e.target.value)}
                                     placeholder="Tìm kiếm phim, series... (Ví dụ: Ngôi trường xác sống)"
-                                    className="w-full pl-12 pr-12 py-4 bg-gray-900 border border-gray-700 rounded-xl text-white text-lg placeholder-gray-500 focus:outline-none focus:border-red-500 transition-colors"
+                                    className="w-full pl-12 pr-12 py-4 bg-gray-900/50 border border-white/10 rounded-xl text-white text-lg placeholder-gray-500 focus:outline-none focus:border-white transition-all focus:shadow-[0_0_20px_rgba(255,255,255,0.05)]"
                                 />
                             </div>
 
@@ -550,7 +562,7 @@ export default function Header() {
                                 <div className="mt-6">
                                     {isSearching ? (
                                         <div className="flex items-center justify-center py-12">
-                                            <Loader2 className="w-8 h-8 text-red-500 animate-spin" />
+                                            <Loader2 className="w-8 h-8 text-white animate-spin" />
                                             <span className="ml-3 text-gray-400">Đang tìm kiếm...</span>
                                         </div>
                                     ) : searchResults.length > 0 ? (
@@ -605,21 +617,24 @@ export default function Header() {
                                                         router.push(`/search?q=${encodeURIComponent(searchQuery)}`);
                                                         closeSearch();
                                                     }}
-                                                    className="group relative w-full px-6 py-4 overflow-hidden rounded-xl transition-all duration-500 hover:scale-[1.01] active:scale-[0.99] shadow-lg shadow-red-900/20 hover:shadow-red-600/40 cursor-pointer"
+                                                    className="group relative w-full px-6 py-4 overflow-hidden rounded-xl transition-all duration-500 hover:scale-[1.01] active:scale-[0.99] shadow-2xl shadow-black/50 hover:shadow-white/5 cursor-pointer"
                                                 >
-                                                    {/* Base gradient background - Deep Red to Netflix Red */}
-                                                    <div className="absolute inset-0 bg-gradient-to-r from-[#800000] via-[#b20710] to-[#e50914] opacity-90 group-hover:opacity-100 transition-opacity duration-500" />
+                                                    {/* Base gradient background - Premium Neutral Silver/White */}
+                                                    <div className="absolute inset-0 bg-gradient-to-r from-gray-800 via-gray-700 to-gray-800 opacity-90 group-hover:opacity-100 transition-opacity duration-500 border border-white/10" />
+
+                                                    {/* Glow effect on hover */}
+                                                    <div className="absolute inset-0 bg-white/0 group-hover:bg-white/[0.03] transition-colors duration-500" />
 
                                                     {/* Animated shine line */}
                                                     <div className="absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-1000 ease-in-out bg-gradient-to-r from-transparent via-white/20 to-transparent skew-x-12" />
 
                                                     {/* Content Container */}
                                                     <div className="relative flex items-center justify-center gap-3">
-                                                        <Search className="w-5 h-5 text-white/90 group-hover:text-white transition-colors" />
-                                                        <span className="text-white text-base font-bold tracking-wider uppercase drop-shadow-sm">
+                                                        <Search className="w-5 h-5 text-white/50 group-hover:text-white transition-colors" />
+                                                        <span className="text-white/80 group-hover:text-white text-base font-bold tracking-wider uppercase drop-shadow-sm transition-colors">
                                                             Xem toàn bộ kết quả
                                                         </span>
-                                                        <div className="flex items-center justify-center w-6 h-6 rounded-full bg-white/10 group-hover:bg-white/20 transition-all duration-300 group-hover:translate-x-1">
+                                                        <div className="flex items-center justify-center w-6 h-6 rounded-full bg-white/5 group-hover:bg-white/10 transition-all duration-300 group-hover:translate-x-1">
                                                             <ChevronDown className="w-4 h-4 text-white rotate-[-90deg]" />
                                                         </div>
                                                     </div>

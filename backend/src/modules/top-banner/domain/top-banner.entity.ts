@@ -3,6 +3,7 @@ export type MediaType = 'MOVIE' | 'TV';
 export interface TopBanner {
   id: string;
   externalId?: string | null;
+  slug?: string | null;
   title: string;
   originalTitle?: string | null;
   mediaType: MediaType;

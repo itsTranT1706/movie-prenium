@@ -1,6 +1,7 @@
 import { serverApi } from '@/shared/lib/api/server';
 import { WatchPageClient } from '@/features/watch';
 import { notFound } from 'next/navigation';
+import { isNumericId, parseWatchUrlId } from '@/shared/lib/utils/movie-url';
 
 // Disable static generation for this dynamic page
 // Remove dynamic export - using Suspense instead
@@ -17,8 +18,16 @@ export default async function WatchPage({
     const { server, episode } = await searchParams;
     let movie: any = null;
 
+    // Block bare numeric TMDB IDs from accessing the watch page directly
+    if (isNumericId(id)) {
+        notFound();
+    }
+
+    const slug = parseWatchUrlId(id);
+
     try {
-        movie = await serverApi.getMovieDetails(id);
+        // Fetch using the parsed slug
+        movie = await serverApi.getMovieDetails(slug);
     } catch (error) {
         console.error('Failed to fetch movie details:', error);
     }
@@ -68,7 +77,10 @@ export default async function WatchPage({
     try {
         const popularMovies = await serverApi.getPopularMovies(1);
         topWeeklyMovies = popularMovies.slice(0, 5).map((m) => ({
-            id: m.externalId || m.id,
+            id: m.id,
+            externalId: m.externalId,
+            slug: m.slug,
+            provider: m.provider,
             title: m.title,
             subtitle: m.originalTitle,
             posterUrl: m.posterUrl,
