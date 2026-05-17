@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import { motion, Reorder, useDragControls } from 'framer-motion';
 import { 
     Edit2, 
@@ -12,6 +12,7 @@ import {
     Tv, 
     Hash,
     Youtube,
+    RefreshCw,
 } from 'lucide-react';
 import { cn } from '@/shared/lib/utils';
 
@@ -33,9 +34,13 @@ export interface AdminCuratedMovie {
     genres: string[];
     order: number;
     ageRating?: string | null;
+    episodeCurrent?: string | null;
     isActive: boolean;
     listKey: string;
+    category?: string | null;
 }
+
+// ...
 
 interface CuratedMovieCardProps {
     movie: AdminCuratedMovie;
@@ -43,10 +48,28 @@ interface CuratedMovieCardProps {
     onEdit: () => void;
     onDelete: () => void;
     onToggleActive: () => void;
+    onRefresh: () => Promise<void>;
 }
 
-export function CuratedMovieCard({ movie, index, onEdit, onDelete, onToggleActive }: CuratedMovieCardProps) {
+const CATEGORY_MAP: Record<string, { label: string, color: string }> = {
+    'KOREA': { label: 'Hàn Quốc', color: 'bg-blue-500/10 text-blue-400 border-blue-500/20' },
+    'CHINA': { label: 'Trung Quốc', color: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' },
+    'USUK': { label: 'Âu Mỹ', color: 'bg-amber-500/10 text-amber-400 border-amber-500/20' },
+};
+
+export function CuratedMovieCard({ movie, index, onEdit, onDelete, onToggleActive, onRefresh }: CuratedMovieCardProps) {
     const controls = useDragControls();
+    const categoryInfo = movie.category ? CATEGORY_MAP[movie.category] : null;
+    const [isRefreshing, setIsRefreshing] = useState(false);
+
+    const handleRefresh = async () => {
+        setIsRefreshing(true);
+        try {
+            await onRefresh();
+        } finally {
+            setIsRefreshing(false);
+        }
+    };
 
     return (
         <Reorder.Item
@@ -72,7 +95,7 @@ export function CuratedMovieCard({ movie, index, onEdit, onDelete, onToggleActiv
                 >
                     <GripVertical className="w-5 h-5" />
                 </div>
-                <span className="text-[10px] font-mono font-bold">{movie.order + 1}</span>
+                <span className="text-[10px] font-mono font-bold">{index + 1}</span>
             </div>
 
             {/* Poster Preview */}
@@ -90,11 +113,16 @@ export function CuratedMovieCard({ movie, index, onEdit, onDelete, onToggleActiv
                 )}
                 
                 {/* Visual Badges */}
-                <div className="absolute top-1 left-1 flex gap-1">
+                <div className="absolute top-1 left-1 flex flex-col gap-1">
                     <div className="px-1.5 py-0.5 bg-black/60 backdrop-blur-md rounded-[4px] text-[8px] font-bold uppercase tracking-wider text-white border border-white/10">
                         {movie.mediaType === 'MOVIE' ? <Film className="w-2 h-2 inline mr-1" /> : <Tv className="w-2 h-2 inline mr-1" />}
                         {movie.mediaType}
                     </div>
+                    {categoryInfo && (
+                        <div className={cn("px-1.5 py-0.5 backdrop-blur-md rounded-[4px] text-[7px] font-black uppercase tracking-tight border", categoryInfo.color)}>
+                            {categoryInfo.label}
+                        </div>
+                    )}
                 </div>
             </div>
 
@@ -102,6 +130,11 @@ export function CuratedMovieCard({ movie, index, onEdit, onDelete, onToggleActiv
             <div className="flex-1 min-w-0 space-y-1.5 py-1">
                 <div className="flex flex-wrap items-center gap-2">
                     <h3 className="text-sm font-bold text-white truncate max-w-[300px]">{movie.title}</h3>
+                    {categoryInfo && (
+                        <span className={cn("px-1.5 py-0.5 text-[9px] font-black uppercase rounded border", categoryInfo.color)}>
+                            {categoryInfo.label}
+                        </span>
+                    )}
                     {!movie.isActive && (
                         <span className="px-1.5 py-0.5 bg-zinc-800 text-zinc-400 text-[8px] font-bold uppercase rounded border border-white/5">Đã ẩn</span>
                     )}
@@ -117,6 +150,11 @@ export function CuratedMovieCard({ movie, index, onEdit, onDelete, onToggleActiv
                     {movie.ageRating && (
                         <div className="flex items-center gap-1 text-[10px] bg-[#e50914]/10 text-[#e50914] px-1.5 py-0.5 rounded border border-[#e50914]/20 font-bold">
                            {movie.ageRating}
+                        </div>
+                    )}
+                    {movie.episodeCurrent && (
+                        <div className="flex items-center gap-1 text-[10px] bg-blue-500/10 text-blue-500 px-1.5 py-0.5 rounded border border-blue-500/20 font-bold">
+                           {movie.episodeCurrent}
                         </div>
                     )}
                     {movie.externalId && (
@@ -137,6 +175,22 @@ export function CuratedMovieCard({ movie, index, onEdit, onDelete, onToggleActiv
                         </div>
                     )}
                 </div>
+                
+                {movie.genres && movie.genres.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                        {movie.genres.slice(0, 5).map((genre, idx) => (
+                            <span 
+                                key={idx} 
+                                className="px-2 py-0.5 bg-zinc-800/50 text-zinc-500 text-[9px] font-medium rounded-full border border-white/5 group-hover:border-zinc-700 transition-colors"
+                            >
+                                {genre}
+                            </span>
+                        ))}
+                        {movie.genres.length > 5 && (
+                            <span className="text-[9px] text-zinc-600 font-mono">+{movie.genres.length - 5}</span>
+                        )}
+                    </div>
+                )}
 
                 <p className="text-[11px] text-zinc-600 line-clamp-1 max-w-xl italic">
                     {movie.description || "Không có mô tả..."}
@@ -145,6 +199,19 @@ export function CuratedMovieCard({ movie, index, onEdit, onDelete, onToggleActiv
 
             {/* Actions */}
             <div className="flex items-center gap-2 mt-4 md:mt-0">
+                <button 
+                    onClick={handleRefresh}
+                    disabled={isRefreshing || !movie.slug}
+                    title={movie.slug ? 'Đồng bộ từ KKPhim' : 'Không có slug để đồng bộ'}
+                    className={cn(
+                        "p-2 rounded-xl transition-all duration-200",
+                        movie.slug
+                            ? "bg-white/5 text-zinc-400 hover:text-cyan-400 hover:bg-cyan-500/10 disabled:opacity-40 disabled:cursor-not-allowed"
+                            : "bg-white/5 text-zinc-700 cursor-not-allowed opacity-30"
+                    )}
+                >
+                    <RefreshCw className={cn("w-4 h-4", isRefreshing && "animate-spin text-cyan-400")} />
+                </button>
                 <button 
                     onClick={onToggleActive}
                     title={movie.isActive ? "Ẩn phim" : "Hiện phim"}

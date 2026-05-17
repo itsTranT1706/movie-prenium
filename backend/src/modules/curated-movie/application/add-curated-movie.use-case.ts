@@ -21,6 +21,9 @@ export interface AddCuratedMovieInput {
     duration?: number;
     rating?: number;
     genres?: string[];
+    episodeCurrent?: string;
+    quality?: string;
+    lang?: string;
     order?: number;
     isActive?: boolean;
 }
@@ -48,8 +51,11 @@ export class AddCuratedMovieUseCase {
             const movie = await this.repository.create({
                 ...input,
                 mediaType: (input.mediaType as any) || 'MOVIE',
-                releaseDate: input.releaseDate ? new Date(input.releaseDate) : undefined,
+                releaseDate: input.releaseDate || undefined,
                 genres: input.genres || [],
+                episodeCurrent: input.episodeCurrent || undefined,
+                quality: input.quality || undefined,
+                lang: input.lang || undefined,
                 backdrops: [],
                 posters: [],
             });

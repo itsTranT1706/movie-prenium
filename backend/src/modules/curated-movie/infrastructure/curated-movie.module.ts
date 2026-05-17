@@ -9,9 +9,14 @@ import {
     UpdateCuratedMovieUseCase,
     DeleteCuratedMovieUseCase,
     ReorderCuratedMoviesUseCase,
+    BulkAddCuratedMoviesUseCase,
+    GetCountrySectionsUseCase,
+    RefreshCuratedMovieUseCase,
 } from '../application';
+import { MovieModule } from '@/modules/movie/infrastructure/movie.module';
 
 @Module({
+    imports: [MovieModule],
     controllers: [CuratedMovieController],
     providers: [
         PrismaService,
@@ -24,6 +29,9 @@ import {
         UpdateCuratedMovieUseCase,
         DeleteCuratedMovieUseCase,
         ReorderCuratedMoviesUseCase,
+        BulkAddCuratedMoviesUseCase,
+        GetCountrySectionsUseCase,
+        RefreshCuratedMovieUseCase,
     ],
     exports: [
         GetCuratedMoviesUseCase,

@@ -9,6 +9,11 @@ export class PrismaCuratedListRepository implements ICuratedListRepository {
     async findAll(activeOnly: boolean = false): Promise<CuratedList[]> {
         const lists = await this.prisma.curatedList.findMany({
             where: activeOnly ? { isActive: true } : {},
+            include: {
+                _count: {
+                    select: { movies: true }
+                }
+            },
             orderBy: { order: 'asc' },
         });
 
@@ -73,6 +78,7 @@ export class PrismaCuratedListRepository implements ICuratedListRepository {
             order: prismaList.order,
             createdAt: prismaList.createdAt,
             updatedAt: prismaList.updatedAt,
+            moviesCount: prismaList._count?.movies || 0,
         });
     }
 }

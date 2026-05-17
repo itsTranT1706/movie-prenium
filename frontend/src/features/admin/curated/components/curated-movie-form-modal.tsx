@@ -1,31 +1,27 @@
-'use client';
-
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Save, Loader2, Sparkles, Hash, Info, Image as ImageIcon, Star, Search, Film, Plus } from 'lucide-react';
-import { apiClient } from '@/shared/lib/api';
-import { AdminCuratedMovie } from './curated-movie-card';
+import { X, Save, Search, Film, Calendar, Star, Clock, Globe, Info, Image as ImageIcon } from 'lucide-react';
+import { AdminCuratedMovie } from '../types';
+import { apiClient } from '@/shared/lib/api/client';
 import { toast } from 'sonner';
-import { cn } from '@/shared/lib/utils';
-import { Movie } from '@/types';
-import { useDebounce } from 'react-use';
 
 interface CuratedMovieFormModalProps {
     isOpen: boolean;
     onClose: () => void;
-    movie: AdminCuratedMovie | null;
-    listKey: string;
     onSuccess: () => void;
+    movie?: AdminCuratedMovie | null;
+    listKey: string;
 }
 
-export function CuratedMovieFormModal({ isOpen, onClose, movie, listKey, onSuccess }: CuratedMovieFormModalProps) {
-    const [isLoading, setIsLoading] = useState(false);
-    const [searchQuery, setSearchQuery] = useState('');
-    const [searchResults, setSearchResults] = useState<Movie[]>([]);
-    const [isSearching, setIsSearching] = useState(false);
-    const [showResults, setShowResults] = useState(false);
-
+export const CuratedMovieFormModal: React.FC<CuratedMovieFormModalProps> = ({
+    isOpen,
+    onClose,
+    onSuccess,
+    movie,
+    listKey
+}) => {
     const [formData, setFormData] = useState<Partial<AdminCuratedMovie>>({
+        listKey,
         title: '',
         originalTitle: '',
         slug: '',
@@ -37,53 +33,32 @@ export function CuratedMovieFormModal({ isOpen, onClose, movie, listKey, onSucce
         logoUrl: '',
         trailerUrl: '',
         rating: 0,
-        order: 0,
-        isActive: true,
+        duration: 0,
         genres: [],
-        listKey: listKey,
-        ageRating: ''
+        ageRating: '',
+        episodeCurrent: '',
+        quality: '',
+        lang: '',
+        releaseDate: '',
+        isActive: true,
+        category: ''
     });
 
-    // Debounced search
-    useDebounce(
-        async () => {
-            if (searchQuery.trim().length < 2) {
-                setSearchResults([]);
-                return;
-            }
-
-            setIsSearching(true);
-            try {
-                const response = await apiClient.searchMovies(searchQuery);
-                if (response.success && response.data) {
-                    setSearchResults(response.data.slice(0, 6));
-                    setShowResults(true);
-                }
-            } catch (error) {
-                console.error('Search error:', error);
-            } finally {
-                setIsSearching(false);
-            }
-        },
-        500,
-        [searchQuery]
-    );
+    const [isLoading, setIsLoading] = useState(false);
+    const [isSearching, setIsSearching] = useState(false);
+    const [searchQuery, setSearchQuery] = useState('');
+    const [searchResults, setSearchResults] = useState<any[]>([]);
+    const [showResults, setShowResults] = useState(false);
 
     useEffect(() => {
         if (movie) {
             setFormData({
                 ...movie,
-                externalId: movie.externalId || '',
-                slug: movie.slug || '',
-                originalTitle: movie.originalTitle || '',
-                description: movie.description || '',
-                posterUrl: movie.posterUrl || '',
-                backdropUrl: movie.backdropUrl || '',
-                logoUrl: movie.logoUrl || '',
-                trailerUrl: movie.trailerUrl || '',
+                listKey: movie.listKey || listKey
             });
         } else {
             setFormData({
+                listKey,
                 title: '',
                 originalTitle: '',
                 slug: '',
@@ -95,35 +70,49 @@ export function CuratedMovieFormModal({ isOpen, onClose, movie, listKey, onSucce
                 logoUrl: '',
                 trailerUrl: '',
                 rating: 0,
-                order: 0,
-                isActive: true,
+                duration: 0,
                 genres: [],
-                listKey: listKey,
-                ageRating: ''
+                ageRating: '',
+                episodeCurrent: '',
+                quality: '',
+                lang: '',
+                releaseDate: '',
+                isActive: true,
+                category: ''
             });
         }
-        setSearchQuery('');
-        setSearchResults([]);
-    }, [movie, isOpen, listKey]);
+    }, [movie, listKey, isOpen]);
 
-    const handleSelectMovie = async (selectedMovie: Movie) => {
-        if (!selectedMovie.slug) {
-            toast.error('Phim này không có slug để lấy chi tiết');
-            return;
-        }
-
+    const handleSearch = async () => {
+        if (!searchQuery.trim()) return;
         setIsSearching(true);
+        setShowResults(true);
         try {
-            setFormData((prev: Partial<AdminCuratedMovie>) => ({
-                ...prev,
-                title: selectedMovie.title,
-                mediaType: selectedMovie.mediaType === 'tv' ? 'TV' : 'MOVIE',
-                slug: selectedMovie.slug,
-                externalId: selectedMovie.externalId || '',
-                posterUrl: selectedMovie.posterUrl || '',
-                backdropUrl: selectedMovie.backdropUrl || '',
-            }));
+            const results = await apiClient.searchMovies(searchQuery);
+            setSearchResults(results);
+        } catch (error) {
+            console.error('Search error:', error);
+            toast.error('Lỗi khi tìm kiếm phim');
+        } finally {
+            setIsSearching(false);
+        }
+    };
 
+    const handleSelectMovie = async (selectedMovie: any) => {
+        setFormData((prev: Partial<AdminCuratedMovie>) => ({
+            ...prev,
+            title: selectedMovie.title,
+            originalTitle: selectedMovie.originalTitle,
+            slug: selectedMovie.slug,
+            externalId: selectedMovie.externalId || selectedMovie.slug,
+            mediaType: selectedMovie.mediaType === 'tv' ? 'TV' : 'MOVIE',
+            description: selectedMovie.description || '',
+            posterUrl: selectedMovie.posterUrl || '',
+            backdropUrl: selectedMovie.backdropUrl || '',
+        }));
+
+        try {
+            setIsSearching(true);
             const response = await apiClient.getMovieDetails(selectedMovie.slug, true);
             
             if (response.success && response.data) {
@@ -142,8 +131,13 @@ export function CuratedMovieFormModal({ isOpen, onClose, movie, listKey, onSucce
                     logoUrl: movieData.logoUrl || prev.logoUrl,
                     trailerUrl: movieData.trailerUrl || prev.trailerUrl || '',
                     rating: movieData.rating || prev.rating,
+                    duration: movieData.duration || prev.duration,
                     genres: movieData.genres || prev.genres,
-                    ageRating: movieData.ageRating || prev.ageRating || ''
+                    ageRating: movieData.ageRating || prev.ageRating || '',
+                    episodeCurrent: movieData.episodeCurrent || prev.episodeCurrent || '',
+                    quality: movieData.quality || prev.quality || '',
+                    lang: movieData.lang || prev.lang || '',
+                    releaseDate: movieData.releaseDate || prev.releaseDate || ''
                 }));
                 toast.success(`Đã tổng hợp dữ liệu chi tiết cho: ${movieData.title}`);
             }
@@ -158,10 +152,10 @@ export function CuratedMovieFormModal({ isOpen, onClose, movie, listKey, onSucce
     };
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
-        const { name, value, type } = e.target;
+        const { name, value } = e.target;
         setFormData((prev: Partial<AdminCuratedMovie>) => ({
             ...prev,
-            [name]: type === 'number' ? parseFloat(value) : value
+            [name]: name === 'rating' || name === 'duration' ? Number(value) : value
         }));
     };
 
@@ -227,98 +221,161 @@ export function CuratedMovieFormModal({ isOpen, onClose, movie, listKey, onSucce
                     exit={{ opacity: 0, scale: 0.95, y: 20 }}
                     className="relative w-full max-w-4xl bg-[#121214] border border-white/5 rounded-3xl shadow-2xl overflow-hidden glassmorphism"
                 >
-                    <div className="flex items-center justify-between px-8 py-6 border-b border-white/5 bg-white/[0.02]">
-                        <div className="flex items-center gap-3">
-                            <div className="p-2 bg-[#e50914]/10 rounded-xl">
-                                <Sparkles className="w-5 h-5 text-[#e50914]" />
+                    {/* Header */}
+                    <div className="flex items-center justify-between p-6 border-b border-white/5 bg-white/5">
+                        <div className="flex items-center gap-4">
+                            <div className="w-12 h-12 rounded-2xl bg-[#e50914]/10 flex items-center justify-center border border-[#e50914]/20">
+                                <Film className="w-6 h-6 text-[#e50914]" />
                             </div>
                             <div>
-                                <h2 className="text-xl font-bold text-white leading-tight">
-                                    {movie ? 'Chỉnh sửa Phim' : 'Thêm Phim Vào Danh Sách'}
-                                </h2>
-                                <p className="text-zinc-500 text-xs font-medium uppercase tracking-wider">{listKey}</p>
+                                <h2 className="text-xl font-black text-white">{movie ? 'Chỉnh sửa Phim' : 'Thêm Phim vào Danh sách'}</h2>
+                                <p className="text-xs font-bold text-zinc-500 uppercase tracking-widest">{listKey}</p>
                             </div>
                         </div>
-                        <button onClick={onClose} className="p-2 text-zinc-500 hover:text-white rounded-full transition-all"><X className="w-6 h-6" /></button>
+                        <button onClick={onClose} className="p-2 hover:bg-white/10 rounded-full transition-colors">
+                            <X className="w-6 h-6 text-zinc-400" />
+                        </button>
                     </div>
 
-                    <form onSubmit={handleSubmit} className="p-8">
+                    <form onSubmit={handleSubmit} className="p-8 space-y-8 max-h-[70vh] overflow-y-auto custom-scrollbar">
+                        {/* Source Search (Only for New) */}
                         {!movie && (
-                            <div className="mb-8 relative z-20">
-                                <label className="text-xs font-black uppercase tracking-widest text-[#e50914] mb-3 block italic">Công cụ tìm kiếm</label>
-                                <div className="relative group">
-                                    <div className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500 group-focus-within:text-[#e50914] transition-colors">
-                                        {isSearching ? <Loader2 className="w-5 h-5 animate-spin" /> : <Search className="w-5 h-5" />}
+                            <div className="space-y-4">
+                                <h3 className="text-[10px] uppercase tracking-widest text-[#e50914] font-black">Tìm kiếm từ nguồn (KKPhim)</h3>
+                                <div className="flex gap-2">
+                                    <div className="relative flex-1">
+                                        <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
+                                        <input 
+                                            type="text" 
+                                            value={searchQuery}
+                                            onChange={(e) => setSearchQuery(e.target.value)}
+                                            onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), handleSearch())}
+                                            placeholder="Tìm phim theo tên hoặc slug..." 
+                                            className="w-full bg-white/5 border border-white/5 rounded-2xl py-3 pl-12 pr-4 text-sm focus:outline-none focus:ring-2 focus:ring-[#e50914]/50 transition-all"
+                                        />
                                     </div>
-                                    <input 
-                                        type="text"
-                                        value={searchQuery}
-                                        onChange={(e) => setSearchQuery(e.target.value)}
-                                        onFocus={() => searchQuery.length >= 2 && setShowResults(true)}
-                                        placeholder="Tìm phim để tự động điền dữ liệu..."
-                                        className="w-full bg-white/5 border border-white/10 rounded-2xl py-4 pl-12 pr-4 text-sm focus:outline-none focus:ring-2 focus:ring-[#e50914]/30 focus:bg-white/10 transition-all font-medium"
-                                    />
-                                    
-                                    <AnimatePresence>
-                                        {showResults && searchResults.length > 0 && (
-                                            <motion.div 
-                                                initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 10 }}
-                                                className="absolute top-full left-0 right-0 mt-2 bg-[#1c1c1e] border border-white/10 rounded-2xl shadow-2xl overflow-hidden z-30 p-2"
-                                            >
-                                                {searchResults.map((m) => (
-                                                    <button
-                                                        key={m.id} type="button" onClick={() => handleSelectMovie(m)}
-                                                        className="w-full flex items-center gap-4 p-3 hover:bg-white/5 rounded-xl transition-all text-left group"
-                                                    >
-                                                        <div className="w-10 h-14 rounded overflow-hidden bg-zinc-800 flex-shrink-0 border border-white/5">
-                                                            {m.posterUrl ? <img src={m.posterUrl} alt="" className="w-full h-full object-cover" /> : <div className="w-full h-full flex items-center justify-center"><Film className="w-4 h-4 text-zinc-700" /></div>}
-                                                        </div>
-                                                        <div className="flex-1 min-w-0">
-                                                            <h4 className="text-sm font-bold text-white truncate group-hover:text-[#e50914]">{m.title}</h4>
-                                                            <div className="flex items-center gap-2 mt-1">
-                                                                <span className="text-[10px] bg-white/5 px-1.5 py-0.5 rounded text-zinc-500 font-bold uppercase">{m.mediaType}</span>
-                                                                <span className="text-xs text-zinc-500">{m.releaseDate?.split('-')[0]}</span>
-                                                            </div>
-                                                        </div>
-                                                        <Plus className="w-4 h-4 text-zinc-700 group-hover:text-[#e50914] transition-colors" />
-                                                    </button>
-                                                ))}
-                                            </motion.div>
-                                        )}
-                                    </AnimatePresence>
+                                    <button 
+                                        type="button"
+                                        onClick={handleSearch}
+                                        disabled={isSearching}
+                                        className="bg-[#e50914] text-white px-6 rounded-2xl font-bold text-sm hover:bg-[#b90710] transition-colors disabled:opacity-50 flex items-center gap-2"
+                                    >
+                                        {isSearching ? <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : <Search className="w-4 h-4" />}
+                                        Tìm kiếm
+                                    </button>
                                 </div>
+
+                                {showResults && searchResults.length > 0 && (
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-48 overflow-y-auto p-2 bg-white/5 rounded-2xl border border-white/5">
+                                        {searchResults.map((res: any) => (
+                                            <button
+                                                key={res.slug}
+                                                type="button"
+                                                onClick={() => handleSelectMovie(res)}
+                                                className="flex items-center gap-3 p-2 hover:bg-white/10 rounded-xl transition-all text-left border border-transparent hover:border-white/10 group"
+                                            >
+                                                <div className="w-10 h-14 bg-zinc-800 rounded-lg overflow-hidden flex-shrink-0">
+                                                    {res.posterUrl && <img src={res.posterUrl} alt="" className="w-full h-full object-cover" />}
+                                                </div>
+                                                <div className="min-w-0">
+                                                    <div className="text-xs font-bold text-white truncate group-hover:text-[#e50914]">{res.title}</div>
+                                                    <div className="text-[10px] text-zinc-500 truncate">{res.originalTitle}</div>
+                                                </div>
+                                            </button>
+                                        ))}
+                                    </div>
+                                )}
                             </div>
                         )}
 
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-h-[50vh] overflow-y-auto pr-4 custom-scrollbar">
-                            <div className="space-y-4">
-                                <h3 className="text-[10px] uppercase tracking-widest text-[#e50914] font-black">Thông tin chung</h3>
-                                <div className="space-y-2">
-                                    <label className="text-xs font-bold text-zinc-400 font-mono italic px-2">Tiêu đề *</label>
-                                    <input required name="title" value={formData.title || ''} onChange={handleChange} className="w-full bg-white/5 border border-white/5 rounded-xl py-3 px-4 text-sm focus:outline-none focus:ring-1 focus:ring-[#e50914]/50 transition-all" />
-                                </div>
-                                <div className="space-y-2">
-                                    <label className="text-xs font-bold text-zinc-400 font-mono italic px-2">Tiêu đề gốc</label>
-                                    <input name="originalTitle" value={formData.originalTitle || ''} onChange={handleChange} className="w-full bg-white/5 border border-white/5 rounded-xl py-3 px-4 text-sm focus:outline-none focus:ring-1 focus:ring-[#e50914]/50 transition-all" />
-                                </div>
-                                <div className="grid grid-cols-2 gap-4">
-                                    <div className="space-y-2">
-                                        <label className="text-xs font-bold text-zinc-400 font-mono italic px-2">Loại</label>
-                                        <select name="mediaType" value={formData.mediaType} onChange={handleChange} className="w-full bg-white/5 border border-white/5 rounded-xl py-3 px-4 text-sm focus:outline-none appearance-none">
-                                            <option value="MOVIE">Movie</option>
-                                            <option value="TV">TV Show</option>
-                                        </select>
-                                    </div>
-                                    <div className="space-y-2">
-                                         <label className="text-xs font-bold text-zinc-400 font-mono italic px-2">Độ tuổi (VD: 16+)</label>
-                                         <input name="ageRating" value={formData.ageRating || ''} onChange={handleChange} className="w-full bg-white/5 border border-white/5 rounded-xl py-3 px-4 text-sm focus:outline-none font-mono" placeholder="T16, 18+..." />
-                                    </div>
-                                    <div className="space-y-2">
-                                         <label className="text-xs font-bold text-zinc-400 font-mono italic px-2">Rating</label>
-                                         <input type="number" step="0.1" name="rating" value={formData.rating ?? 0} onChange={handleChange} className="w-full bg-white/5 border border-white/5 rounded-xl py-3 px-4 text-sm focus:outline-none font-mono" />
-                                    </div>
-                                </div>
-                            </div>
+                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                             {/* Basic Info */}
+                             <div className="space-y-6">
+                                 <h3 className="text-[10px] uppercase tracking-widest text-[#e50914] font-black">Thông tin chung</h3>
+                                 <div className="space-y-4">
+                                     <div className="space-y-2">
+                                          <label className="text-xs font-bold text-zinc-400 font-mono italic px-2">Tiêu đề *</label>
+                                          <input name="title" value={formData.title || ''} onChange={handleChange} required className="w-full bg-white/5 border border-white/5 rounded-xl py-3 px-4 text-sm focus:outline-none" />
+                                     </div>
+                                     <div className="space-y-2">
+                                          <label className="text-xs font-bold text-zinc-400 font-mono italic px-2">Tiêu đề gốc</label>
+                                          <input name="originalTitle" value={formData.originalTitle || ''} onChange={handleChange} className="w-full bg-white/5 border border-white/5 rounded-xl py-3 px-4 text-sm focus:outline-none" />
+                                     </div>
+                                     <div className="grid grid-cols-2 gap-4">
+                                          <div className="space-y-2">
+                                               <label className="text-xs font-bold text-zinc-400 font-mono italic px-2">Loại</label>
+                                               <select name="mediaType" value={formData.mediaType || 'MOVIE'} onChange={handleChange} className="w-full bg-white/5 border border-white/5 rounded-xl py-3 px-4 text-sm focus:outline-none appearance-none font-bold text-white">
+                                                   <option value="MOVIE" className="bg-[#121214]">Movie</option>
+                                                   <option value="TV" className="bg-[#121214]">TV Show</option>
+                                               </select>
+                                          </div>
+                                          <div className="space-y-2">
+                                               <label className="text-xs font-bold text-zinc-400 font-mono italic px-2">Độ tuổi (VD: 16+)</label>
+                                               <input name="ageRating" value={formData.ageRating || ''} onChange={handleChange} className="w-full bg-white/5 border border-white/5 rounded-xl py-3 px-4 text-sm focus:outline-none font-mono" placeholder="T16, 18+..." />
+                                          </div>
+                                     </div>
+                                     <div className="grid grid-cols-2 gap-4">
+                                          <div className="space-y-2">
+                                               <label className="text-xs font-bold text-zinc-400 font-mono italic px-2">Tập hiện tại</label>
+                                               <input name="episodeCurrent" value={formData.episodeCurrent || ''} onChange={handleChange} className="w-full bg-white/5 border border-white/5 rounded-xl py-3 px-4 text-sm focus:outline-none font-mono" placeholder="Tập 7" />
+                                          </div>
+                                          <div className="space-y-2">
+                                               <label className="text-xs font-bold text-zinc-400 font-mono italic px-2">Chất lượng</label>
+                                               <input name="quality" value={formData.quality || ''} onChange={handleChange} className="w-full bg-white/5 border border-white/5 rounded-xl py-3 px-4 text-sm focus:outline-none font-mono" placeholder="FHD" />
+                                          </div>
+                                     </div>
+                                     <div className="grid grid-cols-2 gap-4">
+                                          <div className="space-y-2">
+                                               <label className="text-xs font-bold text-zinc-400 font-mono italic px-2">Ngôn ngữ</label>
+                                               <input name="lang" value={formData.lang || ''} onChange={handleChange} className="w-full bg-white/5 border border-white/5 rounded-xl py-3 px-4 text-sm focus:outline-none font-mono" placeholder="Vietsub" />
+                                          </div>
+                                          <div className="space-y-2">
+                                               <label className="text-xs font-bold text-zinc-400 font-mono italic px-2">Rating</label>
+                                               <input type="number" step="0.1" name="rating" value={formData.rating ?? 0} onChange={handleChange} className="w-full bg-white/5 border border-white/5 rounded-xl py-3 px-4 text-sm focus:outline-none font-mono" />
+                                          </div>
+                                     </div>
+                                     <div className="grid grid-cols-2 gap-4">
+                                          <div className="space-y-2">
+                                               <label className="text-xs font-bold text-zinc-400 font-mono italic px-2">Thời lượng (phút)</label>
+                                               <input type="number" name="duration" value={formData.duration ?? 0} onChange={handleChange} className="w-full bg-white/5 border border-white/5 rounded-xl py-3 px-4 text-sm focus:outline-none font-mono" />
+                                          </div>
+                                          <div className="space-y-2">
+                                               <label className="text-xs font-bold text-zinc-400 font-mono italic px-2">Năm phát hành</label>
+                                               <input type="number" name="releaseDate" value={formData.releaseDate || ''} onChange={handleChange} className="w-full bg-white/5 border border-white/5 rounded-xl py-3 px-4 text-sm focus:outline-none font-mono" placeholder="2024" />
+                                          </div>
+                                     </div>
+                                     <div className="space-y-2">
+                                          <label className="text-xs font-bold text-zinc-400 font-mono italic px-2 text-[#e50914]">Phân loại (Quốc gia)</label>
+                                          <select name="category" value={formData.category || ''} onChange={handleChange} className="w-full bg-white/5 border border-white/5 rounded-xl py-3 px-4 text-sm focus:outline-none appearance-none font-bold text-white">
+                                              <option value="" className="bg-[#121214]">Không phân loại</option>
+                                              <option value="KOREA" className="bg-[#121214]">Hàn Quốc</option>
+                                              <option value="CHINA" className="bg-[#121214]">Trung Quốc</option>
+                                              <option value="USUK" className="bg-[#121214]">Âu Mỹ</option>
+                                          </select>
+                                     </div>
+                                     <div className="space-y-2">
+                                          <label className="text-xs font-bold text-zinc-400 font-mono italic px-2">Thể loại (Ngăn cách bằng dấu phẩy)</label>
+                                          <input 
+                                              name="genres" 
+                                              value={formData.genres?.join(', ') || ''} 
+                                              onChange={handleGenresChange} 
+                                              className="w-full bg-white/5 border border-white/5 rounded-xl py-3 px-4 text-sm focus:outline-none focus:ring-1 focus:ring-[#e50914]/50 transition-all" 
+                                              placeholder="Hành động, Cổ trang, Viễn tưởng..."
+                                          />
+                                     </div>
+                                     <div className="space-y-2">
+                                          <label className="text-xs font-bold text-zinc-400 font-mono italic px-2">Mô tả phim</label>
+                                          <textarea 
+                                              name="description" 
+                                              value={formData.description || ''} 
+                                              onChange={handleChange} 
+                                              rows={4}
+                                              className="w-full bg-white/5 border border-white/5 rounded-xl py-3 px-4 text-sm focus:outline-none focus:ring-1 focus:ring-[#e50914]/50 transition-all resize-none custom-scrollbar" 
+                                              placeholder="Nhập nội dung tóm tắt phim..."
+                                          />
+                                     </div>
+                                 </div>
+                             </div>
 
                             <div className="space-y-4">
                                 <h3 className="text-[10px] uppercase tracking-widest text-[#e50914] font-black">Assets & Routing</h3>
@@ -341,17 +398,69 @@ export function CuratedMovieFormModal({ isOpen, onClose, movie, listKey, onSucce
                                     <input name="backdropUrl" value={formData.backdropUrl || ''} onChange={handleChange} className="w-full bg-white/5 border border-white/5 rounded-xl py-2 px-4 text-[10px] font-mono" />
                                 </div>
                                 <div className="space-y-2">
-                                    <label className="text-xs font-bold text-zinc-400 font-mono italic px-2 text-[10px]">Trailer URL (YouTube ID or full URL)</label>
+                                    <label className="text-xs font-bold text-zinc-400 font-mono italic px-2 text-[10px]">Logo URL</label>
+                                    <input name="logoUrl" value={formData.logoUrl || ''} onChange={handleChange} className="w-full bg-white/5 border border-white/5 rounded-xl py-2 px-4 text-[10px] font-mono" />
+                                </div>
+                                <div className="space-y-2">
+                                    <label className="text-xs font-bold text-zinc-400 font-mono italic px-2 text-[10px]">Trailer URL (Youtube)</label>
                                     <input name="trailerUrl" value={formData.trailerUrl || ''} onChange={handleChange} className="w-full bg-white/5 border border-white/5 rounded-xl py-2 px-4 text-[10px] font-mono" />
+                                </div>
+
+                                <div className="pt-4">
+                                    <label className="flex items-center gap-3 cursor-pointer group">
+                                        <div
+                                            style={{
+                                                position: 'relative',
+                                                width: '48px',
+                                                height: '24px',
+                                                borderRadius: '12px',
+                                                backgroundColor: formData.isActive ? '#e50914' : '#3f3f46',
+                                                transition: 'background-color 0.3s',
+                                                flexShrink: 0,
+                                            }}
+                                        >
+                                            <input
+                                                type="checkbox"
+                                                name="isActive"
+                                                checked={formData.isActive}
+                                                onChange={handleCheckboxChange}
+                                                className="sr-only"
+                                            />
+                                            <div
+                                                style={{
+                                                    position: 'absolute',
+                                                    top: '4px',
+                                                    left: formData.isActive ? '28px' : '4px',
+                                                    width: '16px',
+                                                    height: '16px',
+                                                    borderRadius: '50%',
+                                                    backgroundColor: '#ffffff',
+                                                    transition: 'left 0.3s',
+                                                    boxShadow: '0 1px 3px rgba(0,0,0,0.4)',
+                                                }}
+                                            />
+                                        </div>
+                                        <span className="text-sm font-bold text-zinc-400 group-hover:text-white transition-colors">Hiển thị trên trang chủ</span>
+                                    </label>
                                 </div>
                             </div>
                         </div>
 
-                        <div className="mt-10 flex items-center justify-end gap-3 pt-6 border-t border-white/5">
-                            <button type="button" onClick={onClose} className="px-6 py-2.5 bg-white/5 hover:bg-white/10 text-zinc-400 font-bold text-sm rounded-xl transition-all">Hủy</button>
-                            <button type="submit" disabled={isLoading} className="flex items-center gap-2 px-8 py-2.5 bg-[#e50914] text-white font-bold text-sm rounded-xl transition-all shadow-lg active:scale-[0.98] disabled:opacity-50">
-                                {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-                                <span>Lưu</span>
+                        <div className="flex gap-4 pt-6 border-t border-white/5">
+                            <button
+                                type="button"
+                                onClick={onClose}
+                                className="flex-1 py-4 bg-white/5 hover:bg-white/10 text-white rounded-2xl font-black transition-all"
+                            >
+                                Hủy
+                            </button>
+                            <button
+                                type="submit"
+                                disabled={isLoading}
+                                className="flex-[2] py-4 bg-[#e50914] hover:bg-[#b90710] text-white rounded-2xl font-black shadow-lg shadow-[#e50914]/20 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+                            >
+                                {isLoading ? <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : <Save className="w-5 h-5" />}
+                                Lưu Thay Đổi
                             </button>
                         </div>
                     </form>
@@ -359,4 +468,4 @@ export function CuratedMovieFormModal({ isOpen, onClose, movie, listKey, onSucce
             </div>
         </AnimatePresence>
     );
-}
+};

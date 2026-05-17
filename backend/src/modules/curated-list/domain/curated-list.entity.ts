@@ -9,6 +9,7 @@ export interface CuratedListProps {
     order: number;
     createdAt: Date;
     updatedAt: Date;
+    moviesCount?: number;
 }
 
 export class CuratedList extends BaseEntity<string> {
@@ -27,6 +28,7 @@ export class CuratedList extends BaseEntity<string> {
     get order(): number { return this.props.order; }
     get createdAt(): Date { return this.props.createdAt; }
     get updatedAt(): Date { return this.props.updatedAt; }
+    get moviesCount(): number { return this.props.moviesCount || 0; }
 
     public static create(id: string, props: CuratedListProps): CuratedList {
         return new CuratedList(id, props);

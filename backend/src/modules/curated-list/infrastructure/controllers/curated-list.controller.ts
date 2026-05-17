@@ -45,6 +45,7 @@ export class CuratedListController {
             description: list.description || p.description,
             isActive: typeof list.isActive !== 'undefined' ? list.isActive : p.isActive,
             order: typeof list.order !== 'undefined' ? list.order : p.order,
+            moviesCount: typeof list.moviesCount !== 'undefined' ? list.moviesCount : p.moviesCount,
             createdAt: list.createdAt || p.createdAt,
             updatedAt: list.updatedAt || p.updatedAt,
         };

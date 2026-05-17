@@ -161,6 +161,11 @@ export function CuratedListFormModal({ isOpen, onClose, list, onSuccess }: Curat
               >
                 <option value="POSTER_ROW">Phim Poster (Dọc)</option>
                 <option value="BACKDROP_ROW">Phim Backdrop (Ngang - Cinema)</option>
+                <option value="TOP_10">Top 10 Phim (Xếp hạng)</option>
+                <option value="UPCOMING">Phim sắp chiếu (Ngang - Landscape)</option>
+                <option value="ANIME">Anime Showcase (Đặc biệt)</option>
+                <option value="COUNTRY_ROW">Phim theo quốc gia (Tự động API)</option>
+                <option value="WIDE_CARD">Phim Series/Hoạt hình (Wide - Overlay)</option>
                 <option value="HERO_BANNER">Banner quảng cáo lớn</option>
               </select>
             </div>

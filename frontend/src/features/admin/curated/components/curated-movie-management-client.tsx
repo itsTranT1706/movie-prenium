@@ -6,8 +6,10 @@ import { Plus, Search, Loader2, RefreshCw, AlertCircle, Film } from 'lucide-reac
 import { apiClient } from '@/shared/lib/api';
 import { CuratedMovieCard, AdminCuratedMovie } from './curated-movie-card';
 import { CuratedMovieFormModal } from './curated-movie-form-modal';
+import { CuratedMovieBatchAddModal } from './curated-movie-batch-add-modal';
 import { toast } from 'sonner';
 import { cn } from '@/shared/lib/utils';
+import { LayoutGrid } from 'lucide-react';
 
 interface CuratedMovieManagementClientProps {
     listKey: string;
@@ -19,7 +21,9 @@ export function CuratedMovieManagementClient({ listKey, title }: CuratedMovieMan
     const [isLoading, setIsLoading] = useState(true);
     const [isError, setIsError] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
+    const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
     const [isModalOpen, setIsModalOpen] = useState(false);
+    const [isBatchModalOpen, setIsBatchModalOpen] = useState(false);
     const [editingMovie, setEditingMovie] = useState<AdminCuratedMovie | null>(null);
 
     const fetchMovies = async () => {
@@ -87,6 +91,29 @@ export function CuratedMovieManagementClient({ listKey, title }: CuratedMovieMan
         }
     };
 
+    const handleRefreshMovie = async (movie: AdminCuratedMovie) => {
+        const toastId = toast.loading(`Đang tải từ KKPhim: ${movie.title}...`);
+        try {
+            const response = await apiClient.request<AdminCuratedMovie>(`/curated-movies/${movie.id}/refresh`, {
+                method: 'POST',
+            });
+            if (response.success && response.data) {
+                setMovies(prev => prev.map(m => m.id === movie.id ? response.data! : m));
+                const updated = response.data;
+                const changes = [
+                    updated.episodeCurrent && `Tập: ${updated.episodeCurrent}`,
+                    updated.quality && `Chất lượng: ${updated.quality}`,
+                    updated.lang && `Ngôn ngữ: ${updated.lang}`,
+                ].filter(Boolean).join(' · ');
+                toast.success(changes || 'Đã cập nhật metadata', { id: toastId });
+            } else {
+                toast.error(`Không thể cập nhật: ${response.error}`, { id: toastId });
+            }
+        } catch (error) {
+            toast.error('Lỗi khi kết nối tới nguồn', { id: toastId });
+        }
+    };
+
     const handleReorder = async (newOrder: AdminCuratedMovie[]) => {
         setMovies(newOrder);
 
@@ -108,9 +135,18 @@ export function CuratedMovieManagementClient({ listKey, title }: CuratedMovieMan
         }
     };
 
-    const filteredMovies = movies.filter(m => 
-        (m.title?.toLowerCase() || '').includes(searchTerm.toLowerCase())
-    );
+    const filteredMovies = movies.filter(m => {
+        const matchesSearch = (m.title?.toLowerCase() || '').includes(searchTerm.toLowerCase());
+        const matchesCategory = selectedCategory === 'ALL' || m.category === selectedCategory;
+        return matchesSearch && matchesCategory;
+    });
+
+    const categoryCounts = {
+        ALL: movies.length,
+        KOREA: movies.filter(m => m.category === 'KOREA').length,
+        CHINA: movies.filter(m => m.category === 'CHINA').length,
+        USUK: movies.filter(m => m.category === 'USUK').length,
+    };
 
     return (
         <div className="space-y-6">
@@ -138,6 +174,13 @@ export function CuratedMovieManagementClient({ listKey, title }: CuratedMovieMan
                         <RefreshCw className={cn("w-5 h-5", isLoading && "animate-spin")} />
                     </button>
                     <button 
+                        onClick={() => setIsBatchModalOpen(true)}
+                        className="flex items-center gap-2 px-4 py-2 bg-white/5 border border-white/10 text-white font-bold text-sm rounded-xl hover:bg-white/10 transition-all active:scale-[0.98]"
+                    >
+                        <LayoutGrid className="w-5 h-5 text-indigo-500" />
+                        <span>Thêm Nhiều</span>
+                    </button>
+                    <button 
                         onClick={handleAdd}
                         className="flex items-center gap-2 px-6 py-2 bg-[#e50914] text-white font-bold text-sm rounded-xl transition-all shadow-lg active:scale-[0.98]"
                     >
@@ -145,6 +188,37 @@ export function CuratedMovieManagementClient({ listKey, title }: CuratedMovieMan
                         <span>Thêm Phim</span>
                     </button>
                 </div>
+            </div>
+
+            {/* Category Tabs */}
+            <div className="flex flex-wrap items-center gap-2 p-1.5 bg-[#121214]/50 border border-white/5 rounded-2xl w-fit">
+                {[
+                    { id: 'ALL', label: 'Tất cả', color: 'text-zinc-400' },
+                    { id: 'KOREA', label: 'Hàn Quốc', color: 'text-blue-400' },
+                    { id: 'CHINA', label: 'Trung Quốc', color: 'text-emerald-400' },
+                    { id: 'USUK', label: 'Âu Mỹ', color: 'text-amber-400' }
+                ].map((cat) => (
+                    <button
+                        key={cat.id}
+                        onClick={() => setSelectedCategory(cat.id)}
+                        className={cn(
+                            "px-5 py-2 text-xs font-black uppercase tracking-widest rounded-xl transition-all flex items-center gap-2",
+                            selectedCategory === cat.id 
+                                ? "bg-white/10 text-white shadow-lg" 
+                                : "text-zinc-500 hover:text-zinc-300 hover:bg-white/5"
+                        )}
+                    >
+                        <span className={cn("w-1.5 h-1.5 rounded-full", 
+                            cat.id === 'ALL' ? 'bg-zinc-500' : 
+                            cat.id === 'KOREA' ? 'bg-blue-500' : 
+                            cat.id === 'CHINA' ? 'bg-emerald-500' : 'bg-amber-500'
+                        )} />
+                        {cat.label}
+                        <span className="ml-1 px-1.5 py-0.5 bg-white/5 rounded-md text-[9px] opacity-60">
+                            {categoryCounts[cat.id as keyof typeof categoryCounts]}
+                        </span>
+                    </button>
+                ))}
             </div>
 
             {isLoading && movies.length === 0 ? (
@@ -171,6 +245,7 @@ export function CuratedMovieManagementClient({ listKey, title }: CuratedMovieMan
                                 onEdit={() => handleEdit(movie)}
                                 onDelete={() => handleDelete(movie.id)}
                                 onToggleActive={() => handleToggleActive(movie)}
+                                onRefresh={() => handleRefreshMovie(movie)}
                             />
                         ))}
                     </AnimatePresence>
@@ -184,6 +259,16 @@ export function CuratedMovieManagementClient({ listKey, title }: CuratedMovieMan
                 listKey={listKey}
                 onSuccess={() => {
                     setIsModalOpen(false);
+                    fetchMovies();
+                }}
+            />
+
+            <CuratedMovieBatchAddModal
+                isOpen={isBatchModalOpen}
+                onClose={() => setIsBatchModalOpen(false)}
+                listKey={listKey}
+                onSuccess={() => {
+                    setIsBatchModalOpen(false);
                     fetchMovies();
                 }}
             />

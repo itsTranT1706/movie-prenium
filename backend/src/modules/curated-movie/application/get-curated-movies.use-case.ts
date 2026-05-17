@@ -12,10 +12,21 @@ export class GetCuratedMoviesUseCase {
         private readonly repository: ICuratedMovieRepository,
     ) { }
 
-    async execute(listKey: string, activeOnly: boolean = false) {
+    async execute(listKey: string, activeOnly: boolean = false, page: number = 1, limit?: number) {
         try {
-            const movies = await this.repository.findByListKey(listKey, activeOnly);
-            return { isFailure: false, value: movies };
+            const { items, total } = await this.repository.findPaginatedByListKey(listKey, activeOnly, page, limit);
+            const totalPages = limit ? Math.ceil(total / limit) : 1;
+            
+            return { 
+                isFailure: false, 
+                value: items,
+                pagination: {
+                    total,
+                    page,
+                    limit: limit || total,
+                    totalPages
+                }
+            };
         } catch (error: any) {
             return {
                 isFailure: true,
