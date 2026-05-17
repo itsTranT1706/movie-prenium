@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
+import { ConfigService } from '@nestjs/config';
 import { v4 as uuidv4 } from 'uuid';
 import {
   Movie,
@@ -8,6 +9,7 @@ import {
   StreamSource,
   MovieDetailResult,
 } from '../../domain';
+import { KKPhimUtils } from './kkphim.utils';
 
 /**
  * KKPhim response interfaces
@@ -85,10 +87,16 @@ interface KKPhimApiResponse {
 @Injectable()
 export class KKPhimMovieProvider implements MovieProviderPort {
   private readonly logger = new Logger(KKPhimMovieProvider.name);
-  private readonly baseUrl = 'https://phimapi.com';
-  private readonly cdnImageUrl = 'https://phimimg.com';
+  private readonly baseUrl: string;
+  private readonly cdnImageUrl: string;
 
-  constructor(private readonly httpService: HttpService) { }
+  constructor(
+    private readonly httpService: HttpService,
+    private readonly configService: ConfigService,
+  ) {
+    this.baseUrl = this.configService.get<string>('kkphim.baseUrl') || '';
+    this.cdnImageUrl = this.configService.get<string>('kkphim.cdnImageUrl') || '';
+  }
 
   /**
    * Search movies by query
@@ -193,7 +201,7 @@ export class KKPhimMovieProvider implements MovieProviderPort {
       const serverData = server.server_data || [];
       const mappedEpisodes = serverData.map((ep: any, index: number) =>
         Episode.create(uuidv4(), {
-          episodeNumber: this.parseEpisodeNumber(ep.name, index),
+          episodeNumber: KKPhimUtils.parseEpisodeNumber(ep.name, index),
           title: ep.name,
           slug: ep.slug,
           streamUrl: ep.link_m3u8 || '',
@@ -205,32 +213,13 @@ export class KKPhimMovieProvider implements MovieProviderPort {
         provider: 'kkphim',
         serverName: server.server_name || 'Server',
         quality,
-        language: this.parseLanguage(server.server_name || ''),
+        language: KKPhimUtils.parseLanguage(server.server_name || ''),
         episodes: mappedEpisodes,
       });
     });
   }
 
-  /**
-   * Parse episode number from title like "Tập 01" or "1"
-   */
-  private parseEpisodeNumber(name: string, fallbackIndex: number): number {
-    const match = name?.match(/\d+/);
-    return match ? parseInt(match[0], 10) : fallbackIndex + 1;
-  }
 
-  /**
-   * Parse language from server name
-   */
-  private parseLanguage(serverName: string): string {
-    if (serverName.includes('Vietsub')) return 'Vietsub';
-    if (serverName.includes('Thuyết Minh')) return 'Thuyết Minh';
-    if (serverName.includes('Lồng Tiếng')) return 'Lồng Tiếng';
-    if (serverName.includes('Hà Nội (Engsub)')) return 'Hà Nội (Engsub)';
-    if (serverName.includes('Hà Nội')) return 'Thuyết Minh';
-    if (serverName.includes('Engsub')) return 'Engsub';
-    return 'Vietsub';
-  }
 
   /**
    * Get popular/latest movies
@@ -664,9 +653,9 @@ export class KKPhimMovieProvider implements MovieProviderPort {
       cast: kkphimMovie.actor,
       director: kkphimMovie.director,
       country,
-      quality: kkphimMovie.quality,
-      lang: kkphimMovie.lang,
-      episodeCurrent: kkphimMovie.episode_current,
+      quality: kkphimMovie.quality || (kkphimMovie as any).movie?.quality || '',
+      lang: kkphimMovie.lang || (kkphimMovie as any).movie?.lang || '',
+      episodeCurrent: kkphimMovie.episode_current || (kkphimMovie as any).movie?.episode_current || '',
       provider: 'kkphim',
       streamUrl: undefined, // Will be fetched separately via streaming adapter
       createdAt: now,

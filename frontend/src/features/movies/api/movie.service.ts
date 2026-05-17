@@ -43,8 +43,11 @@ class MovieService extends BaseApiClient {
 
     async getMovieDetails(slug: string, preview?: boolean) {
         const parsedSlug = parseWatchUrlId(slug);
-        const query = preview ? '?preview=true' : '';
-        return this.request<MovieWithSources>(`/movies/${parsedSlug}${query}`);
+        const params = new URLSearchParams();
+        if (preview) params.append('preview', 'true');
+        
+        const queryString = params.toString();
+        return this.request<MovieWithSources>(`/movies/${parsedSlug}${queryString ? `?${queryString}` : ''}`);
     }
 
     async getMovieCast(id: string) {
@@ -68,8 +71,11 @@ class MovieService extends BaseApiClient {
         countries?: string[];
         yearFrom?: number;
         yearTo?: number;
+        year?: number;
         languages?: string[];
         type?: string;
+        sort?: string;
+        rating?: string;
         page?: number;
         limit?: number;
     }) {
@@ -80,8 +86,11 @@ class MovieService extends BaseApiClient {
         if (filters.countries?.length) params.append('countries', filters.countries.join(','));
         if (filters.yearFrom) params.append('yearFrom', filters.yearFrom.toString());
         if (filters.yearTo) params.append('yearTo', filters.yearTo.toString());
+        if (filters.year) params.append('year', filters.year.toString());
         if (filters.languages?.length) params.append('languages', filters.languages.join(','));
         if (filters.type) params.append('type', filters.type);
+        if (filters.sort) params.append('sort', filters.sort);
+        if (filters.rating) params.append('rating', filters.rating);
         if (filters.page) params.append('page', filters.page.toString());
         if (filters.limit) params.append('limit', filters.limit.toString());
 

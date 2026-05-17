@@ -154,6 +154,10 @@ export class Movie extends BaseEntity<string> {
     return this.props.originalLanguage;
   }
 
+  public getProps(): MovieProps {
+    return { ...this.props };
+  }
+
   public static create(id: string, props: MovieProps): Movie {
     return new Movie(id, props);
   }

@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { HttpModule } from '@nestjs/axios';
+import { PrismaService } from '@/shared/infrastructure/prisma';
 import {
   MOVIE_REPOSITORY,
   MOVIE_PROVIDER,
@@ -7,14 +8,7 @@ import {
 } from '../domain';
 import {
   SearchMoviesUseCase,
-  GetPopularMoviesUseCase,
-  GetTopRatedMoviesUseCase,
   GetMovieStreamsUseCase,
-  GetCinemaMoviesUseCase,
-  GetMoviesByGenreUseCase,
-  GetMoviesByCountryUseCase,
-  GetTrendingMoviesUseCase,
-  GetUpcomingMoviesUseCase,
   GetMovieDetailsUseCase,
   FilterMoviesUseCase,
   ReactToMovieUseCase,
@@ -22,13 +16,13 @@ import {
   GetMovieCastUseCase,
   GetMoviesByActorUseCase,
   GetActorProfileUseCase,
+  GetMovieCollectionUseCase,
 } from '../application';
 import {
   PrismaMovieRepository,
   KKPhimMovieProvider,
   TMDBMovieProvider,
   KKPhimStreamingAdapter,
-  NguonCStreamingAdapter,
   StreamingProviderRegistry,
   PrismaReactionRepository,
 } from './adapters';
@@ -39,21 +33,16 @@ import { MovieController, MovieReactionController } from './controllers';
   controllers: [MovieController, MovieReactionController],
 
   providers: [
+    PrismaService,
     // Use Cases
     SearchMoviesUseCase,
-    GetPopularMoviesUseCase,
-    GetTopRatedMoviesUseCase,
     GetMovieStreamsUseCase,
-    GetCinemaMoviesUseCase,
-    GetMoviesByGenreUseCase,
-    GetMoviesByCountryUseCase,
-    GetTrendingMoviesUseCase,
-    GetUpcomingMoviesUseCase,
     GetMovieDetailsUseCase,
     FilterMoviesUseCase,
     GetMovieCastUseCase,
     GetMoviesByActorUseCase,
     GetActorProfileUseCase,
+    GetMovieCollectionUseCase,
 
     // Repository binding (Port -> Adapter)
     {
@@ -61,19 +50,18 @@ import { MovieController, MovieReactionController } from './controllers';
       useClass: PrismaMovieRepository,
     },
 
-    // Movie Provider - TMDB as primary metadata source
-    TMDBMovieProvider, // Direct class provider for DI
+    // Movie Provider - KKPhim as primary metadata source
+    KKPhimMovieProvider,
     {
       provide: MOVIE_PROVIDER,
-      useExisting: TMDBMovieProvider, // Use same instance
+      useExisting: KKPhimMovieProvider,
     },
 
-    // KKPhim Provider (kept for fallback)
-    KKPhimMovieProvider,
+    // TMDB Provider - used for enrichment (images, cast, collections)
+    TMDBMovieProvider,
 
-    // Streaming Providers (add new adapters here)
+    // Streaming Providers
     KKPhimStreamingAdapter,
-    NguonCStreamingAdapter,
 
     // Provider Registry - collects all streaming providers
     StreamingProviderRegistry,
@@ -89,10 +77,10 @@ import { MovieController, MovieReactionController } from './controllers';
   exports: [
     MOVIE_REPOSITORY,
     MOVIE_PROVIDER,
+    KKPhimMovieProvider,
+    TMDBMovieProvider,
     StreamingProviderRegistry,
     REACTION_REPOSITORY,
-    GetTrendingMoviesUseCase,
-    GetPopularMoviesUseCase,
   ],
 })
 export class MovieModule {}

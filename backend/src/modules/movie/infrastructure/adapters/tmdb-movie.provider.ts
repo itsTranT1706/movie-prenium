@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { v4 as uuidv4 } from 'uuid';
 import { Movie, MovieProviderPort } from '../../domain';
 import { MovieCastDTO } from '../../application/dtos/movie-cast.dto';
@@ -23,6 +24,7 @@ export class TMDBMovieProvider implements MovieProviderPort {
   constructor(
     private readonly tmdbClient: TMDBApiClient,
     private readonly tmdbConfig: TMDBConfigService,
+    private readonly configService: ConfigService,
   ) { }
 
   /**
@@ -160,7 +162,7 @@ export class TMDBMovieProvider implements MovieProviderPort {
                     (video.type === 'Trailer' || video.type === 'Teaser'),
                 );
 
-              const trailerUrl = trailer ? `https://www.youtube.com/watch?v=${trailer.key}` : undefined;
+              const trailerUrl = trailer ? `${this.configService.get('youtube.watchUrl')}${trailer.key}` : undefined;
 
               movies.push(
                 this.mapToMovie(details, false, trailerUrl, 'movie', details.images),
@@ -245,7 +247,7 @@ export class TMDBMovieProvider implements MovieProviderPort {
             );
 
           const trailerUrl = trailer
-            ? `https://www.youtube.com/watch?v=${trailer.key}`
+            ? `${this.configService.get('youtube.watchUrl')}${trailer.key}`
             : undefined;
 
           if (mediaType === 'tv') {
@@ -535,13 +537,13 @@ export class TMDBMovieProvider implements MovieProviderPort {
   private getBestLogoUrl(logos?: any[], size = 'w500'): string | undefined {
     if (!logos || logos.length === 0) return undefined;
 
-    // 1. Prefer Vietnamese logo
-    const viLogo = logos.find((l) => l.iso_639_1 === 'vi');
-    if (viLogo) return this.tmdbConfig.getImageUrl(viLogo.file_path, size);
-
-    // 2. Fallback to English logo
+    // 1. Prefer English logo (requested by user for better aesthetics)
     const enLogo = logos.find((l) => l.iso_639_1 === 'en');
     if (enLogo) return this.tmdbConfig.getImageUrl(enLogo.file_path, size);
+
+    // 2. Fallback to Vietnamese logo
+    const viLogo = logos.find((l) => l.iso_639_1 === 'vi');
+    if (viLogo) return this.tmdbConfig.getImageUrl(viLogo.file_path, size);
 
     // 3. Fallback to null (no specific language assigned) or the first one
     const defaultLogo = logos.find((l) => !l.iso_639_1) || logos[0];
@@ -551,10 +553,13 @@ export class TMDBMovieProvider implements MovieProviderPort {
   /**
    * Get movie cast (credits)
    */
-  async getMovieCast(id: string): Promise<MovieCastDTO[]> {
-    this.logger.log(`Getting cast for movie: ${id}`);
+  async getMovieCast(id: string, mediaType?: 'movie' | 'tv'): Promise<MovieCastDTO[]> {
+    this.logger.log(`Getting cast for ${mediaType || 'movie'}: ${id}`);
     try {
-      const credits = await this.tmdbClient.getMovieCredits(id);
+      const credits = mediaType === 'tv' 
+        ? await this.tmdbClient.getTVShowCredits(id)
+        : await this.tmdbClient.getMovieCredits(id);
+        
       const cast = credits.cast.map(
         (c) =>
           new MovieCastDTO({
@@ -568,7 +573,7 @@ export class TMDBMovieProvider implements MovieProviderPort {
       );
       return cast;
     } catch (error) {
-      this.logger.error(`Failed to get movie cast: ${error}`);
+      this.logger.error(`Failed to get cast for ${mediaType || 'movie'}: ${error}`);
       return [];
     }
   }
@@ -665,6 +670,49 @@ export class TMDBMovieProvider implements MovieProviderPort {
       };
     } catch (error) {
       this.logger.error(`Failed to get actor profile: ${error}`);
+      return null;
+    }
+  }
+
+  /**
+   * Get collection details (franchise/series)
+   */
+  async getMovieCollection(collectionId: number): Promise<any | null> {
+    this.logger.log(`Getting collection: ${collectionId}`);
+    try {
+      const response = await this.tmdbClient.getCollection(collectionId);
+      if (!response) return null;
+
+      return {
+        id: response.id,
+        name: response.name,
+        overview: response.overview,
+        posterPath: this.tmdbConfig.getImageUrl(response.poster_path),
+        backdropPath: this.tmdbConfig.getImageUrl(response.backdrop_path, 'w1280'),
+        parts: response.parts.map((p: any) => this.mapToMovie(p)),
+      };
+    } catch (error) {
+      this.logger.error(`Failed to get collection: ${error}`);
+      return null;
+    }
+  }
+
+  /**
+   * Check if a movie belongs to a collection
+   */
+  async belongsToCollection(
+    movieId: string,
+  ): Promise<{ id: number; name: string } | null> {
+    try {
+      const details = await this.tmdbClient.getMovieDetails(movieId);
+      if (details.belongs_to_collection) {
+        return {
+          id: details.belongs_to_collection.id,
+          name: details.belongs_to_collection.name,
+        };
+      }
+      return null;
+    } catch {
       return null;
     }
   }

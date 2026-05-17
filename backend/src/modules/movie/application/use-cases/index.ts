@@ -1,12 +1,5 @@
 export * from './search-movies.use-case';
-export * from './get-popular-movies.use-case';
-export * from './get-top-rated-movies.use-case';
 export * from './get-movie-streams.use-case';
-export * from './get-cinema-movies.use-case';
-export * from './get-movies-by-genre.use-case';
-export * from './get-movies-by-country.use-case';
-export * from './get-trending-movies.use-case';
-export * from './get-upcoming-movies.use-case';
 export * from './get-movie-details.use-case';
 export * from './filter-movies.use-case';
 export * from './react-to-movie.use-case';
@@ -14,3 +7,4 @@ export * from './get-reaction-stats.use-case';
 export * from './get-movie-cast.use-case';
 export * from './get-movies-by-actor.use-case';
 export * from './get-actor-profile.use-case';
+export * from './get-movie-collection.use-case';

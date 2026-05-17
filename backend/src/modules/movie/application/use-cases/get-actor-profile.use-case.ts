@@ -1,23 +1,24 @@
 import { Injectable, Inject } from '@nestjs/common';
 import { Result } from '@/shared/domain';
 import { MOVIE_PROVIDER, MovieProviderPort } from '../../domain';
+import { TMDBMovieProvider } from '../../infrastructure/adapters';
 import { ActorProfileDTO } from '../dtos/actor-profile.dto';
 
 @Injectable()
 export class GetActorProfileUseCase {
   constructor(
-    @Inject(MOVIE_PROVIDER) private readonly movieProvider: MovieProviderPort,
+    private readonly tmdbProvider: TMDBMovieProvider,
   ) {}
 
   async execute(actorId: string): Promise<Result<ActorProfileDTO>> {
     try {
-      if (!this.movieProvider.getActorProfile) {
+      if (!this.tmdbProvider.getActorProfile) {
         return Result.fail(
           new Error('Provider does not support fetching actor profile'),
         );
       }
 
-      const profile = await this.movieProvider.getActorProfile(actorId);
+      const profile = await this.tmdbProvider.getActorProfile(actorId);
       if (!profile) {
         return Result.fail(new Error('Actor not found'));
       }

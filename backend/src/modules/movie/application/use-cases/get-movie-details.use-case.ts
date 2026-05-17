@@ -1,5 +1,4 @@
 import { Injectable, Inject, Logger } from '@nestjs/common';
-import { v4 as uuidv4 } from 'uuid';
 import { Result } from '@/shared/domain';
 import {
   Movie,
@@ -8,55 +7,42 @@ import {
   MovieProviderPort,
   MOVIE_REPOSITORY,
   MovieRepositoryPort,
+  StreamSource,
 } from '../../domain';
 import {
   StreamingProviderRegistry,
+  TMDBMovieProvider,
   KKPhimMovieProvider,
 } from '../../infrastructure/adapters';
-import {
-  TMDBNotFoundError,
-  TMDBRateLimitError,
-  TMDBApiError,
-} from '@/shared/infrastructure/tmdb';
 
 /**
  * Get Movie Details Use Case
- *
- * Implements cache-first strategy with error handling:
- * 1. Detect if input is TMDB ID (numeric) or slug (non-numeric)
- * 2. For slugs: Use KKPhim directly to get movie with episodes
- * 3. For TMDB IDs: Check cache, fetch from TMDB, then get streaming from KKPhim
- * 4. On errors, fallback to stale cache if available
- *
- * Requirements: 2.2, 2.3, 4.1, 4.3, 4.4, 6.5, 8.1, 8.3, 8.4
+ * 
+ * Refactored Architecture:
+ * 1. Metadata source: KKPhim (primary provider).
+ * 2. TMDB is used for enrichment (images, trailers, rating).
+ * 3. Streaming: KKPhim native streams.
  */
 @Injectable()
 export class GetMovieDetailsUseCase {
   private readonly logger = new Logger(GetMovieDetailsUseCase.name);
 
   constructor(
-    @Inject(MOVIE_PROVIDER)
-    private readonly movieProvider: MovieProviderPort,
+    private readonly kkphimProvider: KKPhimMovieProvider,
     @Inject(MOVIE_REPOSITORY)
     private readonly movieRepository: MovieRepositoryPort,
     private readonly streamingRegistry: StreamingProviderRegistry,
-    private readonly kkphimProvider: KKPhimMovieProvider,
+    private readonly tmdbProvider: TMDBMovieProvider,
   ) { }
 
-  /**
-   * Check if the given identifier is a TMDB ID (numeric string) or a slug
-   * TMDB IDs are always numeric (e.g., "123456")
-   * Slugs contain letters/hyphens (e.g., "nguoi-lac-truyen")
-   */
   private isTmdbId(identifier: string): boolean {
     return /^\d+$/.test(identifier);
   }
 
   async execute(
     identifier: string,
-    options: { preview?: boolean } = {},
+    options: { preview?: boolean; tmdbIdEnrichment?: string } = {},
   ): Promise<Result<MovieDetailResult | null>> {
-    // Route to appropriate handler based on identifier type
     if (this.isTmdbId(identifier)) {
       return this.executeWithTmdb(identifier, options);
     } else {
@@ -64,401 +50,86 @@ export class GetMovieDetailsUseCase {
     }
   }
 
-  /**
-   * Handle movie details request using slug (KKPhim direct lookup)
-   * This is used when movies don't have a TMDB ID
-   */
   private async executeWithSlug(
     slug: string,
-    options: { preview?: boolean } = {},
+    options: { preview?: boolean; tmdbIdEnrichment?: string } = {},
   ): Promise<Result<MovieDetailResult | null>> {
     try {
-      this.logger.debug(
-        `Fetching movie by slug: ${slug} (preview: ${options.preview})`,
-      );
+      this.logger.debug(`Fetching movie by slug: ${slug} (preview: ${options.preview})`);
 
-      let movie: Movie;
-      let sources: any[] = [];
+      // 1. Get metadata from KKPhim
+      const movie = await this.kkphimProvider.getMovieDetails(slug);
 
-      if (options.preview) {
-        // In preview mode, just get metadata without episodes
-        const result = await this.kkphimProvider.getMovieDetails(slug);
-        if (!result) {
-          return Result.fail(new Error('Movie not found'));
-        }
-        movie = result;
-      } else {
-        // Use KKPhim's getMovieWithEpisodes which returns both metadata and sources
-        const result = await this.kkphimProvider.getMovieWithEpisodes(slug);
-        if (!result) {
-          return Result.fail(new Error('Movie not found'));
-        }
-        movie = result.movie;
-        sources = result.sources;
+      if (!movie) {
+        return Result.fail(new Error('Movie not found on KKPhim'));
       }
 
-      // If movie has TMDB ID, try to fetch trailer, backdrops, and posters from TMDB
-      // KKPhim stores TMDB ID in externalId when available (numeric value)
-      if (movie.externalId && /^\d+$/.test(movie.externalId)) {
-        this.logger.debug(
-          `Fetching TMDB data for ${movie.title} (ID: ${movie.externalId}, type: ${movie.mediaType})`,
-        );
-        try {
-          let description: string | undefined = movie.description;
-          let trailerUrl: string | undefined = movie.trailerUrl;
-          let logoUrl: string | undefined = movie.logoUrl;
-          let posterUrl: string | undefined = movie.posterUrl;
-          let backdropUrl: string | undefined = movie.backdropUrl;
-          let backdrops: string[] = movie.backdrops || [];
-          let posters: string[] = movie.posters || [];
+      let enrichedMovie = movie;
 
-          // Fetch from TMDB based on media type
+      // 2. Enrich with TMDB
+      const tmdbId = options.tmdbIdEnrichment || (movie.externalId && this.isTmdbId(movie.externalId) ? movie.externalId : null);
+      
+      if (tmdbId) {
+        try {
+          let tmdbData: Movie | null = null;
           if (movie.mediaType === 'tv') {
-            const tmdbTvShow = await (
-              this.movieProvider as any
-            ).getTVShowDetails?.(movie.externalId);
-            if (tmdbTvShow) {
-              description = description || tmdbTvShow.description;
-              trailerUrl = trailerUrl || tmdbTvShow.trailerUrl;
-              logoUrl = logoUrl || tmdbTvShow.logoUrl;
-              posterUrl = tmdbTvShow.posterUrl || posterUrl;
-              backdropUrl = tmdbTvShow.backdropUrl || backdropUrl;
-              backdrops =
-                tmdbTvShow.backdrops && tmdbTvShow.backdrops.length > 0
-                  ? tmdbTvShow.backdrops
-                  : backdrops;
-              posters =
-                tmdbTvShow.posters && tmdbTvShow.posters.length > 0
-                  ? tmdbTvShow.posters
-                  : posters;
-            }
+            tmdbData = await (this.tmdbProvider as any).getTVShowDetails?.(tmdbId);
           } else {
-            const tmdbMovie = await this.movieProvider.getMovieDetails(
-              movie.externalId,
-            );
-            if (tmdbMovie) {
-              description = description || tmdbMovie.description;
-              trailerUrl = trailerUrl || tmdbMovie.trailerUrl;
-              logoUrl = logoUrl || tmdbMovie.logoUrl;
-              posterUrl = tmdbMovie.posterUrl || posterUrl;
-              backdropUrl = tmdbMovie.backdropUrl || backdropUrl;
-              backdrops =
-                tmdbMovie.backdrops && tmdbMovie.backdrops.length > 0
-                  ? tmdbMovie.backdrops
-                  : backdrops;
-              posters =
-                tmdbMovie.posters && tmdbMovie.posters.length > 0
-                  ? tmdbMovie.posters
-                  : posters;
-            }
+            tmdbData = await this.tmdbProvider.getMovieDetails(tmdbId);
           }
 
-          this.logger.debug(
-            `Found TMDB data for ${movie.title}: trailer=${!!trailerUrl}, backdrops=${backdrops.length}, posters=${posters.length}`,
-          );
-
-          // Update movie with TMDB data
-          movie = Movie.create(movie.id, {
-            externalId: movie.externalId,
-            slug: movie.slug,
-            title: movie.title,
-            originalTitle: movie.originalTitle,
-            mediaType: movie.mediaType,
-            description: description,
-            posterUrl: posterUrl,
-            backdropUrl: backdropUrl,
-            logoUrl: logoUrl,
-            backdrops,
-            posters,
-            trailerUrl,
-            releaseDate: movie.releaseDate,
-            duration: movie.duration,
-            rating: movie.rating,
-            genres: movie.genres,
-            cast: movie.cast,
-            director: movie.director,
-            country: movie.country,
-            quality: movie.quality,
-            lang: movie.lang,
-            episodeCurrent: movie.episodeCurrent,
-            imdbId: movie.imdbId,
-            originalLanguage: movie.originalLanguage,
-            provider: movie.provider,
-            streamUrl: movie.streamUrl,
-            createdAt: movie.createdAt,
-            updatedAt: new Date(),
-          });
+          if (tmdbData) {
+            enrichedMovie = Movie.create(movie.id, {
+              ...movie.getProps(),
+              externalId: tmdbId,
+              originalTitle: tmdbData.originalTitle || movie.originalTitle,
+              posterUrl: tmdbData.posterUrl || movie.posterUrl,
+              backdropUrl: tmdbData.backdropUrl || movie.backdropUrl,
+              logoUrl: tmdbData.logoUrl || movie.logoUrl,
+              backdrops: tmdbData.backdrops?.length ? tmdbData.backdrops : movie.backdrops,
+              posters: tmdbData.posters?.length ? tmdbData.posters : movie.posters,
+              rating: tmdbData.rating || movie.rating,
+              cast: tmdbData.cast?.length ? tmdbData.cast : movie.cast,
+              updatedAt: new Date(),
+            });
+          }
         } catch (e) {
-          this.logger.warn(
-            `Failed to fetch TMDB data for ${movie.title}: ${e.message}`,
-          );
+          this.logger.warn(`TMDB enrichment failed for ${slug}: ${e.message}`);
         }
       }
 
-      // Cache the movie for future lookups
-      await this.movieRepository.save(movie);
+      // 3. Get streams ONLY from KKPhim
+      const sources = await this.streamingRegistry.getMovieStreams(slug, movie.mediaType);
 
-      return Result.ok({ movie, sources });
+      // 4. Save/Cache
+      await this.movieRepository.save(enrichedMovie);
+
+      return Result.ok({ movie: enrichedMovie, sources });
     } catch (error) {
-      this.logger.error(
-        `Failed to fetch movie by slug ${slug}: ${error.message}`,
-      );
+      this.logger.error(`Failed to fetch movie by slug ${slug}: ${error.message}`);
       return Result.fail(error as Error);
     }
   }
 
-  /**
-   * Handle movie details request using TMDB ID
-   * Strategy:
-   * 1. First, try to get movie from KKPhim by TMDB ID (includes trailer_url if available)
-   * 2. If found in KKPhim with trailer, use it directly
-   * 3. If no trailer from KKPhim, fetch from TMDB to get trailer
-   * 4. Merge KKPhim metadata with TMDB trailer if needed
-   */
   private async executeWithTmdb(
     tmdbId: string,
     options: { preview?: boolean } = {},
   ): Promise<Result<MovieDetailResult | null>> {
     try {
-      // 1. Check cache first
-      let movie = await this.movieRepository.findByExternalIdWithCache(tmdbId);
-      let mediaType: 'movie' | 'tv' = movie?.mediaType || 'movie';
-      let sources: any[] = [];
-      let kkphimMovie: Movie | null = null;
-
-      // 2. Try to get movie from KKPhim first (priority for trailer_url)
-      const kkphimAdapter = this.streamingRegistry.getProviderByName('kkphim');
-      if (kkphimAdapter) {
-        try {
-          // Search KKPhim by TMDB ID - try both movie and TV
-          this.logger.debug(`Searching KKPhim for TMDB ID ${tmdbId}`);
-
-          // Try movie first - use getMovieDetailsByTmdbId to get trailer_url
-          let kkphimResult = await (
-            kkphimAdapter as any
-          ).getMovieDetailsByTmdbId?.(tmdbId, 'movie');
-          if (
-            kkphimResult &&
-            kkphimResult.sources &&
-            kkphimResult.sources.length > 0
-          ) {
-            mediaType = 'movie';
-            sources = kkphimResult.sources;
-            this.logger.debug(
-              `KKPhim found content as movie for TMDB ID ${tmdbId}`,
-            );
-
-            // Map KKPhim API response to Movie entity
-            if (kkphimResult.movie) {
-              kkphimMovie = this.mapKKPhimApiToMovie(
-                kkphimResult.movie,
-                kkphimResult.trailerUrl,
-              );
-            }
-          } else {
-            // Try TV
-            kkphimResult = await (
-              kkphimAdapter as any
-            ).getMovieDetailsByTmdbId?.(tmdbId, 'tv');
-            if (
-              kkphimResult &&
-              kkphimResult.sources &&
-              kkphimResult.sources.length > 0
-            ) {
-              mediaType = 'tv';
-              sources = kkphimResult.sources;
-              this.logger.debug(
-                `KKPhim found content as TV for TMDB ID ${tmdbId}`,
-              );
-
-              // Map KKPhim API response to Movie entity
-              if (kkphimResult.movie) {
-                kkphimMovie = this.mapKKPhimApiToMovie(
-                  kkphimResult.movie,
-                  kkphimResult.trailerUrl,
-                );
-              }
-            }
-          }
-        } catch (e) {
-          this.logger.debug(`KKPhim lookup failed: ${e.message}`);
-        }
+      const cachedMovie = await this.movieRepository.findByExternalId(tmdbId);
+      if (cachedMovie?.slug) {
+        return this.executeWithSlug(cachedMovie.slug, options);
       }
 
-      // 3. Always fetch TMDB data to get images (backdrops/posters/logoUrl)
-      // Even if KKPhim has trailer, we need TMDB for images
-      let tmdbData: Movie | null = null;
-      this.logger.debug(
-        `Fetching TMDB data for ID ${tmdbId} (mediaType: ${mediaType})`,
-      );
-      try {
-        if (mediaType === 'tv') {
-          tmdbData =
-            (await (this.movieProvider as any).getTVShowDetails?.(tmdbId)) ||
-            null;
-        }
-        if (!tmdbData) {
-          tmdbData = await this.movieProvider.getMovieDetails(tmdbId);
-        }
-      } catch (tmdbError) {
-        this.logger.warn(
-          `TMDB fetch failed for ${tmdbId}: ${tmdbError.message}`,
-        );
-      }
+      const tmdbData = await this.tmdbProvider.getMovieDetails(tmdbId);
+      if (!tmdbData) return Result.fail(new Error('Movie not found on TMDB'));
 
-      // 4. Merge data: prioritize KKPhim metadata but use TMDB for images/trailer
-      if (kkphimMovie) {
-        movie = Movie.create(kkphimMovie.id, {
-          externalId: kkphimMovie.externalId,
-          slug: kkphimMovie.slug,
-          title: kkphimMovie.title,
-          originalTitle: kkphimMovie.originalTitle,
-          mediaType: kkphimMovie.mediaType,
-          description: tmdbData?.description || kkphimMovie.description,
-          posterUrl: tmdbData?.posterUrl || kkphimMovie.posterUrl,
-          backdropUrl: tmdbData?.backdropUrl || kkphimMovie.backdropUrl,
-          logoUrl: tmdbData?.logoUrl, // TMDB logoUrl
-          backdrops: tmdbData?.backdrops || [], // TMDB backdrops
-          posters: tmdbData?.posters || [], // TMDB posters
-          trailerUrl: kkphimMovie.trailerUrl || tmdbData?.trailerUrl, // Prefer KKPhim trailer, fallback to TMDB
-          releaseDate: kkphimMovie.releaseDate || tmdbData?.releaseDate,
-          duration: kkphimMovie.duration || tmdbData?.duration,
-          rating: kkphimMovie.rating || tmdbData?.rating,
-          genres:
-            kkphimMovie.genres.length > 0
-              ? kkphimMovie.genres
-              : tmdbData?.genres || [],
-          cast: kkphimMovie.cast,
-          director: kkphimMovie.director,
-          country: kkphimMovie.country,
-          quality: kkphimMovie.quality,
-          lang: kkphimMovie.lang,
-          episodeCurrent: kkphimMovie.episodeCurrent,
-          imdbId: kkphimMovie.imdbId,
-          originalLanguage: kkphimMovie.originalLanguage,
-          provider: 'kkphim',
-          streamUrl: kkphimMovie.streamUrl,
-          createdAt: kkphimMovie.createdAt,
-          updatedAt: new Date(),
-        });
-        await this.movieRepository.save(movie);
-      } else if (tmdbData) {
-        movie = tmdbData;
-        await this.movieRepository.save(movie);
-      } else if (!movie) {
-        return Result.fail(new Error('Movie not found'));
-      }
+      const sources = await this.streamingRegistry.getMovieStreams(tmdbData.slug || '', tmdbData.mediaType);
 
-      // If we still don't have a movie, fail
-      if (!movie) {
-        return Result.fail(new Error('Movie not found'));
-      }
-
-      // 5. If we don't have sources yet, try to fetch them (SKIP in preview mode)
-      if (!options.preview && sources.length === 0 && kkphimAdapter) {
-        try {
-          const streamSources = await kkphimAdapter.getStreamSources(
-            tmdbId,
-            movie.mediaType,
-          );
-          sources = streamSources || [];
-        } catch (error) {
-          this.logger.warn(
-            `Failed to fetch streaming sources for ${tmdbId}: ${error.message}`,
-          );
-        }
-      }
-
-      // 6. Return merged result
-      return Result.ok({
-        movie,
-        sources,
-      });
+      return Result.ok({ movie: tmdbData, sources });
     } catch (error) {
+      this.logger.error(`Failed to fetch movie by TMDB ID ${tmdbId}: ${error.message}`);
       return Result.fail(error as Error);
     }
-  }
-
-  /**
-   * Helper method to find KKPhim slug by TMDB ID
-   * This searches KKPhim's database for a movie with matching TMDB ID
-   */
-  private mapKKPhimApiToMovie(kkphimApiMovie: any, trailerUrl?: string): Movie {
-    const now = new Date();
-
-    // Determine mediaType from KKPhim type or tmdb.type
-    let mediaType: 'movie' | 'tv' = 'movie';
-    if (kkphimApiMovie.tmdb?.type) {
-      mediaType = kkphimApiMovie.tmdb.type;
-    } else if (
-      ['series', 'hoathinh', 'tvshows'].includes(kkphimApiMovie.type)
-    ) {
-      mediaType = 'tv';
-    }
-
-    // Extract genres from category array
-    const genres = kkphimApiMovie.category?.map((cat: any) => cat.name) || [];
-
-    // Extract countries
-    const country = kkphimApiMovie.country?.map((c: any) => c.name) || [];
-
-    // Build full image URLs
-    const cdnUrl = 'https://phimimg.com';
-    const posterUrl = this.buildImageUrl(kkphimApiMovie.poster_url, cdnUrl);
-    const backdropUrl = this.buildImageUrl(kkphimApiMovie.thumb_url, cdnUrl);
-
-    return Movie.create(uuidv4(), {
-      externalId: kkphimApiMovie.tmdb?.id || kkphimApiMovie.slug,
-      slug: kkphimApiMovie.slug,
-      title: kkphimApiMovie.name,
-      originalTitle: kkphimApiMovie.origin_name,
-      mediaType,
-      description: kkphimApiMovie.content || undefined,
-      posterUrl,
-      backdropUrl,
-      trailerUrl,
-      releaseDate: kkphimApiMovie.year
-        ? new Date(kkphimApiMovie.year, 0, 1)
-        : undefined,
-      duration: this.parseDuration(kkphimApiMovie.time),
-      rating: kkphimApiMovie.tmdb?.vote_average || undefined,
-      genres,
-      cast: kkphimApiMovie.actor,
-      director: kkphimApiMovie.director,
-      country,
-      quality: kkphimApiMovie.quality,
-      lang: kkphimApiMovie.lang,
-      episodeCurrent: kkphimApiMovie.episode_current,
-      provider: 'kkphim',
-      streamUrl: undefined,
-      createdAt: now,
-      updatedAt: kkphimApiMovie.modified?.time
-        ? new Date(kkphimApiMovie.modified.time)
-        : now,
-    });
-  }
-
-  /**
-   * Build full image URL from path
-   */
-  private buildImageUrl(
-    path: string | undefined,
-    cdnUrl: string,
-  ): string | undefined {
-    if (!path) return undefined;
-    if (path.startsWith('http://') || path.startsWith('https://')) {
-      return path;
-    }
-    const cleanPath = path.startsWith('/') ? path.substring(1) : path;
-    return `${cdnUrl}/${cleanPath}`;
-  }
-
-  /**
-   * Parse duration from string like "60 phút/tập" or "120 phút"
-   */
-  private parseDuration(timeStr?: string): number | undefined {
-    if (!timeStr) return undefined;
-    const match = timeStr.match(/(\d+)/);
-    return match ? parseInt(match[1], 10) : undefined;
   }
 }

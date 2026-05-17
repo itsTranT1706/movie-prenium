@@ -21,9 +21,11 @@ export interface MovieProviderPort {
   getTrendingMovies(timeWindow?: 'day' | 'week'): Promise<Movie[]>;
   getUpcomingMovies(page?: number): Promise<Movie[]>;
   getCinemaMovies?(page?: number, limit?: number): Promise<Movie[]>;
-  getMovieCast?(id: string): Promise<any[]>;
+  getMovieCast?(id: string, mediaType?: 'movie' | 'tv'): Promise<any[]>;
   getMoviesByActor?(actorId: string): Promise<Movie[]>;
   getActorProfile?(actorId: string): Promise<any | null>;
+  getMovieCollection?(collectionId: number): Promise<any | null>;
+  belongsToCollection?(movieId: string): Promise<{ id: number; name: string } | null>;
 }
 
 export const MOVIE_PROVIDER = Symbol('MOVIE_PROVIDER');

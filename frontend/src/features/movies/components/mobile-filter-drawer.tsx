@@ -38,7 +38,7 @@ export function MobileFilterDrawer({ isOpen, onClose, filters, onFilterChange }:
                         animate={{ opacity: 1 }}
                         exit={{ opacity: 0 }}
                         transition={{ duration: 0.3 }}
-                        className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[90] lg:hidden"
+                        className="fixed inset-0 bg-black/80 backdrop-blur-md z-[90] lg:hidden"
                         onClick={onClose}
                     />
 
@@ -55,7 +55,7 @@ export function MobileFilterDrawer({ isOpen, onClose, filters, onFilterChange }:
                         onDragEnd={(_, info) => {
                             if (info.offset.y > 100) onClose();
                         }}
-                        className="fixed bottom-0 left-0 right-0 h-[85vh] bg-[#141414] z-[100] rounded-t-3xl shadow-2xl lg:hidden flex flex-col border-t border-white/10"
+                        className="fixed bottom-0 left-0 right-0 h-[85vh] bg-[#0a0a0a]/95 backdrop-blur-3xl z-[100] rounded-t-[40px] shadow-2xl lg:hidden flex flex-col border-t border-white/10"
                     >
                         {/* Drag Handle */}
                         <div className="w-full flex justify-center pt-3 pb-1" onPointerDown={(e) => e.preventDefault()}>

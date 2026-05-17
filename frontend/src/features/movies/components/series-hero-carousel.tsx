@@ -222,7 +222,13 @@ export function SeriesHeroCarousel({ categories }: SeriesHeroCarouselProps) {
                                 transition={{ delay: 0.3, duration: 0.8 }}
                                 className="flex items-center gap-3 mb-2 md:mb-4"
                             >
-                                <div className="px-3 py-1 bg-red-600 rounded-sm text-white font-black text-xs md:text-sm shadow-lg shadow-red-600/20 uppercase tracking-wider">PhePhim</div>
+                                <NavigationLink href="/" className="block">
+                                    <img 
+                                        src="/logo-phephim-remake.png" 
+                                        alt="PhePhim Logo" 
+                                        className="h-10 md:h-16 lg:h-20 w-auto object-contain drop-shadow-[0_0_20px_rgba(255,255,255,0.4)] transition-transform hover:scale-110"
+                                    />
+                                </NavigationLink>
                                 <div className="h-4 w-[1px] bg-white/20" />
                                 <span className="text-white/90 font-bold uppercase tracking-[0.4em] text-[10px] md:text-sm">S E R I E S</span>
                                 

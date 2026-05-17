@@ -1,13 +1,14 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { SlidersHorizontal, PanelLeftClose, PanelLeft } from 'lucide-react';
+import { SlidersHorizontal, PanelLeftClose, PanelLeft, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { FilterSidebar } from './filter-sidebar';
+import { FilterBar } from './filter-bar';
 import { FilterState } from '@/shared/constants/filter-options';
 import { MobileFilterDrawer } from './mobile-filter-drawer';
 import { useMediaQuery } from '@/shared/hooks/use-media-query';
 import { StageSpotlight, MovieCard } from '@/shared/components/ui';
+import { SimplePagination } from './simple-pagination';
 import { apiClient } from '@/shared/lib/api';
 import { Movie } from '@/types';
 import { FILTER_DEFAULTS, hasActiveFilters, countActiveFilters } from '@/shared/constants/filter-options';
@@ -23,6 +24,7 @@ export interface MoviesFilterPageProps {
     apiEndpoint?: string;
     showTrendingBadge?: boolean;
     enablePagination?: boolean;
+    spotlightColor?: 'purple' | 'blue' | 'red' | 'gold' | 'green' | 'silver' | 'pink' | 'orange' | 'cyan' | 'emerald';
 }
 
 export function MoviesFilterPage({
@@ -36,6 +38,7 @@ export function MoviesFilterPage({
     apiEndpoint,
     showTrendingBadge = false,
     enablePagination = true,
+    spotlightColor = 'blue',
 }: MoviesFilterPageProps) {
     const isMobile = useMediaQuery('(max-width: 768px)');
     const [filters, setFilters] = useState<FilterState>({
@@ -52,7 +55,6 @@ export function MoviesFilterPage({
     const [totalPages, setTotalPages] = useState(initialTotalPages);
     const [isLoading, setIsLoading] = useState(false);
     const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
-    const [isSidebarOpen, setIsSidebarOpen] = useState(true);
     const [isUsingFilterApi, setIsUsingFilterApi] = useState(false);
 
     // Sync search when URL search query changes (e.g. from Header search)
@@ -87,18 +89,6 @@ export function MoviesFilterPage({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
-    // Ctrl+B to toggle sidebar
-    useEffect(() => {
-        const handleKeyDown = (e: KeyboardEvent) => {
-            if (e.ctrlKey && e.key === 'b') {
-                e.preventDefault();
-                setIsSidebarOpen(prev => !prev);
-            }
-        };
-        window.addEventListener('keydown', handleKeyDown);
-        return () => window.removeEventListener('keydown', handleKeyDown);
-    }, []);
-
     // Check if user has applied additional filters beyond initial
     const hasAdditionalFilters = hasActiveFilters(filters);
     const activeFilterCount = countActiveFilters(filters);
@@ -114,8 +104,11 @@ export function MoviesFilterPage({
                 countries: currentFilters.countries.length > 0 ? currentFilters.countries : undefined,
                 yearFrom: currentFilters.yearRange[0] !== FILTER_DEFAULTS.YEAR_FROM ? currentFilters.yearRange[0] : undefined,
                 yearTo: currentFilters.yearRange[1] !== FILTER_DEFAULTS.YEAR_TO ? currentFilters.yearRange[1] : undefined,
+                year: currentFilters.year,
                 languages: currentFilters.languages.length > 0 ? currentFilters.languages : undefined,
-                type: movieType,
+                type: currentFilters.type || movieType,
+                sort: currentFilters.sort,
+                rating: currentFilters.rating,
                 page,
                 limit: isMobile ? 6 : FILTER_DEFAULTS.PAGE_LIMIT,
             });
@@ -190,46 +183,10 @@ export function MoviesFilterPage({
             fetchFilteredMovies(page);
         }
     };
+
     return (
         <div className="min-h-screen bg-[#0a0a0a] pt-16 lg:pt-20 relative overflow-hidden">
-            <StageSpotlight color="gold" intensity="medium" />
-
-            {/* Filter Toggle Buttons */}
-            <div className="fixed top-20 right-4 lg:right-8 z-30 flex gap-2">
-                {/* Mobile Filter Button */}
-                <button
-                    onClick={() => setIsMobileFilterOpen(true)}
-                    className="lg:hidden flex items-center gap-2 bg-[#141414] text-white px-4 py-2 rounded-xl border border-white/10 hover:bg-[#1a1a1a] transition-colors shadow-lg"
-                >
-                    <SlidersHorizontal className="w-4 h-4" />
-                    <span className="text-sm">Filters</span>
-                    {activeFilterCount > 0 && (
-                        <span className="bg-white text-black text-xs px-2 py-0.5 rounded-full font-medium">
-                            {activeFilterCount}
-                        </span>
-                    )}
-                </button>
-
-                {/* Desktop Sidebar Toggle */}
-                <button
-                    onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-                    className="hidden lg:flex items-center gap-2 bg-[#141414] text-white px-4 py-2 rounded-xl border border-white/10 hover:bg-[#1a1a1a] transition-colors group shadow-lg"
-                    title="Toggle Sidebar (Ctrl+B)"
-                >
-                    {isSidebarOpen ? (
-                        <>
-                            <PanelLeftClose className="w-4 h-4" />
-                            <span className="text-sm">Ẩn Bộ Lọc</span>
-                        </>
-                    ) : (
-                        <>
-                            <PanelLeft className="w-4 h-4" />
-                            <span className="text-sm">Hiện Bộ Lọc</span>
-                        </>
-                    )}
-                    <span className="text-xs text-gray-500 group-hover:text-gray-400 ml-1">Ctrl+B</span>
-                </button>
-            </div>
+            <StageSpotlight color={spotlightColor} intensity="high" />
 
             {/* Mobile Filter Drawer */}
             <MobileFilterDrawer
@@ -240,124 +197,150 @@ export function MoviesFilterPage({
             />
 
             {/* Main Layout */}
-            <div className="flex gap-6 lg:gap-8 px-4 sm:px-6 lg:px-8 py-6 lg:py-8 max-w-[2000px] mx-auto transition-all duration-300 relative z-10">
-                {/* Left Sidebar - Desktop Only */}
-                <div
-                    className={`hidden lg:block flex-shrink-0 transition-all duration-300 ${isSidebarOpen ? 'w-64 opacity-100' : 'w-0 opacity-0 overflow-hidden'
-                        }`}
-                >
-                    <div className="sticky top-24 border-r border-white/10 pr-6">
-                        <FilterSidebar filters={filters} onFilterChange={handleFilterChange} />
-                    </div>
-                </div>
+            <div className="px-4 sm:px-6 lg:px-8 py-6 lg:py-8 max-w-[2000px] mx-auto relative z-10">
+                {/* Header Section */}
+                <div className="mb-8 space-y-6">
+                    <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
+                        <div className="flex items-start justify-between w-full md:w-auto">
+                            <div>
+                                <h1 className="text-3xl lg:text-4xl font-black text-white mb-2 uppercase tracking-tighter italic">
+                                    {pageTitle}
+                                </h1>
+                                <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-zinc-500">
+                                    {isLoading ? (
+                                        <span>Đang tải...</span>
+                                    ) : (
+                                        <>
+                                            <span className="text-white">{movies.length}</span>
+                                            <span>Kết quả</span>
+                                            {enablePagination && totalPages > 1 && (
+                                                <>
+                                                    <span className="text-zinc-800">•</span>
+                                                    <span>Trang {currentPage}/{totalPages}</span>
+                                                </>
+                                            )}
+                                        </>
+                                    )}
+                                </div>
+                            </div>
 
-                {/* Main Content Area */}
-                <div className="flex-1 min-w-0 transition-all duration-300">
-                    {/* Header */}
-                    <div className="mb-8 pb-6 border-b border-white/10">
-                        <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-white mb-3">{pageTitle}</h1>
-                        <div className="flex items-center gap-2 text-sm text-gray-400">
-                            {isLoading ? (
-                                <span>Đang tải...</span>
-                            ) : (
-                                <>
-                                    <span className="font-medium text-white">{movies.length}</span>
-                                    <span>phim</span>
-                                    {enablePagination && totalPages > 1 && (
-                                        <>
-                                            <span className="text-gray-600">•</span>
-                                            <span>Trang {currentPage} / {totalPages}</span>
-                                        </>
-                                    )}
-                                    {isUsingFilterApi && (
-                                        <>
-                                            <span className="text-gray-600">•</span>
-                                            <span className="text-yellow-500">Đã lọc</span>
-                                        </>
-                                    )}
-                                    {!isUsingFilterApi && showTrendingBadge && (
-                                        <>
-                                            <span className="text-gray-600">•</span>
-                                            <span className="text-green-500">Trending tuần này</span>
-                                        </>
-                                    )}
-                                    {activeFilterCount > 0 && (
-                                        <>
-                                            <span className="text-gray-600">•</span>
-                                            <span className="text-yellow-500">{activeFilterCount} bộ lọc</span>
-                                        </>
-                                    )}
-                                </>
+                            {/* New Mobile Filter Button - Visible right next to title on mobile */}
+                            <button
+                                onClick={() => setIsMobileFilterOpen(true)}
+                                className="lg:hidden flex items-center gap-2 bg-white text-black px-4 py-2.5 rounded-xl font-black shadow-[0_10px_30px_rgba(255,255,255,0.1)] active:scale-95 transition-all text-[10px] uppercase tracking-widest border border-white/20"
+                            >
+                                <SlidersHorizontal className="w-3.5 h-3.5" />
+                                <span>Lọc</span>
+                                {activeFilterCount > 0 && (
+                                    <span className="bg-black text-white w-4 h-4 flex items-center justify-center rounded-full text-[8px] ml-0.5">
+                                        {activeFilterCount}
+                                    </span>
+                                )}
+                            </button>
+                        </div>
+
+                        {/* Status Badges */}
+                        <div className="flex flex-wrap gap-2">
+                            {isUsingFilterApi && (
+                                <span className="px-3 py-1 rounded-lg bg-zinc-900 text-[10px] text-zinc-400 border border-white/5 font-black uppercase tracking-wider">
+                                    Đã lọc
+                                </span>
+                            )}
+                            {activeFilterCount > 0 && (
+                                <span className="px-3 py-1 rounded-lg bg-white/10 text-[10px] text-white border border-white/10 font-black uppercase tracking-wider">
+                                    {activeFilterCount} Tiêu chí
+                                </span>
                             )}
                         </div>
                     </div>
 
-                    {/* Loading State */}
-                    {isLoading && (
-                        <div className="flex items-center justify-center py-20">
-                            <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-white"></div>
-                        </div>
-                    )}
-
-                    {/* Movies Grid with animation */}
-                    <AnimatePresence mode="wait">
-                        {!isLoading && movies.length > 0 && (
-                            <motion.div
-                                key="grid"
-                                initial={{ opacity: 0, y: 10 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                exit={{ opacity: 0, y: -10 }}
-                                transition={{ duration: 0.25 }}
-                            >
-                                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7 gap-4 lg:gap-5">
-                                    {movies.map((movie, index) => (
-                                        <MovieCard
-                                            key={movie.id}
-                                            movie={{
-                                                ...movie,
-                                                duration: movie.duration ? `${movie.duration} phút` : undefined,
-                                            }}
-                                            enablePreview={true}
-                                            priority={index < 6}
-                                        />
-                                    ))}
-                                </div>
-
-                                {enablePagination && totalPages > 1 && (
-                                    <div className="mt-12 flex justify-center items-center gap-2">
-                                        <button
-                                            onClick={() => handlePageChange(Math.max(1, currentPage - 1))}
-                                            disabled={currentPage === 1 || isLoading}
-                                            className="px-4 py-2 bg-[#1a1a1a] text-white rounded-lg border border-white/10 disabled:opacity-50 hover:bg-[#2a2a2a] transition-colors"
-                                        >
-                                            Trang Trước
-                                        </button>
-                                        <span className="text-gray-500 mx-4">
-                                            Trang {currentPage} / {totalPages}
-                                        </span>
-                                        <button
-                                            onClick={() => handlePageChange(Math.min(totalPages, currentPage + 1))}
-                                            disabled={currentPage >= totalPages || isLoading}
-                                            className="px-4 py-2 bg-[#1a1a1a] text-white rounded-lg border border-white/10 disabled:opacity-50 hover:bg-[#2a2a2a] transition-colors"
-                                        >
-                                            Trang Sau
-                                        </button>
-                                    </div>
-                                )}
-                            </motion.div>
-                        )}
-                    </AnimatePresence>
-
-                    {/* Empty State */}
-                    {!isLoading && movies.length === 0 && (
-                        <div className="flex flex-col items-center justify-center py-20">
-                            <div className="text-center">
-                                <p className="text-xl text-gray-400 mb-2">Không tìm thấy phim</p>
-                                <p className="text-sm text-gray-500">Thử điều chỉnh bộ lọc của bạn</p>
-                            </div>
+                    {/* Desktop Filter Bar */}
+                    {!isMobile && (
+                        <div className="hidden lg:block">
+                            <FilterBar
+                                filters={filters}
+                                onFilterChange={handleFilterChange}
+                            />
                         </div>
                     )}
                 </div>
+
+                {/* Loading State Overlay */}
+                {isLoading && (
+                    <div className="flex items-center justify-center py-40">
+                        <div className="relative">
+                            <div className="w-16 h-16 rounded-full border-2 border-white/10 border-t-white animate-spin"></div>
+                            <div className="absolute inset-0 flex items-center justify-center">
+                                <div className="w-8 h-8 rounded-full bg-white/5 animate-pulse"></div>
+                            </div>
+                        </div>
+                    </div>
+                )}
+
+                {/* Movies Grid */}
+                <AnimatePresence mode="wait">
+                    {!isLoading && movies.length > 0 && (
+                        <motion.div
+                            key="grid"
+                            initial={{ opacity: 0, y: 20 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: -20 }}
+                            transition={{ duration: 0.3 }}
+                        >
+                            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7 gap-3 sm:gap-4 lg:gap-6">
+                                {movies.map((movie, index) => (
+                                    <MovieCard
+                                        key={movie.id}
+                                        movie={{
+                                            ...movie,
+                                            duration: movie.duration ? `${movie.duration} phút` : undefined,
+                                        }}
+                                        enablePreview={true}
+                                        priority={index < 6}
+                                    />
+                                ))}
+                            </div>
+
+                            {enablePagination && totalPages > 1 && (
+                                <SimplePagination
+                                    currentPage={currentPage}
+                                    totalPages={totalPages}
+                                    onPageChange={handlePageChange}
+                                    isLoading={isLoading}
+                                />
+                            )}
+                        </motion.div>
+                    )}
+                </AnimatePresence>
+
+                {/* Empty State */}
+                {!isLoading && movies.length === 0 && (
+                    <motion.div
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        className="flex flex-col items-center justify-center py-32 text-center"
+                    >
+                        <div className="w-20 h-20 rounded-full bg-white/5 flex items-center justify-center mb-6">
+                            <X className="w-10 h-10 text-gray-600" />
+                        </div>
+                        <h3 className="text-2xl font-bold text-white mb-2">Không tìm thấy kết quả</h3>
+                        <p className="text-gray-500 max-w-md">
+                            Chúng tôi không tìm thấy phim nào khớp với bộ lọc của bạn. Thử thay đổi tiêu chí hoặc xóa bộ lọc để xem thêm kết quả.
+                        </p>
+                        <button
+                            onClick={() => handleFilterChange({
+                                search: '',
+                                genres: [],
+                                countries: [],
+                                yearRange: [FILTER_DEFAULTS.YEAR_FROM, FILTER_DEFAULTS.YEAR_TO],
+                                languages: [],
+                            })}
+                            className="mt-8 px-8 py-3 rounded-xl bg-white text-black font-bold hover:bg-gray-200 transition-all active:scale-95"
+                        >
+                            Xóa tất cả bộ lọc
+                        </button>
+                    </motion.div>
+                )}
             </div>
         </div>
     );

@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Star, TrendingUp, Users, MessageSquare } from 'lucide-react';
 import { movieService } from '@/features/movies/api/movie.service';
+import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
 import { useAuth } from '@/features/auth';
 import { toast } from 'sonner';
 
@@ -21,8 +22,8 @@ const REACTIONS = [
         score: 10,
         // Using high-quality 3D emoji assets (using fluent emoji CDN or similar style)
         icon: 'https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/master/Emojis/Smilies/Star-Struck.png',
-        color: 'text-amber-400',
-        gradient: 'from-amber-300 to-orange-500'
+        color: 'text-white',
+        gradient: 'from-white/80 to-zinc-400'
     },
     {
         id: 'LOVE',
@@ -79,7 +80,7 @@ export function CommunityPulse({ movie, comments }: CommunityPulseProps) {
 
     const loadStats = async () => {
         try {
-            const movieId = movie.externalId || movie.id;
+            const movieId = getWatchUrlId(movie as any) || movie.slug || movie.id;
             const response = await movieService.getReactionStats(movieId);
 
             if (response.success && response.data) {
@@ -98,7 +99,7 @@ export function CommunityPulse({ movie, comments }: CommunityPulseProps) {
 
     const loadUserReaction = async () => {
         try {
-            const movieId = movie.externalId || movie.id;
+            const movieId = getWatchUrlId(movie as any) || movie.slug || movie.id;
             const response = await movieService.getMyReaction(movieId);
             if (response.success && response.data) {
                 setSelectedReaction(response.data.reaction);
@@ -121,7 +122,7 @@ export function CommunityPulse({ movie, comments }: CommunityPulseProps) {
         setSelectedReaction(reaction.id);
 
         try {
-            const movieId = movie.externalId || movie.id;
+            const movieId = getWatchUrlId(movie as any) || movie.slug || movie.id;
             const response = await movieService.reactToMovie(movieId, reaction.id, reaction.score);
             if (response.success) {
                 toast.success('Reaction submitted!');
@@ -141,8 +142,8 @@ export function CommunityPulse({ movie, comments }: CommunityPulseProps) {
 
     // Dynamic color helper
     const getScoreColor = (score: number) => {
-        if (score >= 8) return 'text-emerald-400 border-emerald-500/50 shadow-emerald-500/20';
-        if (score >= 5) return 'text-amber-400 border-amber-500/50 shadow-amber-500/20';
+        if (score >= 8) return 'text-white border-white/50 shadow-white/20';
+        if (score >= 5) return 'text-emerald-400 border-emerald-500/50 shadow-emerald-500/20';
         return 'text-rose-500 border-rose-500/50 shadow-rose-500/20';
     };
 

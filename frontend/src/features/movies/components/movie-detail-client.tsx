@@ -15,7 +15,7 @@ import { CommunityPulse } from './community-pulse';
 import { MovieCastList } from './movie-cast-list';
 import { TopWeeklyMoviesSidebar } from './top-weekly-movies-sidebar';
 import { Gallery3DCarousel } from './gallery-3d-carousel';
-import { ShortsCarousel } from './shorts-carousel';
+
 import { useAuth, useRequireAuth } from '@/features/auth';
 import { useFavorite } from '@/shared/hooks/use-favorite';
 import { apiClient } from '@/shared/lib/api';
@@ -119,14 +119,6 @@ export function MovieDetailClient({
                 <div className="absolute inset-0 bg-gradient-to-r from-black/60 via-black/40 to-transparent md:from-black md:via-black/80" />
                 <div className="absolute inset-0 bg-gradient-to-t from-[#0a0a0a] via-transparent to-black/30" />
 
-                {/* Back Button - Icon only on mobile */}
-                <button
-                    onClick={() => window.history.back()}
-                    className="absolute top-4 md:top-20 left-4 lg:left-8 flex items-center gap-2 text-white/80 hover:text-white transition-colors z-10 bg-black/30 hover:bg-black/50 backdrop-blur-sm p-2.5 md:px-4 md:py-2 rounded-full md:rounded-lg border border-white/10"
-                >
-                    <ArrowLeft className="w-5 h-5" />
-                    <span className="hidden md:inline text-sm font-medium">Quay lại</span>
-                </button>
 
                 {/* Mobile Floating Poster */}
                 <motion.div
@@ -161,7 +153,7 @@ export function MovieDetailClient({
                             </h1>
 
                             {movie.originalTitle && movie.originalTitle !== movie.title && (
-                                <p className="text-base md:text-lg text-amber-400 mb-2 md:mb-3">{movie.originalTitle}</p>
+                                <p className="text-base md:text-lg text-zinc-400 mb-2 md:mb-3">{movie.originalTitle}</p>
                             )}
 
                             {/* Meta - Horizontal scroll on mobile */}
@@ -359,11 +351,11 @@ export function MovieDetailClient({
                                     />
                                 ) : (
                                     <div>
-                                        <div className="flex gap-3 bg-yellow-500/10 border border-yellow-500/20 rounded-lg p-4 mb-6">
-                                            <AlertCircle className="w-5 h-5 text-yellow-500 shrink-0 mt-0.5" />
+                                        <div className="flex gap-3 bg-white/5 border border-white/10 rounded-lg p-4 mb-6 backdrop-blur-sm">
+                                            <AlertCircle className="w-5 h-5 text-white/60 shrink-0 mt-0.5" />
                                             <div className="space-y-1">
-                                                <h4 className="text-sm font-medium text-yellow-500">Thông báo</h4>
-                                                <p className="text-sm text-yellow-200/90 leading-relaxed">
+                                                <h4 className="text-sm font-medium text-white">Thông báo</h4>
+                                                <p className="text-sm text-zinc-400 leading-relaxed">
                                                     Nếu phim bạn cần tìm chưa có, vui lòng sử dụng chức năng tìm kiếm để tìm bản khác phù hợp hơn.
                                                 </p>
                                             </div>
@@ -414,19 +406,10 @@ export function MovieDetailClient({
                                 {/* Community Pulse Section moved to top */}
 
 
-                                {/* Related Shorts */}
-                                <div className="mb-8">
-                                    <ShortsCarousel
-                                        title="Shorts liên quan"
-                                        titleClassName="text-2xl font-bold text-white tracking-tight"
-                                        mode="related"
-                                        query={`${movie?.title} shorts`}
-                                        className="py-0"
-                                    />
-                                </div>
+
 
                                 <div>
-                                    <TopWeeklyMoviesSidebar movies={topWeeklyMovies} />
+                                    <TopWeeklyMoviesSidebar movies={topWeeklyMovies} title="Bảng xếp hạng Top 10" />
                                 </div>
                             </div>
                         </div>

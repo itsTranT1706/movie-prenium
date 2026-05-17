@@ -23,6 +23,37 @@ interface FilterSidebarProps {
 
 // Constants moved to shared/constants/filter-options.ts
 
+
+function FilterOptionItem({ label, isActive, onClick }: FilterOptionItemProps) {
+    return (
+        <button
+            onClick={onClick}
+            className={cn(
+                "group flex items-center gap-3 w-full px-3 py-2 rounded-xl transition-all duration-300",
+                isActive
+                    ? "bg-white/10 text-white"
+                    : "text-gray-400 hover:bg-white/5 hover:text-white"
+            )}
+        >
+            <div className={cn(
+                "w-4 h-4 rounded-full border flex items-center justify-center transition-all duration-300 shrink-0",
+                isActive 
+                    ? "bg-white border-white shadow-[0_0_10px_rgba(255,255,255,0.3)]" 
+                    : "border-white/20 group-hover:border-white/40"
+            )}>
+                {isActive && <div className="w-1.5 h-1.5 bg-black rounded-full" />}
+            </div>
+
+            <span className={cn(
+                "text-sm font-medium transition-colors",
+                isActive ? "text-white" : "group-hover:text-white"
+            )}>
+                {label}
+            </span>
+        </button>
+    );
+}
+
 export function FilterSidebar({ filters, onFilterChange, onApply, className }: FilterSidebarProps) {
     const [localFilters, setLocalFilters] = useState<FilterState>(filters);
     const [isExpanded, setIsExpanded] = useState({
@@ -95,7 +126,7 @@ export function FilterSidebar({ filters, onFilterChange, onApply, className }: F
                         value={localFilters.search}
                         onChange={(e) => updateFilter('search', e.target.value)}
                         placeholder="Tìm kiếm phim, diễn viên..."
-                        className="w-full bg-[#1a1a1a] text-white pl-10 pr-10 py-3 rounded-xl border border-white/5 focus:border-white/20 focus:outline-none transition-all text-sm focus:ring-1 focus:ring-white/20"
+                        className="w-full bg-white/5 text-white pl-10 pr-10 py-3 rounded-2xl border border-white/5 focus:border-white/20 focus:outline-none transition-all text-sm placeholder:text-gray-600"
                     />
                     {localFilters.search && (
                         <button
@@ -108,7 +139,7 @@ export function FilterSidebar({ filters, onFilterChange, onApply, className }: F
                 </div>
             </div>
 
-            <div className="space-y-6">
+            <div className="space-y-4">
                 {/* Genre Filter */}
                 <FilterSection
                     title="Thể loại"
@@ -116,17 +147,15 @@ export function FilterSidebar({ filters, onFilterChange, onApply, className }: F
                     onToggle={() => setIsExpanded({ ...isExpanded, genres: !isExpanded.genres })}
                     count={localFilters.genres.length}
                 >
-                    <div className="flex flex-wrap gap-2">
-                        <AnimatePresence>
-                            {GENRES.map((genre) => (
-                                <FilterChip
-                                    key={genre.slug}
-                                    label={genre.name}
-                                    isActive={localFilters.genres.includes(genre.slug)}
-                                    onClick={() => toggleArrayFilter('genres', genre.slug)}
-                                />
-                            ))}
-                        </AnimatePresence>
+                    <div className="flex flex-col gap-0.5">
+                        {GENRES.map((genre) => (
+                            <FilterOptionItem
+                                key={genre.slug}
+                                label={genre.name}
+                                isActive={localFilters.genres.includes(genre.slug)}
+                                onClick={() => toggleArrayFilter('genres', genre.slug)}
+                            />
+                        ))}
                     </div>
                 </FilterSection>
 
@@ -137,9 +166,9 @@ export function FilterSidebar({ filters, onFilterChange, onApply, className }: F
                     onToggle={() => setIsExpanded({ ...isExpanded, countries: !isExpanded.countries })}
                     count={localFilters.countries.length}
                 >
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex flex-col gap-0.5">
                         {COUNTRIES.map((country) => (
-                            <FilterChip
+                            <FilterOptionItem
                                 key={country.slug}
                                 label={country.name}
                                 isActive={localFilters.countries.includes(country.slug)}
@@ -155,9 +184,9 @@ export function FilterSidebar({ filters, onFilterChange, onApply, className }: F
                     isExpanded={isExpanded.year}
                     onToggle={() => setIsExpanded({ ...isExpanded, year: !isExpanded.year })}
                 >
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-2 gap-3 mt-2">
                         <div>
-                            <label className="text-gray-400 text-xs mb-1.5 block">Từ</label>
+                            <label className="text-gray-400 text-[10px] uppercase tracking-wider mb-1.5 block">Từ</label>
                             <input
                                 type="number"
                                 min="1900"
@@ -167,11 +196,11 @@ export function FilterSidebar({ filters, onFilterChange, onApply, className }: F
                                     const value = parseInt(e.target.value) || FILTER_DEFAULTS.YEAR_FROM;
                                     updateFilter('yearRange', [value, localFilters.yearRange[1]]);
                                 }}
-                                className="w-full bg-[#1a1a1a] text-white px-3 py-2 rounded-xl border border-white/10 focus:border-white/20 focus:outline-none text-sm"
+                                className="w-full bg-[#1a1a1a] text-white px-3 py-2.5 rounded-xl border border-white/10 focus:border-white/20 focus:outline-none text-sm"
                             />
                         </div>
                         <div>
-                            <label className="text-gray-400 text-xs mb-1.5 block">Đến</label>
+                            <label className="text-gray-400 text-[10px] uppercase tracking-wider mb-1.5 block">Đến</label>
                             <input
                                 type="number"
                                 min="1900"
@@ -181,7 +210,7 @@ export function FilterSidebar({ filters, onFilterChange, onApply, className }: F
                                     const value = parseInt(e.target.value) || FILTER_DEFAULTS.YEAR_TO;
                                     updateFilter('yearRange', [localFilters.yearRange[0], value]);
                                 }}
-                                className="w-full bg-[#1a1a1a] text-white px-3 py-2 rounded-xl border border-white/10 focus:border-white/20 focus:outline-none text-sm"
+                                className="w-full bg-[#1a1a1a] text-white px-3 py-2.5 rounded-xl border border-white/10 focus:border-white/20 focus:outline-none text-sm"
                             />
                         </div>
                     </div>
@@ -194,9 +223,9 @@ export function FilterSidebar({ filters, onFilterChange, onApply, className }: F
                     onToggle={() => setIsExpanded({ ...isExpanded, language: !isExpanded.language })}
                     count={localFilters.languages.length}
                 >
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex flex-col gap-0.5">
                         {LANGUAGES.map((language) => (
-                            <FilterChip
+                            <FilterOptionItem
                                 key={language}
                                 label={language}
                                 isActive={localFilters.languages.includes(language)}
@@ -215,9 +244,9 @@ export function FilterSidebar({ filters, onFilterChange, onApply, className }: F
                         onClick={resetFilters}
                         disabled={!isFilterActive}
                         className={cn(
-                            "flex-1 py-3 px-2 rounded-lg font-bold transition-all duration-300 flex items-center justify-center gap-2 border whitespace-nowrap text-xs",
+                            "flex-1 py-3 px-2 rounded-xl font-bold transition-all duration-300 flex items-center justify-center gap-2 border whitespace-nowrap text-xs",
                             isFilterActive
-                                ? "bg-white/5 border-white/20 text-white hover:bg-white/10 active:scale-95"
+                                ? "bg-white/5 border-white/10 text-white hover:bg-white/10 active:scale-95"
                                 : "bg-transparent border-white/5 text-gray-600 cursor-not-allowed"
                         )}
                     >
@@ -227,14 +256,13 @@ export function FilterSidebar({ filters, onFilterChange, onApply, className }: F
                         onClick={handleApply}
                         disabled={!isChanged}
                         className={cn(
-                            "flex-1 py-3 px-2 rounded-lg font-bold transition-all duration-300 flex items-center justify-center gap-2 shadow-xl whitespace-nowrap text-xs",
+                            "flex-[2] py-3.5 px-2 rounded-2xl font-black transition-all duration-300 flex items-center justify-center gap-2 shadow-[0_0_30px_rgba(255,255,255,0.1)] whitespace-nowrap text-xs uppercase tracking-widest",
                             isChanged
                                 ? "bg-white text-black hover:bg-gray-200 active:scale-95"
                                 : "bg-white/10 text-gray-500 cursor-not-allowed"
                         )}
                     >
-                        <Check className="w-3.5 h-3.5" />
-                        <span>Áp dụng</span>
+                        <span>Áp dụng bộ lọc</span>
                     </button>
                 </div>
             </div>
@@ -252,13 +280,13 @@ interface FilterSectionProps {
 
 function FilterSection({ title, isExpanded, onToggle, count, children }: FilterSectionProps) {
     return (
-        <div className="border-b border-white/5 pb-6 last:border-0 last:pb-0">
+        <div className="border-b border-white/5 pb-4 last:border-0 last:pb-0">
             <button
                 onClick={onToggle}
-                className="w-full flex items-center justify-between mb-4 text-white hover:text-gray-300 transition-colors group"
+                className="w-full flex items-center justify-between mb-2 text-white hover:text-gray-300 transition-colors group"
             >
                 <div className="flex items-center gap-2">
-                    <span className="font-medium text-sm text-gray-200 group-hover:text-white transition-colors">{title}</span>
+                    <span className="font-bold text-xs text-gray-400 group-hover:text-white transition-colors uppercase tracking-widest">{title}</span>
                     {count !== undefined && count > 0 && (
                         <span className="text-[10px] items-center flex justify-center w-5 h-5 bg-white text-black font-bold rounded-full">
                             {count}
@@ -288,48 +316,12 @@ function FilterSection({ title, isExpanded, onToggle, count, children }: FilterS
                         transition={{ duration: 0.3, ease: "easeInOut" }}
                         className="overflow-hidden"
                     >
-                        {children}
+                        <div className="pt-1">
+                            {children}
+                        </div>
                     </motion.div>
                 )}
             </AnimatePresence>
         </div>
-    );
-}
-
-interface FilterChipProps {
-    label: string;
-    isActive: boolean;
-    onClick: () => void;
-}
-
-function FilterChip({ label, isActive, onClick }: FilterChipProps) {
-    return (
-        <motion.button
-            layout
-            initial={{ opacity: 0, scale: 0.9 }}
-            animate={{ opacity: 1, scale: 1 }}
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.96 }}
-            onClick={onClick}
-            className={cn(
-                "relative flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium transition-all duration-300 border",
-                isActive
-                    ? "bg-white/10 border-white/40 text-white shadow-[0_0_15px_rgba(255,255,255,0.15)]"
-                    : "bg-[#1f1f1f] border-white/5 text-gray-400 hover:bg-[#2a2a2a] hover:border-white/10 hover:text-gray-200"
-            )}
-        >
-            {isActive && <Check className="w-3 h-3 text-white" />}
-            {label}
-
-            {/* Active Glow Effect */}
-            {isActive && (
-                <motion.div
-                    layoutId="glow"
-                    className="absolute inset-0 rounded-full bg-white/5 blur-md -z-10"
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                />
-            )}
-        </motion.button>
     );
 }

@@ -3,6 +3,7 @@ import { HttpService } from '@nestjs/axios';
 import { ConfigService } from '@nestjs/config';
 import { firstValueFrom } from 'rxjs';
 import * as FormData from 'form-data';
+import * as sharp from 'sharp';
 
 @Injectable()
 export class ImageService {
@@ -24,12 +25,28 @@ export class ImageService {
 
   async uploadImage(file: any): Promise<string> {
     try {
+      this.logger.log(`Processing image: ${file.originalname} (${file.size} bytes)`);
+
+      // 1. Convert to WebP and optimize
+      const webpBuffer = await sharp(file.buffer)
+        .webp({ quality: 80, effort: 4 }) // Effort 4 is a good balance between speed and compression
+        .toBuffer();
+
+      this.logger.log(`Image converted to WebP: ${webpBuffer.length} bytes (Reduced: ${Math.round((1 - webpBuffer.length / file.buffer.length) * 100)}%)`);
+
       const formData = new FormData();
       formData.append('key', this.apiKey);
       formData.append('action', 'upload');
-      formData.append('source', file.buffer, {
-        filename: file.originalname,
-        contentType: file.mimetype,
+      
+      // Ensure the filename has .webp extension
+      const originalName = file.originalname || 'upload.png';
+      const baseName = originalName.includes('.') 
+        ? originalName.substring(0, originalName.lastIndexOf('.')) 
+        : originalName;
+
+      formData.append('source', webpBuffer, {
+        filename: `${baseName}.webp`,
+        contentType: 'image/webp',
       });
       formData.append('format', 'json');
 

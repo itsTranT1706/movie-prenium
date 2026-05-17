@@ -5,47 +5,43 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { movieService } from '@/features/movies/api/movie.service';
 import { useAuth } from '@/features/auth';
 import { toast } from 'sonner';
-import { X, Send, SkipForward } from 'lucide-react';
+import { X, Star } from 'lucide-react';
 
 interface MovieReactionSelectorProps {
     movieId: string;
     movieTitle?: string;
     moviePoster?: string;
+    movieBackdrop?: string;
 }
 
-// 3D Animated Emoji data
 const REACTIONS = [
     {
         id: 'MASTERPIECE',
         label: 'Masterpiece',
         score: 10,
         icon: 'https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/master/Emojis/Smilies/Star-Struck.png',
-        color: 'text-amber-400',
     },
     {
         id: 'LOVE',
         label: 'Love it',
         score: 8,
         icon: 'https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/master/Emojis/Smilies/Smiling%20Face%20with%20Hearts.png',
-        color: 'text-rose-400',
     },
     {
         id: 'GOOD',
         label: 'Good',
         score: 6,
         icon: 'https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/master/Emojis/Hand%20gestures/Thumbs%20Up.png',
-        color: 'text-emerald-400',
     },
     {
         id: 'MEH',
         label: 'Meh',
         score: 4,
         icon: 'https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/master/Emojis/Smilies/Neutral%20Face.png',
-        color: 'text-gray-400',
     }
 ];
 
-export function MovieReactionSelector({ movieId, movieTitle, moviePoster }: MovieReactionSelectorProps) {
+export function MovieReactionSelector({ movieId, movieTitle, moviePoster, movieBackdrop }: MovieReactionSelectorProps) {
     const { isAuthenticated } = useAuth();
     const [selectedReaction, setSelectedReaction] = useState<string | null>(null);
     const [showReviewPanel, setShowReviewPanel] = useState(false);
@@ -59,7 +55,6 @@ export function MovieReactionSelector({ movieId, movieTitle, moviePoster }: Movi
         }
     }, [movieId, isAuthenticated]);
 
-    // Lock body scroll when panel is open
     useEffect(() => {
         if (showReviewPanel) {
             document.body.style.overflow = 'hidden';
@@ -142,7 +137,7 @@ export function MovieReactionSelector({ movieId, movieTitle, moviePoster }: Movi
     return (
         <>
             <div className="flex flex-col items-center lg:items-end">
-                <span className="text-xs text-gray-400 mb-2 font-medium">Đánh giá phim</span>
+                <span className="text-xs text-zinc-500 mb-2 font-medium">Đánh giá phim</span>
                 <div className="flex items-center gap-3 bg-white/5 px-4 py-2 rounded-full border border-white/5 backdrop-blur-sm">
                     {REACTIONS.map((reaction) => (
                         <button
@@ -164,7 +159,7 @@ export function MovieReactionSelector({ movieId, movieTitle, moviePoster }: Movi
                                 {selectedReaction === reaction.id && (
                                     <motion.div
                                         layoutId="active-reaction-glow"
-                                        className="absolute inset-0 bg-white/30 blur-lg rounded-full -z-10"
+                                        className="absolute inset-0 bg-white/20 blur-lg rounded-full -z-10"
                                         transition={{ duration: 0.3 }}
                                     />
                                 )}
@@ -174,246 +169,132 @@ export function MovieReactionSelector({ movieId, movieTitle, moviePoster }: Movi
                 </div>
             </div>
 
-            {/* Cinematic Review Panel */}
             <AnimatePresence>
                 {showReviewPanel && pendingReaction && (
                     <>
-                        {/* Backdrop overlay */}
                         <motion.div
                             initial={{ opacity: 0 }}
                             animate={{ opacity: 1 }}
                             exit={{ opacity: 0 }}
                             onClick={handleClose}
-                            className="fixed inset-0 z-50 bg-black/80"
+                            className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm"
                         />
 
-                        {/* Desktop: Centered Cinematic Modal */}
                         <motion.div
-                            initial={{ scale: 0.95, opacity: 0 }}
-                            animate={{ scale: 1, opacity: 1 }}
-                            exit={{ scale: 0.95, opacity: 0 }}
-                            transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-                            className="fixed inset-0 z-50 hidden md:flex items-center justify-center p-4"
+                            initial={{ y: 20, opacity: 0 }}
+                            animate={{ y: 0, opacity: 1 }}
+                            exit={{ y: 20, opacity: 0 }}
+                            className="fixed inset-0 z-[101] flex items-center justify-center p-4 pointer-events-auto"
                         >
-                            <div className="relative w-full max-w-[480px] bg-[#0a0a0a] rounded-3xl overflow-hidden shadow-2xl border border-white/5 flex flex-col">
+                            <div className="relative w-full max-w-[480px] bg-zinc-950 rounded-xl overflow-hidden shadow-[0_0_80px_-20px_rgba(0,0,0,0.8)] border border-white/10 flex flex-col pointer-events-auto">
 
-                                {/* Header */}
-                                <div className="flex items-start justify-between p-6 pb-4">
-                                    <div>
-                                        <h2 className="text-2xl font-bold text-white mb-1">
-                                            Đánh giá phim
-                                        </h2>
-                                        {movieTitle && (
-                                            <p className="text-zinc-400 text-sm truncate max-w-[280px]">
-                                                {movieTitle}
-                                            </p>
-                                        )}
+                                {/* Hero Backdrop Area - Top Half */}
+                                <div className="relative h-[260px] w-full overflow-hidden">
+                                    {/* Backdrop Image */}
+                                    <img
+                                        src={movieBackdrop || moviePoster}
+                                        alt=""
+                                        className="absolute inset-0 w-full h-full object-cover scale-105"
+                                    />
+
+                                    {/* Cinematic Overlays */}
+                                    <div className="absolute inset-0 bg-gradient-to-t from-zinc-950 via-zinc-950/40 to-transparent" />
+                                    <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-transparent to-transparent" />
+
+                                    {/* Top Header Controls */}
+                                    <div className="relative z-10 p-6 flex justify-between items-start">
+                                        <div>
+                                            <h2 className="text-lg font-bold text-white drop-shadow-md uppercase tracking-wider">
+                                                Đánh giá phim
+                                            </h2>
+                                            {movieTitle && (
+                                                <p className="text-white/60 text-xs truncate max-w-[300px] font-medium italic">
+                                                    {movieTitle}
+                                                </p>
+                                            )}
+                                        </div>
+                                        <button
+                                            onClick={handleClose}
+                                            className="p-1.5 text-white/50 hover:text-white transition-colors bg-black/20 rounded-full backdrop-blur-md"
+                                        >
+                                            <X className="w-4 h-4" />
+                                        </button>
                                     </div>
-                                    <button
-                                        onClick={handleClose}
-                                        className="p-2 text-zinc-400 hover:text-white rounded-full transition-all cursor-pointer"
-                                    >
-                                        <X className="w-6 h-6" />
-                                    </button>
                                 </div>
 
-                                <div className="p-6 pt-0 flex flex-col gap-6">
-                                    {/* Selected Reaction Display */}
-                                    <div className="flex items-center gap-6 p-5 bg-[#141414] rounded-2xl border border-white/5">
-                                        <div className="relative">
-                                            <div className="absolute inset-0 bg-amber-500/20 blur-2xl rounded-full" />
-                                            <img
-                                                src={pendingReaction.icon}
-                                                alt={pendingReaction.label}
-                                                className="relative w-[84px] h-[84px] drop-shadow-2xl"
-                                            />
-                                        </div>
-                                        <div>
-                                            <h3 className="text-2xl font-bold text-white mb-2">
-                                                {pendingReaction.label}
-                                            </h3>
-                                            <div className="flex items-center gap-3">
-                                                <div className="flex gap-1.5">
-                                                    {[...Array(5)].map((_, i) => {
-                                                        const isFilled = i < pendingReaction.score / 2;
-                                                        return (
-                                                            <div
-                                                                key={i}
-                                                                className={`w-3.5 h-3.5 rounded-full ${isFilled ? 'bg-[#ffc107] shadow-[0_0_8px_rgba(255,193,7,0.5)]' : 'bg-[#333]'}`}
-                                                            />
-                                                        );
-                                                    })}
-                                                </div>
-                                                <span className="text-lg text-[#ffc107] font-bold tracking-wide">
-                                                    {pendingReaction.score}/10
-                                                </span>
-                                            </div>
-                                        </div>
-                                    </div>
+                                {/* Professional Cinematic Award Graphic - Overlapping Backdrop (Locked) */}
+                                <div
+                                    className="relative w-full max-w-[320px] mx-auto aspect-[3/2] flex items-center justify-center -mt-24 z-40 group pointer-events-none select-none"
+                                    onContextMenu={(e) => e.preventDefault()}
+                                >
 
-                                    {/* Review Input */}
-                                    <div className="flex flex-col mb-1">
-                                        <label className="text-[15px] font-bold text-white mb-3">
-                                            Chia sẻ cảm nhận của bạn
+                                    {/* Main Award Image - Non-interactive */}
+                                    <img
+                                        src="/award-reviews.png"
+                                        alt="Award Frame"
+                                        draggable="false"
+                                        className="absolute inset-0 w-full h-full object-contain drop-shadow-[0_15px_35px_rgba(0,0,0,0.8)]"
+                                    />
+
+                                    {/* Central Emoji - Precise Positioning */}
+                                    <motion.div
+                                        initial={{ scale: 0.5, opacity: 0 }}
+                                        animate={{ scale: 1, opacity: 1 }}
+                                        transition={{ delay: 0.2, type: "spring", stiffness: 200 }}
+                                        className="relative z-10 w-[24.5%] aspect-square -mt-[12.8%] -ml-[0.5%] rounded-full flex items-center justify-center overflow-hidden"
+                                    >
+                                        <div className="absolute inset-0 bg-black/40 blur-sm" />
+                                        <img
+                                            src={pendingReaction.icon}
+                                            alt={pendingReaction.label}
+                                            draggable="false"
+                                            className="w-[85%] h-[85%] relative z-10 drop-shadow-[0_10px_20px_rgba(0,0,0,0.8)] transform group-hover:scale-110 transition-transform duration-500"
+                                        />
+                                    </motion.div>
+                                </div>
+
+                                {/* Premium Award Typography - Simplified */}
+                                <div className="mt-1 mb-2 text-center relative z-30">
+                                    <h3 className="text-3xl font-serif text-[#FDE68A] uppercase tracking-[0.3em] font-medium leading-none drop-shadow-[0_4px_10px_rgba(0,0,0,0.5)]">
+                                        {pendingReaction.label}
+                                    </h3>
+                                    <p className="mt-3 text-[11px] text-zinc-500 uppercase tracking-[0.5em] font-medium">
+                                        {pendingReaction.score} / 10
+                                    </p>
+                                </div>
+
+                                {/* Form Area - Tightened */}
+                                <div className="p-8 pt-0 space-y-6">
+                                    <div className="space-y-2">
+                                        <label className="text-[12px] font-semibold text-zinc-400">
+                                            Nhận xét (không bắt buộc)
                                         </label>
-                                        <div className="flex flex-col gap-2.5">
-                                            <textarea
-                                                value={reviewText}
-                                                onChange={(e) => setReviewText(e.target.value)}
-                                                placeholder="Bộ phim này khiến bạn cảm thấy như thế nào..."
-                                                className="w-full h-[140px] px-5 py-4 bg-transparent border border-[#ffc107]/40 rounded-[14px] text-white placeholder-[#666] resize-none focus:outline-none focus:border-[#ffc107] focus:ring-1 focus:ring-[#ffc107] transition-all shadow-inner shadow-black/20"
-                                                maxLength={500}
-                                            />
-                                            <div className="flex justify-between items-center px-1">
-                                                <span className="text-[13px] text-[#888]">
-                                                    Tùy chọn - bạn có thể bỏ qua
-                                                </span>
-                                                <span className={`text-[13px] font-medium ${reviewText.length > 400 ? 'text-amber-400' : 'text-[#888]'}`}>
-                                                    {reviewText.length}/500
-                                                </span>
-                                            </div>
-                                        </div>
+                                        <textarea
+                                            value={reviewText}
+                                            onChange={(e) => setReviewText(e.target.value)}
+                                            placeholder="Bạn cảm thấy thế nào về bộ phim này?..."
+                                            className="w-full h-24 px-4 py-3 bg-white/[0.02] border border-white/10 rounded-xl text-white placeholder-zinc-700 resize-none focus:outline-none focus:border-white/20 focus:bg-white/[0.04] transition-all text-sm"
+                                            maxLength={500}
+                                        />
                                     </div>
 
-                                    {/* Actions */}
-                                    <div className="flex gap-3 mt-1">
+                                    <div className="flex gap-3">
                                         <button
                                             onClick={handleSkip}
-                                            className="flex-1 flex items-center justify-center gap-2.5 px-6 py-3.5 bg-transparent border border-white/10 hover:bg-white/5 text-white rounded-[14px] text-[15px] font-medium transition-all cursor-pointer outline-none"
+                                            className="flex-1 py-3 bg-white/5 hover:bg-white/10 text-zinc-400 hover:text-white rounded-xl text-xs font-bold uppercase tracking-widest transition-all border border-white/5"
                                         >
-                                            <SkipForward className="w-[18px] h-[18px] text-white" />
                                             Bỏ qua
                                         </button>
                                         <button
                                             onClick={handleSubmitWithReview}
-                                            className={`flex-1 flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-[14px] text-[15px] font-medium transition-all outline-none cursor-pointer ${reviewText.trim()
-                                                    ? 'bg-[#333333] hover:bg-[#444444] text-white'
-                                                    : 'bg-[#2a2a2a] text-[#888888] pointer-events-none'
+                                            className={`flex-[1.5] py-3 rounded-xl text-xs font-bold uppercase tracking-widest transition-all shadow-xl ${reviewText.trim()
+                                                    ? 'bg-white text-black hover:bg-zinc-200'
+                                                    : 'bg-zinc-900 text-zinc-600 pointer-events-none'
                                                 }`}
                                         >
-                                            <Send className="w-[18px] h-[18px]" />
                                             Gửi đánh giá
                                         </button>
                                     </div>
-                                </div>
-                            </div>
-                        </motion.div>
-
-                        {/* Mobile: Cinematic Bottom Sheet */}
-                        <motion.div
-                            initial={{ y: '100%' }}
-                            animate={{ y: 0 }}
-                            exit={{ y: '100%' }}
-                            transition={{ type: 'spring', damping: 30, stiffness: 300 }}
-                            drag="y"
-                            dragConstraints={{ top: 0, bottom: 0 }}
-                            dragElastic={{ top: 0, bottom: 0.5 }}
-                            onDragEnd={(_, info) => {
-                                if (info.offset.y > 100 || info.velocity.y > 500) {
-                                    handleClose();
-                                }
-                            }}
-                            className="fixed left-0 right-0 bottom-0 z-50 md:hidden flex flex-col bg-[#0a0a0a] rounded-t-[32px] overflow-hidden touch-none border-t border-white/5 shadow-2xl max-h-[90vh]"
-                        >
-                            <div className="p-5 pb-8 flex flex-col gap-5 overflow-y-auto">
-                                {/* Drag Handle */}
-                                <div className="flex justify-center -mb-2 cursor-grab active:cursor-grabbing">
-                                    <div className="w-12 h-1.5 bg-white/20 rounded-full" />
-                                </div>
-
-                                {/* Header */}
-                                <div className="flex items-start justify-between mt-2">
-                                    <div>
-                                        <h2 className="text-xl font-bold text-white mb-1">
-                                            Đánh giá phim
-                                        </h2>
-                                        {movieTitle && (
-                                            <p className="text-zinc-400 text-xs truncate max-w-[240px]">
-                                                {movieTitle}
-                                            </p>
-                                        )}
-                                    </div>
-                                    <button
-                                        onClick={handleClose}
-                                        className="p-1.5 text-zinc-400 hover:text-white rounded-full transition-all cursor-pointer"
-                                    >
-                                        <X className="w-5 h-5" />
-                                    </button>
-                                </div>
-
-                                {/* Selected Reaction */}
-                                <div className="flex items-center gap-4 p-4 bg-[#141414] rounded-2xl border border-white/5">
-                                    <div className="relative">
-                                        <div className="absolute inset-0 bg-amber-500/20 blur-xl rounded-full" />
-                                        <img
-                                            src={pendingReaction.icon}
-                                            alt={pendingReaction.label}
-                                            className="relative w-[60px] h-[60px] drop-shadow-xl"
-                                        />
-                                    </div>
-                                    <div>
-                                        <h3 className="text-xl font-bold text-white mb-1.5">
-                                            {pendingReaction.label}
-                                        </h3>
-                                        <div className="flex items-center gap-2">
-                                            <div className="flex gap-1">
-                                                {[...Array(5)].map((_, i) => (
-                                                    <div
-                                                        key={i}
-                                                        className={`w-2.5 h-2.5 rounded-full ${i < pendingReaction.score / 2 ? 'bg-[#ffc107] shadow-[0_0_6px_rgba(255,193,7,0.5)]' : 'bg-[#333]'}`}
-                                                    />
-                                                ))}
-                                            </div>
-                                            <span className="text-sm text-[#ffc107] font-bold">
-                                                {pendingReaction.score}/10
-                                            </span>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                {/* Review Input */}
-                                <div className="flex flex-col">
-                                    <label className="text-[14px] font-bold text-white mb-2.5">
-                                        Chia sẻ cảm nhận của bạn
-                                    </label>
-                                    <div className="flex flex-col gap-2">
-                                        <textarea
-                                            value={reviewText}
-                                            onChange={(e) => setReviewText(e.target.value)}
-                                            placeholder="Bộ phim này khiến bạn cảm thấy như thế nào..."
-                                            className="w-full h-[110px] px-4 py-3 bg-transparent border border-[#ffc107]/40 rounded-[12px] text-white placeholder-[#666] resize-none focus:outline-none focus:border-[#ffc107] focus:ring-1 focus:ring-[#ffc107] transition-all shadow-inner shadow-black/20 text-[14px]"
-                                            maxLength={500}
-                                        />
-                                        <div className="flex justify-between items-center px-1">
-                                            <span className="text-[12px] text-[#888]">
-                                                Tùy chọn - bạn có thể bỏ qua
-                                            </span>
-                                            <span className={`text-[12px] font-medium ${reviewText.length > 400 ? 'text-amber-400' : 'text-[#888]'}`}>
-                                                {reviewText.length}/500
-                                            </span>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                {/* Actions */}
-                                <div className="flex gap-2.5 mt-2">
-                                    <button
-                                        onClick={handleSkip}
-                                        className="flex-1 flex items-center justify-center gap-2 px-4 py-3 bg-transparent border border-white/10 hover:bg-white/5 text-white rounded-[12px] text-[14px] font-medium transition-all cursor-pointer outline-none"
-                                    >
-                                        <SkipForward className="w-4 h-4 text-white" />
-                                        Bỏ qua
-                                    </button>
-                                    <button
-                                        onClick={handleSubmitWithReview}
-                                        className={`flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-[12px] text-[14px] font-medium transition-all outline-none cursor-pointer ${reviewText.trim()
-                                                ? 'bg-[#333333] hover:bg-[#444444] text-white'
-                                                : 'bg-[#2a2a2a] text-[#888888] pointer-events-none'
-                                            }`}
-                                    >
-                                        <Send className="w-4 h-4" />
-                                        Gửi đánh giá
-                                    </button>
                                 </div>
                             </div>
                         </motion.div>

@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 
 export interface TMDBConfig {
   apiKey: string;
@@ -8,32 +9,18 @@ export interface TMDBConfig {
 
 @Injectable()
 export class TMDBConfigService {
-  private readonly config: TMDBConfig;
-
-  constructor() {
-    const apiKey = process.env.TMDB_API_KEY;
-    if (!apiKey) {
-      throw new Error('TMDB_API_KEY is not defined in environment variables');
-    }
-
-    this.config = {
-      apiKey,
-      baseUrl: process.env.TMDB_BASE_URL || 'https://api.themoviedb.org/3',
-      imageBaseUrl:
-        process.env.TMDB_IMAGE_BASE_URL || 'https://image.tmdb.org/t/p/w500',
-    };
-  }
+  constructor(private readonly configService: ConfigService) {}
 
   get apiKey(): string {
-    return this.config.apiKey;
+    return this.configService.get<string>('tmdb.apiKey') || '';
   }
 
   get baseUrl(): string {
-    return this.config.baseUrl;
+    return this.configService.get<string>('tmdb.baseUrl') || 'https://api.themoviedb.org/3';
   }
 
   get imageBaseUrl(): string {
-    return this.config.imageBaseUrl;
+    return this.configService.get<string>('tmdb.imageBaseUrl') || 'https://image.tmdb.org/t/p';
   }
 
   /**
@@ -44,6 +31,8 @@ export class TMDBConfigService {
     size = 'w500',
   ): string | undefined {
     if (!path) return undefined;
-    return `https://image.tmdb.org/t/p/${size}${path}`;
+    // Safeguard: Strip any trailing size (like /w500 or /original) from the base URL to prevent double prefixes
+    const cleanBaseUrl = this.imageBaseUrl.replace(/\/w\d+|\/original$/, '');
+    return `${cleanBaseUrl}/${size}${path}`;
   }
 }

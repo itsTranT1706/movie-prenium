@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { TMDBConfigService } from './tmdb.config';
 
 /**
@@ -245,7 +246,10 @@ export class TMDBApiClient {
   private readonly logger = new Logger(TMDBApiClient.name);
   private genreMap: Map<number, string> = new Map();
 
-  constructor(private readonly config: TMDBConfigService) {
+  constructor(
+    private readonly config: TMDBConfigService,
+    private readonly configService: ConfigService,
+  ) {
     // Initialize genre map on startup
     this.initGenreMap();
   }
@@ -472,6 +476,15 @@ export class TMDBApiClient {
   }
 
   /**
+   * Get TV show credits (cast & crew)
+   */
+  async getTVShowCredits(
+    tvId: number | string,
+  ): Promise<TMDBCreditsResponse> {
+    return this.get<TMDBCreditsResponse>(`/tv/${tvId}/credits`);
+  }
+
+  /**
    * Get YouTube trailer URL for a TV show
    */
   async getTVTrailerUrl(tvId: number | string): Promise<string | undefined> {
@@ -491,7 +504,7 @@ export class TMDBApiClient {
         );
 
       if (trailer) {
-        return `https://www.youtube.com/watch?v=${trailer.key}`;
+        return `${this.configService.get('youtube.watchUrl')}${trailer.key}`;
       }
       return undefined;
     } catch {
@@ -607,7 +620,7 @@ export class TMDBApiClient {
         );
 
       if (trailer) {
-        const url = `https://www.youtube.com/watch?v=${trailer.key}`;
+        const url = `${this.configService.get('youtube.watchUrl')}${trailer.key}`;
         this.logger.debug(`Found trailer for movie ${movieId}: ${url}`);
         return url;
       }
@@ -658,5 +671,12 @@ export class TMDBApiClient {
       }
     }
     return undefined;
+  }
+
+  /**
+   * Get collection details (franchise/series)
+   */
+  async getCollection(collectionId: number | string): Promise<any> {
+    return this.get<any>(`/collection/${collectionId}`);
   }
 }
