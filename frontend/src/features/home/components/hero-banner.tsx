@@ -25,10 +25,11 @@ interface FeaturedMovie {
     posters?: string[];
     logoUrl?: string;
     rating: number;
-    year: number;
+    year: number | string;
     quality: string;
     genre: string;
     duration?: string;
+    episodeCurrent?: string;
     ageRating?: string;
 }
 
@@ -151,7 +152,7 @@ export default function HeroBanner({ movies, isLoading }: HeroBannerProps) {
                                         {movie.logoUrl ? (
                                             <>
                                                 <NavigationLink
-                                                    href={`/movies/${getWatchUrlId(movie) || movie.externalId || movie.id}`}
+                                                    href={`/movies/${getWatchUrlId(movie) || movie.slug || movie.id}`}
                                                     className="block transition-all duration-300 hover:scale-105 hover:brightness-110"
                                                 >
                                                     <img
@@ -181,22 +182,33 @@ export default function HeroBanner({ movies, isLoading }: HeroBannerProps) {
                                     {/* Metadata Pills - Mobile */}
                                     <div className="flex flex-col items-center gap-3">
                                         <div className="flex flex-wrap items-center justify-center gap-2">
-                                            <span className="flex items-center gap-1.5 px-2 py-0.5 border border-yellow-500/60 rounded text-xs font-bold bg-black/40 text-white">
+                                            <span className="flex items-center gap-1.5 px-2 py-0.5 border border-[#f5c518] rounded text-xs font-bold bg-black/40">
                                                 <span className="text-[#f5c518]">IMDb</span>
-                                                <span>{movie.rating}</span>
+                                                <span className="text-white">{movie.rating}</span>
                                             </span>
-                                            <span className="px-2 py-0.5 bg-[#f3d677] rounded text-black text-xs font-extrabold">
+                                            <span className="px-2 py-0.5 border border-white rounded text-white text-xs font-bold">
                                                 {movie.quality}
                                             </span>
-                                            <span className="px-2 py-0.5 bg-white rounded text-black text-xs font-bold">
-                                                {movie.ageRating || 'T16'}
-                                            </span>
-                                            <span className="px-2 py-0.5 border border-white/40 rounded text-gray-200 text-xs font-medium">
-                                                {movie.year}
-                                            </span>
-                                            <span className="px-2 py-0.5 border border-white/40 rounded text-gray-200 text-xs font-medium">
-                                                {movie.duration || '2h 15m'}
-                                            </span>
+                                            {movie.ageRating && (
+                                                <span className="px-2 py-0.5 bg-white rounded text-black text-xs font-bold">
+                                                    {movie.ageRating}
+                                                </span>
+                                            )}
+                                            {movie.year && (
+                                                <span className="px-2 py-0.5 border border-white rounded text-white text-xs font-bold">
+                                                    {movie.year}
+                                                </span>
+                                            )}
+                                            {movie.duration && (
+                                                <span className="px-2 py-0.5 border border-white/40 rounded text-gray-200 text-xs font-medium">
+                                                    {movie.duration} phút
+                                                </span>
+                                            )}
+                                            {movie.episodeCurrent && (
+                                                <span className="px-2 py-0.5 border border-white/20 rounded text-gray-200 text-xs font-medium bg-white/5 backdrop-blur-sm">
+                                                    {movie.episodeCurrent}
+                                                </span>
+                                            )}
                                         </div>
                                         <div className="flex flex-wrap items-center justify-center gap-2">
                                             {movie.genre.split(',').map((g) => (
@@ -227,7 +239,7 @@ export default function HeroBanner({ movies, isLoading }: HeroBannerProps) {
                                             </button>
                                         )}
                                         <NavigationLink
-                                            href={`/movies/${getWatchUrlId(movie) || movie.externalId || movie.id}`}
+                                            href={`/movies/${getWatchUrlId(movie) || movie.slug || movie.id}`}
                                             className="flex items-center justify-center gap-2 w-full px-6 py-3.5 bg-white/20 hover:bg-white/30 text-white font-semibold text-base rounded-lg backdrop-blur-sm transition-all active:scale-95"
                                         >
                                             <Info className="w-5 h-5" />
@@ -245,7 +257,7 @@ export default function HeroBanner({ movies, isLoading }: HeroBannerProps) {
                                             {movie.logoUrl ? (
                                                 <div className="flex flex-col items-start">
                                                     <NavigationLink
-                                                        href={`/movies/${getWatchUrlId(movie) || movie.externalId || movie.id}`}
+                                                        href={`/movies/${getWatchUrlId(movie) || movie.slug || movie.id}`}
                                                         className="block transition-all duration-300 hover:scale-105 hover:brightness-110"
                                                     >
                                                         <img
@@ -275,22 +287,33 @@ export default function HeroBanner({ movies, isLoading }: HeroBannerProps) {
                                         {/* Metadata Pills */}
                                         <div className="flex flex-col items-start gap-3 mb-6">
                                             <div className="flex flex-wrap items-center gap-2">
-                                                <span className="flex items-center gap-1.5 px-2 py-0.5 border border-yellow-500/60 rounded text-sm font-bold bg-black/40 text-white shadow-sm">
+                                                <span className="flex items-center gap-1.5 px-2 py-0.5 border border-[#f5c518] rounded text-sm font-bold bg-black/40">
                                                     <span className="text-[#f5c518]">IMDb</span>
-                                                    <span>{movie.rating}</span>
+                                                    <span className="text-white">{movie.rating}</span>
                                                 </span>
-                                                <span className="px-2 py-0.5 bg-[#f3d677] rounded text-black text-sm font-extrabold shadow-sm">
+                                                <span className="px-2 py-0.5 border border-white rounded text-white text-sm font-bold">
                                                     {movie.quality}
                                                 </span>
-                                                <span className="px-2 py-0.5 bg-white rounded text-black text-sm font-bold shadow-sm">
-                                                    {movie.ageRating || 'T16'}
-                                                </span>
-                                                <span className="px-2 py-0.5 border border-white/40 rounded text-gray-200 text-sm font-medium shadow-sm">
-                                                    {movie.year}
-                                                </span>
-                                                <span className="px-2 py-0.5 border border-white/40 rounded text-gray-200 text-sm font-medium shadow-sm">
-                                                    {movie.duration || '2h 15m'}
-                                                </span>
+                                                {movie.ageRating && (
+                                                    <span className="px-2 py-0.5 bg-white rounded text-black text-sm font-bold">
+                                                        {movie.ageRating}
+                                                    </span>
+                                                )}
+                                                {movie.year && (
+                                                    <span className="px-2 py-0.5 border border-white rounded text-white text-sm font-bold">
+                                                        {movie.year}
+                                                    </span>
+                                                )}
+                                                {movie.duration && (
+                                                    <span className="px-2 py-0.5 border border-white/40 rounded text-gray-200 text-sm font-medium shadow-sm">
+                                                        {movie.duration} phút
+                                                    </span>
+                                                )}
+                                                {movie.episodeCurrent && (
+                                                    <span className="px-2 py-0.5 border border-white/20 rounded text-gray-200 bg-white/5 backdrop-blur-sm text-sm font-medium shadow-sm">
+                                                        {movie.episodeCurrent}
+                                                    </span>
+                                                )}
                                             </div>
                                             <div className="flex flex-wrap items-center gap-2">
                                                 {movie.genre.split(',').map((g) => (
@@ -321,7 +344,7 @@ export default function HeroBanner({ movies, isLoading }: HeroBannerProps) {
                                                 </button>
                                             )}
                                             <NavigationLink
-                                                href={`/movies/${getWatchUrlId(movie) || movie.externalId || movie.id}`}
+                                                href={`/movies/${getWatchUrlId(movie) || movie.slug || movie.id}`}
                                                 className="inline-flex items-center gap-2 px-4 lg:px-5 py-2 md:py-2.5 bg-gray-500/40 hover:bg-gray-500/60 text-white font-semibold text-xs md:text-sm rounded backdrop-blur-sm transition-all active:scale-95"
                                             >
                                                 <Plus className="w-5 h-5" />

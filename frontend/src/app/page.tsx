@@ -4,225 +4,95 @@ import {
   ContinueWatchingWrapper,
   GenreCardGrid,
   DynamicCuratedSections,
-  Top10MoviesWrapper,
-  TrendingSectionWrapper,
-  CountryMoviesWrapper,
-  UpcomingMoviesWrapper,
-  UpcomingMoviesSkeleton,
-  TheaterMoviesSkeleton,
-  TrendingSectionSkeleton,
-  Top10MoviesSkeleton,
-  MovieRowSkeleton,
-  TopTVShowsWrapper,
-  AnimeShowcaseWrapper,
 } from '@/features/home';
-import { MovieRow } from '@/features/movies';
 import { LazySection } from '@/shared/components/ui';
 import { serverApi } from '@/shared/lib/api/server';
+import { SplashIntro } from '@/features/home';
 
 
-// Force dynamic rendering for this page
-export const dynamic = 'force-dynamic';
+// ISR: revalidate every 60 seconds instead of always server-rendering
+// → trang được cache, load cực nhanh, ảnh hiện ngay
+export const revalidate = 60;
 
 /**
  * Homepage - Movie Streaming Platform
- * Cinema-style layout with real TMDB poster data
- * Uses Server Components for data fetching
+ * 
+ * Optimized for OPhim-centric architecture:
+ * 1. Uses admin-managed Curated Lists via DynamicCuratedSections.
+ * 2. Removed legacy TMDB-dependent list fetching.
  */
 export default async function HomePage() {
-  const isLoggedIn = true;
-
-  // Fetch all data on server with error handling
-  let trendingData: any[] = [];
-  let popularData: any[] = [];
+  // Fetch top banners on server (Admin managed)
   let topBannerData: any[] = [];
 
   try {
-    [trendingData, popularData, topBannerData] = await Promise.all([
-      serverApi.getTrendingMovies('week'),
-      serverApi.getPopularMovies(1),
-      serverApi.getTopBanners(),
-    ]);
-    // console.log('[HomePage] Fetched data:', {
-    //   trendingCount: trendingData?.length,
-    //   popularCount: popularData?.length,
-    //   topBannerCount: topBannerData?.length
-    // });
+    topBannerData = await serverApi.getTopBanners();
   } catch (error) {
-    console.error('[HomePage] Failed to fetch movies:', error);
+    console.error('[HomePage] Failed to fetch top banners:', error);
   }
 
   // Map top banners for hero section
-  const topBannerMovies = (topBannerData || []).map((banner) => ({
-    id: banner.id,
-    externalId: banner.externalId,
-    slug: banner.slug,
-    provider: banner.provider,
-    title: banner.title,
-    description: banner.description || '',
-    logoUrl: banner.logoUrl,
-    posterUrl: banner.posterUrl || '',
-    backdropUrl: banner.backdropUrl || '',
-    trailerUrl: banner.trailerUrl,
-    rating: banner.rating || 0,
-    year: banner.releaseDate ? new Date(banner.releaseDate).getFullYear() : new Date().getFullYear(),
-    quality: 'HD',
-    genre: banner.genres?.length > 0 ? banner.genres.join(', ') : 'Movie',
-    isNew: true,
-    genres: banner.genres || [],
-    duration: banner.duration ? `${Math.floor(banner.duration / 60)}h ${banner.duration % 60}m` : '',
-    ageRating: '13+',
-  }));
-
-  // Map trending movies with safety checks (as fallback)
-  const trendingMovies = (trendingData || []).slice(0, 10).map((movie) => {
+  const featuredMovies = (topBannerData || []).map((banner) => {
+    const parsedYear = banner.releaseDate ? new Date(banner.releaseDate).getFullYear() : null;
     return {
-      id: movie.id,
-      externalId: movie.externalId,
-      slug: movie.slug,
-      provider: movie.provider,
-      title: movie.title,
-      description: movie.description || '',
-      logoUrl: movie.logoUrl,
-      posterUrl: movie.posterUrl || '',
-      backdropUrl: movie.backdropUrl || '',
-      trailerUrl: movie.trailerUrl,
-      rating: movie.rating || 0,
-      year: movie.releaseDate ? new Date(movie.releaseDate).getFullYear() : new Date().getFullYear(),
-      quality: movie.quality || 'HD',
-      genre: movie.genres?.length > 0 ? movie.genres.join(', ') : 'Movie',
+      id: banner.id,
+      externalId: banner.externalId,
+      slug: banner.slug,
+      provider: banner.provider,
+      title: banner.title,
+      description: banner.description || '',
+      logoUrl: banner.logoUrl,
+      posterUrl: banner.posterUrl || '',
+      backdropUrl: banner.backdropUrl || '',
+      trailerUrl: banner.trailerUrl,
+      rating: banner.rating || 0,
+      year: (parsedYear && parsedYear > 1970) ? parsedYear : '',
+      quality: 'HD',
+      genre: banner.genres?.length > 0 ? banner.genres.join(', ') : 'Movie',
       isNew: true,
-      genres: movie.genres || [],
-      duration: movie.duration ? `${Math.floor(movie.duration / 60)}h ${movie.duration % 60}m` : '',
+      genres: banner.genres || [],
+      duration: banner.duration ? `${Math.floor(banner.duration / 60)}h ${banner.duration % 60}m` : '',
+      episodeCurrent: banner.episodeCurrent || '',
       ageRating: '13+',
     };
-  });
-
-  // Map popular movies with safety checks
-  const popularMovies = (popularData || []).slice(0, 10).map((movie) => ({
-    id: movie.id,
-    externalId: movie.externalId,
-    slug: movie.slug,
-    provider: movie.provider,
-    title: movie.title,
-    description: movie.description || '',
-    posterUrl: movie.posterUrl || '',
-    backdropUrl: movie.backdropUrl || '',
-    logoUrl: movie.logoUrl,
-    backdrops: movie.backdrops || [],
-    posters: movie.posters || [],
-    trailerUrl: movie.trailerUrl,
-    rating: movie.rating || 0,
-    year: movie.releaseDate ? new Date(movie.releaseDate).getFullYear() : new Date().getFullYear(),
-    quality: movie.quality || 'HD',
-    genre: movie.genres?.length > 0 ? movie.genres.join(', ') : 'Movie',
-    isNew: true,
-    genres: movie.genres || [],
-    duration: movie.duration ? `${Math.floor(movie.duration / 60)}h ${movie.duration % 60}m` : '',
-    ageRating: '13+',
-  }));
-
-  // Use top banner movies for hero section, fallback to popular movies
-  const heroMovies = topBannerMovies.length > 0 ? topBannerMovies : popularMovies;
-
-  const featuredMovies = heroMovies.slice(0, 6);
-  // console.log('[HomePage] Featured movies for HeroBanner:', {
-  //   source: 'popular',
-  //   count: featuredMovies.length,
-  //   movies: featuredMovies.map(m => ({ id: m.id, externalId: m.externalId, title: m.title }))
-  // });
+  }).slice(0, 6);
 
   return (
-    <div className="min-h-screen bg-[#0a0a0a]">
-      {/* Hero Banner - Always visible */}
-      <div className="hidden lg:block">
-        <HeroBanner
-          movies={featuredMovies}
-          isLoading={false}
-          key={`hero-desktop-${featuredMovies.length}`}
-        />
-      </div>
+    <SplashIntro>
+      <div className="min-h-screen bg-[#0a0a0a]">
+        {/* Hero Banner - Desktop */}
+        <div className="hidden lg:block">
+          <HeroBanner
+            movies={featuredMovies}
+            isLoading={false}
+            key={`hero-desktop-${featuredMovies.length}`}
+          />
+        </div>
 
-      {/* Hero Banner - Mobile (Vertical Carousel) */}
-      <div className="lg:hidden">
-        <MobileHeroCarousel
-          movies={featuredMovies}
-        />
-      </div>
+        {/* Hero Banner - Mobile */}
+        <div className="lg:hidden">
+          <MobileHeroCarousel
+            movies={featuredMovies}
+          />
+        </div>
 
-      {/* Content sections - seamless transition with hero */}
-      <div className="relative z-10 -mt-2 lg:-mt-6">
-        {/* Genre Section - Above fold, no lazy load */}
-        <GenreCardGrid />
-
-        {/* Continue Watching - Above fold, client-side fetch */}
-        <ContinueWatchingWrapper />
-
-        {/* Trending Section - Mock data for display */}
-        <LazySection minHeight="280px" sectionKey="trending-section" loader={<TrendingSectionSkeleton />}>
-          <TrendingSectionWrapper />
-        </LazySection>
-
-        {/* Trending Shorts - Lazy loaded */}
-
-
-        {/* Country Movies - Lazy loaded */}
-        <LazySection minHeight="280px" sectionKey="country">
-          <CountryMoviesWrapper />
-        </LazySection>
-
-        {/* Trending - Lazy loaded */}
-        {trendingMovies.length > 0 && (
-          <LazySection
-            minHeight="350px"
-            sectionKey="trending"
-            loader={<MovieRowSkeleton />}
-          >
-            <MovieRow
-              title="Trending This Week"
-              href="/movies/trending"
-              movies={trendingMovies}
-              fluid
-            />
+        {/* Content sections */}
+        <div className="relative z-10 -mt-2 lg:-mt-6">
+          {/* Genre Section */}
+          <LazySection minHeight="200px">
+            <GenreCardGrid />
           </LazySection>
-        )}
 
-        {/* Dynamic Curated Sections (Theater, Custom Lists, etc.) */}
-        <DynamicCuratedSections />
-
-        {/* Top 10 Movies - Lazy loaded */}
-        <LazySection minHeight="400px" sectionKey="top10" loader={<Top10MoviesSkeleton />}>
-          <Top10MoviesWrapper />
-        </LazySection>
-
-        {/* Top TV Shows - Lazy loaded */}
-        {/* Reusing MovieRowSkeleton as it is a simple row */}
-        <LazySection minHeight="350px" sectionKey="top-tv" loader={<MovieRowSkeleton />}>
-          <TopTVShowsWrapper />
-        </LazySection>
-
-        {/* Anime Showcase - specific section */}
-        <LazySection minHeight="400px" sectionKey="anime" loader={<Top10MoviesSkeleton />}>
-          <AnimeShowcaseWrapper />
-        </LazySection>
-
-        {/* Upcoming Movies - Lazy loaded */}
-        <LazySection minHeight="280px" sectionKey="upcoming" loader={<UpcomingMoviesSkeleton />}>
-          <UpcomingMoviesWrapper />
-        </LazySection>
-
-        {/* New Releases - Lazy loaded */}
-        {popularMovies.length > 0 && (
-          <LazySection minHeight="350px" sectionKey="new" loader={<MovieRowSkeleton />}>
-            <MovieRow
-              title="New Releases"
-              href="/movies"
-              movies={popularMovies}
-              fluid
-            />
+          {/* Continue Watching */}
+          <LazySection minHeight="200px">
+            <ContinueWatchingWrapper />
           </LazySection>
-        )}
+
+          {/* Dynamic Curated Sections (The primary way to display movie lists) */}
+          <DynamicCuratedSections />
+
+        </div>
       </div>
-    </div>
+    </SplashIntro>
   );
 }

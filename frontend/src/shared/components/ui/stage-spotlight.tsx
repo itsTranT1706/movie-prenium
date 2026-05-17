@@ -1,8 +1,8 @@
 'use client';
 
 interface StageSpotlightProps {
-    /** Color theme: 'purple' | 'blue' | 'red' | 'gold' | 'green' */
-    color?: 'purple' | 'blue' | 'red' | 'gold' | 'green';
+    /** Color theme: 'purple' | 'blue' | 'red' | 'gold' | 'green' | 'silver' | 'pink' | 'orange' | 'cyan' | 'emerald' */
+    color?: 'purple' | 'blue' | 'red' | 'gold' | 'green' | 'silver' | 'pink' | 'orange' | 'cyan' | 'emerald';
     /** Intensity of the spotlight: 'low' | 'medium' | 'high' */
     intensity?: 'low' | 'medium' | 'high';
     /** Show floating particles */
@@ -106,6 +106,73 @@ const COLOR_SCHEMES = {
             'rgba(22, 163, 74, 0.3)',
             'rgba(21, 128, 61, 0.4)',
         ],
+    },
+    silver: {
+        beam: 'rgba(255, 255, 255, 0.08)',
+        beamMid: 'rgba(255, 255, 255, 0.04)',
+        beamEnd: 'rgba(255, 255, 255, 0.01)',
+        left: 'rgba(255, 255, 255, 0.06)',
+        leftMid: 'rgba(255, 255, 255, 0.03)',
+        right: 'rgba(255, 255, 255, 0.06)',
+        rightMid: 'rgba(255, 255, 255, 0.03)',
+        glow: 'rgba(255, 255, 255, 0.08)',
+        glowMid: 'rgba(255, 255, 255, 0.04)',
+        particles: [
+            'rgba(255, 255, 255, 0.4)',
+            'rgba(255, 255, 255, 0.3)',
+            'rgba(255, 255, 255, 0.35)',
+            'rgba(255, 255, 255, 0.25)',
+            'rgba(255, 255, 255, 0.2)',
+            'rgba(255, 255, 255, 0.3)',
+        ],
+    },
+    pink: {
+        beam: 'rgba(255, 0, 255, 0.15)',
+        beamMid: 'rgba(192, 38, 211, 0.08)',
+        beamEnd: 'rgba(147, 51, 234, 0.02)',
+        left: 'rgba(232, 121, 249, 0.12)',
+        leftMid: 'rgba(216, 180, 254, 0.06)',
+        right: 'rgba(244, 114, 182, 0.12)',
+        rightMid: 'rgba(251, 207, 232, 0.06)',
+        glow: 'rgba(255, 0, 255, 0.15)',
+        glowMid: 'rgba(192, 38, 211, 0.08)',
+        particles: ['rgba(255, 0, 255, 0.5)', 'rgba(232, 121, 249, 0.4)', 'rgba(244, 114, 182, 0.45)'],
+    },
+    orange: {
+        beam: 'rgba(249, 115, 22, 0.15)',
+        beamMid: 'rgba(251, 146, 60, 0.08)',
+        beamEnd: 'rgba(234, 88, 12, 0.02)',
+        left: 'rgba(253, 186, 116, 0.12)',
+        leftMid: 'rgba(254, 215, 170, 0.06)',
+        right: 'rgba(251, 191, 36, 0.12)',
+        rightMid: 'rgba(253, 230, 138, 0.06)',
+        glow: 'rgba(249, 115, 22, 0.15)',
+        glowMid: 'rgba(251, 146, 60, 0.08)',
+        particles: ['rgba(249, 115, 22, 0.5)', 'rgba(253, 186, 116, 0.4)', 'rgba(251, 191, 36, 0.45)'],
+    },
+    cyan: {
+        beam: 'rgba(6, 182, 212, 0.15)',
+        beamMid: 'rgba(34, 211, 238, 0.08)',
+        beamEnd: 'rgba(8, 145, 178, 0.02)',
+        left: 'rgba(103, 232, 249, 0.12)',
+        leftMid: 'rgba(165, 243, 252, 0.06)',
+        right: 'rgba(14, 165, 233, 0.12)',
+        rightMid: 'rgba(125, 211, 252, 0.06)',
+        glow: 'rgba(6, 182, 212, 0.15)',
+        glowMid: 'rgba(34, 211, 238, 0.08)',
+        particles: ['rgba(6, 182, 212, 0.5)', 'rgba(103, 232, 249, 0.4)', 'rgba(14, 165, 233, 0.45)'],
+    },
+    emerald: {
+        beam: 'rgba(16, 185, 129, 0.15)',
+        beamMid: 'rgba(52, 211, 153, 0.08)',
+        beamEnd: 'rgba(5, 150, 105, 0.02)',
+        left: 'rgba(110, 231, 183, 0.12)',
+        leftMid: 'rgba(167, 243, 208, 0.06)',
+        right: 'rgba(34, 197, 94, 0.12)',
+        rightMid: 'rgba(74, 222, 128, 0.06)',
+        glow: 'rgba(16, 185, 129, 0.15)',
+        glowMid: 'rgba(52, 211, 153, 0.08)',
+        particles: ['rgba(16, 185, 129, 0.5)', 'rgba(110, 231, 183, 0.4)', 'rgba(34, 197, 94, 0.45)'],
     },
 };
 

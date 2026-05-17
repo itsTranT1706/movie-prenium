@@ -1,4 +1,5 @@
 export { LoadingOverlay } from './loading-overlay';
+export { NyanLoading } from './nyan-loading';
 export { SkeletonLoading } from './skeleton-loading';
 export { ScrollToTop } from './scroll-to-top';
 export { HoverPreviewCard } from './hover-preview-card';
@@ -8,6 +9,8 @@ export { NavigationLink } from './navigation-link';
 export { StageSpotlight } from './stage-spotlight';
 export * from './expandable-text';
 export { AnimatedShapeCard } from './animated-shape-card';
+export { CarouselNavigation } from './carousel-navigation';
+export { ViewAllLink } from './view-all-link';
 
 // Re-export Carousel components
 export {
@@ -35,3 +38,4 @@ export { NewBadge } from './new-badge';
 export { default as MovieCard } from './movie-card';
 export type { Movie } from './movie-card';
 export { default as MovieRow } from './movie-row';
+export { CinematicFallback } from './cinematic-fallback';

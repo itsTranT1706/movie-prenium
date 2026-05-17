@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@plugin "@tailwindcss/typography";
 
 /* Custom checkbox styling for filter sidebar */
 input[type="checkbox"] {
@@ -43,6 +44,15 @@ input[type="checkbox"]:checked::after {
 }
 
 .scrollbar-hide::-webkit-scrollbar {
+    display: none;
+}
+
+.no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
     display: none;
 }
 
@@ -1287,3 +1297,315 @@ body {
     margin: 0 8px !important;
     color: rgba(255, 255, 255, 0.85) !important;
 }
+
+/* Liquid/Fluid Button Animations */
+@keyframes soul-glow {
+    0%, 100% { opacity: 0.5; filter: blur(8px); transform: scale(1); }
+    50% { opacity: 0.8; filter: blur(12px); transform: scale(1.05); }
+}
+
+@keyframes inner-soul-flow {
+    0% { transform: translateX(-100%) skewX(-15deg); }
+    50% { transform: translateX(100%) skewX(-15deg); }
+    100% { transform: translateX(-100%) skewX(-15deg); }
+}
+
+@keyframes soul-float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-2px); }
+}
+
+.liquid-button-container {
+    position: relative;
+    padding: 1px;
+    isolation: isolate;
+    display: inline-block;
+}
+
+.liquid-bg {
+    display: none;
+}
+
+.liquid-button-container:hover .liquid-bg {
+    opacity: 0;
+}
+
+.liquid-button-wrapper {
+    position: relative;
+    overflow: hidden;
+    padding: 10px 32px;
+    border-radius: 9999px;
+    background: #1a1c22; /* Darker as seen in user image */
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    color: white;
+    font-size: 13px;
+    font-weight: 700;
+    transition: all 0.5s cubic-bezier(0.23, 1, 0.32, 1);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.4);
+    cursor: pointer;
+}
+
+.liquid-button-wrapper:hover {
+    background: #242730;
+    border-color: rgba(255, 255, 255, 0.2);
+    box-shadow: 0 8px 25px rgba(0, 0, 0, 0.6);
+}
+
+/* The "Soul" inside the button */
+.liquid-button-wrapper::before {
+    display: none;
+}
+
+.liquid-button-wrapper:hover::before {
+    animation-duration: 4s;
+    background: linear-gradient(
+        90deg, 
+        transparent, 
+        rgba(229, 9, 20, 0.1), 
+        rgba(229, 9, 20, 0.2), 
+        rgba(229, 9, 20, 0.1), 
+        transparent
+    );
+}
+
+/* Soul Checkbox Animations */
+@keyframes soul-pop {
+    0% { transform: scale(0.8); opacity: 0; }
+    50% { transform: scale(1.1); }
+    100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes soul-splash {
+    0% { transform: scale(0); opacity: 0.8; }
+    100% { transform: scale(2); opacity: 0; }
+}
+
+.soul-checkbox-container {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    cursor: pointer;
+    user-select: none;
+    transition: all 0.3s ease;
+    position: relative;
+    padding: 2px 0;
+}
+
+.soul-checkbox-container:hover {
+    color: white;
+}
+
+.soul-checkbox-box {
+    position: relative;
+    width: 18px;
+    height: 18px;
+    min-width: 18px;
+    background: #1a1c22;
+    border: 1.5px solid rgba(255, 255, 255, 0.15);
+    border-radius: 5px;
+    transition: all 0.4s cubic-bezier(0.23, 1, 0.32, 1);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    z-index: 1;
+}
+
+.soul-checkbox-container:hover .soul-checkbox-box {
+    border-color: rgba(255, 255, 255, 0.4);
+    box-shadow: 0 0 15px rgba(255, 255, 255, 0.05);
+}
+
+.soul-checkbox-input {
+    position: absolute;
+    opacity: 0;
+    cursor: pointer;
+    height: 0;
+    width: 0;
+}
+
+.soul-checkbox-input:checked ~ .soul-checkbox-box {
+    border-color: #e50914;
+    background: #1a1c22;
+    box-shadow: 0 0 15px rgba(229, 9, 20, 0.4);
+}
+
+/* Subtle moving soul highlight on border when checked */
+.soul-checkbox-input:checked ~ .soul-checkbox-box::after {
+    content: '';
+    position: absolute;
+    inset: -50%;
+    background: conic-gradient(from 0deg, transparent, rgba(229, 9, 20, 0.4), transparent);
+    animation: fluid-rotate 4s linear infinite;
+    z-index: -1;
+}
+
+/* Check mark */
+.soul-check-icon {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%) scale(0);
+    z-index: 2;
+    color: white;
+    transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    pointer-events: none;
+}
+
+.soul-checkbox-input:checked ~ .soul-checkbox-box .soul-check-icon {
+    transform: translate(-50%, -50%) scale(1);
+    animation: soul-pop-fixed 0.4s forwards;
+}
+
+@keyframes soul-pop-fixed {
+    0% { transform: translate(-50%, -50%) scale(0.5); opacity: 0; }
+    50% { transform: translate(-50%, -50%) scale(1.1); }
+    100% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+}
+
+/* Pulse effect when checked */
+@keyframes soul-pulse-checkbox {
+    0%, 100% { box-shadow: 0 0 15px rgba(229, 9, 20, 0.4); }
+    50% { box-shadow: 0 0 25px rgba(229, 9, 20, 0.6); }
+}
+
+.soul-checkbox-input:checked ~ .soul-checkbox-box {
+    animation: soul-pulse-checkbox 3s ease-in-out infinite;
+}
+
+/* Soulful Google Button - Refined Minimalist */
+.liquid-button-google {
+    background: #1a1c22;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: #d1d1d1;
+    transition: all 0.4s ease;
+    position: relative;
+    overflow: hidden;
+    border-radius: 9999px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+}
+
+.liquid-button-google:hover {
+    background: #1f2229;
+    border-color: rgba(255, 255, 255, 0.25);
+    color: white;
+}
+
+/* Minimalist single-color soul flow */
+.google-soul-flow {
+    display: none;
+}
+
+.liquid-button-google:hover .google-soul-flow {
+    opacity: 1;
+}
+
+@keyframes google-soul-move {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+}
+
+.google-icon-wrapper {
+    background: white;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.4s ease;
+    flex-shrink: 0;
+}
+
+.liquid-button-google:hover .google-icon-wrapper {
+    transform: scale(1.05);
+}
+
+
+/* Editorial Magazine Toast (Sonner) */
+@keyframes toast-progress {
+  from { width: 100%; }
+  to { width: 0%; }
+}
+
+.cinematic-toast {
+  @apply !bg-black !text-white !rounded-none !border !border-zinc-800 !shadow-[0_20px_40px_-10px_rgba(0,0,0,1)] !overflow-hidden !flex !items-center;
+  min-width: 360px !important;
+  /* Balanced padding for the editorial look but less bulky */
+  padding: 16px 56px 16px 20px !important;
+  font-family: var(--font-archivo), 'Inter', sans-serif !important;
+}
+
+/* Sharp Progress Line */
+.cinematic-toast::before {
+  content: '' !important;
+  position: absolute !important;
+  bottom: 0 !important;
+  left: 0 !important;
+  height: 2px !important;
+  width: 100%;
+  z-index: 9999 !important;
+  animation: toast-progress 4s linear forwards !important;
+  display: block !important;
+}
+
+/* Pause animation when user hovers over the toast */
+.cinematic-toast:hover::before {
+  animation-play-state: paused !important;
+}
+
+.cinematic-toast-success::before { background-color: #10b981 !important; }
+.cinematic-toast-error::before { background-color: #E50914 !important; }
+.cinematic-toast-info::before { background-color: #ffffff !important; }
+
+.cinematic-toast [data-title] {
+  /* Reduced tracking and added leading for better multi-line readability */
+  @apply !text-[14px] !font-bold !text-white !tracking-wider !uppercase !ml-0 !leading-[1.5];
+  word-break: break-word;
+}
+
+.cinematic-toast [data-description] {
+  @apply !text-zinc-400 !text-[12px] !mt-1 !tracking-wide !leading-[1.4];
+}
+
+.cinematic-toast [data-icon] {
+  @apply !w-5 !h-5 !mr-4 flex-shrink-0 !static !translate-x-0 !translate-y-0;
+}
+
+/* FORCE CLOSE BUTTON TO VERTICAL CENTER RIGHT AND FIX SIZE */
+.cinematic-toast [data-close-button] {
+  position: absolute !important;
+  top: 50% !important;
+  transform: translateY(-50%) !important;
+  right: 16px !important;
+  left: auto !important;
+  width: 28px !important;
+  height: 28px !important;
+  @apply !opacity-50 hover:!opacity-100 !bg-transparent !border-none !text-white !p-0 transition-opacity !flex !items-center !justify-center;
+}
+
+.cinematic-toast [data-close-button] svg {
+  width: 16px !important;
+  height: 16px !important;
+}
+
+.cinematic-toast-error [data-icon] { @apply !text-[#E50914]; }
+.cinematic-toast-success [data-icon] { @apply !text-emerald-500; }
+
+
+
+
+
+
+
+
+
+
+
+

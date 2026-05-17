@@ -4,7 +4,7 @@ import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter, usePathname } from 'next/navigation';
-import { Search, ChevronDown, User, Heart, Play, LogOut, Menu, X, Loader2, Bell } from 'lucide-react';
+import { Search, ChevronDown, User, Heart, Play, LogOut, Menu, X, Loader2, Bell, Layers } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/features/auth';
 import { apiClient } from '@/shared/lib/api';
@@ -14,40 +14,19 @@ import { NavigationLink } from '@/shared/components/ui';
 import { useLoading } from '@/shared/contexts';
 import { NewBadge } from '@/shared/components/ui/new-badge';
 import { GENRES, COUNTRIES } from '@/shared/constants/filter-options';
+import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
+import { motion, AnimatePresence } from 'framer-motion';
+import {
+    Dialog,
+    DialogContent,
+    DialogHeader,
+    DialogTitle,
+    DialogDescription,
+    DialogFooter,
+} from '@/shared/components/ui/dialog';
+import { Button } from '@/shared/components/ui/button';
 
-interface Notification {
-    id: string;
-    title: string;
-    message: string;
-    time: string;
-    isRead: boolean;
-    image?: string;
-}
-
-const mockNotifications: Notification[] = [
-    {
-        id: '1',
-        title: 'Phim mới ra mắt',
-        message: 'Squid Game Phần 2 vừa được cập nhật!',
-        time: '2 phút trước',
-        isRead: false,
-        image: 'https://image.tmdb.org/t/p/w200/huE6S2f6f4sM2y7c2oW8J2.jpg' // Placeholder or valid image
-    },
-    {
-        id: '2',
-        title: 'Đừng bỏ lỡ',
-        message: 'Top 10 phim thịnh hành tuần này.',
-        time: '1 giờ trước',
-        isRead: false,
-    },
-    {
-        id: '3',
-        title: 'Cập nhật hệ thống',
-        message: 'Tính năng "Xem cùng nhau" đã sẵn sàng.',
-        time: '1 ngày trước',
-        isRead: true,
-    }
-];
+import { NotificationBell } from '@/features/notification';
 /**
  * Premium Header Component
  * - Fixed, transparent at top
@@ -76,17 +55,6 @@ export default function Header() {
     const [isGenresOpen, setIsGenresOpen] = useState(false);
 
     const [isCountriesOpen, setIsCountriesOpen] = useState(false);
-    const [showNotifications, setShowNotifications] = useState(false);
-    const [notifications, setNotifications] = useState<Notification[]>(mockNotifications);
-    const unreadCount = notifications.filter(n => !n.isRead).length;
-
-    const handleMarkAsRead = (id: string) => {
-        setNotifications(prev => prev.map(n => n.id === id ? { ...n, isRead: true } : n));
-    };
-
-    const handleMarkAllAsRead = () => {
-        setNotifications(prev => prev.map(n => ({ ...n, isRead: true })));
-    };
 
     // Search state
     const [searchQuery, setSearchQuery] = useState('');
@@ -156,7 +124,9 @@ export default function Header() {
         setIsSearchOpen(false);
         setSearchQuery('');
         setSearchResults([]);
-        const identifier = movie.externalId || movie.slug;
+
+        // Use the centralized utility to get the correct URL ID
+        const identifier = getWatchUrlId(movie as any) || movie.slug || movie.id;
         router.push(`/movies/${identifier}`);
     };
 
@@ -173,17 +143,25 @@ export default function Header() {
         [searchResults]
     );
 
+    const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+
     const handleLogout = () => {
+        setShowLogoutConfirm(true);
+        setIsUserMenuOpen(false);
+    };
+
+    const confirmLogout = () => {
         logout();
         toast.info('Bạn đã đăng xuất');
-        setIsUserMenuOpen(false);
+        setShowLogoutConfirm(false);
+        router.push('/');
     };
 
     const navLinks = [
         { href: '/', label: 'Home' },
+        { href: '/topics', label: 'Topics' },
         { href: '/movies', label: 'Movies' },
         { href: '/series', label: 'Series' },
-
     ];
 
     return (
@@ -197,10 +175,12 @@ export default function Header() {
                 <div className="w-full max-w-[2000px] mx-auto px-4 sm:px-6 lg:px-8">
                     <div className="flex items-center justify-between h-14 lg:h-16">
                         {/* Logo */}
-                        <NavigationLink href="/" loadingType="fade" className="flex items-center">
-                            <span className="text-xl lg:text-2xl font-black text-red-600">
-                                PhePhim
-                            </span>
+                        <NavigationLink href="/" loadingType="fade" className="flex items-center mr-6 lg:mr-12">
+                            <img
+                                src="/logo-phephim-remake.png"
+                                alt="PhePhim Logo"
+                                className="h-12 lg:h-[60px] w-auto object-contain scale-[1.5] lg:scale-[1.8] origin-left"
+                            />
                         </NavigationLink>
 
                         {/* Navigation - Desktop */}
@@ -272,12 +252,6 @@ export default function Header() {
                             </div>
 
                             <NavigationLink
-                                href="/coming-soon"
-                                className="text-sm text-gray-300 hover:text-white transition-colors"
-                            >
-                                Coming Soon
-                            </NavigationLink>
-                            <NavigationLink
                                 href="/watch-together"
                                 className="text-sm text-gray-300 hover:text-white transition-colors flex items-center"
                             >
@@ -297,94 +271,22 @@ export default function Header() {
                                 <Search className="w-5 h-5" />
                             </button>
 
-                            {/* Notifications */}
-                            {user && (
-                                <div className="relative">
-                                    <button
-                                        onClick={() => setShowNotifications(!showNotifications)}
-                                        onBlur={() => setTimeout(() => setShowNotifications(false), 200)}
-                                        className="p-2 text-gray-300 hover:text-white transition-colors relative group outline-none"
-                                        aria-label="Notifications"
-                                    >
-                                        <Bell className="w-5 h-5" />
-                                        {unreadCount > 0 && (
-                                            <span className="absolute top-2 right-2 w-2 h-2 bg-red-600 rounded-full border border-black/80 shadow-[0_0_4px_rgba(229,9,20,0.8)] animate-pulse" />
-                                        )}
-                                    </button>
-
-                                    {/* Notifications Dropdown */}
-                                    {showNotifications && (
-                                        <div className="absolute top-full right-0 mt-3 w-80 sm:w-96 z-50 animate-in fade-in zoom-in-95 slide-in-from-top-2 duration-200 origin-top-right">
-                                            {/* Caret */}
-                                            <div className="absolute right-3 -top-1.5 w-3 h-3 bg-black/60 backdrop-blur-2xl border-l border-t border-white/10 rotate-45 transform" />
-
-                                            <div className="bg-black/60 backdrop-blur-2xl border border-white/10 rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[80vh]">
-                                                {/* Header */}
-                                                <div className="px-4 py-3 border-b border-white/5 bg-white/5 flex items-center justify-between">
-                                                    <h3 className="text-sm font-bold text-white">Thông báo</h3>
-                                                    {unreadCount > 0 && (
-                                                        <button
-                                                            onClick={handleMarkAllAsRead}
-                                                            className="text-xs text-gray-400 hover:text-white transition-colors"
-                                                        >
-                                                            Đánh dấu đã đọc
-                                                        </button>
-                                                    )}
-                                                </div>
-
-                                                {/* List */}
-                                                <div className="overflow-y-auto custom-scrollbar">
-                                                    {notifications.length > 0 ? (
-                                                        <div className="divide-y divide-white/5">
-                                                            {notifications.map((notification) => (
-                                                                <div
-                                                                    key={notification.id}
-                                                                    className={`px-4 py-3 hover:bg-white/5 transition-colors cursor-pointer group/item relative ${!notification.isRead ? 'bg-white/[0.02]' : ''}`}
-                                                                    onClick={() => handleMarkAsRead(notification.id)}
-                                                                >
-                                                                    <div className="flex gap-3">
-                                                                        {/* Optional Image */}
-                                                                        {notification.image ? (
-                                                                            <div className="flex-shrink-0 w-12 h-16 rounded overflow-hidden bg-gray-800">
-                                                                                <img src={notification.image} alt="" className="w-full h-full object-cover" />
-                                                                            </div>
-                                                                        ) : (
-                                                                            <div className="flex-shrink-0 w-12 h-12 rounded-full bg-gray-800 flex items-center justify-center">
-                                                                                <Bell className="w-5 h-5 text-gray-400" />
-                                                                            </div>
-                                                                        )}
-
-                                                                        <div className="flex-1 min-w-0">
-                                                                            <h4 className={`text-sm font-medium mb-0.5 ${!notification.isRead ? 'text-white' : 'text-gray-300'}`}>
-                                                                                {notification.title}
-                                                                            </h4>
-                                                                            <p className="text-xs text-gray-400 line-clamp-2 leading-relaxed">
-                                                                                {notification.message}
-                                                                            </p>
-                                                                            <span className="text-[10px] text-gray-500 mt-1 block">
-                                                                                {notification.time}
-                                                                            </span>
-                                                                        </div>
-
-                                                                        {/* Unread Indicator */}
-                                                                        {!notification.isRead && (
-                                                                            <div className="absolute right-3 top-1/2 -translate-y-1/2 w-2 h-2 bg-red-600 rounded-full shadow-[0_0_4px_rgba(229,9,20,0.5)]" />
-                                                                        )}
-                                                                    </div>
-                                                                </div>
-                                                            ))}
-                                                        </div>
-                                                    ) : (
-                                                        <div className="py-8 text-center text-gray-500 text-sm">
-                                                            Không có thông báo mới
-                                                        </div>
-                                                    )}
-                                                </div>
-                                            </div>
-                                        </div>
-                                    )}
+                            {/* PheReviews Experience Entry */}
+                            <NavigationLink
+                                href="/reviews"
+                                className="hidden xl:flex items-center gap-1 px-6 py-2 border-x border-white/10 hover:bg-white/[0.03] transition-all group"
+                            >
+                                <div className="w-12 h-12 overflow-hidden flex items-center justify-center group-hover:scale-110 transition-all">
+                                    <img src="/phereviewslogo.png" alt="PheReviews Logo" className="w-full h-full object-cover" />
                                 </div>
-                            )}
+                                <div className="flex flex-col">
+                                    <span className="text-[10px] text-gray-400 font-bold uppercase tracking-widest leading-none mb-1">Trải nghiệm</span>
+                                    <span className="text-sm font-black text-white uppercase tracking-tighter leading-none">PheReviews</span>
+                                </div>
+                            </NavigationLink>
+
+                            {/* Notifications */}
+                            <NotificationBell />
 
                             {/* User Menu or Login Button */}
                             {user ? (
@@ -409,15 +311,12 @@ export default function Header() {
                                     </button>
 
                                     {isUserMenuOpen && (
-                                        <div className="absolute top-full right-0 mt-3 w-64 z-50 animate-in fade-in zoom-in-95 slide-in-from-top-2 duration-200 origin-top-right">
-                                            {/* Caret/Triangle */}
-                                            <div className="absolute right-3 -top-1.5 w-3 h-3 bg-black/60 backdrop-blur-2xl border-l border-t border-white/10 rotate-45 transform" />
-
-                                            <div className="bg-black/60 backdrop-blur-2xl border border-white/10 rounded-xl shadow-2xl py-2 overflow-hidden">
+                                        <div className="absolute top-full right-0 mt-2 w-64 z-50 animate-in fade-in slide-in-from-top-1 duration-200">
+                                            <div className="bg-black border border-white/20 shadow-[0_20px_50px_rgba(0,0,0,0.8)] overflow-hidden rounded-none flex flex-col">
                                                 {/* User Header */}
-                                                <div className="px-4 py-3 border-b border-white/5 mb-1 bg-white/5">
+                                                <div className="px-4 py-4 border-b border-white/10 bg-[#0a0a0a]">
                                                     <div className="flex items-center gap-3">
-                                                        <div className="w-8 h-8 rounded-full overflow-hidden relative border border-white/10">
+                                                        <div className="w-9 h-9 rounded-none overflow-hidden relative border border-white/10 bg-zinc-900 flex-shrink-0">
                                                             <Image
                                                                 src={user.avatar || `https://i.pravatar.cc/150?u=${user.id}`}
                                                                 alt=""
@@ -426,34 +325,36 @@ export default function Header() {
                                                                 unoptimized
                                                             />
                                                         </div>
-                                                        <div className="min-w-0">
-                                                            <p className="text-sm font-bold text-white truncate">{user.name || 'Thành viên'}</p>
-                                                            <p className="text-xs text-gray-400 truncate">{user.email}</p>
+                                                        <div className="min-w-0 flex-1">
+                                                            <p className="text-xs font-black text-white truncate uppercase tracking-widest">{user.name || 'Thành viên'}</p>
+                                                            <p className="text-[10px] text-gray-500 truncate tracking-wide mt-0.5">{user.email}</p>
                                                         </div>
                                                     </div>
                                                 </div>
 
-                                                <div className="px-1.5 space-y-0.5 mt-2">
-                                                    <NavigationLink href="/profile" className="flex items-center gap-3 px-3 py-2.5 text-sm text-gray-300 hover:text-white hover:bg-white/10 rounded-lg transition-all group/item">
-                                                        <User className="w-4 h-4 text-gray-400 group-hover/item:text-white transition-colors" />
-                                                        <span>Hồ sơ cá nhân</span>
+                                                {/* Menu Items */}
+                                                <div className="flex flex-col bg-black divide-y divide-white/5">
+                                                    <NavigationLink href="/profile" className="flex items-center gap-3 px-4 py-3.5 text-sm text-gray-400 hover:text-white hover:bg-[#1a1a1a] transition-colors group/item">
+                                                        <User className="w-4 h-4 text-gray-500 group-hover/item:text-white transition-colors" />
+                                                        <span className="font-medium tracking-wide">Hồ sơ cá nhân</span>
                                                     </NavigationLink>
-                                                    <NavigationLink href="/profile?tab=favorites" className="flex items-center gap-3 px-3 py-2.5 text-sm text-gray-300 hover:text-white hover:bg-white/10 rounded-lg transition-all group/item">
-                                                        <Heart className="w-4 h-4 text-gray-400 group-hover/item:text-white transition-colors" />
-                                                        <span>Danh sách của tôi</span>
+                                                    <NavigationLink href="/profile?tab=favorites" className="flex items-center gap-3 px-4 py-3.5 text-sm text-gray-400 hover:text-white hover:bg-[#1a1a1a] transition-colors group/item">
+                                                        <Heart className="w-4 h-4 text-gray-500 group-hover/item:text-white transition-colors" />
+                                                        <span className="font-medium tracking-wide">Danh sách của tôi</span>
                                                     </NavigationLink>
-                                                    <NavigationLink href="/profile?tab=continue-watching" className="flex items-center gap-3 px-3 py-2.5 text-sm text-gray-300 hover:text-white hover:bg-white/10 rounded-lg transition-all group/item">
-                                                        <Play className="w-4 h-4 text-gray-400 group-hover/item:text-white transition-colors" />
-                                                        <span>Đang xem dở</span>
+                                                    <NavigationLink href="/profile?tab=continue-watching" className="flex items-center gap-3 px-4 py-3.5 text-sm text-gray-400 hover:text-white hover:bg-[#1a1a1a] transition-colors group/item">
+                                                        <Play className="w-4 h-4 text-gray-500 group-hover/item:text-white transition-colors" />
+                                                        <span className="font-medium tracking-wide">Đang xem dở</span>
                                                     </NavigationLink>
                                                 </div>
 
-                                                <div className="mt-2 border-t border-white/5 px-1.5 pt-2">
+                                                {/* Logout */}
+                                                <div className="border-t border-white/10 bg-[#050505]">
                                                     <button
                                                         onClick={handleLogout}
-                                                        className="flex items-center gap-3 w-full px-3 py-2.5 text-sm text-gray-400 hover:text-white hover:bg-white/10 rounded-lg transition-all group/logout"
+                                                        className="flex items-center gap-3 w-full px-4 py-4 text-[11px] font-black text-zinc-500 hover:text-white hover:bg-red-600 transition-all uppercase tracking-[0.2em] group/logout"
                                                     >
-                                                        <LogOut className="w-4 h-4 text-gray-400 group-hover/logout:text-white transition-colors" />
+                                                        <LogOut className="w-4 h-4 group-hover/logout:text-white transition-colors" />
                                                         <span>Đăng xuất</span>
                                                     </button>
                                                 </div>
@@ -464,9 +365,16 @@ export default function Header() {
                             ) : (
                                 <NavigationLink
                                     href={`/login?redirect=${encodeURIComponent(pathname)}`}
-                                    className="px-4 py-1.5 bg-red-600 hover:bg-red-700 text-white text-sm font-bold rounded transition-colors shadow-lg shadow-red-900/20"
+                                    className="flex items-center"
                                 >
-                                    Đăng nhập
+                                    <div className={`px-4 py-1.5 rounded transition-all duration-500 ${isScrolled
+                                            ? 'bg-white text-black shadow-lg'
+                                            : 'bg-white/10 text-white/70 border border-white/10 backdrop-blur-md hover:bg-white/20 hover:text-white'
+                                        }`}>
+                                        <span className="text-sm font-medium">
+                                            Đăng nhập
+                                        </span>
+                                    </div>
                                 </NavigationLink>
                             )}
 
@@ -496,13 +404,6 @@ export default function Header() {
                                 </NavigationLink>
                             ))}
                             <NavigationLink
-                                href="/coming-soon"
-                                onClick={() => setIsMobileMenuOpen(false)}
-                                className="px-2 py-2 text-sm text-gray-300 hover:text-white"
-                            >
-                                Coming Soon
-                            </NavigationLink>
-                            <NavigationLink
                                 href="/watch-together"
                                 onClick={() => setIsMobileMenuOpen(false)}
                                 className="px-2 py-2 text-sm text-gray-300 hover:text-white"
@@ -522,12 +423,12 @@ export default function Header() {
                 >
                     {/* Cinematic Background Elements (Option 1) */}
                     <div className="fixed inset-0 pointer-events-none overflow-hidden z-0">
-                        <div 
-                            className="absolute -top-[10%] -left-[10%] w-[50%] h-[50%] bg-white/5 blur-[120px] rounded-full animate-pulse" 
+                        <div
+                            className="absolute -top-[10%] -left-[10%] w-[50%] h-[50%] bg-white/5 blur-[120px] rounded-full animate-pulse"
                             style={{ animationDuration: '8s' }}
                         />
-                        <div 
-                            className="absolute -bottom-[10%] -right-[10%] w-[50%] h-[50%] bg-slate-500/5 blur-[120px] rounded-full animate-pulse" 
+                        <div
+                            className="absolute -bottom-[10%] -right-[10%] w-[50%] h-[50%] bg-slate-500/5 blur-[120px] rounded-full animate-pulse"
                             style={{ animationDuration: '10s' }}
                         />
                         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[60%] h-[60%] bg-white/[0.02] blur-[150px] rounded-full" />
@@ -580,7 +481,7 @@ export default function Header() {
                                                         onClick={() => {
                                                             setIsSearchOpen(false);
                                                             showLoading('fade');
-                                                            const identifier = movie.externalId || movie.slug;
+                                                            const identifier = getWatchUrlId(movie as any) || movie.slug || movie.id;
                                                             router.push(`/movies/${identifier}`);
                                                         }}
                                                         className="w-full cursor-pointer hover:scale-[1.02] active:scale-[0.98] transition-transform duration-200"
@@ -681,6 +582,38 @@ export default function Header() {
                     </div>
                 </div>
             )}
+
+            {/* Premium Logout Confirmation Dialog for Header using shared components */}
+            <Dialog open={showLogoutConfirm} onOpenChange={setShowLogoutConfirm}>
+                <DialogContent className="max-w-md p-8" hideCloseButton>
+                    <DialogHeader className="text-left mb-10">
+                        <DialogTitle className="mb-3 text-2xl font-bold">Đăng xuất</DialogTitle>
+                        <DialogDescription>
+                            Bạn có chắc chắn muốn đăng xuất khỏi tài khoản không? Trải nghiệm xem phim của bạn sẽ bị gián đoạn.
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    <div className="flex items-center justify-end gap-4">
+                        <Button
+                            variant="ghost"
+                            rounded="none"
+                            onClick={() => setShowLogoutConfirm(false)}
+                            className="text-white/40 hover:text-white px-6 h-12 font-bold transition-all"
+                        >
+                            Hủy
+                        </Button>
+                        <Button
+                            variant="default"
+                            rounded="none"
+                            onClick={confirmLogout}
+                            className="px-10 h-12 bg-white text-black font-black rounded-none hover:bg-zinc-200 transition-all active:scale-[0.98] flex items-center gap-2"
+                        >
+                            <LogOut className="w-4 h-4" />
+                            Đăng xuất
+                        </Button>
+                    </div>
+                </DialogContent>
+            </Dialog>
         </>
     );
 }

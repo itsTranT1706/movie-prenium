@@ -1,4 +1,5 @@
-import { MoviesUnifiedPage } from '@/features/movies';
+import { MoviesFilterPage } from '@/features/movies/components/movies-filter-page';
+const MoviesUnifiedPage = MoviesFilterPage;
 import { serverApi } from '@/shared/lib/api/server';
 
 
@@ -6,11 +7,14 @@ import { serverApi } from '@/shared/lib/api/server';
 export const dynamic = 'force-dynamic';
 
 export default async function MoviesPage() {
-    // Fetch popular movies on server
-    const popularMovies = await serverApi.getPopularMovies(1);
+    // Fetch newly updated movies on server
+    const { movies: movieData, totalPages: initialTotalPages } = await serverApi.filterMovies({
+        page: 1,
+        limit: 18
+    });
 
     // Map to the format expected by MoviesUnifiedPage
-    const movies = popularMovies.map((movie) => ({
+    const movies = movieData.map((movie) => ({
         id: movie.id,
         externalId: movie.externalId,
         title: movie.title,
@@ -23,13 +27,17 @@ export default async function MoviesPage() {
         genres: movie.genres || [],
         duration: movie.duration,
         mediaType: movie.mediaType || 'movie',
+        lang: movie.lang,
+        episodeCurrent: movie.episodeCurrent,
     }));
 
     return (
         <MoviesUnifiedPage
-            initialMovies={movies}
-            pageTitle="Phim Phổ Biến"
-            apiEndpoint="/movies/popular"
+            initialMovies={movies as any}
+            initialTotalPages={initialTotalPages}
+            pageTitle="Phim Mới Cập Nhật"
+            baseUrl="/movies"
+            spotlightColor="cyan"
         />
     );
 }

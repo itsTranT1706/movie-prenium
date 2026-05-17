@@ -10,11 +10,13 @@ export default async function TheaterMoviesWrapper() {
 
     try {
         // Fetch curated theater movies from our database
-        const curatedMovies = await serverApi.getCuratedMovies('THEATER');
+        const { movies: curatedMovies } = await serverApi.getCuratedMovies('THEATER');
 
         // Map curated movies to the format expected by the section
         movies = curatedMovies.map((movie) => ({
-            id: movie.externalId || movie.id,
+            id: movie.id,
+            externalId: movie.externalId,
+            slug: movie.slug,
             title: movie.title,
             subtitle: movie.originalTitle !== movie.title ? movie.originalTitle : undefined,
             backdropUrl: movie.backdropUrl || '',

@@ -3,7 +3,7 @@
 import { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { Play } from 'lucide-react';
-import { HoverPreviewCard, MoviePreviewData } from '@/shared/components/ui';
+import { HoverPreviewCard, MoviePreviewData, CinematicFallback } from '@/shared/components/ui';
 import { getRandomImage, optimizeImageUrl } from '@/shared/lib/utils/image-utils';
 import { useMediaQuery } from '@/shared/hooks/use-media-query';
 import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
@@ -74,7 +74,7 @@ export default function MovieCard({ movie, enablePreview = true, priority = fals
     const displayBackdrop = useMemo(() => optimizeImageUrl(rawBackdrop, 'w780'), [rawBackdrop]);
 
     // Use slug.hash format for links, fallback to externalId or internal ID
-    const movieLink = getWatchUrlId(movie as any) || movie.externalId || movie.id;
+    const movieLink = getWatchUrlId(movie as any) || movie.slug || movie.id;
 
     // Convert Movie to MoviePreviewData
     const previewData: MoviePreviewData = {
@@ -121,7 +121,7 @@ export default function MovieCard({ movie, enablePreview = true, priority = fals
                         <img
                             src={displayPoster}
                             alt={movie.title}
-                            className={`w-full h-full object-cover transition-all duration-300 group-hover/card:scale-105 ${imageLoaded ? 'opacity-100' : 'opacity-0'
+                            className={`w-full h-full object-cover transition-all duration-300 ${imageLoaded ? 'opacity-100' : 'opacity-0'
                                 }`}
                             loading={priority ? "eager" : "lazy"}
                             decoding="async"
@@ -130,9 +130,11 @@ export default function MovieCard({ movie, enablePreview = true, priority = fals
                             style={{ objectFit: 'cover', width: '100%', height: '100%' }}
                         />
                     ) : (
-                        <div className="w-full h-full bg-gradient-to-br from-gray-700 to-gray-800 flex items-center justify-center">
-                            <Play className="w-10 h-10 text-white/30" />
-                        </div>
+                        <CinematicFallback 
+                            title={movie.title} 
+                            showTitle={true} 
+                            logoClassName={layout === 'backdrop' ? 'w-1/4 max-w-[80px]' : 'w-2/3 max-w-[120px] mb-3'}
+                        />
                     )}
 
                     {/* Badges - Compact */}
@@ -166,39 +168,16 @@ export default function MovieCard({ movie, enablePreview = true, priority = fals
                         </div>
                     )}
 
-                    {/* Hover Overlay */}
-                    <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover/card:opacity-100 transition-opacity z-10">
-                        {layout === 'poster' ? (
-                            <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
-                                <div className="w-12 h-12 rounded-full bg-white/20 backdrop-blur-sm border-2 border-white/50 flex items-center justify-center transform scale-0 group-hover/card:scale-100 transition-transform duration-200">
-                                    <Play className="w-5 h-5 text-white fill-white ml-0.5" />
-                                </div>
-                            </div>
-                        ) : (
-                            <div className="w-10 h-10 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center">
-                                <div className="w-0 h-0 border-l-[12px] border-l-white border-y-[7px] border-y-transparent ml-1" />
-                            </div>
-                        )}
-                    </div>
 
                     {/* Gradient Overlay for Backdrop layout */}
                     {layout === 'backdrop' && (
                         <div className={`absolute inset-0 bg-gradient-to-t from-pink-500/30 via-transparent to-black/40 opacity-60 group-hover/card:opacity-40 transition-opacity`} />
                     )}
 
-                    {/* Rating Badge - moved to top right to avoid collision with bottom center badges */}
-                    {movie.rating && (
-                        <div className={`absolute top-2 right-2 flex items-center gap-1 px-2 py-1 bg-black/80 backdrop-blur-sm rounded text-yellow-500 text-[10px] font-bold shadow-md z-10 ${layout === 'poster' ? 'opacity-0 group-hover/card:opacity-100 transition-opacity' : ''}`}>
-                            <svg className="w-3 h-3 text-yellow-500" fill="currentColor" viewBox="0 0 20 20">
-                                <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-                            </svg>
-                            <span>{movie.rating.toFixed(1)}</span>
-                        </div>
-                    )}
                 </div>
 
                 {/* Title */}
-                <div className={`mt-2 w-full ${layout === 'backdrop' ? 'mt-1.5' : ''}`}>
+                <div className={`mt-2 w-full text-center ${layout === 'backdrop' ? 'mt-1.5' : ''}`}>
                     <h3 className={`font-medium ${layout === 'backdrop' ? 'text-xs md:text-sm lg:text-base text-white group-hover/card:text-gray-200' : 'text-xs sm:text-sm text-gray-300 group-hover/card:text-white'} line-clamp-2 transition-colors leading-tight`}>
                         {movie.title}
                     </h3>

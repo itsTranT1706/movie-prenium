@@ -56,31 +56,37 @@ interface HoverPreviewCardProps {
 export function HoverPreviewCard({
     movie,
     children,
-    delay = 800,
+    delay = 400, // Reduced from 800ms to 400ms for snappier feel
     disabled = false,
 }: HoverPreviewCardProps) {
     const { isAuthenticated } = useAuth();
-    const { isFavorite, isLoadingFavorite, toggleFavorite } = useFavorite(movie.externalId || movie.id, {
-        movieData: {
-            title: movie.title,
-            posterUrl: movie.posterUrl,
-        },
-    });
     const [isVisible, setIsVisible] = useState(false);
     const [isRendered, setIsRendered] = useState(false); // Controls mounting for exit animation
     const [isMuted, setIsMuted] = useState(true);
     const [actualPosition, setActualPosition] = useState<'left' | 'right' | 'center'>('center');
     const [isMounted, setIsMounted] = useState(false);
-    const [trailerUrl, setTrailerUrl] = useState<string | undefined>(movie.trailerUrl);
-    const [logoUrl, setLogoUrl] = useState<string | undefined>(movie.logoUrl);
-    const [backdropLoaded, setBackdropLoaded] = useState(false);
-    const [showTrailer, setShowTrailer] = useState(false);
     const triggerRef = useRef<HTMLDivElement>(null);
     const previewRef = useRef<HTMLDivElement>(null);
     const iframeRef = useRef<HTMLIFrameElement>(null);
     const timeoutRef = useRef<NodeJS.Timeout | null>(null);
     const trailerRevealTimerRef = useRef<NodeJS.Timeout | null>(null);
+    const hasFetchedDataRef = useRef(false);
 
+    // Check if we already have sufficient data from props to skip the loading skeleton
+    const hasSufficientData = !!(movie.genres?.length && movie.year && movie.rating);
+    const [isDataLoaded, setIsDataLoaded] = useState(hasSufficientData);
+    
+    // Check if we need to fetch anything at all
+    const needsMoreData = !movie.trailerUrl || !movie.logoUrl || !movie.genres?.length;
+    
+    const [trailerUrl, setTrailerUrl] = useState<string | undefined>(movie.trailerUrl);
+    const [logoUrl, setLogoUrl] = useState<string | undefined>(movie.logoUrl);
+    
+    // Initialize backdropLoaded to true if we have data to completely bypass the initial shimmer frame
+    const [backdropLoaded, setBackdropLoaded] = useState(hasSufficientData);
+    const [showTrailer, setShowTrailer] = useState(false);
+    const [isHovered, setIsHovered] = useState(false);
+    
     // Toggle mute/unmute via YouTube IFrame API postMessage (no iframe reload)
     const toggleMute = (e: React.MouseEvent) => {
         e.preventDefault();
@@ -102,33 +108,100 @@ export function HoverPreviewCard({
         return () => setIsMounted(false);
     }, []);
 
-    const hasFetchedDataRef = useRef(false);
+    // Fetch missing data when hovered (Pre-fetch during hover delay)
+    const [fetchedMovie, setFetchedMovie] = useState<Partial<MoviePreviewData>>({});
 
-    // Fetch missing data (trailer, logo) when preview becomes visible
+    // Use effectively fetched IDs for favorite check to ensure consistency
+    const effectiveId = getWatchUrlId(fetchedMovie as any) || fetchedMovie.slug || movie.slug || movie.id;
+
+    const { isFavorite, isLoadingFavorite, toggleFavorite } = useFavorite(effectiveId, {
+        movieData: {
+            title: movie.title,
+            mediaType: movie.mediaType || 'movie',
+            posterUrl: movie.posterUrl,
+            backdropUrl: movie.backdropUrl,
+            description: movie.description,
+            year: movie.year,
+            rating: movie.rating,
+            genres: movie.genres
+        }
+    });
+    
     useEffect(() => {
-        if (isVisible && !hasFetchedDataRef.current && (!trailerUrl || !logoUrl)) {
-            const fetchData = async () => {
-                try {
-                    hasFetchedDataRef.current = true; // Mark as fetched immediately to prevent re-entry
-                    const tmdbId = movie.externalId || movie.id;
-                    const response = await apiClient.getMovieDetails(tmdbId, true);
-                    if (response.success) {
-                        if (response.data?.trailerUrl) setTrailerUrl(response.data.trailerUrl);
-                        if (response.data?.logoUrl) setLogoUrl(response.data.logoUrl);
+        let isMounted = true;
+        let fetchTimer: NodeJS.Timeout;
+
+        if (isHovered && !hasFetchedDataRef.current) {
+            // If we have everything we need, don't even trigger the fetch timer
+            if (!needsMoreData) {
+                hasFetchedDataRef.current = true;
+                setIsDataLoaded(true);
+                return;
+            }
+
+            // Wait 150ms before fetching to avoid spamming API on quick mouse swipes
+            fetchTimer = setTimeout(() => {
+                const fetchData = async () => {
+                    try {
+                        hasFetchedDataRef.current = true;
+                        const tmdbId = getWatchUrlId(movie as any) || movie.slug || movie.id;
+                        const response = await apiClient.getMovieDetails(tmdbId, true);
+                        if (isMounted && response.success && response.data) {
+                            const movieDetail = response.data;
+                            setFetchedMovie({
+                                id: movieDetail.id,
+                                externalId: movieDetail.externalId,
+                                trailerUrl: movieDetail.trailerUrl,
+                                logoUrl: movieDetail.logoUrl,
+                                genres: movieDetail.genres,
+                                year: movieDetail.year,
+                                rating: movieDetail.rating,
+                                quality: movieDetail.quality,
+                                ageRating: movieDetail.ageRating,
+                                duration: movieDetail.duration,
+                                episodeCurrent: movieDetail.episodeCurrent,
+                                lang: movieDetail.lang,
+                            });
+                            if (movieDetail.trailerUrl) setTrailerUrl(movieDetail.trailerUrl);
+                            if (movieDetail.logoUrl) setLogoUrl(movieDetail.logoUrl);
+                        }
+                    } catch (error) {
+                        console.error(`Failed to fetch preview data for ${movie.title}:`, error);
+                    } finally {
+                        if (isMounted) {
+                            setIsDataLoaded(true);
+                        }
                     }
-                } catch (error) {
-                    console.error(`Failed to fetch preview data for ${movie.title}:`, error);
-                }
-            };
-            fetchData();
+                };
+                fetchData();
+            }, 150);
+        } else if (isHovered && hasFetchedDataRef.current) {
+            // Already fetched or fetching
+            setIsDataLoaded(true);
         }
 
-        // Reset the ref when the card is hidden so it can fetch again if needed on next hover
-        if (!isVisible) {
+        if (!isHovered) {
+            // Reset state when hover ends
             hasFetchedDataRef.current = false;
+            setIsDataLoaded(hasSufficientData);
         }
 
-    }, [isVisible, trailerUrl, logoUrl, movie.externalId, movie.id, movie.title]);
+        return () => {
+            isMounted = false;
+            clearTimeout(fetchTimer);
+        };
+    }, [isHovered, movie.externalId, movie.id, movie.title]);
+
+    // Merge original movie data with fetched data
+
+    const displayMovie = {
+        ...movie,
+        ...fetchedMovie,
+        // Keep original if fetched is missing
+        genres: fetchedMovie.genres || movie.genres,
+        trailerUrl: trailerUrl || movie.trailerUrl,
+        logoUrl: logoUrl || movie.logoUrl,
+    };
 
     // Reveal trailer with delay to allow iframe to buffer behind the backdrop
     const youtubeVideoId = trailerUrl ? getYouTubeVideoId(trailerUrl) : null;
@@ -148,19 +221,28 @@ export function HoverPreviewCard({
         };
     }, [isVisible, youtubeVideoId, backdropLoaded]);
 
-    // Preload backdrop image
+    // Preload backdrop image and prevent flickering if already in cache
     const mediaSrc = movie.backdropUrl || movie.posterUrl || '';
+    const lastMediaSrcRef = useRef<string>('');
+
     useEffect(() => {
         if (!isVisible || !mediaSrc) return;
-        setBackdropLoaded(false);
+        
+        // If the source hasn't changed, don't reset the loaded state to avoid flickering
+        if (mediaSrc === lastMediaSrcRef.current && backdropLoaded) return;
+        
+        lastMediaSrcRef.current = mediaSrc;
+        
         const img = new Image();
         img.src = mediaSrc;
+        
         if (img.complete) {
             setBackdropLoaded(true);
         } else {
+            setBackdropLoaded(false); // Only reset if not in cache
             img.onload = () => setBackdropLoaded(true);
         }
-    }, [isVisible, mediaSrc]);
+    }, [isVisible, mediaSrc, backdropLoaded]);
 
     // Handle mounting/unmounting with delay for animation
     useEffect(() => {
@@ -169,12 +251,12 @@ export function HoverPreviewCard({
         } else {
             const timer = setTimeout(() => {
                 setIsRendered(false);
-                setBackdropLoaded(false);
+                setBackdropLoaded(hasSufficientData); // Reset to optimistic state
                 setShowTrailer(false);
-            }, 300); // Match transition duration
+            }, 200); // Match transition duration
             return () => clearTimeout(timer);
         }
-    }, [isVisible]);
+    }, [isVisible, hasSufficientData]);
 
     // Calculate position based on viewport
     useEffect(() => {
@@ -195,12 +277,14 @@ export function HoverPreviewCard({
 
     const handleMouseEnter = () => {
         if (disabled) return;
+        setIsHovered(true);
         timeoutRef.current = setTimeout(() => {
             setIsVisible(true);
         }, delay);
     };
 
     const handleMouseLeave = () => {
+        setIsHovered(false);
         if (timeoutRef.current) {
             clearTimeout(timeoutRef.current);
             timeoutRef.current = null;
@@ -229,7 +313,7 @@ export function HoverPreviewCard({
             <div
                 className={`
                     bg-[#181818] rounded-lg overflow-hidden shadow-2xl shadow-black/50 
-                    transition-all duration-300 ease-in-out origin-center
+                    transition-all duration-200 ease-out origin-center
                     ${isVisible
                         ? 'opacity-100 scale-100 translate-y-0'
                         : 'opacity-0 scale-95 translate-y-2 pointer-events-none'
@@ -252,8 +336,8 @@ export function HoverPreviewCard({
                     {/* Layer 1: Backdrop Image (always rendered, base layer) */}
                     <img
                         src={mediaSrc}
-                        alt={movie.title}
-                        className="absolute inset-0 w-full h-full object-cover transition-opacity duration-700"
+                        alt={displayMovie.title}
+                        className="absolute inset-0 w-full h-full object-cover transition-opacity duration-200"
                         style={{ opacity: backdropLoaded ? 1 : 0 }}
                     />
 
@@ -303,16 +387,16 @@ export function HoverPreviewCard({
                 {/* Content Section */}
                 <div className="p-5 pt-0">
                     {/* Title */}
-                    <h3 className="text-lg font-bold text-white mb-1 line-clamp-1">{movie.title}</h3>
-                    {(movie.originalTitle || movie.subtitle) && (movie.originalTitle || movie.subtitle) !== movie.title && (
-                        <p className="text-sm text-gray-400 mb-2 line-clamp-1">{movie.originalTitle || movie.subtitle}</p>
+                    <h3 className="text-lg font-bold text-white mb-1 line-clamp-1">{displayMovie.title}</h3>
+                    {(displayMovie.originalTitle || displayMovie.subtitle) && (displayMovie.originalTitle || displayMovie.subtitle) !== displayMovie.title && (
+                        <p className="text-sm text-gray-400 mb-2 line-clamp-1">{displayMovie.originalTitle || displayMovie.subtitle}</p>
                     )}
 
                     {/* Action Buttons */}
                     <div className="flex items-center gap-2 mb-4">
-                        {getWatchUrlId(movie) ? (
+                        {(getWatchUrlId(displayMovie as any) && (displayMovie.episodeCurrent || displayMovie.lang)) ? (
                             <NavigationLink
-                                href={`/watch/${getWatchUrlId(movie)}`}
+                                href={`/watch/${getWatchUrlId(displayMovie as any)}`}
                                 className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-white hover:bg-gray-200 text-black font-semibold text-sm rounded transition-colors"
                             >
                                 <Play className="w-4 h-4 fill-black" />
@@ -350,41 +434,69 @@ export function HoverPreviewCard({
                         </button>
 
                         <NavigationLink
-                            href={`/movies/${getWatchUrlId(movie) || movie.externalId || movie.id}`}
+                            href={`/movies/${getWatchUrlId(displayMovie as any) || displayMovie.slug || displayMovie.id}`}
                             className="w-10 h-10 rounded-full border-2 border-gray-500 hover:border-white flex items-center justify-center text-white transition-colors"
                         >
                             <Info className="w-4 h-4" />
                         </NavigationLink>
                     </div>
 
-                    {/* Metadata Row - IMDb style (Glassmorphism) */}
-                    <div className="flex items-center gap-3 text-sm font-medium mb-3">
-                        {/* IMDb Badge */}
-                        {movie.rating && movie.rating > 0 && (
-                            <span className="px-2 py-0.5 bg-[#e5b52a] text-black text-xs font-bold rounded-sm">
-                                IMDb {movie.rating.toFixed(1)}
-                            </span>
-                        )}
+                    {/* Metadata Row - IMDb style (Glassmorphism) & Genres */}
+                    {!isDataLoaded ? (
+                        <div className="animate-pulse">
+                            <div className="flex items-center gap-3 mb-3">
+                                <div className="w-16 h-5 bg-[#f5c518]/20 rounded-sm"></div>
+                                <div className="w-8 h-5 bg-white/10 border border-white/20 rounded-sm"></div>
+                                <div className="w-10 h-5 bg-white/10 rounded-sm"></div>
+                                <div className="w-14 h-5 bg-blue-600/20 rounded-sm"></div>
+                                <div className="w-14 h-5 bg-emerald-600/20 rounded-sm"></div>
+                            </div>
+                            <div className="flex items-center gap-2 mb-2">
+                                <div className="w-14 h-3 bg-white/10 rounded-full"></div>
+                                <div className="w-2 h-2 bg-white/10 rounded-full"></div>
+                                <div className="w-16 h-3 bg-white/10 rounded-full"></div>
+                            </div>
+                        </div>
+                    ) : (
+                        <div className="animate-in fade-in duration-300">
+                            <div className="flex items-center gap-3 text-sm font-medium mb-3">
+                                {/* IMDb Badge */}
+                                {displayMovie.rating && displayMovie.rating > 0 && (
+                                    <span className="px-2 py-0.5 bg-[#f5c518] text-black text-xs font-bold rounded-sm">
+                                        IMDb {displayMovie.rating.toFixed(1)}
+                                    </span>
+                                )}
 
-                        {/* Age Rating */}
-                        <span className="px-2 py-0.5 border border-white/40 rounded text-gray-200 text-xs">
-                            {movie.ageRating || '13+'}
-                        </span>
+                                {/* Age Rating */}
+                                <span className="px-2 py-0.5 border border-white/40 rounded text-white text-xs">
+                                    {displayMovie.ageRating || '13+'}
+                                </span>
 
-                        {/* Year */}
-                        <span className="text-white font-bold text-sm">
-                            {movie.year || '2026'}
-                        </span>
+                                {/* Year */}
+                                {displayMovie.year && (
+                                    <span className="text-white font-bold text-sm">
+                                        {displayMovie.year}
+                                    </span>
+                                )}
 
-                        {/* Quality badge */}
-                        <span className="px-2 py-0.5 bg-[#0057e3] text-white text-xs font-bold rounded-sm">
-                            {movie.quality || 'HD'}
-                        </span>
-                    </div>
+                                {/* Quality badge */}
+                                <span className="px-2 py-0.5 bg-blue-600 text-white text-xs font-bold rounded-sm uppercase">
+                                    {displayMovie.quality || 'HD'}
+                                </span>
 
-                    {/* Genres */}
-                    {movie.genres && movie.genres.length > 0 && (
-                        <GenreTags genres={movie.genres} />
+                                {/* Episode Current */}
+                                {displayMovie.episodeCurrent && (
+                                    <span className="px-2 py-0.5 bg-emerald-600 text-white text-xs font-bold rounded-sm">
+                                        {displayMovie.episodeCurrent}
+                                    </span>
+                                )}
+                            </div>
+
+                            {/* Genres */}
+                            {displayMovie.genres && displayMovie.genres.length > 0 && (
+                                <GenreTags genres={displayMovie.genres} variant="minimal" />
+                            )}
+                        </div>
                     )}
                 </div>
             </div>

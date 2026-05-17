@@ -1,4 +1,5 @@
-import { MoviesUnifiedPage } from '@/features/movies';
+import { MoviesFilterPage } from '@/features/movies/components/movies-filter-page';
+const MoviesUnifiedPage = MoviesFilterPage;
 import { notFound } from 'next/navigation';
 
 // Force dynamic rendering for this page

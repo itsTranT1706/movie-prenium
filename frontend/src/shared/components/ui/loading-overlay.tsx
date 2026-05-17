@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react';
 
+import { NyanLoading } from './nyan-loading';
+
 interface LoadingOverlayProps {
   isVisible: boolean;
 }
@@ -34,22 +36,10 @@ export function LoadingOverlay({ isVisible }: LoadingOverlayProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-3xl transition-opacity duration-300 ease-out"
+      className="fixed inset-0 z-[100000] bg-black/30 backdrop-blur-xl transition-opacity duration-300 ease-out flex items-center justify-center"
       style={{ opacity }}
     >
-      <div className="absolute inset-0 flex items-center justify-center">
-        <div className="animate-pulse">
-          <div className="w-16 h-16 border-4 border-[#e50914] border-t-transparent rounded-full animate-spin" />
-        </div>
-      </div>
-
-      <div className="absolute bottom-0 right-0 w-full pointer-events-none flex justify-center">
-        <img
-          src="https://gist.githubusercontent.com/brudnak/aba00c9a1c92d226f68e8ad8ba1e0a40/raw/nyan-cat.gif"
-          alt="Loading..."
-          className="h-24 w-auto object-contain mb-2 mr-4"
-        />
-      </div>
+      <NyanLoading />
     </div>
   );
 }

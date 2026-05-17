@@ -66,7 +66,7 @@ export function getWatchUrlId(movie: {
         return `${effectiveSlug}.tmdb.${Number(externalId).toString(36)}`;
     }
 
-    // externalId is non-numeric (Ophim/KKPhim slug) → just use the slug
+    // externalId is non-numeric (KKPhim slug) → just use the slug
     return effectiveSlug;
 }
 

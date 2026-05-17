@@ -25,7 +25,11 @@ export default function Footer({ className }: FooterProps) {
                 <div className="flex flex-col sm:flex-row justify-between items-center gap-4">
                     {/* Logo & Copyright */}
                     <div className="flex items-center gap-3">
-                        <span className="text-lg font-black text-red-600">PhePhim</span>
+                        <img 
+                            src="/logo-phephim-remake.png" 
+                            alt="PhePhim Logo" 
+                            className="h-10 w-auto object-contain scale-[1.5] origin-left mr-6"
+                        />
                         <span className="text-xs text-gray-500">© {new Date().getFullYear()} Một người đam mê phim ảnh</span>
                     </div>
 

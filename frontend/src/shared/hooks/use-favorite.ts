@@ -8,25 +8,43 @@ interface UseFavoriteOptions {
     movieData?: Partial<Movie>;
 }
 
+// Global cache for favorites to avoid redundant API calls when multiple buttons mount
+let favoritesCache: Promise<any> | null = null;
+let lastFetchTime = 0;
+const CACHE_TTL = 5000; // 5 seconds cache
+
 export function useFavorite(movieId: string | undefined, options?: UseFavoriteOptions) {
     const { isAuthenticated } = useAuth();
     const requireAuth = useRequireAuth();
     const [isFavorite, setIsFavorite] = useState(false);
     const [isLoadingFavorite, setIsLoadingFavorite] = useState(false);
 
+    // Function to get favorites with caching
+    const getCachedFavorites = async () => {
+        const now = Date.now();
+        if (favoritesCache && (now - lastFetchTime < CACHE_TTL)) {
+            return favoritesCache;
+        }
+
+        lastFetchTime = now;
+        favoritesCache = apiClient.getFavorites();
+        return favoritesCache;
+    };
+
     // Initial check
     useEffect(() => {
         const checkFavoriteStatus = async () => {
             if (!isAuthenticated || !movieId) return;
             try {
-                const response = await apiClient.getFavorites();
+                const response = await getCachedFavorites();
                 const data = (response as any)?.data || response;
                 const favoriteMovies = Array.isArray(data) ? data : [];
 
                 const isFav = favoriteMovies.some((fav: any) =>
                     fav.movieId === movieId ||
                     fav.movie?.id === movieId ||
-                    fav.movie?.externalId === movieId
+                    fav.movie?.externalId === movieId ||
+                    fav.movie?.slug === movieId
                 );
                 setIsFavorite(isFav);
             } catch (error) {
@@ -55,6 +73,10 @@ export function useFavorite(movieId: string | undefined, options?: UseFavoriteOp
                     setIsFavorite(true);
                     toast.success('Đã thêm vào danh sách yêu thích');
                 }
+
+                // Clear cache after change to force fresh fetch next time
+                favoritesCache = null;
+                lastFetchTime = 0;
             } catch (error: any) {
                 console.error('Toggle favorite error:', error);
 

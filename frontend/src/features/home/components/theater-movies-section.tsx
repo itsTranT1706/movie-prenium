@@ -2,10 +2,11 @@
 
 import { useState, useRef, useEffect, useCallback } from 'react';
 import Link from 'next/link';
-import { ChevronRight, ChevronLeft, Volume2, VolumeX } from 'lucide-react';
+import { ChevronRight, Volume2, VolumeX } from 'lucide-react';
 import { getYouTubeVideoId } from '@/shared/lib/utils/youtube';
 import { cn } from '@/shared/lib/utils';
 import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
+import { CarouselNavigation, ViewAllLink } from '@/shared/components/ui';
 
 export interface TheaterMovie {
     id: string;
@@ -22,12 +23,14 @@ export interface TheaterMovie {
     duration?: string;
     rating?: number;
     genres?: string[];
+    description?: string;
 }
 
 interface TheaterMoviesSectionProps {
     title?: string;
     movies: TheaterMovie[];
     autoPlayInterval?: number;
+    viewAllHref?: string;
 }
 
 
@@ -47,6 +50,7 @@ export default function TheaterMoviesSection({
     title,
     movies,
     autoPlayInterval = 4000,
+    viewAllHref,
 }: TheaterMoviesSectionProps) {
     const [activeIndex, setActiveIndex] = useState(0);
     const [isMuted, setIsMuted] = useState(true);
@@ -150,7 +154,7 @@ export default function TheaterMoviesSection({
             // For regular video elements
             if (videoRef.current) {
                 videoRef.current.muted = isMuted;
-                if (!isMuted) videoRef.current.play().catch(() => {});
+                if (!isMuted) videoRef.current.play().catch(() => { });
             }
 
             // For YouTube iframes
@@ -166,7 +170,7 @@ export default function TheaterMoviesSection({
                 // Also ensure play state if unmuted (browser autoplay hack)
                 if (!isMuted) {
                     iframeRef.current.contentWindow.postMessage(
-                        JSON.stringify({ event: 'command', func: 'playVideo', args: [] }), 
+                        JSON.stringify({ event: 'command', func: 'playVideo', args: [] }),
                         '*'
                     );
                 }
@@ -214,200 +218,203 @@ export default function TheaterMoviesSection({
                 </div>
 
                 {/* Header */}
-                <div className="flex items-center justify-between mb-3 md:mb-4 relative z-10">
+                <div className="flex items-center justify-start gap-4 mb-3 md:mb-4 relative z-10">
                     <h2 className="text-2xl md:text-3xl font-extrabold text-white uppercase tracking-widest border-l-4 border-[#ff2020] pl-4 shadow-black drop-shadow-lg">
                         {title}
                     </h2>
+                    {viewAllHref && (
+                        <ViewAllLink href={viewAllHref} />
+                    )}
                 </div>
 
-                {/* Main Card with Navigation */}
+                {/* Main Card with Navigation Area */}
                 <div
-                    className="flex items-center gap-2 md:gap-3 lg:gap-4 relative z-10"
+                    className="relative z-10 group"
                     onMouseEnter={handleMouseEnter}
                     onMouseLeave={handleMouseLeave}
                 >
-                    {/* Left Arrow - Hidden on mobile */}
-                    <button
-                        onClick={goToPrev}
-                        className="hidden md:flex flex-shrink-0 w-10 h-10 lg:w-12 lg:h-12 rounded-full border-2 border-white/20 hover:border-white/40 hover:bg-white/10 items-center justify-center text-white/70 hover:text-white transition-all"
-                        aria-label="Previous movie"
-                    >
-                        <ChevronLeft className="w-5 h-5 lg:w-6 lg:h-6" />
-                    </button>
+                    <CarouselNavigation
+                        onPrev={goToPrev}
+                        onNext={goToNext}
+                        containerClassName="z-30"
+                    />
 
-                    {/* Card Content */}
-                    <div className={`flex-1 relative bg-[#1a1a2e] rounded-xl md:rounded-2xl overflow-hidden transition-all duration-300 ${isTransitioning ? 'opacity-0 scale-[0.98]' : 'opacity-100 scale-100'}`}>
-                        {/* Backdrop Image or Video Trailer */}
-                        <div className="relative aspect-[16/9] md:aspect-[21/9] lg:aspect-[21/8]">
-                            {hasTrailer ? (
-                                <>
-                                    {isYouTube && youtubeVideoId ? (
-                                        // YouTube Embed - scaled to cover container
-                                        <div className="absolute inset-0 overflow-hidden bg-[#1a1a2e]">
-                                            <iframe
-                                                ref={iframeRef}
-                                                src={`https://www.youtube.com/embed/${youtubeVideoId}?autoplay=1&mute=1&controls=0&showinfo=0&rel=0&modestbranding=1&loop=1&playlist=${youtubeVideoId}&playsinline=1&vq=hd1080&hd=1&enablejsapi=1`}
-                                                className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[180%] h-[180%] pointer-events-none"
-                                                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                                                allowFullScreen
-                                                style={{ border: 'none' }}
+                    <div className="flex items-center gap-2 md:gap-3 lg:gap-4 relative">
+
+                        {/* Card Content */}
+                        <div className={`flex-1 relative bg-[#1a1a2e] rounded-xl md:rounded-2xl overflow-hidden transition-all duration-300 ${isTransitioning ? 'opacity-0 scale-[0.98]' : 'opacity-100 scale-100'}`}>
+                            {/* Backdrop Image or Video Trailer */}
+                            <div className="relative aspect-[16/9] md:aspect-[21/9] lg:aspect-[21/8]">
+                                {hasTrailer ? (
+                                    <>
+                                        {isYouTube && youtubeVideoId ? (
+                                            // YouTube Embed - scaled to cover container
+                                            <div className="absolute inset-0 overflow-hidden bg-[#1a1a2e]">
+                                                <iframe
+                                                    ref={iframeRef}
+                                                    src={`https://www.youtube.com/embed/${youtubeVideoId}?autoplay=1&mute=1&controls=0&showinfo=0&rel=0&modestbranding=1&loop=1&playlist=${youtubeVideoId}&playsinline=1&vq=hd1080&hd=1&enablejsapi=1`}
+                                                    className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[180%] h-[180%] pointer-events-none"
+                                                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                                    allowFullScreen
+                                                    style={{ border: 'none' }}
+                                                />
+                                            </div>
+                                        ) : (
+                                            // Regular video file
+                                            <video
+                                                ref={videoRef}
+                                                src={activeMovie.trailerUrl}
+                                                className="absolute inset-0 w-full h-full object-cover"
+                                                autoPlay
+                                                muted={isMuted}
+                                                playsInline
+                                                onEnded={handleTrailerEnd}
                                             />
+                                        )}
+                                        {/* Maturity Rating & Volume Overlay - Matching Series style */}
+                                        <div className="absolute bottom-[20%] right-0 flex items-center gap-4 z-40 pointer-events-none transition-all duration-700">
+                                            <button
+                                                onClick={toggleMute}
+                                                className={cn(
+                                                    "p-2.5 bg-black/40 hover:bg-black/60 text-white rounded-full border border-white/10 backdrop-blur-md transition-all active:scale-95 group pointer-events-auto",
+                                                    !isTransitioning ? "opacity-100 scale-100" : "opacity-0 scale-50 pointer-events-none"
+                                                )}
+                                                title={isMuted ? 'Bật âm thanh' : 'Tắt âm thanh'}
+                                            >
+                                                {isMuted ? (
+                                                    <VolumeX className="w-5 h-5 text-white/80" />
+                                                ) : (
+                                                    <Volume2 className="w-5 h-5 text-white group-hover:scale-110 transition-transform" />
+                                                )}
+                                            </button>
+
+                                            <div className="py-1.5 pl-4 pr-10 md:pr-16 bg-black/30 border-l-[3px] border-zinc-400/80 text-white font-bold backdrop-blur-md text-sm md:text-base min-w-[80px]">
+                                                {activeMovie.ageRating || 'T16'}
+                                            </div>
                                         </div>
-                                    ) : (
-                                        // Regular video file
-                                        <video
-                                            ref={videoRef}
-                                            src={activeMovie.trailerUrl}
-                                            className="absolute inset-0 w-full h-full object-cover"
-                                            autoPlay
-                                            muted={isMuted}
-                                            playsInline
-                                            onEnded={handleTrailerEnd}
-                                        />
-                                    )}
-                                    {/* Maturity Rating & Volume Overlay - Matching Series style */}
-                                    <div className="absolute bottom-[20%] right-0 flex items-center gap-4 z-40 pointer-events-none transition-all duration-700">
-                                        <button
-                                            onClick={toggleMute}
-                                            className={cn(
-                                                "p-2.5 bg-black/40 hover:bg-black/60 text-white rounded-full border border-white/10 backdrop-blur-md transition-all active:scale-95 group pointer-events-auto",
-                                                !isTransitioning ? "opacity-100 scale-100" : "opacity-0 scale-50 pointer-events-none"
-                                            )}
-                                            title={isMuted ? 'Bật âm thanh' : 'Tắt âm thanh'}
-                                        >
-                                            {isMuted ? (
-                                                <VolumeX className="w-5 h-5 text-white/80" />
-                                            ) : (
-                                                <Volume2 className="w-5 h-5 text-white group-hover:scale-110 transition-transform" />
-                                            )}
-                                        </button>
-                                        
-                                        <div className="py-1.5 pl-4 pr-10 md:pr-16 bg-black/30 border-l-[3px] border-zinc-400/80 text-white font-bold backdrop-blur-md text-sm md:text-base min-w-[80px]">
-                                            {activeMovie.ageRating || 'T16'}
-                                        </div>
-                                    </div>
-                                </>
-                            ) : (
-                                // Fallback to backdrop if no trailer
-                                activeMovie.backdropUrl ? (
-                                    <img
-                                        src={activeMovie.backdropUrl}
-                                        alt={activeMovie.title}
-                                        className="absolute inset-0 w-full h-full object-cover"
-                                    />
+                                    </>
                                 ) : (
-                                    // Fallback to poster if no backdrop
-                                    <img
-                                        src={activeMovie.posterUrl}
-                                        alt={activeMovie.title}
-                                        className="absolute inset-0 w-full h-full object-cover blur-xl scale-110"
-                                    />
-                                )
-                            )}
-                            {/* Gradient overlay */}
-                            <div className="absolute inset-0 bg-gradient-to-t from-[#1a1a2e] via-transparent to-transparent" />
-                            <div className="absolute inset-0 bg-gradient-to-r from-[#1a1a2e]/60 to-transparent" />
+                                    // Fallback to backdrop if no trailer
+                                    activeMovie.backdropUrl ? (
+                                        <img
+                                            src={activeMovie.backdropUrl}
+                                            alt={activeMovie.title}
+                                            className="absolute inset-0 w-full h-full object-cover"
+                                        />
+                                    ) : (
+                                        // Fallback to poster if no backdrop
+                                        <img
+                                            src={activeMovie.posterUrl}
+                                            alt={activeMovie.title}
+                                            className="absolute inset-0 w-full h-full object-cover blur-xl scale-110"
+                                        />
+                                    )
+                                )}
+                                {/* Gradient overlay */}
+                                <div className="absolute inset-0 bg-gradient-to-t from-[#1a1a2e] via-transparent to-transparent" />
+                                <div className="absolute inset-0 bg-gradient-to-r from-[#1a1a2e]/60 to-transparent" />
 
-                            {/* Progress bar for auto-advance */}
-                            {!hasTrailer && !isPaused && (
-                                <div className="absolute bottom-0 left-0 right-0 h-1 bg-white/10">
-                                    <div
-                                        className="h-full bg-white/50 animate-progress"
-                                        style={{
-                                            animation: `progress ${autoPlayInterval}ms linear`,
-                                        }}
-                                    />
-                                </div>
-                            )}
-                        </div>
+                                {/* Progress bar for auto-advance */}
+                                {!hasTrailer && !isPaused && (
+                                    <div className="absolute bottom-0 left-0 right-0 h-1 bg-white/10">
+                                        <div
+                                            className="h-full bg-white/50 animate-progress"
+                                            style={{
+                                                animation: `progress ${autoPlayInterval}ms linear`,
+                                            }}
+                                        />
+                                    </div>
+                                )}
+                            </div>
 
-                        {/* Content Overlay - Poster + Info */}
-                        <div className="absolute bottom-0 left-0 right-0 p-3 md:p-4 lg:p-6">
-                            
-                            <div className="flex gap-3 md:gap-4 lg:gap-6 items-end">
-                                {/* Poster - Smaller on mobile */}
-                                <Link
-                                    href={`/movies/${getWatchUrlId(activeMovie) ?? activeMovie.id}`}
-                                    className="flex-shrink-0 w-16 md:w-24 lg:w-32 aspect-[2/3] rounded-md md:rounded-lg overflow-hidden shadow-2xl hover:scale-105 transition-transform"
-                                >
-                                    <img
-                                        src={activeMovie.posterUrl}
-                                        alt={activeMovie.title}
-                                        className="w-full h-full object-cover"
-                                    />
-                                </Link>
+                            {/* Content Overlay - Poster + Info */}
+                            <div className="absolute bottom-0 left-0 right-0 p-3 md:p-4 lg:p-6">
 
-                                {/* Movie Info */}
-                                <div key={activeMovie.id} className="flex-1 min-w-0 pb-1 animate-slide-in-right">
-
-                                    {/* Logo — above genres row */}
-                                    {activeMovie.logoUrl && (
-                                        <Link
-                                            href={`/movies/${getWatchUrlId(activeMovie) ?? activeMovie.id}`}
-                                            className="block mb-2"
-                                        >
-                                            <img
-                                                src={activeMovie.logoUrl}
-                                                alt={activeMovie.title}
-                                                className="max-h-10 md:max-h-14 lg:max-h-16 w-auto max-w-[180px] md:max-w-[260px] object-contain object-left drop-shadow-[0_2px_12px_rgba(0,0,0,0.9)] hover:brightness-110 transition-all duration-200"
-                                            />
-                                        </Link>
-                                    )}
-
-                                    {/* Genres - Hidden on small mobile */}
-                                    {activeMovie.genres && activeMovie.genres.length > 0 && (
-                                        <div className="hidden sm:flex items-center gap-2 mb-2 flex-wrap">
-                                            {activeMovie.genres.slice(0, 3).map((genre, idx) => (
-                                                <span key={idx} className="px-3 py-1 bg-gray-700/80 rounded-full text-[10px] font-medium text-gray-300 md:text-xs backdrop-blur-sm border border-white/10">
-                                                    {genre}
-                                                </span>
-                                            ))}
-                                        </div>
-                                    )}
-
-                                    {/* Title — always shown as text in the info row */}
-                                    <Link href={`/movies/${getWatchUrlId(activeMovie) ?? activeMovie.id}`}>
-                                        <h3 className="text-sm md:text-lg lg:text-xl font-bold text-white hover:text-gray-200 transition-colors line-clamp-1">
-                                            {activeMovie.title}
-                                        </h3>
+                                <div className="flex gap-3 md:gap-4 lg:gap-6 items-end">
+                                    {/* Poster - Smaller on mobile */}
+                                    <Link
+                                        href={`/movies/${getWatchUrlId(activeMovie) || activeMovie.slug || activeMovie.id}`}
+                                        className="flex-shrink-0 w-16 md:w-24 lg:w-32 aspect-[2/3] rounded-md md:rounded-lg overflow-hidden shadow-2xl transition-transform"
+                                    >
+                                        <img
+                                            src={activeMovie.posterUrl}
+                                            alt={activeMovie.title}
+                                            className="w-full h-full object-cover"
+                                        />
                                     </Link>
 
-                                    {/* Subtitle - Hidden on mobile */}
-                                    {activeMovie.subtitle && activeMovie.subtitle !== activeMovie.title && (
-                                        <p className="hidden md:block text-xs text-gray-400 mt-0.5 line-clamp-1">
-                                            {activeMovie.subtitle}
-                                        </p>
-                                    )}
+                                    {/* Movie Info */}
+                                    <div key={activeMovie.id} className="flex-1 min-w-0 pb-1 animate-slide-in-right">
 
-                                    {/* Metadata - Compact on mobile */}
-                                    <div className="flex items-center gap-1.5 md:gap-2 mt-1 md:mt-2 text-[10px] md:text-xs text-gray-400">
-                                        {activeMovie.rating && (
-                                            <>
-                                                <span className="text-yellow-500">★ {activeMovie.rating.toFixed(1)}</span>
-                                                <span className="hidden sm:inline">•</span>
-                                            </>
+                                        {/* Logo — above genres row */}
+                                        {activeMovie.logoUrl && (
+                                            <Link
+                                                href={`/movies/${getWatchUrlId(activeMovie) || activeMovie.slug || activeMovie.id}`}
+                                                className="block mb-2"
+                                            >
+                                                <img
+                                                    src={activeMovie.logoUrl}
+                                                    alt={activeMovie.title}
+                                                    className="max-h-10 md:max-h-14 lg:max-h-16 w-auto max-w-[180px] md:max-w-[260px] object-contain object-left drop-shadow-[0_2px_12px_rgba(0,0,0,0.9)] hover:brightness-110 transition-all duration-200"
+                                                />
+                                            </Link>
                                         )}
-                                        <span>{activeMovie.year}</span>
-                                        {activeMovie.duration && (
-                                            <>
-                                                <span className="hidden sm:inline">•</span>
-                                                <span className="hidden sm:inline">{activeMovie.duration}</span>
-                                            </>
+
+                                        {/* Title — only shown if logo is missing to avoid redundancy */}
+                                        {!activeMovie.logoUrl && (
+                                            <Link href={`/movies/${getWatchUrlId(activeMovie) || activeMovie.slug || activeMovie.id}`}>
+                                                <h3 className="text-sm md:text-lg lg:text-xl font-bold text-white hover:text-gray-200 transition-colors line-clamp-1">
+                                                    {activeMovie.title}
+                                                </h3>
+                                            </Link>
                                         )}
+
+                                        {/* Subtitle / Original Title - Above metadata */}
+                                        {activeMovie.subtitle && activeMovie.subtitle !== activeMovie.title && (
+                                            <p className="text-xs md:text-sm text-gray-500 font-medium tracking-wide mb-2 uppercase opacity-80">
+                                                {activeMovie.subtitle}
+                                            </p>
+                                        )}
+
+                                        {/* Metadata Row: IMDb • Year • Duration */}
+                                        <div className="flex items-center gap-3 text-sm font-medium mb-3">
+                                            {activeMovie.rating && (
+                                                <span className="px-2 py-0.5 bg-[#e5b52a] text-black text-[11px] font-black rounded-sm shadow-sm">
+                                                    IMDb {activeMovie.rating.toFixed(1)}
+                                                </span>
+                                            )}
+
+                                            <span className="text-white/90">{activeMovie.year}</span>
+
+                                            {activeMovie.duration && (
+                                                <>
+                                                    <span className="w-1 h-1 rounded-full bg-white/30" />
+                                                    <span className="text-white/90">{activeMovie.duration}</span>
+                                                </>
+                                            )}
+                                        </div>
+
+                                        {/* Genres Row: Minimalist style with dots */}
+                                        {activeMovie.genres && activeMovie.genres.length > 0 && (
+                                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs md:text-sm font-medium text-gray-400">
+                                                {activeMovie.genres.map((genre, idx) => (
+                                                    <div key={idx} className="flex items-center gap-2">
+                                                        <span className="hover:text-white transition-colors cursor-default">{genre}</span>
+                                                        {idx < activeMovie.genres!.length - 1 && (
+                                                            <span className="w-1 h-1 rounded-full bg-gray-600 mx-1" />
+                                                        )}
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        )}
+
+                                        {/* Description removed per user request */}
                                     </div>
                                 </div>
                             </div>
                         </div>
-                    </div>
 
-                    {/* Right Arrow - Hidden on mobile */}
-                    <button
-                        onClick={goToNext}
-                        className="hidden md:flex flex-shrink-0 w-10 h-10 lg:w-12 lg:h-12 rounded-full border-2 border-white/20 hover:border-white/40 hover:bg-white/10 items-center justify-center text-white/70 hover:text-white transition-all"
-                        aria-label="Next movie"
-                    >
-                        <ChevronRight className="w-5 h-5 lg:w-6 lg:h-6" />
-                    </button>
+                    </div>
                 </div>
 
                 {/* Dots indicator - Larger on mobile */}

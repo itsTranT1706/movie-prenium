@@ -11,7 +11,12 @@ import {
     Settings, 
     ChevronRight,
     Play,
-    Clapperboard
+    Clapperboard,
+    Activity,
+    PenTool,
+    FolderTree,
+    FileText,
+    BellRing
 } from 'lucide-react';
 import { cn } from '@/shared/lib/utils';
 
@@ -19,6 +24,10 @@ const navItems = [
     { name: 'Tổng quan', href: '/admin', icon: LayoutDashboard },
     { name: 'Banner chính', href: '/admin/banners', icon: Images },
     { name: 'Danh sách phim', href: '/admin/curated', icon: Clapperboard },
+    { name: 'Danh sách Review', href: '/admin/reviews', icon: FileText },
+    { name: 'Gửi thông báo', href: '/admin/notifications', icon: BellRing },
+    { name: 'Viết Review', href: '/admin/reviews/new', icon: PenTool },
+    { name: 'Chuyên mục Review', href: '/admin/reviews/categories', icon: FolderTree },
     { name: 'Thống kê', href: '/admin/analytics', icon: BarChart3 },
 ];
 
@@ -29,13 +38,12 @@ export function AdminSidebar() {
         <aside className="w-64 flex-shrink-0 bg-[#121214] border-r border-white/5 flex flex-col hidden lg:flex">
             {/* Brand Logo */}
             <div className="h-16 flex items-center px-6 border-b border-white/5">
-                <Link href="/" className="flex items-center gap-2">
-                    <div className="w-8 h-8 bg-[#e50914] rounded-lg flex items-center justify-center shadow-lg shadow-[#e50914]/20">
-                        <Play className="w-5 h-5 fill-white text-white" />
-                    </div>
-                    <span className="text-xl font-black tracking-tighter text-white uppercase italic">
-                        PhePhim<span className="text-[#e50914]">.</span>
-                    </span>
+                <Link href="/" className="flex items-center">
+                    <img 
+                        src="/logo-phephim-remake.png" 
+                        alt="PhePhim Logo" 
+                        className="h-12 w-auto object-contain scale-[1.5] origin-left"
+                    />
                 </Link>
             </div>
 

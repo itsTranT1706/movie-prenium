@@ -12,6 +12,7 @@ import {
     Theater,
     ChevronRight
 } from 'lucide-react';
+import { ViewAllLink } from '@/shared/components/ui';
 
 interface Genre {
     id: string;
@@ -69,15 +70,10 @@ export default function GenreCardGrid({ genres, showAll = false }: GenreCardGrid
                         {showAll ? 'Tất Cả Thể Loại' : 'Chủ đề bạn quan tâm'}
                     </h2>
                     {!showAll && (
-                        <Link
-                            href="/genres"
-                            className="group flex items-center h-6 md:h-7 lg:h-8 rounded-full border border-gray-600 hover:border-white text-gray-400 hover:text-white transition-all duration-300 overflow-hidden pr-1 pl-1 hover:pl-3"
-                        >
-                            <span className="w-0 opacity-0 group-hover:w-auto group-hover:opacity-100 overflow-hidden whitespace-nowrap text-[10px] md:text-xs font-semibold uppercase tracking-wider transition-all duration-300 ease-out origin-left pr-1">
-                                Xem tất cả
-                            </span>
-                            <ChevronRight className="w-4 h-4 md:w-5 md:h-5" />
-                        </Link>
+                        <ViewAllLink 
+                            href="/genres" 
+                            label="Xem tất cả"
+                        />
                     )}
                 </div>
 

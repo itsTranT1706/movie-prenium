@@ -1,59 +1,121 @@
 import { serverApi } from '@/shared/lib/api/server';
 import TheaterMoviesSection from './theater-movies-section';
+import Top10MoviesSection from './top10-movies-section';
+import UpcomingMoviesSection from './upcoming-movies-section';
+import AnimeShowcaseSection from './anime-showcase-section';
+import WideCuratedSection from './wide-curated-section';
+import { CountryMoviesWrapper } from './country-movies-wrapper';
 import { MovieRow } from '@/features/movies';
 import { Suspense } from 'react';
+import { LazySection } from '@/shared/components/ui';
+import { Top10MoviesSkeleton, WideCuratedSkeleton } from './skeletons';
 
 /**
  * Individual Curated Section (Server Component)
  */
 async function CuratedSection({ list }: { list: any }) {
     try {
-        // Fetch movies for this specific list
-        const moviesData = await serverApi.getCuratedMovies(list.key);
+        // For COUNTRY_ROW, we don't need to fetch movies from the curated list
+        // as it fetches its own data from the API
+        if (list.layoutType === 'COUNTRY_ROW') {
+            return <CountryMoviesWrapper />;
+        }
+
+        // Fetch only 10 movies for the homepage optimization
+        const { movies: moviesData, total } = await serverApi.getCuratedMovies(list.key, true, 10);
         
         if (!moviesData || moviesData.length === 0) return null;
 
         // Map to expected UI format
-        const mappedMovies = moviesData.map((movie: any) => ({
+        const mappedMovies = moviesData.map((movie: any, index: number) => ({
             id: movie.id,
             externalId: movie.externalId,
             slug: movie.slug,
             provider: movie.provider,
             title: movie.title,
             subtitle: movie.originalTitle,
-            backdropUrl: movie.backdropUrl || '',
-            posterUrl: movie.posterUrl || '',
+            backdropUrl: movie.backdropUrl || movie.posterUrl || '',
+            posterUrl: movie.posterUrl || movie.backdropUrl || '',
             logoUrl: movie.logoUrl,
             trailerUrl: movie.trailerUrl || '',
             rating: movie.rating || 0,
             year: movie.releaseDate ? new Date(movie.releaseDate).getFullYear() : new Date().getFullYear(),
+            description: movie.description || '',
             genres: movie.genres || [],
-            ageRating: movie.ageRating,
+            ageRating: movie.ageRating || 'T13',
             duration: movie.duration ? `${Math.floor(movie.duration / 60)}h ${movie.duration % 60}m` : undefined,
+            rank: index + 1, // For Top 10
+            hasComingSoonBadge: list.layoutType === 'UPCOMING', // For Upcoming
+            lang: movie.lang || 'Vietsub',
+            episodeCurrent: movie.episodeCurrent,
+            quality: movie.quality || 'HD',
         }));
 
         // Render based on layout type
         const displayTitle = list.title || `Danh sách ${list.key}`;
+        const viewAllHref = total > 10 ? `/movies/curated/${list.key}` : undefined;
 
-        if (list.layoutType === 'BACKDROP_ROW') {
-            return (
-                <TheaterMoviesSection 
-                    key={list.id} 
-                    movies={mappedMovies} 
-                    title={displayTitle}
-                />
-            );
+        switch (list.layoutType) {
+            case 'BACKDROP_ROW':
+                return (
+                    <TheaterMoviesSection 
+                        key={list.id} 
+                        movies={mappedMovies as any} 
+                        title={displayTitle}
+                        viewAllHref={viewAllHref}
+                    />
+                );
+            
+            case 'TOP_10':
+                return (
+                    <Top10MoviesSection 
+                        key={list.id} 
+                        movies={mappedMovies as any} 
+                        title={displayTitle}
+                        viewAllHref={viewAllHref}
+                    />
+                );
+            
+            case 'UPCOMING':
+                return (
+                    <UpcomingMoviesSection 
+                        key={list.id} 
+                        movies={mappedMovies as any} 
+                        title={displayTitle}
+                        viewAllHref={viewAllHref}
+                    />
+                );
+            
+            case 'ANIME':
+                return (
+                    <AnimeShowcaseSection 
+                        key={list.id} 
+                        movies={mappedMovies as any} 
+                    />
+                );
+
+            case 'WIDE_CARD':
+                return (
+                    <WideCuratedSection 
+                        key={list.id} 
+                        movies={mappedMovies as any} 
+                        title={displayTitle}
+                        viewAllHref={viewAllHref}
+                    />
+                );
+
+            case 'POSTER_ROW':
+            default:
+                return (
+                    <MovieRow 
+                        key={list.id} 
+                        title={displayTitle} 
+                        movies={mappedMovies as any} 
+                        fluid
+                        href={viewAllHref}
+                    />
+                );
         }
-
-        // Default to POSTER_ROW
-        return (
-            <MovieRow 
-                key={list.id} 
-                title={displayTitle} 
-                movies={mappedMovies as any} 
-                fluid
-            />
-        );
     } catch (error) {
         console.error(`[Server] Failed to fetch movies for list ${list.key}:`, error);
         return null;
@@ -69,19 +131,62 @@ export default async function DynamicCuratedSections() {
         // Fetch all active curated lists
         const lists = await serverApi.getCuratedLists();
         
-        if (!lists || lists.length === 0) return null;
+        console.log(`[Home] Loaded ${lists?.length || 0} curated lists`);
+        
+        if (!lists || lists.length === 0) {
+            // Fallback: If no lists are defined, at least try to show the country row
+            return (
+                <div className="space-y-12">
+                    <Suspense fallback={<div className="h-64 animate-pulse bg-white/5 rounded-3xl" />}>
+                        <CountryMoviesWrapper />
+                    </Suspense>
+                </div>
+            );
+        }
+
+        // Filter out the internal lists used by COUNTRY_ROW to prevent duplication
+        const internalLists = ['KOREA_MOVIES', 'CHINA_MOVIES', 'USUK_MOVIES'];
+        const visibleLists = lists.filter(l => !internalLists.includes(l.key));
+        
+        // Check if we have a COUNTRY_ROW list defined
+        const hasCountryRowList = lists.some(l => l.layoutType === 'COUNTRY_ROW');
 
         return (
             <div className="space-y-12">
-                {lists.map((list) => (
-                    <Suspense key={list.id} fallback={<div className="h-64 animate-pulse bg-white/5 rounded-3xl" />}>
-                        <CuratedSection list={list} />
-                    </Suspense>
+                {/* 1. Render manual lists from Admin */}
+                {visibleLists.map((list) => (
+                    <LazySection key={list.id} minHeight="400px" rootMargin="200px">
+                        <Suspense fallback={
+                            list.layoutType === 'TOP_10'
+                                ? <Top10MoviesSkeleton />
+                                : list.layoutType === 'WIDE_CARD'
+                                    ? <WideCuratedSkeleton />
+                                    : <div className="h-64 animate-pulse bg-white/5 rounded-3xl" />
+                        }>
+                            <CuratedSection list={list} />
+                        </Suspense>
+                    </LazySection>
                 ))}
+
+                {/* 2. If NO country row was rendered via visibleLists, render it as a fallback 
+                   to ensure it always appears if data exists */}
+                {!hasCountryRowList && (
+                    <LazySection minHeight="400px" rootMargin="200px">
+                        <Suspense fallback={<div className="h-64 animate-pulse bg-white/5 rounded-3xl" />}>
+                            <CountryMoviesWrapper />
+                        </Suspense>
+                    </LazySection>
+                )}
             </div>
         );
     } catch (error) {
         console.error('[Server] Failed to fetch dynamic curated sections:', error);
-        return null;
+        return (
+            <div className="space-y-12">
+                <Suspense fallback={<div className="h-64 animate-pulse bg-white/5 rounded-3xl" />}>
+                    <CountryMoviesWrapper />
+                </Suspense>
+            </div>
+        );
     }
 }

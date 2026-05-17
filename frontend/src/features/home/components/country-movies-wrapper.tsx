@@ -29,43 +29,41 @@ export async function CountryMoviesWrapper() {
     let usukData: any[] = [];
 
     try {
-        // Fetch all country movies in parallel
-        [koreanData, chineseData, usukData] = await Promise.all([
-            serverApi.getMoviesByCountry('han-quoc', 1),
-            serverApi.getMoviesByCountry('trung-quoc', 1),
-            serverApi.getMoviesByCountry('au-my', 1),
-        ]);
+        const sections = await serverApi.getCountrySections();
+        koreanData = sections.korea || [];
+        chineseData = sections.china || [];
+        usukData = sections.usuk || [];
     } catch (error) {
-        console.error('Failed to fetch country movies:', error);
+        console.error('Failed to fetch curated country movies:', error);
     }
 
     // Map Korean movies
-    const koreanMovies: CountryMovie[] = (koreanData || []).slice(0, 10).map((movie) => ({
+    const koreanMovies: CountryMovie[] = (koreanData || []).map((movie) => ({
         id: movie.id,
         externalId: movie.externalId,
         slug: movie.slug,
         title: movie.title,
         subtitle: movie.originalTitle,
         backdropUrl: movie.backdropUrl || movie.posterUrl || '',
-        episodeCount: movie.episodeCurrent ? parseInt(movie.episodeCurrent) : undefined,
+        episodeCount: movie.episodeCurrent ? parseInt(movie.episodeCurrent.replace(/\D/g, '')) : undefined,
         rating: movie.rating,
         quality: movie.quality,
         lang: movie.lang,
-        isNew: true, // Assuming top new movies
+        isNew: true,
         episodeCurrent: movie.episodeCurrent,
         logoUrl: movie.logoUrl,
         provider: movie.provider,
     }));
 
     // Map Chinese movies
-    const chineseMovies: CountryMovie[] = (chineseData || []).slice(0, 10).map((movie) => ({
+    const chineseMovies: CountryMovie[] = (chineseData || []).map((movie) => ({
         id: movie.id,
         externalId: movie.externalId,
         slug: movie.slug,
         title: movie.title,
         subtitle: movie.originalTitle,
         backdropUrl: movie.backdropUrl || movie.posterUrl || '',
-        episodeCount: movie.episodeCurrent ? parseInt(movie.episodeCurrent) : undefined,
+        episodeCount: movie.episodeCurrent ? parseInt(movie.episodeCurrent.replace(/\D/g, '')) : undefined,
         rating: movie.rating,
         quality: movie.quality,
         lang: movie.lang,
@@ -76,14 +74,14 @@ export async function CountryMoviesWrapper() {
     }));
 
     // Map US/UK movies
-    const usukMovies: CountryMovie[] = (usukData || []).slice(0, 10).map((movie) => ({
+    const usukMovies: CountryMovie[] = (usukData || []).map((movie) => ({
         id: movie.id,
         externalId: movie.externalId,
         slug: movie.slug,
         title: movie.title,
         subtitle: movie.originalTitle,
         backdropUrl: movie.backdropUrl || movie.posterUrl || '',
-        episodeCount: movie.episodeCurrent ? parseInt(movie.episodeCurrent) : undefined,
+        episodeCount: movie.episodeCurrent ? parseInt(movie.episodeCurrent.replace(/\D/g, '')) : undefined,
         rating: movie.rating,
         quality: movie.quality,
         lang: movie.lang,

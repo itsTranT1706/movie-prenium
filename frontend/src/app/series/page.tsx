@@ -1,4 +1,4 @@
-import { NavigationLink, AnimatedShapeCard } from '@/shared/components/ui';
+import { NavigationLink, AnimatedShapeCard, StageSpotlight } from '@/shared/components/ui';
 import { serverApi } from '@/shared/lib/api/server';
 import { MoviesGrid } from '@/features/movies';
 import { SeriesHeroCarousel } from '@/features/movies/components/series-hero-carousel';
@@ -89,6 +89,7 @@ export default async function SeriesPage() {
 
     return (
         <main className="min-h-screen bg-[#0a0a0a] pb-10 relative overflow-hidden">
+            <StageSpotlight color="emerald" intensity="medium" />
             {/* Desktop: Hero Carousel */}
             <section className="hidden lg:block mb-8">
                 <SeriesHeroCarousel categories={categoriesWithData} />

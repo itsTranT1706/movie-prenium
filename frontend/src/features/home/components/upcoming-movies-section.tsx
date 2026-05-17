@@ -3,13 +3,23 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { ChevronRight, Play } from 'lucide-react';
-import { HoverPreviewCard, Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from '@/shared/components/ui';
+import { 
+    HoverPreviewCard, 
+    Carousel, 
+    CarouselContent, 
+    CarouselItem, 
+    CarouselNavigation,
+    ViewAllLink,
+    type CarouselApi 
+} from '@/shared/components/ui';
+import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
 import { cn } from '@/shared/lib/utils';
 import { motion, AnimatePresence } from 'framer-motion';
 
 interface UpcomingMovie {
     id: string;
     externalId?: string;
+    slug?: string;
     title: string;
     subtitle?: string;
     backdropUrl: string;
@@ -20,6 +30,7 @@ interface UpcomingMovie {
 interface UpcomingMoviesSectionProps {
     title?: string;
     movies?: UpcomingMovie[];
+    viewAllHref?: string;
 }
 
 // ... defaultUpcomingMovies remains the same ...
@@ -30,7 +41,7 @@ function UpcomingMovieCard({ movie }: { movie: UpcomingMovie }) {
 
     return (
         <Link
-            href={`/movies/${movie.externalId || movie.id}`}
+            href={`/movies/${getWatchUrlId(movie as any) || movie.slug || movie.id}`}
             className="upcoming-movie-card group/card block"
         >
             {/* Card Container - Landscape aspect ratio */}
@@ -48,8 +59,8 @@ function UpcomingMovieCard({ movie }: { movie: UpcomingMovie }) {
                         src={movie.backdropUrl}
                         alt={movie.title}
                         className={cn(
-                            "absolute inset-0 w-full h-full object-cover transition-all duration-700 group-hover/card:scale-105",
-                            imageLoaded ? "opacity-100 scale-100" : "opacity-0 scale-110"
+                            "absolute inset-0 w-full h-full object-cover transition-all duration-700",
+                            imageLoaded ? "opacity-100 scale-100" : "opacity-0 scale-100"
                         )}
                         loading="lazy"
                         onLoad={() => setImageLoaded(true)}
@@ -73,17 +84,6 @@ function UpcomingMovieCard({ movie }: { movie: UpcomingMovie }) {
                     </div>
                 )}
 
-                {/* Hover overlay - subtle play indicator */}
-                <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover/card:opacity-100 transition-all duration-300 bg-black/40">
-                    <motion.div 
-                        initial={{ scale: 0.8, opacity: 0 }}
-                        whileHover={{ scale: 1.1 }}
-                        animate={{ scale: 1, opacity: 1 }}
-                        className="w-12 h-12 rounded-full bg-white/20 backdrop-blur-md border border-white/30 flex items-center justify-center shadow-2xl"
-                    >
-                        <Play className="w-5 h-5 text-white fill-white ml-0.5" />
-                    </motion.div>
-                </div>
             </div>
 
             {/* Title Section */}
@@ -109,20 +109,26 @@ function UpcomingMovieCard({ movie }: { movie: UpcomingMovie }) {
 export default function UpcomingMoviesSection({
     title = 'Coming Soon',
     movies = defaultUpcomingMovies,
+    viewAllHref,
 }: UpcomingMoviesSectionProps) {
+    const [api, setApi] = useState<CarouselApi>();
 
     return (
         <section className="py-4 lg:py-6">
             <div className="w-full px-4 md:px-12 lg:px-16 2xl:px-12">
                 {/* Header */}
-                <div className="flex items-center justify-between mb-6">
+                <div className="flex items-center justify-start gap-4 mb-6">
                     <h2 className="text-2xl md:text-3xl font-extrabold text-white uppercase tracking-widest border-l-4 border-[#ff2020] pl-4 shadow-black drop-shadow-lg">
                         {title}
                     </h2>
+                    {viewAllHref && (
+                        <ViewAllLink href={viewAllHref} />
+                    )}
                 </div>
 
                 {/* Carousel Container with styled arrows */}
                 <Carousel
+                    setApi={setApi}
                     opts={{
                         align: 'start',
                         loop: false,
@@ -131,7 +137,13 @@ export default function UpcomingMoviesSection({
                     }}
                     className="w-full"
                 >
-                    <div className="relative">
+                    <div className="relative group">
+                        <CarouselNavigation 
+                            onPrev={() => api?.scrollPrev()}
+                            onNext={() => api?.scrollNext()}
+                            containerClassName="z-30"
+                        />
+
                         <CarouselContent className="-ml-3 lg:-ml-4">
                             {movies.map((movie) => (
                                 <CarouselItem key={movie.id} className="pl-3 lg:pl-4 basis-auto">
@@ -139,10 +151,6 @@ export default function UpcomingMoviesSection({
                                 </CarouselItem>
                             ))}
                         </CarouselContent>
-
-                        {/* Navigation Arrows - Styled circular buttons */}
-                        <CarouselPrevious className="absolute -left-5 top-[40%] -translate-y-1/2 w-10 h-10 lg:w-12 lg:h-12 rounded-full border-2 border-white/30 hover:border-white/60 hover:bg-white/10 text-white/70 hover:text-white disabled:border-white/10 disabled:text-white/20 shadow-2xl transition-all" />
-                        <CarouselNext className="absolute -right-5 top-[40%] -translate-y-1/2 w-10 h-10 lg:w-12 lg:h-12 rounded-full border-2 border-white/30 hover:border-white/60 hover:bg-white/10 text-white/70 hover:text-white disabled:border-white/10 disabled:text-white/20 shadow-2xl transition-all" />
                     </div>
                 </Carousel>
             </div>

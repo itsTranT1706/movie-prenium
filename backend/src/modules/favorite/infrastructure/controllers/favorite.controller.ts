@@ -53,6 +53,7 @@ export class FavoriteController {
               duration: f.movie.duration,
               rating: f.movie.rating,
               genres: f.movie.genres,
+              slug: f.movie.slug,
             }
           : null,
       })),

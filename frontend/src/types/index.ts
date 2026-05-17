@@ -3,7 +3,11 @@ export interface User {
     email: string;
     name?: string;
     avatar?: string;
+    backdrop?: string;
+    bio?: string;
+    gender?: string;
     role: 'USER' | 'ADMIN';
+    createdAt?: string;
 }
 
 export interface AuthResponse {

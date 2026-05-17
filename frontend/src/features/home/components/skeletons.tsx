@@ -104,10 +104,31 @@ export function Top10MoviesSkeleton() {
     return (
         <section className="py-8 bg-gradient-to-b from-black to-[#0a0a0a]">
             <div className="container relative">
-                <div className="h-8 w-48 bg-white/10 rounded animate-pulse mb-8" />
-                <div className="flex gap-4 overflow-hidden">
-                    {Array.from({ length: 5 }).map((_, i) => (
-                        <div key={i} className="flex-shrink-0 w-[160px] md:w-[200px] h-[240px] md:h-[300px] bg-white/5 rounded-lg animate-pulse" />
+                {/* Title skeleton */}
+                <div className="h-7 w-52 bg-white/10 rounded animate-pulse mb-8" />
+
+                <div className="flex gap-2 overflow-hidden">
+                    {Array.from({ length: 6 }).map((_, i) => (
+                        <div key={i} className="flex-shrink-0 flex items-end">
+                            {/* Big rank number */}
+                            <div className="relative flex-shrink-0" style={{ width: '80px' }}>
+                                <div className="h-[120px] md:h-[160px] bg-white/5 rounded animate-pulse" />
+                            </div>
+                            {/* Poster card */}
+                            <div className="relative w-[120px] md:w-[150px] -ml-6">
+                                <div className="aspect-[2/3] bg-white/8 rounded-xl animate-pulse" />
+                            </div>
+                        </div>
+                    ))}
+                </div>
+
+                {/* Titles below cards */}
+                <div className="flex gap-2 mt-3 overflow-hidden">
+                    {Array.from({ length: 6 }).map((_, i) => (
+                        <div key={i} className="flex-shrink-0 w-[190px] md:w-[220px] space-y-1.5 pl-16">
+                            <div className="h-3.5 w-28 bg-white/10 rounded animate-pulse" />
+                            <div className="h-3 w-20 bg-white/5 rounded animate-pulse" />
+                        </div>
                     ))}
                 </div>
             </div>
@@ -130,4 +151,42 @@ export function MovieRowSkeleton() {
             </div>
         </section>
     )
+}
+
+export function WideCuratedSkeleton() {
+    return (
+        <section className="py-1 lg:py-2 overflow-hidden">
+            <div className="w-full px-4 md:px-12 lg:px-16">
+                {/* Title skeleton */}
+                <div className="flex items-center gap-3 mb-4">
+                    <div className="w-1 h-7 bg-red-600 rounded-r" />
+                    <div className="h-6 w-52 bg-white/10 rounded animate-pulse" />
+                </div>
+
+                {/* Cards row */}
+                <div className="flex gap-4 md:gap-6 overflow-hidden">
+                    {Array.from({ length: 5 }).map((_, i) => (
+                        <div key={i} className="flex-shrink-0 w-[220px] sm:w-[260px] md:w-[300px] lg:w-[320px]">
+                            {/* Backdrop 16:9 */}
+                            <div className="w-full aspect-video bg-white/8 rounded-xl animate-pulse" />
+
+                            {/* Info row below */}
+                            <div className="mt-2.5 flex gap-3">
+                                {/* Mini poster overlapping */}
+                                <div className="flex-shrink-0 w-11 -mt-6 relative z-10">
+                                    <div className="aspect-[2/3] bg-white/10 rounded-lg animate-pulse" />
+                                </div>
+                                {/* Text lines */}
+                                <div className="flex-1 pt-1 space-y-2">
+                                    <div className="h-3.5 w-36 bg-white/10 rounded animate-pulse" />
+                                    <div className="h-2.5 w-24 bg-white/5 rounded animate-pulse" />
+                                    <div className="h-2 w-28 bg-white/5 rounded animate-pulse" />
+                                </div>
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            </div>
+        </section>
+    );
 }

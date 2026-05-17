@@ -1,8 +1,8 @@
 'use client';
 
 import MovieCard, { Movie } from './movie-card';
-import { ChevronRight, ChevronLeft } from 'lucide-react';
-import { NavigationLink } from '@/shared/components/ui';
+import { ChevronRight } from 'lucide-react';
+import { NavigationLink, CarouselNavigation, ViewAllLink } from '@/shared/components/ui';
 import { useId } from 'react';
 
 // Swiper
@@ -21,8 +21,7 @@ interface MovieRowProps {
     titleGradient?: string;
 }
 
-const NAV_BTN =
-    'absolute top-[42%] -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-black/70 hover:bg-black/90 text-white flex items-center justify-center shadow-xl border border-white/20 backdrop-blur-sm transition-all duration-150 hover:scale-105 active:scale-95';
+// Navigation button style removed as it's now handled by CarouselNavigation component
 
 export default function MovieRow({ title, href, movies, isLoading, fluid = false, layout = 'poster', titleGradient }: MovieRowProps) {
     const uid = useId().replace(/:/g, '');
@@ -59,15 +58,7 @@ export default function MovieRow({ title, href, movies, isLoading, fluid = false
                         <span>{title}</span>
                     </h2>
                     {href && (
-                        <NavigationLink
-                            href={href}
-                            className="group flex items-center h-6 md:h-7 lg:h-8 rounded-full border border-gray-600 hover:border-white text-gray-400 hover:text-white transition-all duration-300 overflow-hidden pr-1 pl-1 hover:pl-3"
-                        >
-                            <span className="w-0 opacity-0 group-hover:w-auto group-hover:opacity-100 overflow-hidden whitespace-nowrap text-[10px] md:text-xs font-semibold uppercase tracking-wider transition-all duration-300 ease-out origin-left pr-1">
-                                Xem thêm
-                            </span>
-                            <ChevronRight className="w-4 h-4 md:w-5 md:h-5" />
-                        </NavigationLink>
+                        <ViewAllLink href={href} />
                     )}
                 </div>
 
@@ -76,14 +67,11 @@ export default function MovieRow({ title, href, movies, isLoading, fluid = false
                  * Swiper already has overflow:hidden in its own CSS so no wrapper needed.
                  * Buttons sit at the edge (-translate-x-1/2 / translate-x-1/2) straddling the boundary.
                  */}
-                <div className="relative px-3">
-                    {/* Prev Arrow */}
-                    <button
-                        className={`${prevClass} ${NAV_BTN} left-0 -translate-x-1/2`}
-                        aria-label="Previous"
-                    >
-                        <ChevronLeft className="w-5 h-5" />
-                    </button>
+                <div className="relative group">
+                    <CarouselNavigation 
+                        prevClassName={prevClass}
+                        nextClassName={nextClass}
+                    />
 
                     <Swiper
                         modules={[Navigation]}
@@ -116,14 +104,6 @@ export default function MovieRow({ title, href, movies, isLoading, fluid = false
                             </SwiperSlide>
                         ))}
                     </Swiper>
-
-                    {/* Next Arrow */}
-                    <button
-                        className={`${nextClass} ${NAV_BTN} right-0 translate-x-1/2`}
-                        aria-label="Next"
-                    >
-                        <ChevronRight className="w-5 h-5" />
-                    </button>
                 </div>
             </div>
         </section>

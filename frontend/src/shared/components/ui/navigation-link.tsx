@@ -22,7 +22,7 @@ export function NavigationLink({
   const { showLoading } = useLoading();
 
   const handleClick = (e: MouseEvent<HTMLAnchorElement>) => {
-    // Show loading immediately when link is clicked
+    // Trigger the loading overlay manually for instant feedback
     if (shouldShowLoading) {
       showLoading(loadingType);
     }

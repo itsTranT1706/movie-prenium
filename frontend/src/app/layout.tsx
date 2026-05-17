@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Bebas_Neue } from "next/font/google";
+import { Bebas_Neue, Archivo } from "next/font/google";
 import "./globals.css";
 import { Header, Footer, BottomNav, MobileTopNav } from "@/shared/components/layout";
 import { AuthProviderWrapper } from "@/features/auth";
@@ -17,6 +17,13 @@ const bebasNeue = Bebas_Neue({
   weight: "400",
   subsets: ["latin"],
   variable: "--font-bebas",
+  display: "swap",
+});
+
+const archivoBlack = Archivo({
+  weight: "400",
+  subsets: ["latin"],
+  variable: "--font-archivo",
   display: "swap",
 });
 
@@ -68,7 +75,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`dark ${bebasNeue.variable}`}>
+    <html lang="en" className={`dark ${bebasNeue.variable} ${archivoBlack.variable}`}>
       <body className="min-h-screen bg-black text-white font-sans antialiased">
         <LoadingProvider>
           <NavigationLoadingProvider>
@@ -85,7 +92,7 @@ export default function RootLayout({
               </MainLayoutWrapper>
 
               {/* Footer */}
-              <ConditionalRender hiddenRoutes={['/login', '/register']} hiddenPrefixes={['/watch-together/', '/admin/']}>
+              <ConditionalRender hiddenRoutes={['/login', '/register']} hiddenPrefixes={['/watch-together/', '/admin/', '/reviews']}>
                 <Footer />
               </ConditionalRender>
 
@@ -101,15 +108,17 @@ export default function RootLayout({
 
               {/* Toast Notifications */}
               <Toaster
-                position="top-right"
+                position="bottom-right"
                 theme="dark"
-                richColors
                 closeButton
+                visibleToasts={6}
                 toastOptions={{
-                  style: {
-                    background: 'rgba(23, 23, 23, 0.8)',
-                    backdropFilter: 'blur(12px)',
-                    border: '1px solid rgba(255, 255, 255, 0.1)',
+                  className: 'cinematic-toast',
+                  classNames: {
+                    success: 'cinematic-toast-success',
+                    error: 'cinematic-toast-error',
+                    info: 'cinematic-toast-info',
+                    warning: 'cinematic-toast-info',
                   },
                 }}
               />

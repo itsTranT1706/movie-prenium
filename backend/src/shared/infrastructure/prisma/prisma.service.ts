@@ -2,6 +2,7 @@ import { Injectable, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import { Pool } from 'pg';
 import { PrismaPg } from '@prisma/adapter-pg';
+import { ConfigService } from '@nestjs/config';
 
 @Injectable()
 export class PrismaService
@@ -10,19 +11,20 @@ export class PrismaService
 {
   private static pool: Pool;
 
-  constructor() {
-    // 🔒 Tạo pool 1 lần duy nhất
-    if (!PrismaService.pool) {
-      PrismaService.pool = new Pool({
-        connectionString: process.env.DATABASE_URL,
-        max: 5, // Dev OK, Prod 10–20
-        idleTimeoutMillis: 10_000,
-        connectionTimeoutMillis: 5_000,
+  constructor(configService: ConfigService) {
+    let pool = PrismaService.pool;
+    if (!pool) {
+      pool = new Pool({
+        connectionString: configService.get<string>('database.url'),
+        max: configService.get<number>('database.maxConnections'),
+        idleTimeoutMillis: configService.get<number>('database.idleTimeout'),
+        connectionTimeoutMillis: configService.get<number>('database.connectionTimeout'),
       });
+      PrismaService.pool = pool;
     }
 
     super({
-      adapter: new PrismaPg(PrismaService.pool),
+      adapter: new PrismaPg(pool),
     });
   }
 
@@ -32,6 +34,8 @@ export class PrismaService
 
   async onModuleDestroy() {
     await this.$disconnect();
-    await PrismaService.pool.end();
+    if (PrismaService.pool) {
+      await PrismaService.pool.end();
+    }
   }
 }

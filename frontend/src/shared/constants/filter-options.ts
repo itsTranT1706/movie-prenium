@@ -5,7 +5,34 @@ export interface FilterState {
     yearRange: [number, number];
     languages: string[];
     type?: string;
+    sort?: string;
+    rating?: string;
+    year?: number; // Single year selection if preferred
 }
+
+export const MOVIE_TYPES = [
+    { name: 'Phim lẻ', slug: 'single' },
+    { name: 'Phim bộ', slug: 'series' },
+    { name: 'Phim mới', slug: 'news' },
+    { name: 'Phim chiếu rạp', slug: 'theater' },
+    { name: 'Hoạt hình', slug: 'hoat-hinh' },
+];
+
+export const RATINGS = [
+    { name: 'P (Mọi lứa tuổi)', slug: 'P' },
+    { name: 'K (Dưới 13 tuổi)', slug: 'K' },
+    { name: 'T13 (13 tuổi trở lên)', slug: 'T13' },
+    { name: 'T16 (16 tuổi trở lên)', slug: 'T16' },
+    { name: 'T18 (18 tuổi trở lên)', slug: 'T18' },
+];
+
+export const SORT_OPTIONS = [
+    { name: 'Mới nhất', slug: 'newest' },
+    { name: 'Điểm IMDb', slug: 'imdb' },
+    { name: 'Lượt xem', slug: 'views' },
+];
+
+export const YEARS = Array.from({ length: 17 }, (_, i) => 2026 - i); // 2026 to 2010
 
 export const GENRES = [
     { name: 'Hành Động', slug: 'hanh-dong' },
@@ -57,24 +84,10 @@ export const COUNTRIES = [
     { name: 'Malaysia', slug: 'malaysia' },
     { name: 'Brazil', slug: 'brazil' },
     { name: 'Philippines', slug: 'philippines' },
-    { name: 'Bồ Đào Nha', slug: 'bo-dao-nha' },
-    { name: 'Ý', slug: 'y' },
-    { name: 'Đan Mạch', slug: 'dan-mach' },
-    { name: 'UAE', slug: 'uae' },
-    { name: 'Na Uy', slug: 'na-uy' },
-    { name: 'Thụy Sĩ', slug: 'thuy-si' },
-    { name: 'Châu Phi', slug: 'chau-phi' },
-    { name: 'Nam Phi', slug: 'nam-phi' },
-    { name: 'Ukraina', slug: 'ukraina' },
-    { name: 'Ả Rập Xê Út', slug: 'a-rap-xe-ut' },
     { name: 'Việt Nam', slug: 'viet-nam' },
 ];
 
-
-
-export const LANGUAGES = ['Vietsub', 'Thuyết Minh', 'Lồng Tiếng', 'Vietsub + Thuyết Minh', 'Vietsub + Lồng Tiếng'];
-
-
+export const LANGUAGES = ['Vietsub', 'Thuyết Minh', 'Lồng Tiếng', 'Engsub', 'Raw'];
 
 export const FILTER_DEFAULTS = {
     YEAR_FROM: 1990,
@@ -88,6 +101,10 @@ export function hasActiveFilters(filters: FilterState): boolean {
         filters.genres.length > 0 ||
         filters.countries.length > 0 ||
         filters.languages.length > 0 ||
+        filters.type !== undefined ||
+        filters.sort !== undefined ||
+        filters.rating !== undefined ||
+        filters.year !== undefined ||
         filters.yearRange[0] !== FILTER_DEFAULTS.YEAR_FROM ||
         filters.yearRange[1] !== FILTER_DEFAULTS.YEAR_TO
     );
@@ -99,6 +116,10 @@ export function countActiveFilters(filters: FilterState): number {
         filters.genres.length +
         filters.countries.length +
         filters.languages.length +
+        (filters.type ? 1 : 0) +
+        (filters.sort ? 1 : 0) +
+        (filters.rating ? 1 : 0) +
+        (filters.year ? 1 : 0) +
         (filters.yearRange[0] !== FILTER_DEFAULTS.YEAR_FROM ||
             filters.yearRange[1] !== FILTER_DEFAULTS.YEAR_TO ? 1 : 0)
     );

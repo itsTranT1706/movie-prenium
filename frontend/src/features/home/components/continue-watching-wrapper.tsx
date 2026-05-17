@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { Play, ChevronRight, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { NavigationLink } from '@/shared/components/ui';
+import { NavigationLink, ViewAllLink } from '@/shared/components/ui';
 import { useAuth } from '@/features/auth';
 import { apiClient } from '@/shared/lib/api';
 import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
@@ -126,15 +126,10 @@ export function ContinueWatchingWrapper() {
                     <h2 className="text-2xl md:text-3xl font-extrabold text-white flex items-center gap-3 uppercase tracking-widest border-l-4 border-[#ff2020] pl-4 shadow-black drop-shadow-lg mr-4">
                         <span>tiếp tục xem đi bồ</span>
                     </h2>
-                    <Link
-                        href="/profile?tab=continue-watching"
-                        className="group flex items-center h-6 md:h-7 lg:h-8 rounded-full border border-gray-600 hover:border-white text-gray-400 hover:text-white transition-all duration-300 overflow-hidden pr-1 pl-1 hover:pl-3"
-                    >
-                        <span className="w-0 opacity-0 group-hover:w-auto group-hover:opacity-100 overflow-hidden whitespace-nowrap text-[10px] md:text-xs font-semibold uppercase tracking-wider transition-all duration-300 ease-out origin-left pr-1">
-                            Xem tất cả
-                        </span>
-                        <ChevronRight className="w-4 h-4 md:w-5 md:h-5" />
-                    </Link>
+                    <ViewAllLink 
+                        href="/profile?tab=continue-watching" 
+                        label="Xem tất cả"
+                    />
                 </div>
 
                 {/* Scrollable Row */}
@@ -180,7 +175,7 @@ export function ContinueWatchingWrapper() {
                                                     alt={movie.title}
                                                     fill
                                                     sizes="(max-width: 640px) 180px, (max-width: 1024px) 220px, 260px"
-                                                    className="object-cover transition-transform duration-200 group-hover:scale-105"
+                                                    className="object-cover transition-transform duration-200"
                                                     loading="lazy"
                                                     onError={(e) => {
                                                         // Hide broken image to show fallback
@@ -189,12 +184,6 @@ export function ContinueWatchingWrapper() {
                                                 />
                                             )}
 
-                                            {/* Play overlay */}
-                                            <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                                                <div className="w-12 h-12 rounded-full bg-white/20 backdrop-blur-sm border border-white/50 flex items-center justify-center">
-                                                    <Play className="w-5 h-5 text-white fill-white ml-0.5" />
-                                                </div>
-                                            </div>
 
                                         </div>
                                     </NavigationLink>

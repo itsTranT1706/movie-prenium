@@ -2,8 +2,8 @@
 
 import { useState, useId } from 'react';
 import Link from 'next/link';
-import { ChevronRight, ChevronLeft } from 'lucide-react';
-import { HoverPreviewCard } from '@/shared/components/ui';
+import { ChevronRight } from 'lucide-react';
+import { HoverPreviewCard, CarouselNavigation, CinematicFallback } from '@/shared/components/ui';
 import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
 import { formatLanguageBadges, getBadgeColor } from '@/shared/lib/utils/movie';
 import { Swiper, SwiperSlide } from 'swiper/react';
@@ -61,17 +61,13 @@ function BackdropImage({ src, alt, priority = false }: { src: string; alt: strin
                 <img
                     src={src}
                     alt={alt}
-                    className={`absolute inset-0 w-full h-full object-cover transition-all duration-500 group-hover/card:scale-105 ${loaded ? 'opacity-100' : 'opacity-0'}`}
+                    className={`absolute inset-0 w-full h-full object-cover transition-all duration-500 ${loaded ? 'opacity-100' : 'opacity-0'}`}
                     loading={priority ? 'eager' : 'lazy'}
                     onLoad={() => setLoaded(true)}
                     onError={() => setError(true)}
                 />
             ) : (
-                <div className="absolute inset-0 bg-gradient-to-br from-gray-700 to-gray-800 flex items-center justify-center">
-                    <div className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center">
-                        <div className="w-0 h-0 border-l-[10px] border-l-white/30 border-y-[6px] border-y-transparent ml-1" />
-                    </div>
-                </div>
+                <CinematicFallback title={alt} showTitle={false} />
             )}
         </>
     );
@@ -109,14 +105,11 @@ function CountryMovieRow({
             </div>
 
             {/* Right: Swiper */}
-            <div className="flex-1 w-full min-w-0 relative px-3">
-                {/* Prev button */}
-                <button
-                    className={`${prevClass} hidden md:flex absolute left-0 top-[42%] -translate-y-1/2 -translate-x-1/2 z-20 w-9 h-9 rounded-full bg-black/70 hover:bg-black/90 text-white items-center justify-center shadow-xl border border-white/20 backdrop-blur-sm transition-all duration-150 hover:scale-105 active:scale-95`}
-                    aria-label="Previous"
-                >
-                    <ChevronLeft className="w-5 h-5" />
-                </button>
+            <div className="flex-1 w-full min-w-0 relative group">
+                <CarouselNavigation 
+                    prevClassName={prevClass}
+                    nextClassName={nextClass}
+                />
 
                 <Swiper
                     modules={[Navigation]}
@@ -150,7 +143,7 @@ function CountryMovieRow({
                                     delay={600}
                                 >
                                     <Link
-                                        href={`/movies/${getWatchUrlId(movie as any) || movie.externalId || movie.id}`}
+                                        href={`/movies/${getWatchUrlId(movie as any) || movie.slug || movie.id}`}
                                         className="country-movie-card group/card block w-full"
                                     >
                                         <div className="relative w-full aspect-video rounded-lg overflow-hidden">
@@ -168,16 +161,6 @@ function CountryMovieRow({
                                                 <span className="absolute top-0 left-0 px-2 py-1 bg-black/60 backdrop-blur-md text-white text-[10px] font-bold tracking-wider rounded-br-2xl shadow-sm uppercase border-r border-b border-white/10">
                                                     {movie.quality}
                                                 </span>
-                                            )}
-
-                                            {/* Rating badge — top right */}
-                                            {movie.rating && (
-                                                <div className="absolute top-2 right-2 flex items-center gap-1 px-2 py-1 bg-black/80 backdrop-blur-sm rounded text-yellow-500 text-[10px] font-bold shadow-md z-10">
-                                                    <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
-                                                        <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-                                                    </svg>
-                                                    <span>{movie.rating.toFixed(1)}</span>
-                                                </div>
                                             )}
 
                                             {/* Language + episode badges — bottom center */}
@@ -202,17 +185,11 @@ function CountryMovieRow({
                                                 </div>
                                             )}
 
-                                            {/* Play overlay */}
-                                            <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover/card:opacity-100 transition-opacity">
-                                                <div className="w-10 h-10 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center">
-                                                    <div className="w-0 h-0 border-l-[12px] border-l-white border-y-[7px] border-y-transparent ml-1" />
-                                                </div>
-                                            </div>
                                         </div>
 
                                         {/* Title below card */}
                                         <div className="mt-1.5 w-full">
-                                            <h3 className="text-xs md:text-sm lg:text-base font-medium text-white line-clamp-1 group-hover/card:text-gray-200 transition-colors">
+                                            <h3 className="text-xs md:text-sm lg:text-base font-medium text-white line-clamp-1 transition-colors">
                                                 {movie.title}
                                             </h3>
                                             {movie.subtitle && (
@@ -227,14 +204,6 @@ function CountryMovieRow({
                         );
                     })}
                 </Swiper>
-
-                {/* Next button */}
-                <button
-                    className={`${nextClass} hidden md:flex absolute right-0 top-[42%] -translate-y-1/2 translate-x-1/2 z-20 w-9 h-9 rounded-full bg-black/70 hover:bg-black/90 text-white items-center justify-center shadow-xl border border-white/20 backdrop-blur-sm transition-all duration-150 hover:scale-105 active:scale-95`}
-                    aria-label="Next"
-                >
-                    <ChevronRight className="w-5 h-5" />
-                </button>
             </div>
         </div>
     );

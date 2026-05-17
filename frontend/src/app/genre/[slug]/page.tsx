@@ -1,4 +1,4 @@
-import { MoviesFilterPage } from '@/features/movies';
+import { MoviesFilterPage } from '@/features/movies/components/movies-filter-page';
 import { notFound } from 'next/navigation';
 
 // Force dynamic rendering for this page
@@ -49,6 +49,7 @@ export default async function GenrePage({ params }: GenrePageProps) {
             initialFilters={{
                 genres: [slug], // Pre-select genre
             }}
+            spotlightColor="purple"
         />
     );
 }

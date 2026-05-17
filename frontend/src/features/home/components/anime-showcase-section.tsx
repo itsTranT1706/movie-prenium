@@ -3,11 +3,13 @@
 import { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import { Play, Heart, AlertCircle, ChevronRight, Loader2, Check } from 'lucide-react';
-import { NavigationLink } from '@/shared/components/ui';
+import { NavigationLink, ViewAllLink } from '@/shared/components/ui';
 import { useAuth, useRequireAuth } from '@/features/auth';
 import { apiClient } from '@/shared/lib/api';
 import { useFavorite } from '@/shared/hooks/use-favorite';
 import { toast } from 'sonner';
+import { cn } from '@/shared/lib/utils';
+import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
 
 // Swiper
 import { Swiper, SwiperSlide } from 'swiper/react';
@@ -38,15 +40,15 @@ interface AnimeShowcaseSectionProps {
     movies: AnimeMovie[];
 }
 
-function FavoriteButton({ movie, favoriteIds }: { movie: AnimeMovie; favoriteIds: Set<string> }) {
-    const movieId = movie.externalId || movie.id;
+function FavoriteButton({ movie }: { movie: AnimeMovie }) {
+    const movieId = getWatchUrlId(movie as any) || movie.slug || movie.id;
 
     // Use the shared hook
-    const { isFavorite, isLoadingFavorite, toggleFavorite, setIsFavorite } = useFavorite(movieId, {
+    const { isFavorite, isLoadingFavorite, toggleFavorite } = useFavorite(movieId, {
         movieData: {
             title: movie.title,
             originalTitle: movie.title,
-            mediaType: 'movie',
+            mediaType: movie.episodeCurrent ? 'tv' : 'movie',
             description: movie.description,
             posterUrl: movie.posterUrl,
             backdropUrl: movie.backdropUrl,
@@ -57,22 +59,20 @@ function FavoriteButton({ movie, favoriteIds }: { movie: AnimeMovie; favoriteIds
         }
     });
 
-    // Sync when favoriteIds changes (e.g. after initial fetch completes from parent AnimeShowcaseSection)
-    useEffect(() => {
-        setIsFavorite(favoriteIds.has(movieId));
-    }, [favoriteIds, movieId, setIsFavorite]);
-
     return (
         <button
             onClick={toggleFavorite}
             disabled={isLoadingFavorite}
-            className="flex items-center justify-center w-12 h-12 hover:bg-[#3d3d3d] text-[#b3b3b3] hover:text-white transition-colors border-r border-white/10"
+            className={cn(
+                "flex items-center justify-center w-11 h-11 transition-all duration-300",
+                isFavorite ? "text-[#e50914]" : "text-white/70 hover:text-white"
+            )}
             aria-label={isFavorite ? "Bỏ yêu thích" : "Thêm vào danh sách yêu thích"}
         >
             {isLoadingFavorite ? (
                 <Loader2 className="w-5 h-5 animate-spin" />
             ) : isFavorite ? (
-                <Check className="w-5 h-5 text-white" />
+                <Check className="w-5 h-5" />
             ) : (
                 <Heart className="w-5 h-5" />
             )}
@@ -85,24 +85,6 @@ export default function AnimeShowcaseSection({ movies = [] }: AnimeShowcaseSecti
     const { isAuthenticated } = useAuth();
     const [activeIndex, setActiveIndex] = useState(0);
     const mainSwiperRef = useRef<SwiperType | null>(null);
-    const [favoriteIds, setFavoriteIds] = useState<Set<string>>(new Set());
-
-    // Fetch favorites ONCE for the whole section — avoids N API calls (one per FavoriteButton)
-    useEffect(() => {
-        if (!isAuthenticated) return;
-        apiClient.getFavorites().then((response) => {
-            const data = (response as any)?.data || response;
-            const list = Array.isArray(data) ? data : [];
-            const ids = new Set<string>(
-                list.flatMap((fav: any) => [
-                    fav.movieId,
-                    fav.movie?.id,
-                    fav.movie?.externalId,
-                ].filter(Boolean))
-            );
-            setFavoriteIds(ids);
-        }).catch(() => {/* silent */ });
-    }, [isAuthenticated]);
 
 
     if (!movies || movies.length === 0) return null;
@@ -122,13 +104,11 @@ export default function AnimeShowcaseSection({ movies = [] }: AnimeShowcaseSecti
                     <h2 className="text-xl md:text-2xl lg:text-3xl font-extrabold text-white uppercase flex items-center gap-3">
                         <span className="w-1.5 h-6 md:h-8 bg-red-600 rounded-sm"></span>
                         Kho Tàng Anime Mới Nhất
-                        <Link
-                            href="/movies/filter?type=hoat-hinh"
-                            className="group flex items-center justify-center gap-1 md:gap-1.5 px-2 md:px-2.5 py-1.5 md:py-2 rounded-[24px] border border-gray-600 text-gray-400 hover:border-white hover:text-white transition-all duration-300 ml-2 md:ml-4 max-w-fit"
-                        >
-                            <span className="text-[10px] md:text-xs font-bold uppercase tracking-widest mt-0.5 whitespace-nowrap overflow-hidden max-w-0 opacity-0 group-hover:max-w-xs group-hover:opacity-100 group-hover:px-1 transition-all duration-300">XEM TẤT CẢ</span>
-                            <ChevronRight className="w-3.5 h-3.5 md:w-4 md:h-4 group-hover:translate-x-0.5 transition-transform" />
-                        </Link>
+                        <ViewAllLink 
+                            href="/movies/filter?type=hoat-hinh" 
+                            label="Xem tất cả"
+                            className="ml-4"
+                        />
                     </h2>
                 </div>
 
@@ -192,11 +172,11 @@ export default function AnimeShowcaseSection({ movies = [] }: AnimeShowcaseSecti
                                             <div className="w-full md:w-2/3 lg:w-1/2 flex flex-col justify-end md:justify-center items-start md:items-start text-left h-auto md:h-full pt-16 md:pt-0">
                                                 {/* Title or Logo */}
                                                 <Link
-                                                    href={`/movies/${movie.slug || movie.externalId || movie.id}`}
+                                                    href={`/movies/${getWatchUrlId(movie as any) || movie.slug || movie.id}`}
                                                     className="block group w-full mb-4 md:mb-6 pb-2"
                                                 >
                                                     {movie.logoUrl ? (
-                                                        <div className="w-[70%] max-w-[300px] md:max-w-[350px] transition-transform duration-300 group-hover:scale-105 group-hover:drop-shadow-[0_0_15px_rgba(255,255,255,0.3)] origin-left">
+                                                        <div className="w-[70%] max-w-[300px] md:max-w-[350px] transition-transform duration-300 origin-left">
                                                             <img
                                                                 src={movie.logoUrl}
                                                                 alt={movie.title}
@@ -261,30 +241,35 @@ export default function AnimeShowcaseSection({ movies = [] }: AnimeShowcaseSecti
                                                 </div>
 
                                                 {/* Description */}
-                                                <div className="relative z-10 w-full mb-6">
-                                                    <p className="hidden md:block text-sm text-gray-300 line-clamp-3 md:line-clamp-4 drop-shadow-md">
-                                                        {movie.description || "Đang cập nhật nội dung..."}
-                                                    </p>
+                                                <div className="relative z-10 w-full mb-6 min-h-[3em]">
+                                                    {movie.description && (
+                                                        <p className="hidden md:block text-sm text-gray-300 line-clamp-3 md:line-clamp-4 drop-shadow-md leading-relaxed">
+                                                            {movie.description}
+                                                        </p>
+                                                    )}
                                                 </div>
 
                                                 {/* Action Buttons */}
-                                                <div className="flex flex-col w-full gap-3 sm:flex-row sm:w-auto">
+                                                <div className="flex flex-col w-full gap-4 sm:flex-row sm:items-center sm:w-auto">
                                                     <NavigationLink
-                                                        href={`/watch/${movie.slug || movie.externalId || movie.id}`}
-                                                        className="flex items-center justify-center gap-2 px-6 py-3 bg-white hover:bg-white/80 text-black font-bold text-sm lg:text-base rounded-md transition-all active:scale-95 shadow-lg w-full sm:w-auto"
+                                                        href={`/watch/${getWatchUrlId(movie as any) || movie.slug || movie.id}`}
+                                                        className="group relative flex items-center justify-center gap-3 px-8 py-3.5 bg-white hover:bg-white/90 text-black font-bold text-sm lg:text-base rounded-full transition-all active:scale-95 shadow-[0_8px_30px_rgb(0,0,0,0.4)] w-full sm:w-auto overflow-hidden"
                                                     >
-                                                        <Play className="w-5 h-5 fill-black" />
-                                                        <span className="uppercase tracking-wider">Xem Ngay</span>
+                                                        <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent -translate-x-full group-hover:animate-shimmer" />
+                                                        <Play className="w-5 h-5 fill-black group-hover:scale-110 transition-transform" />
+                                                        <span className="uppercase tracking-widest">Xem Ngay</span>
                                                     </NavigationLink>
-                                                    <div className="flex items-center justify-center sm:justify-start w-full sm:w-auto mt-2 sm:mt-0">
-                                                        <div className="flex rounded-md overflow-hidden border border-white/10 bg-[#2f2f2f]">
-                                                            <FavoriteButton movie={movie} favoriteIds={favoriteIds} />
+                                                    
+                                                    <div className="flex items-center gap-3">
+                                                        <div className="flex items-center bg-white/10 backdrop-blur-md rounded-full border border-white/5 shadow-2xl px-1">
+                                                            <FavoriteButton movie={movie} />
+                                                            <div className="w-[1px] h-4 bg-white/10" />
                                                             <NavigationLink
-                                                                href={`/movies/${movie.slug || movie.externalId || movie.id}`}
-                                                                className="flex items-center justify-center w-12 h-12 hover:bg-[#3d3d3d] text-[#b3b3b3] hover:text-white transition-colors"
+                                                                href={`/movies/${getWatchUrlId(movie as any) || movie.slug || movie.id}`}
+                                                                className="flex items-center justify-center w-11 h-11 text-white/70 hover:text-white transition-all duration-300 group"
                                                                 aria-label="Thông tin chi tiết"
                                                             >
-                                                                <AlertCircle className="w-5 h-5" />
+                                                                <AlertCircle className="w-5 h-5 group-hover:scale-110 transition-transform" />
                                                             </NavigationLink>
                                                         </div>
                                                     </div>
@@ -344,6 +329,15 @@ export default function AnimeShowcaseSection({ movies = [] }: AnimeShowcaseSecti
 
                 </div>
             </div>
+            <style>{`
+                @keyframes shimmer {
+                    from { transform: translateX(-100%); }
+                    to { transform: translateX(100%); }
+                }
+                .animate-shimmer {
+                    animation: shimmer 2s infinite;
+                }
+            `}</style>
         </section>
     );
 }

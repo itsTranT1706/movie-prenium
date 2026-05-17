@@ -9,6 +9,7 @@ import { apiClient } from '@/shared/lib/api';
 import { Movie } from '@/types';
 import { MovieCard } from '@/features/movies';
 import { useLoading } from '@/shared/contexts';
+import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
 
 /**
  * Mobile Bottom Navigation Bar
@@ -189,7 +190,7 @@ export function BottomNav() {
                                                 onClick={() => {
                                                     closeSearch();
                                                     showLoading('fade');
-                                                    const identifier = movie.externalId || movie.slug;
+                                                    const identifier = getWatchUrlId(movie as any) || movie.slug || movie.id;
                                                     router.push(`/movies/${identifier}`);
                                                 }}
                                                 className="cursor-pointer active:scale-95 transition-transform"
