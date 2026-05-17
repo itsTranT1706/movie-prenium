@@ -1,48 +1,50 @@
 generator client {
-  provider = "prisma-client-js"
+  provider        = "prisma-client-js"
+  previewFeatures = ["multiSchema"]
 }
 
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
+  schemas  = ["public", "reviews"]
 }
 
 model User {
-  id           String          @id @default(uuid())
-  email        String          @unique
-  password     String
-  name         String?
-  avatar       String?
-  role         UserRole        @default(USER)
-  createdAt    DateTime        @default(now())
-  updatedAt    DateTime        @updatedAt
-  commentVotes   CommentVote[]
-  comments       Comment[]
-  favorites      Favorite[]
-  watchHistory   WatchHistory[]
-  reactions      MovieReaction[]
-  refreshTokens  RefreshToken[]
-
-  // Watch Together relations
-  hostedRooms   WatchTogetherRoom[]        @relation("RoomOwner")
-  joinedRooms   WatchTogetherParticipant[]
+  id            String                     @id @default(uuid())
+  email         String                     @unique
+  password      String
+  name          String?
+  avatar        String?
+  backdrop      String?
+  bio           String?
+  gender        String?
+  role          UserRole                   @default(USER)
+  createdAt     DateTime                   @default(now())
+  updatedAt     DateTime                   @updatedAt
+  commentVotes  CommentVote[]
+  comments      Comment[]
+  favorites     Favorite[]
+  reactions     MovieReaction[]
+  refreshTokens RefreshToken[]
+  watchHistory  WatchHistory[]
   watchMessages WatchTogetherMessage[]
+  joinedRooms   WatchTogetherParticipant[]
+  hostedRooms   WatchTogetherRoom[]        @relation("RoomOwner")
+  notifications Notification[]
+  mentions      Comment[]                  @relation("MentionReplies")
 
   @@map("users")
+  @@schema("public")
 }
 
 model Movie {
   id               String         @id @default(uuid())
   externalId       String?        @unique
-  slug             String?
   title            String
   mediaType        MediaType      @default(MOVIE)
   description      String?
   posterUrl        String?
   backdropUrl      String?
-  logoUrl          String?
-  backdrops        String[]
-  posters          String[]
   releaseDate      DateTime?
   duration         Int?
   rating           Float?
@@ -55,11 +57,16 @@ model Movie {
   originalLanguage String?
   originalTitle    String?
   trailerUrl       String?
+  backdrops        String[]
+  logoUrl          String?
+  posters          String[]
+  slug             String?
   favorites        Favorite[]
   watchHistory     WatchHistory[]
 
   @@index([slug])
   @@map("movies")
+  @@schema("public")
 }
 
 model Favorite {
@@ -72,6 +79,7 @@ model Favorite {
 
   @@unique([userId, movieId])
   @@map("favorites")
+  @@schema("public")
 }
 
 model WatchHistory {
@@ -89,6 +97,7 @@ model WatchHistory {
 
   @@unique([userId, movieId, episodeNumber])
   @@map("watch_history")
+  @@schema("public")
 }
 
 model Comment {
@@ -97,22 +106,25 @@ model Comment {
   movieId   String
   parentId  String?
   content   String
-  type      MessageType   @default(TEXT)
-  imageUrl  String?
   isSpoiler Boolean       @default(false)
   upvotes   Int           @default(0)
   downvotes Int           @default(0)
   createdAt DateTime      @default(now())
   updatedAt DateTime      @updatedAt
+  imageUrl  String?
+  type      MessageType   @default(TEXT)
   votes     CommentVote[]
-  parent    Comment?      @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
-  replies   Comment[]     @relation("CommentReplies")
-  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  parent          Comment?      @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies         Comment[]     @relation("CommentReplies")
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  repliedToUserId String?
+  repliedTo       User?         @relation("MentionReplies", fields: [repliedToUserId], references: [id])
 
   @@index([movieId])
   @@index([parentId])
   @@index([userId, createdAt])
   @@map("comments")
+  @@schema("public")
 }
 
 model CommentVote {
@@ -126,6 +138,7 @@ model CommentVote {
 
   @@unique([userId, commentId])
   @@map("comment_votes")
+  @@schema("public")
 }
 
 model RefreshToken {
@@ -141,50 +154,29 @@ model RefreshToken {
   @@index([userId])
   @@index([token])
   @@map("refresh_tokens")
-}
-
-enum UserRole {
-  USER
-  ADMIN
-}
-
-enum MediaType {
-  MOVIE
-  TV
-}
-
-enum VoteType {
-  UPVOTE
-  DOWNVOTE
+  @@schema("public")
 }
 
 model MovieReaction {
   id        String       @id @default(uuid())
   userId    String
-  movieId   String // TMDB external ID, no FK constraint
+  movieId   String
   reaction  ReactionType
   score     Int
-  review    String? // Optional review text content
   createdAt DateTime     @default(now())
   updatedAt DateTime     @updatedAt
+  review    String?
   user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, movieId])
   @@index([movieId])
   @@map("movie_reactions")
-}
-
-enum ReactionType {
-  MASTERPIECE
-  LOVE
-  GOOD
-  MEH
+  @@schema("public")
 }
 
 model TopBanner {
   id            String    @id @default(uuid())
   externalId    String?   @unique
-  slug          String?
   title         String
   originalTitle String?
   mediaType     MediaType @default(MOVIE)
@@ -197,24 +189,29 @@ model TopBanner {
   duration      Int?
   rating        Float?
   genres        String[]
-  backdrops     String[]
-  posters       String[]
+  episodeCurrent String?
+  quality       String?
+  lang          String?
   order         Int       @default(0)
   isActive      Boolean   @default(true)
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
+  backdrops     String[]
+  posters       String[]
+  slug          String?
 
   @@index([slug])
   @@map("top_banners")
+  @@schema("public")
 }
 
 model CuratedMovie {
-  id            String    @id @default(uuid())
+  id            String      @id @default(uuid())
   externalId    String?
   slug          String?
   title         String
   originalTitle String?
-  mediaType     MediaType @default(MOVIE)
+  mediaType     MediaType   @default(MOVIE)
   description   String?
   posterUrl     String?
   backdropUrl   String?
@@ -224,64 +221,71 @@ model CuratedMovie {
   duration      Int?
   rating        Float?
   genres        String[]
+  episodeCurrent String?
+  quality       String?
+  lang          String?
   backdrops     String[]
   posters       String[]
-  order         Int       @default(0)
-  listKey       String    // e.g., "THEATER", "UPCOMING"
-  list          CuratedList @relation(fields: [listKey], references: [key], onDelete: Cascade)
-  isActive      Boolean   @default(true)
+  order         Int         @default(0)
+  listKey       String
+  isActive      Boolean     @default(true)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
   ageRating     String?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  category      String?
+  list          CuratedList @relation(fields: [listKey], references: [key], onDelete: Cascade)
 
   @@unique([listKey, externalId])
   @@index([listKey, order])
   @@index([slug])
   @@map("curated_movies")
+  @@schema("public")
 }
 
 model CuratedList {
-  id            String    @id @default(uuid())
-  key           String    @unique // machine name, e.g. "THEATER"
-  title         String    // display name
-  description   String?
-  layoutType    String    @default("POSTER_ROW") // "HERO_BANNER", "BACKDROP_ROW", "POSTER_ROW"
-  isActive      Boolean   @default(true)
-  order         Int       @default(0)
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
-  movies        CuratedMovie[]
+  id          String         @id @default(uuid())
+  key         String         @unique
+  title       String
+  description String?
+  layoutType  String         @default("POSTER_ROW")
+  isActive    Boolean        @default(true)
+  order       Int            @default(0)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  movies      CuratedMovie[]
 
   @@map("curated_lists")
+  @@schema("public")
 }
 
 model WatchTogetherRoom {
   id                  String                     @id @default(uuid())
-  publicCode          String                     @unique @default(cuid())
   ownerId             String
   movieId             String
-  currentEpisode      Int                        @default(1)
-  serverIndex         Int                        @default(0)
   title               String
   visibility          RoomVisibility
   password            String?
   maxParticipants     Int                        @default(16)
   currentParticipants Int                        @default(0)
   status              RoomStatus                 @default(WAITING)
-  syncState           String                     @default("paused")
-  videoTime           Float                      @default(0)
-  serverTime          BigInt                     @default(0)
-  playbackRate        Float                      @default(1.0)
   agoraChannelName    String                     @unique
   createdAt           DateTime                   @default(now())
   updatedAt           DateTime                   @updatedAt
-  participants        WatchTogetherParticipant[]
+  playbackRate        Float                      @default(1.0)
+  serverTime          BigInt                     @default(0)
+  syncState           String                     @default("paused")
+  videoTime           Float                      @default(0)
+  currentEpisode      Int                        @default(1)
+  serverIndex         Int                        @default(0)
+  publicCode          String                     @unique @default(cuid())
   messages            WatchTogetherMessage[]
+  participants        WatchTogetherParticipant[]
   owner               User                       @relation("RoomOwner", fields: [ownerId], references: [id], onDelete: Cascade)
 
   @@index([visibility, status])
   @@index([ownerId])
   @@map("watch_together_rooms")
+  @@schema("public")
 }
 
 model WatchTogetherParticipant {
@@ -294,12 +298,13 @@ model WatchTogetherParticipant {
   socketId       String
   agoraUid       Int
   joinedAt       DateTime          @default(now())
-  user           User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   room           WatchTogetherRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  user           User              @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, roomId])
   @@index([roomId])
   @@map("watch_together_participants")
+  @@schema("public")
 }
 
 model WatchTogetherMessage {
@@ -309,16 +314,173 @@ model WatchTogetherMessage {
   content   String
   type      MessageType       @default(TEXT)
   createdAt DateTime          @default(now())
-  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   room      WatchTogetherRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([roomId, createdAt])
   @@map("watch_together_messages")
+  @@schema("public")
+}
+
+model MovieStandard {
+  id             String            @id @default(uuid())
+  tmdbId         Int?              @unique
+  imdbId         String?           @unique
+  slug           String            @unique
+  title          String
+  originalTitle  String?
+  description    String?
+  tagline        String?
+  mediaType      MediaType         @default(MOVIE)
+  genres         String[]
+  country        String[]
+  year           Int?
+  ageRating      String?
+  logoUrl        String?
+  posterUrl      String?
+  backdropUrl    String?
+  backdrops      String[]
+  posters        String[]
+  trailerUrl     String?
+  status         String?           @default("released")
+  quality        String?           @default("HD")
+  lang           String?           @default("Vietsub")
+  episodeCurrent String?
+  totalEpisodes  Int?              @default(1)
+  rating         Float?            @default(0)
+  voteCount      Int?              @default(0)
+  popularity     Float?            @default(0)
+  cast           Json?
+  director       Json?
+  collectionId   String?
+  collectionName String?
+  partNumber     Int?              @default(1)
+  syncSources    Json?
+  lastSyncAt     DateTime?         @default(now())
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  episodes       EpisodeStandard[]
+  seasons        SeasonStandard[]
+
+  @@index([slug])
+  @@index([year])
+  @@map("movies_standard")
+  @@schema("public")
+}
+
+model SeasonStandard {
+  id           String            @id @default(uuid())
+  movieId      String
+  seasonNumber Int               @default(1)
+  title        String?
+  isVirtual    Boolean           @default(false)
+  tmdbId       Int?
+  overview     String?
+  posterUrl    String?
+  episodes     EpisodeStandard[]
+  movie        MovieStandard     @relation(fields: [movieId], references: [id], onDelete: Cascade)
+
+  @@unique([movieId, seasonNumber])
+  @@map("seasons_standard")
+  @@schema("public")
+}
+
+model EpisodeStandard {
+  id            String          @id @default(uuid())
+  movieId       String
+  seasonId      String?
+  episodeNumber Int
+  title         String?
+  slug          String?
+  stillUrl      String?
+  duration      Int?
+  sources       EpisodeSource[]
+  movie         MovieStandard   @relation(fields: [movieId], references: [id], onDelete: Cascade)
+  season        SeasonStandard? @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+
+  @@unique([movieId, seasonId, episodeNumber])
+  @@map("episodes_standard")
+  @@schema("public")
+}
+
+model EpisodeSource {
+  id         String          @id @default(uuid())
+  episodeId  String
+  provider   String
+  serverName String
+  quality    String          @default("HD")
+  sourceSlug String
+  embedUrl   String?
+  isActive   Boolean         @default(true)
+  episode    EpisodeStandard @relation(fields: [episodeId], references: [id], onDelete: Cascade)
+
+  @@index([episodeId])
+  @@index([provider])
+  @@map("episode_sources")
+  @@schema("public")
+}
+
+model crawler_state {
+  id          String        @id @default("ophim_full_sync")
+  status      CrawlerStatus @default(IDLE)
+  currentPage Int           @default(1)
+  totalPages  Int           @default(0)
+  totalItems  Int           @default(0)
+  lastUpdated DateTime
+
+  @@schema("public")
+}
+
+model sync_history {
+  id           String     @id
+  movieId      String?
+  externalId   String
+  source       String
+  type         SyncType   @default(AUTO)
+  status       SyncStatus @default(PENDING)
+  errorMessage String?
+  details      Json?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime
+
+  @@schema("public")
+}
+
+enum UserRole {
+  USER
+  ADMIN
+
+  @@schema("public")
+}
+
+enum MediaType {
+  MOVIE
+  TV
+
+  @@schema("public")
+}
+
+enum VoteType {
+  UPVOTE
+  DOWNVOTE
+
+  @@schema("public")
+}
+
+enum ReactionType {
+  MASTERPIECE
+  LOVE
+  GOOD
+  MEH
+
+  @@schema("public")
 }
 
 enum RoomVisibility {
   PUBLIC
   PRIVATE
+
+  @@schema("public")
 }
 
 enum RoomStatus {
@@ -326,18 +488,186 @@ enum RoomStatus {
   ACTIVE
   PAUSED
   ENDED
+
+  @@schema("public")
 }
 
 enum ParticipantRole {
   OWNER
   MODERATOR
   VIEWER
+
+  @@schema("public")
 }
 
 enum MessageType {
   TEXT
   EMOJI
+  SYSTEM
   IMAGE
   GIF
-  SYSTEM
+
+  @@schema("public")
 }
+
+enum CrawlerStatus {
+  IDLE
+  RUNNING
+  PAUSED
+  FAILED
+  COMPLETED
+
+  @@schema("public")
+}
+
+enum SyncStatus {
+  PENDING
+  SUCCESS
+  FAILED
+
+  @@schema("public")
+}
+
+enum SyncType {
+  MANUAL
+  AUTO
+
+  @@schema("public")
+}
+
+model ReviewCategory {
+  id          String       @id @default(uuid())
+  name        String
+  slug        String       @unique
+  description String?
+  logo        String?
+  color       String?
+  order       Int          @default(0)
+  isActive    Boolean      @default(true)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  posts       ReviewPost[] @relation("PostToCategory")
+  sections    ReviewSection[]
+
+  @@map("review_categories")
+  @@schema("reviews")
+}
+
+model ReviewSection {
+  id          String         @id @default(uuid())
+  name        String
+  slug        String
+  description String?
+  layoutType  String         @default("SPOTLIGHT")
+  order       Int            @default(0)
+  isActive    Boolean        @default(true)
+  categoryId  String
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  backgroundColor String?
+  category    ReviewCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  posts       ReviewPost[]
+
+  @@unique([categoryId, slug])
+  @@index([categoryId, order])
+  @@map("review_sections")
+  @@schema("reviews")
+}
+
+model ReviewPost {
+  id          String           @id @default(uuid())
+  title       String
+  slug        String           @unique
+  content     String           @db.Text
+  thumbnail   String?
+  backdrop    String?
+  logoUrl     String?
+  images      String[] // For gallery/slideshow
+  color       String? // Custom theme color
+  excerpt     String?
+  viewCount   Int              @default(0)
+  isFeatured  Boolean          @default(false)
+  status      ReviewPostStatus @default(DRAFT)
+  movieSlug   String? // Link to public.Movie.slug or MovieStandard.slug
+  tmdbId      Int? // For enrichment from TMDB
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  authorId    String
+  sectionId   String?
+  categories  ReviewCategory[] @relation("PostToCategory")
+  section     ReviewSection?   @relation(fields: [sectionId], references: [id], onDelete: SetNull)
+  comments    ReviewComment[]
+  likes       ReviewLike[]
+
+  @@index([slug])
+  @@index([movieSlug])
+  @@index([authorId])
+  @@index([sectionId])
+  @@map("review_posts")
+  @@schema("reviews")
+}
+
+enum ReviewPostStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+
+  @@schema("reviews")
+}
+
+model ReviewComment {
+  id        String          @id @default(uuid())
+  postId    String
+  userId    String
+  content   String          @db.Text
+  parentId  String?
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+  post      ReviewPost      @relation(fields: [postId], references: [id], onDelete: Cascade)
+  parent    ReviewComment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies   ReviewComment[] @relation("CommentReplies")
+
+  @@index([postId])
+  @@index([userId])
+  @@map("review_comments")
+  @@schema("reviews")
+}
+
+model ReviewLike {
+  id        String     @id @default(uuid())
+  postId    String
+  userId    String
+  type      LikeType
+  createdAt DateTime   @default(now())
+  post      ReviewPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, postId])
+  @@map("review_likes")
+  @@schema("reviews")
+}
+
+enum LikeType {
+  LIKE
+  DISLIKE
+
+  @@schema("reviews")
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  type      String   // SYSTEM, BADGE_EARNED, REPLY_COMMENT...
+  title     String
+  message   String
+  data      Json?    // Extra metadata like linkUrl, iconUrl...
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead])
+  @@index([userId, createdAt])
+  @@map("notifications")
+  @@schema("public")
+}
+

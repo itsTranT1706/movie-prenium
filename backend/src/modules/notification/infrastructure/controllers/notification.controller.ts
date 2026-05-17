@@ -1,0 +1,83 @@
+import {
+  Controller,
+  Get,
+  Patch,
+  Delete,
+  Param,
+  Query,
+  Req,
+  ParseIntPipe,
+  DefaultValuePipe,
+} from '@nestjs/common';
+import { Request } from 'express';
+import { NotificationService } from '../../application/services/notification.service';
+import { TokenPayload } from '@/modules/auth/domain';
+
+@Controller('notifications')
+export class NotificationController {
+  constructor(private readonly notificationService: NotificationService) {}
+
+  @Get('test-me')
+  async testMe(@Req() req: Request & { user: TokenPayload }) {
+    await this.notificationService.create({
+      userId: req.user.userId,
+      type: 'SYSTEM',
+      title: 'Thông báo thử nghiệm 🚀',
+      message: 'Chúc mừng bro! Hệ thống bắn thông báo tự động đã chạy ngon lành.',
+      data: { linkUrl: '/profile' },
+    });
+    return {
+      success: true,
+      message: 'Đã bắn 1 thông báo tới tài khoản của bro. Hãy check cái chuông!',
+    };
+  }
+
+  @Get()
+  async findAll(
+    @Req() req: Request & { user: TokenPayload },
+    @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
+    @Query('limit', new DefaultValuePipe(20), ParseIntPipe) limit: number,
+  ) {
+    const result = await this.notificationService.findAll(req.user.userId, page, limit);
+    return {
+      success: true,
+      data: result,
+    };
+  }
+
+  @Get('unread-count')
+  async getUnreadCount(@Req() req: Request & { user: TokenPayload }) {
+    const count = await this.notificationService.getUnreadCount(req.user.userId);
+    return {
+      success: true,
+      data: { count },
+    };
+  }
+
+  @Patch(':id/read')
+  async markAsRead(
+    @Param('id') id: string,
+    @Req() req: Request & { user: TokenPayload },
+  ) {
+    await this.notificationService.markAsRead(id, req.user.userId);
+    return {
+      success: true,
+    };
+  }
+
+  @Patch('read-all')
+  async markAllAsRead(@Req() req: Request & { user: TokenPayload }) {
+    await this.notificationService.markAllAsRead(req.user.userId);
+    return {
+      success: true,
+    };
+  }
+
+  @Delete()
+  async deleteRead(@Req() req: Request & { user: TokenPayload }) {
+    await this.notificationService.deleteRead(req.user.userId);
+    return {
+      success: true,
+    };
+  }
+}
