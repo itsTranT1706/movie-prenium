@@ -5,6 +5,7 @@ import { Heart, Plus, Star, Calendar, Clock, Users, Loader2, Check } from 'lucid
 import { NavigationLink, ExpandableText, MovieMetaBadges, GenreTags } from '@/shared/components/ui';
 import { toast } from 'sonner';
 import { RoomCreationModal } from '@/features/watch-together/components/room-creation-modal';
+import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
 import { CommentSection } from '@/features/comments';
 import { EpisodeSelector } from './episode-selector';
 import { CurvedVideoPlayer } from './curved-video-player';
@@ -57,7 +58,7 @@ export function WatchPageClient({
     const playerRef = useRef<HTMLDivElement>(null);
     const isDesktop = useMediaQuery('(min-width: 1024px)');
 
-    const { isFavorite, isLoadingFavorite, toggleFavorite: handleToggleFavorite } = useFavorite(movie?.externalId || movie?.id, {
+    const { isFavorite, isLoadingFavorite, toggleFavorite: handleToggleFavorite } = useFavorite(getWatchUrlId(movie) || movie.slug || movie.id, {
         movieData: {
             title: movie.title,
             originalTitle: movie.originalTitle,
@@ -84,9 +85,16 @@ export function WatchPageClient({
 
     // Get video URL for the current episode from the selected server
     const selectedSource = movie.sources?.[sourceIndex];
+    // Find the episode matching the current episode number — no silent fallback to episode[0]
+    // to avoid always playing episode 1 when episodeNumber doesn't match.
     const episodeData = selectedSource?.episodes?.find((ep: any) => ep.episodeNumber === episodeNumber);
+    if (!episodeData && selectedSource?.episodes?.length) {
+        console.warn(
+            `[WatchPageClient] Episode #${episodeNumber} not found in source "${selectedSource?.serverName}".`,
+            'Available:', selectedSource.episodes.map((e: any) => e.episodeNumber)
+        );
+    }
     const videoUrl = episodeData?.embedUrl ||
-        selectedSource?.episodes?.[0]?.embedUrl ||
         movie.sources?.[0]?.episodes?.[0]?.embedUrl ||
         'https://media.giphy.com/media/v1.Y2lkPTc5MGI3NjExcGhidWR2ODF5bzl5M2VrMHZxZ2NseXZtcGRjYzA1NXFlcGtsOGJnMiZlcD12MV9naWZzX3NlYXJjaCZjdD1n/WmtTa52BN4zTdDdyV7/giphy.gif';
 
@@ -157,7 +165,7 @@ export function WatchPageClient({
                 try {
                     // Send movie data to ensure it exists in database
                     const movieData = {
-                        externalId: movie.externalId || movie.id,
+                        externalId: getWatchUrlId(movie) || movie.slug || movie.id,
                         title: movie.title || 'Unknown Movie',
                         originalTitle: movie.originalTitle,
                         posterUrl: movie.posterUrl,
@@ -170,7 +178,7 @@ export function WatchPageClient({
                     };
 
                     await apiClient.addWatchHistory(
-                        movie.id,
+                        getWatchUrlId(movie) || movie.slug || movie.id,
                         episodeNumber,
                         movieData,
                         currentServerId, // Pass server ID to ensure correct URL generation for Continue Watching
@@ -260,7 +268,7 @@ export function WatchPageClient({
                                 <div className="flex-1">
                                     <div className="mb-2">
                                         <NavigationLink
-                                            href={`/movies/${movie.externalId || movie.id}`}
+                                            href={`/movies/${getWatchUrlId(movie) || movie.slug || movie.id}`}
                                             className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white/10 hover:bg-white/20 rounded-full text-xs font-medium text-gray-300 hover:text-white transition-colors"
                                         >
                                             <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -298,7 +306,7 @@ export function WatchPageClient({
                                         {user && (
                                             <div className="hidden">
                                                 <RoomCreationModal
-                                                    movieId={movie.externalId || movie.id}
+                                                    movieId={getWatchUrlId(movie) || movie.slug || movie.id}
                                                     movieTitle={movie.title}
                                                     posterUrl={movie.posterUrl}
                                                     duration={movie.duration}
@@ -311,7 +319,7 @@ export function WatchPageClient({
 
                                         {user ? (
                                             <RoomCreationModal
-                                                movieId={movie.externalId || movie.id}
+                                                movieId={getWatchUrlId(movie) || movie.slug || movie.id}
                                                 movieTitle={movie.title}
                                                 posterUrl={movie.posterUrl}
                                                 duration={movie.duration}
@@ -356,9 +364,10 @@ export function WatchPageClient({
 
                                     {/* Reaction Selector */}
                                     <MovieReactionSelector
-                                        movieId={movie.externalId || movie.id}
+                                        movieId={getWatchUrlId(movie) || movie.slug || movie.id}
                                         movieTitle={movie.title}
-                                        moviePoster={movie.backdropUrl || movie.posterUrl}
+                                        moviePoster={movie.posterUrl}
+                                        movieBackdrop={movie.backdropUrl}
                                     />
                                 </div>
                             </div>
@@ -368,11 +377,11 @@ export function WatchPageClient({
                         <div className="border-t border-white/10 pt-6">
                             <div className="flex flex-col lg:flex-row gap-8">
                                 <div className="flex-1 min-w-0">
-                                    <CommentSection movieId={movie.externalId || movie.id} />
+                                    <CommentSection movieId={getWatchUrlId(movie) || movie.slug || movie.id} />
                                 </div>
 
                                 <div className="w-full lg:w-80 flex-shrink-0 lg:pl-8 lg:border-l lg:border-white/10">
-                                    <TopWeeklyMoviesSidebar movies={topWeeklyMovies} />
+                                    <TopWeeklyMoviesSidebar movies={topWeeklyMovies} title="Bảng xếp hạng Top 10" />
                                 </div>
                             </div>
                         </div>

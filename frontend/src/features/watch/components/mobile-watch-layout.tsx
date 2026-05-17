@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Plus, Share2, Flag, Users } from 'lucide-react';
 import { toast } from 'sonner';
+import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
 import { MobileWatchPlayer } from './mobile-watch-player';
 import { MobileWatchTabs } from './mobile-watch-tabs';
 import { MobileWatchContent } from './mobile-watch-content';
@@ -34,7 +35,7 @@ export function MobileWatchLayout({
                 videoUrl={videoUrl}
                 title={movie.title}
                 posterUrl={movie.backdropUrl || movie.posterUrl}
-                movieId={movie.externalId || movie.id}
+                movieId={getWatchUrlId(movie) || movie.slug || movie.id}
             />
 
             {/* Info Section (Title & Metadata) */}

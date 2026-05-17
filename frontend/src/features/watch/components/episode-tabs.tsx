@@ -2,7 +2,8 @@
 
 import { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
-import { Play, ChevronLeft, ChevronRight, ChevronDown, Server } from 'lucide-react';
+import { NavigationLink } from '@/shared/components/ui/navigation-link';
+import { Play, ChevronLeft, ChevronRight, ChevronDown, Server, Loader2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { formatServerName } from '@/shared/lib/utils';
 import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
@@ -47,8 +48,15 @@ export function EpisodeTabs({
     const scrollContainerRef = useRef<HTMLDivElement>(null);
     const dropdownRef = useRef<HTMLDivElement>(null);
 
+    const [loadingEpisodeId, setLoadingEpisodeId] = useState<string | null>(null);
+ 
     const selectedSeason = seasons.find((s) => s.id === selectedSeasonId);
-    const watchId = getWatchUrlId({ slug, externalId, provider, id: movieId }) || externalId || movieId;
+    // Build watch URL id — getWatchUrlId produces the canonical "slug.tmdb.{hash}" form
+    // for TMDB movies. Fallback to slug-only if available; never use bare numeric IDs.
+    // Guard: if externalId is a raw TMDB numeric ID it would be blocked by isNumericId() guard
+    // in /watch/[id]/page.tsx — skip it and fall through to internal movieId (UUID).
+    const safeExternalId = externalId && /^\d+$/.test(externalId) ? undefined : externalId;
+    const watchId = getWatchUrlId({ slug, externalId, provider, id: movieId }) || slug || safeExternalId || movieId;
 
     // Check scroll position
     const checkScroll = () => {
@@ -88,6 +96,29 @@ export function EpisodeTabs({
         }
     }, [isDropdownOpen]);
 
+    // Auto-scroll to active episode
+    useEffect(() => {
+        const container = scrollContainerRef.current;
+        if (container && currentEpisodeId) {
+            // Small timeout to ensure DOM is rendered
+            const timer = setTimeout(() => {
+                const activeElement = container.querySelector('.active-episode') as HTMLElement;
+                if (activeElement) {
+                    const scrollLeft = 
+                        activeElement.offsetLeft - 
+                        container.offsetWidth / 2 + 
+                        activeElement.offsetWidth / 2;
+                    
+                    container.scrollTo({
+                        left: scrollLeft,
+                        behavior: 'smooth'
+                    });
+                }
+            }, 100);
+            return () => clearTimeout(timer);
+        }
+    }, [currentEpisodeId, selectedSeasonId]);
+
     const scroll = (direction: 'left' | 'right') => {
         const container = scrollContainerRef.current;
         if (container) {
@@ -108,39 +139,39 @@ export function EpisodeTabs({
                 className="w-full mx-auto relative z-10"
                 style={{ maxWidth: '75%' }}
             >
-                {/* Curved container that overlaps video */}
-                <div className="relative bg-gradient-to-br from-gray-900/95 to-black/95 backdrop-blur-xl rounded-t-[2rem] border-t-2 border-x-2 border-white/10 shadow-2xl">
-                    {/* Inner glow effect */}
-                    <div className="absolute inset-0 bg-gradient-to-b from-white/5 to-transparent rounded-t-[2rem] pointer-events-none" />
-
+                {/* Signature Rounded container */}
+                <div className="relative bg-black/40 backdrop-blur-md border border-white/10 rounded-3xl shadow-2xl overflow-hidden">
+                    {/* Subtle top glow */}
+                    <div className="absolute inset-0 bg-gradient-to-b from-white/[0.05] to-transparent rounded-3xl pointer-events-none" />
+ 
                     <div className="relative px-6 py-5">
                         {/* Header with Season Selector */}
-                        <div className="flex items-center justify-between mb-4">
-                            <div className="flex items-center gap-3">
+                        <div className="flex items-center justify-between mb-6 pb-4 border-b border-white/5">
+                            <div className="flex items-center gap-4">
                                 {/* Season Selector */}
                                 <div ref={dropdownRef} className="relative">
                                     <button
                                         onClick={() => seasons.length > 1 && setIsDropdownOpen(!isDropdownOpen)}
-                                        className={`flex items-center gap-2.5 px-4 py-2.5 bg-white/5 border border-white/10 rounded-lg text-gray-300 text-sm font-medium transition-all relative group ${seasons.length > 1 ? 'hover:bg-white/10 hover:text-white' : 'cursor-default'}`}
+                                        className={`flex items-center gap-2.5 px-4 py-2 bg-zinc-900/50 border border-white/10 rounded text-white text-xs font-bold uppercase tracking-widest transition-all relative group ${seasons.length > 1 ? 'hover:bg-zinc-800 hover:border-white/40' : 'cursor-default'}`}
                                     >
-                                        <Server className="w-4 h-4 text-gray-500 group-hover:text-white transition-colors" />
-                                        <span className="text-xs text-gray-500 font-semibold uppercase tracking-wider mr-1">Máy chủ</span>
-                                        <span>{formatServerName(selectedSeason?.name || 'Server 1')}</span>
+                                        <Server className="w-3.5 h-3.5 text-white/70" />
+                                        <span className="opacity-40">Máy chủ</span>
+                                        <span className="border-l border-white/10 pl-2 ml-1">{formatServerName(selectedSeason?.name || 'Server 1')}</span>
                                         {seasons.length > 1 && (
-                                            <ChevronDown className={`w-3.5 h-3.5 ml-1 transition-transform duration-300 ${isDropdownOpen ? 'rotate-180' : ''} text-gray-500 group-hover:text-white`} />
+                                            <ChevronDown className={`w-3.5 h-3.5 ml-1 transition-transform duration-300 ${isDropdownOpen ? 'rotate-180' : ''} opacity-40 group-hover:opacity-100`} />
                                         )}
                                     </button>
-
+ 
                                     {/* Dropdown Menu */}
                                     <AnimatePresence>
                                         {isDropdownOpen && seasons.length > 1 && (
                                             <motion.div 
-                                                initial={{ opacity: 0, y: 10, scale: 0.95 }}
-                                                animate={{ opacity: 1, y: 0, scale: 1 }}
-                                                exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                                                className="absolute top-full left-0 mt-2 w-64 bg-[#141414]/98 backdrop-blur-xl border border-white/10 rounded-lg shadow-2xl z-50 overflow-hidden"
+                                                initial={{ opacity: 0, y: 0 }}
+                                                animate={{ opacity: 1, y: 0 }}
+                                                exit={{ opacity: 0, y: 0 }}
+                                                className="absolute top-full left-0 mt-1 w-full min-w-[200px] bg-black border border-white/10 rounded shadow-2xl z-50 overflow-hidden"
                                             >
-                                                <div className="py-1">
+                                                <div className="py-0">
                                                     {seasons.map((season) => (
                                                         <button
                                                             key={season.id}
@@ -149,10 +180,10 @@ export function EpisodeTabs({
                                                                 setIsDropdownOpen(false);
                                                             }}
                                                             className={`
-                                                                w-full text-left px-4 py-3 text-sm transition-all border-l-2
+                                                                w-full text-left px-4 py-3 text-xs font-bold uppercase tracking-wider transition-all
                                                                 ${selectedSeasonId === season.id
-                                                                    ? 'bg-white/10 text-white font-bold border-red-600'
-                                                                    : 'text-gray-400 hover:bg-white/5 hover:text-white border-transparent'
+                                                                    ? 'bg-white text-black'
+                                                                    : 'text-zinc-500 hover:bg-zinc-900 hover:text-white'
                                                                 }
                                                             `}
                                                         >
@@ -164,20 +195,20 @@ export function EpisodeTabs({
                                         )}
                                     </AnimatePresence>
                                 </div>
-
-                                <span className="text-gray-400 text-sm">
+ 
+                                <span className="text-zinc-500 text-[10px] font-bold uppercase tracking-widest">
                                     {selectedSeason?.episodes.length || 0} tập
                                 </span>
                             </div>
-
-                            {/* Scroll buttons */}
-                            <div className="flex items-center gap-2">
+ 
+                            {/* Scroll buttons - Square style */}
+                            <div className="flex items-center gap-1">
                                 <button
                                     onClick={() => scroll('left')}
                                     disabled={!canScrollLeft}
-                                    className={`w-8 h-8 flex items-center justify-center rounded-full transition-all ${canScrollLeft
-                                        ? 'bg-white/10 text-white hover:bg-white/20'
-                                        : 'bg-white/5 text-gray-600 cursor-not-allowed'
+                                    className={`w-8 h-8 flex items-center justify-center rounded border border-white/5 transition-all ${canScrollLeft
+                                        ? 'bg-zinc-900 text-white hover:bg-zinc-800'
+                                        : 'bg-black text-zinc-800 cursor-not-allowed opacity-50'
                                         }`}
                                 >
                                     <ChevronLeft className="w-4 h-4" />
@@ -185,28 +216,28 @@ export function EpisodeTabs({
                                 <button
                                     onClick={() => scroll('right')}
                                     disabled={!canScrollRight}
-                                    className={`w-8 h-8 flex items-center justify-center rounded-full transition-all ${canScrollRight
-                                        ? 'bg-white/10 text-white hover:bg-white/20'
-                                        : 'bg-white/5 text-gray-600 cursor-not-allowed'
+                                    className={`w-8 h-8 flex items-center justify-center rounded border border-white/5 transition-all ${canScrollRight
+                                        ? 'bg-zinc-900 text-white hover:bg-zinc-800'
+                                        : 'bg-black text-zinc-800 cursor-not-allowed opacity-50'
                                         }`}
                                 >
                                     <ChevronRight className="w-4 h-4" />
                                 </button>
                             </div>
                         </div>
-
+ 
                         {/* Episode Tabs - Horizontal Scroll */}
                         <div className="relative">
-                            {/* Left fade */}
+                            {/* Left fade - Subtle */}
                             {canScrollLeft && (
-                                <div className="absolute left-0 top-0 bottom-0 w-8 bg-gradient-to-r from-gray-900 to-transparent z-10 pointer-events-none" />
+                                <div className="absolute left-0 top-0 bottom-0 w-12 bg-gradient-to-r from-black to-transparent z-10 pointer-events-none" />
                             )}
-
-                            {/* Right fade */}
+ 
+                            {/* Right fade - Subtle */}
                             {canScrollRight && (
-                                <div className="absolute right-0 top-0 bottom-0 w-8 bg-gradient-to-l from-gray-900 to-transparent z-10 pointer-events-none" />
+                                <div className="absolute right-0 top-0 bottom-0 w-12 bg-gradient-to-l from-black to-transparent z-10 pointer-events-none" />
                             )}
-
+ 
                             <div
                                 ref={scrollContainerRef}
                                 className="flex gap-2 overflow-x-auto scrollbar-hide scroll-smooth"
@@ -214,23 +245,31 @@ export function EpisodeTabs({
                             >
                                 {selectedSeason?.episodes.map((episode) => {
                                     const isActive = episode.id === currentEpisodeId;
+                                    const isLoading = loadingEpisodeId === episode.id;
                                     const href = `/watch/${watchId}?server=${selectedSeasonId}&episode=${episode.id}`;
 
                                     return (
-                                        <Link
+                                        <NavigationLink
                                             key={episode.id}
                                             href={href}
+                                            showLoading={false}
+                                            onClick={() => setLoadingEpisodeId(episode.id)}
                                             className={`
-                                                flex-shrink-0 flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold transition-all
+                                                flex-shrink-0 flex items-center justify-center gap-2 px-4 py-2.5 rounded text-[10px] font-bold uppercase tracking-widest transition-all
                                                 ${isActive
-                                                    ? 'bg-white text-black shadow-lg shadow-white/20'
-                                                    : 'bg-white/10 text-gray-300 hover:bg-white/15 hover:text-white border border-white/10'
+                                                    ? 'bg-white text-black shadow-lg shadow-white/5 active-episode'
+                                                    : 'bg-zinc-900/40 text-zinc-500 hover:bg-zinc-800 hover:text-white border border-white/5'
                                                 }
+                                                ${isLoading ? 'opacity-50 pointer-events-none' : ''}
                                             `}
                                         >
-                                            {!isActive && <Play className="w-3 h-3 fill-current" />}
+                                            {isLoading ? (
+                                                <Loader2 className="w-2.5 h-2.5 animate-spin" />
+                                            ) : (
+                                                !isActive && <Play className="w-2.5 h-2.5 fill-current opacity-50" />
+                                            )}
                                             <span>Tập {episode.number}</span>
-                                        </Link>
+                                        </NavigationLink>
                                     );
                                 })}
                             </div>

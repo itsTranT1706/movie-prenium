@@ -8,6 +8,7 @@ import { CommentSection } from '@/features/comments';
 import { MovieReactionSelector } from '@/features/movies/components/movie-reaction-selector';
 import { ExpandableText } from '@/shared/components/ui';
 import { SeasonSelector } from './season-selector';
+import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
 
 interface MobileWatchContentProps {
     activeTab: string;
@@ -30,7 +31,15 @@ export function MobileWatchContent({
     // For now defaulting to currentSeason or first
     const [selectedSeasonId, setSelectedSeasonId] = useState(currentSeasonId || seasons[0]?.id);
     const selectedSeason = seasons.find((s) => s.id === selectedSeasonId) || seasons[0];
-    const watchId = movie.externalId || movie.id;
+    // Use getWatchUrlId to generate the correct slug-based URL.
+    // Avoid raw externalId which can be a bare numeric TMDB ID (blocked by /watch/[id] route).
+    const watchId = getWatchUrlId({
+        slug: movie.slug,
+        externalId: movie.externalId,
+        provider: movie.provider,
+        id: movie.id,
+        title: movie.title,
+    }) || movie.slug || movie.id;
 
     return (
         <div className="bg-[#0a0a0a] min-h-screen">
@@ -163,12 +172,13 @@ export function MobileWatchContent({
                     >
                         <div className="mb-6">
                             <MovieReactionSelector
-                                movieId={movie.externalId || movie.id}
+                                movieId={getWatchUrlId(movie) || movie.slug || movie.id}
                                 movieTitle={movie.title}
-                                moviePoster={movie.backdropUrl || movie.posterUrl}
+                                moviePoster={movie.posterUrl}
+                                movieBackdrop={movie.backdropUrl}
                             />
                         </div>
-                        <CommentSection movieId={movie.externalId || movie.id} />
+                        <CommentSection movieId={getWatchUrlId(movie) || movie.slug || movie.id} />
                     </motion.div>
                 )}
             </AnimatePresence>
