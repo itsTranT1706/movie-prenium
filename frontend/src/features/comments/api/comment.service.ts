@@ -39,6 +39,7 @@ export interface CreateCommentDto {
     imageUrl?: string;
     type?: string;
     isSpoiler?: boolean;
+    movieSlug?: string;
 }
 
 export interface CreateReplyDto {
@@ -46,6 +47,8 @@ export interface CreateReplyDto {
     imageUrl?: string;
     type?: string;
     isSpoiler?: boolean;
+    repliedToUserId?: string;
+    movieSlug?: string;
 }
 
 export interface UpdateCommentDto {
@@ -72,6 +75,11 @@ export interface Comment {
         avatar: string | null;
     };
     replies?: Comment[];
+    repliedToUserId?: string | null;
+    repliedTo?: {
+        id: string;
+        name: string;
+    };
 }
 
 class CommentService extends BaseApiClient {

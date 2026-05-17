@@ -15,6 +15,7 @@ interface CommentFormProps {
     placeholder?: string;
     buttonText?: string;
     onCancel?: () => void;
+    initialContent?: string;
 }
 
 export function CommentForm({
@@ -23,14 +24,15 @@ export function CommentForm({
     placeholder = 'Bộ phim này có để lại ấn tượng gì cho bạn không? Chia sẻ ngay cảm nhận của mình nhé...',
     buttonText = 'Đăng',
     onCancel,
+    initialContent = '',
 }: CommentFormProps) {
     const { user } = useAuth();
     const requireAuth = useRequireAuth();
     
     // States
-    const [content, setContent] = useState('');
+    const [content, setContent] = useState(initialContent);
     const [isSpoiler, setIsSpoiler] = useState(false);
-    const [charCount, setCharCount] = useState(0);
+    const [charCount, setCharCount] = useState(initialContent.length);
     const [imageFile, setImageFile] = useState<File | null>(null);
     const [previewUrl, setPreviewUrl] = useState<string | null>(null);
     const [isUploadingImage, setIsUploadingImage] = useState(false);
@@ -321,7 +323,7 @@ export function CommentForm({
                                         onClick={() => setIsSpoiler(!isSpoiler)}
                                         disabled={isProcessing}
                                         className={cn(
-                                            "relative inline-flex h-4 w-8 flex-shrink-0 cursor-pointer rounded-full border border-transparent",
+                                            "relative inline-flex h-4 w-8 flex-shrink-0 cursor-pointer items-center rounded-full border border-transparent",
                                             "transition-colors duration-200 ease-in-out focus:outline-none",
                                             isSpoiler ? 'bg-white' : 'bg-zinc-800'
                                         )}
@@ -329,14 +331,14 @@ export function CommentForm({
                                         <span
                                             aria-hidden="true"
                                             className={cn(
-                                                "pointer-events-none inline-block h-3 w-3 transform rounded-full shadow transition duration-200 ease-in-out",
-                                                isSpoiler ? 'translate-x-4 bg-black' : 'translate-x-0 bg-zinc-400'
+                                                "pointer-events-none inline-block h-3 w-3 transform rounded-full shadow transition duration-200 ease-in-out ml-0.5",
+                                                isSpoiler ? 'translate-x-3.5 bg-black' : 'translate-x-0 bg-zinc-400'
                                             )}
                                         />
                                     </button>
                                     <span
                                         className={cn(
-                                            "text-[11px] font-medium tracking-wide transition-colors uppercase",
+                                            "text-[11px] font-bold tracking-wider transition-colors uppercase select-none",
                                             isSpoiler ? 'text-white' : 'text-zinc-500 hover:text-zinc-400 cursor-pointer'
                                         )}
                                         onClick={() => !isProcessing && setIsSpoiler(!isSpoiler)}

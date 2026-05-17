@@ -1,8 +1,6 @@
-'use client';
-
 import { useState, useEffect, useCallback } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
-import { MessageSquareText } from 'lucide-react';
 import { useAuth, useRequireAuth } from '@/features/auth';
 import { apiClient } from '@/shared/lib/api';
 import type { Comment } from '@/features/comments';
@@ -20,16 +18,39 @@ interface CommentSectionProps {
  */
 export function CommentSection({ movieId }: CommentSectionProps) {
     const { user } = useAuth();
+    const searchParams = useSearchParams();
+    const targetCommentId = searchParams.get('commentId');
+
     const [comments, setComments] = useState<Comment[]>([]);
     const [commentCount, setCommentCount] = useState(0);
     const [loading, setLoading] = useState(true);
     const [submitting, setSubmitting] = useState(false);
+    const [highlightedId, setHighlightedId] = useState<string | null>(null);
 
     // Fetch comments on mount
     useEffect(() => {
         fetchComments();
         fetchCommentCount();
     }, [movieId]);
+
+    // Handle deep linking / scroll to comment
+    useEffect(() => {
+        if (!loading && comments.length > 0 && targetCommentId) {
+            // Wait for SplashIntro (2.6s) + rendering to complete
+            const timer = setTimeout(() => {
+                const element = document.getElementById(`comment-${targetCommentId}`);
+                if (element) {
+                    element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    setHighlightedId(targetCommentId);
+                    
+                    // Clear highlight after 5 seconds
+                    const clearTimer = setTimeout(() => setHighlightedId(null), 5000);
+                    return () => clearTimeout(clearTimer);
+                }
+            }, 3000);
+            return () => clearTimeout(timer);
+        }
+    }, [loading, comments, targetCommentId]);
 
     const fetchComments = async () => {
         try {
@@ -93,6 +114,7 @@ export function CommentSection({ movieId }: CommentSectionProps) {
                 imageUrl,
                 type,
                 isSpoiler,
+                movieSlug: movieId
             });
 
             // Replace optimistic with real comment
@@ -117,8 +139,14 @@ export function CommentSection({ movieId }: CommentSectionProps) {
         const prevComments = comments;
         const prevCount = commentCount;
 
-        // Optimistic: remove immediately
-        setComments(prev => prev.filter(c => c.id !== commentId));
+        // Optimistic: remove immediately (from both top-level and nested replies)
+        setComments(prev => prev
+            .filter(c => c.id !== commentId)
+            .map(c => ({
+                ...c,
+                replies: c.replies?.filter(r => r.id !== commentId)
+            }))
+        );
         setCommentCount(prev => Math.max(0, prev - 1));
 
         try {
@@ -155,7 +183,7 @@ export function CommentSection({ movieId }: CommentSectionProps) {
     }, [comments]);
 
     // ─── Reply to comment (optimistic) ───
-    const handleReplyComment = useCallback(async (parentId: string, content: string, isSpoiler: boolean, imageUrl?: string, type?: string) => {
+    const handleReplyComment = useCallback(async (parentId: string, content: string, isSpoiler: boolean, imageUrl?: string, type?: string, repliedToUserId?: string) => {
         if (!user) return;
 
         const optimisticReply: Comment = {
@@ -167,6 +195,7 @@ export function CommentSection({ movieId }: CommentSectionProps) {
             isSpoiler,
             userId: user.id,
             parentId,
+            repliedToUserId: repliedToUserId || null,
             user: {
                 id: user.id,
                 name: user.name || 'Bạn',
@@ -187,7 +216,14 @@ export function CommentSection({ movieId }: CommentSectionProps) {
         setCommentCount(prev => prev + 1);
 
         try {
-            const newReply = await apiClient.createReply(parentId, { content, isSpoiler, imageUrl, type });
+            const newReply = await apiClient.createReply(parentId, { 
+                content, 
+                isSpoiler, 
+                imageUrl, 
+                type,
+                repliedToUserId,
+                movieSlug: movieId
+            });
             // Replace optimistic reply with real one
             setComments(prev => prev.map(c =>
                 c.id === parentId
@@ -244,9 +280,9 @@ export function CommentSection({ movieId }: CommentSectionProps) {
                         <div className="inline-block w-6 h-6 border-2 border-white/20 border-t-white rounded-full animate-spin" />
                     </div>
                 ) : comments.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center py-20 text-center animate-in fade-in slide-in-from-bottom-4 duration-700">
-                        <div className="w-20 h-20 bg-zinc-900/50 rounded-full flex items-center justify-center mb-6 border border-white/5">
-                            <MessageSquareText className="w-10 h-10 text-zinc-700" />
+                    <div className="flex flex-col items-center justify-center py-6 text-center animate-in fade-in slide-in-from-bottom-4 duration-700">
+                        <div className="mb-2">
+                            <img src="/svg_comment.png" alt="No comments" className="w-40 h-auto opacity-100" />
                         </div>
                         <h3 className="text-xl font-bold text-zinc-200 mb-2 tracking-tight">
                             Chưa có bình luận nào
@@ -263,6 +299,7 @@ export function CommentSection({ movieId }: CommentSectionProps) {
                                 onDelete={handleDeleteComment}
                                 onEdit={handleEditComment}
                                 onReply={handleReplyComment}
+                                highlightedId={highlightedId}
                             />
                             {index < comments.length - 1 && (
                                 <div className="border-t border-white/5" />
