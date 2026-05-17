@@ -5,6 +5,9 @@ export interface UserProps {
   password: string;
   name?: string;
   avatar?: string;
+  backdrop?: string;
+  bio?: string;
+  gender?: string;
   role: UserRole;
   createdAt: Date;
   updatedAt: Date;
@@ -42,6 +45,18 @@ export class User extends BaseEntity<string> {
     return this.props.avatar;
   }
 
+  get backdrop(): string | undefined {
+    return this.props.backdrop;
+  }
+
+  get bio(): string | undefined {
+    return this.props.bio;
+  }
+
+  get gender(): string | undefined {
+    return this.props.gender;
+  }
+
   get role(): UserRole {
     return this.props.role;
   }
@@ -64,6 +79,18 @@ export class User extends BaseEntity<string> {
 
   public updateAvatar(avatar: string): void {
     this.props.avatar = avatar;
+  }
+
+  public updateBackdrop(backdrop: string): void {
+    this.props.backdrop = backdrop;
+  }
+
+  public updateBio(bio: string): void {
+    this.props.bio = bio;
+  }
+
+  public updateGender(gender: string): void {
+    this.props.gender = gender;
   }
 
   public updatePassword(hashedPassword: string): void {

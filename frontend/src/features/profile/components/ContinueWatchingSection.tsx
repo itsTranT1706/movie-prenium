@@ -19,6 +19,7 @@ export interface WatchingItem {
   currentEpisode?: string;
   serverName?: string;
   serverDisplayName?: string;
+  serverId?: string;
   remainingTime?: string;
 }
 
@@ -85,6 +86,7 @@ export const ContinueWatchingSection: React.FC<ContinueWatchingSectionProps> = (
               metadata={{
                 episode: item.currentEpisode,
                 serverName: item.serverDisplayName || item.serverName,
+                serverId: item.serverName,
                 remainingTime: item.remainingTime,
               }}
             />

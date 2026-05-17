@@ -5,13 +5,10 @@ import { Movie } from '@/types';
 import { ResponsiveMovieGrid } from './ResponsiveMovieGrid';
 import { MovieGridSkeleton } from './MovieCardSkeleton';
 import { NavigationLink } from '@/shared/components/ui';
-import { Heart } from 'lucide-react';
+import { Heart, Search, Film } from 'lucide-react';
 
 /**
- * FavoritesSection Component
- * Requirements: 4.1, 4.2, 4.4, 4.5, 4.6
- * 
- * Grid layout for favorite movies with remove functionality
+ * FavoritesSection Component - Editorial Style
  */
 
 export interface FavoritesSectionProps {
@@ -26,77 +23,52 @@ export const FavoritesSection: React.FC<FavoritesSectionProps> = ({
   isLoading = false,
 }) => {
   const emptyState = (
-    <div className="flex flex-col items-center justify-center py-20 px-4">
-      {/* Icon with gradient background */}
-      <div className="relative mb-6">
-        <div className="absolute inset-0 bg-gradient-to-br from-red-500/20 to-pink-500/20 rounded-full blur-2xl"></div>
-        <div className="relative inline-flex items-center justify-center w-24 h-24 rounded-full bg-gradient-to-br from-red-600/10 to-pink-600/10 border border-red-500/20">
-          <Heart className="w-12 h-12 text-red-500" />
-        </div>
+    <div className="relative group overflow-hidden rounded-3xl border-2 border-dashed border-white/5 bg-white/[0.02] transition-all duration-500 hover:border-red-500/20 hover:bg-white/[0.04]">
+      {/* Cinematic Watermark background */}
+      <div className="absolute inset-0 flex items-center justify-center opacity-[0.03] pointer-events-none select-none overflow-hidden">
+        <Film className="w-[400px] h-[400px] rotate-12" />
       </div>
 
-      {/* Text content */}
-      <h3 className="text-2xl md:text-3xl font-bold text-white mb-3 text-center">
-        Danh sách của bạn đang trống
-      </h3>
-      <p className="text-gray-400 text-base md:text-lg mb-8 max-w-md text-center leading-relaxed">
-        Thêm phim và series yêu thích để dễ dàng tìm lại và xem bất cứ lúc nào
-      </p>
+      <div className="relative z-10 flex flex-col items-center justify-center py-24 px-8 text-center">
+        {/* Glowing Heart Icon */}
+        <div className="relative mb-8">
+          <div className="absolute inset-0 bg-red-500/20 rounded-full blur-3xl animate-pulse"></div>
+          <div className="relative flex items-center justify-center w-24 h-24 rounded-full bg-gradient-to-br from-red-600/10 to-transparent border border-red-500/20 shadow-[0_0_30px_rgba(239,68,68,0.1)]">
+            <Heart className="w-10 h-10 text-red-500" />
+          </div>
+        </div>
 
-      {/* CTA Button - Netflix style */}
-      <NavigationLink
-        href="/movies"
-        loadingType="fade"
-        className="group relative inline-flex items-center justify-center gap-3 px-8 py-4 bg-white hover:bg-gray-100 text-black font-bold text-lg rounded-md transition-all duration-200 shadow-lg hover:shadow-xl hover:scale-105 active:scale-100"
-      >
-        <svg
-          className="w-6 h-6 transition-transform group-hover:scale-110"
-          fill="none"
-          stroke="currentColor"
-          viewBox="0 0 24 24"
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={2.5}
-            d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-          />
-        </svg>
-        <span>Khám phá phim ngay</span>
-        <svg
-          className="w-5 h-5 transition-transform group-hover:translate-x-1"
-          fill="none"
-          stroke="currentColor"
-          viewBox="0 0 24 24"
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={2.5}
-            d="M9 5l7 7-7 7"
-          />
-        </svg>
-      </NavigationLink>
+        {/* Text content with Editorial Typography */}
+        <h3 className="text-2xl md:text-3xl font-black text-white mb-4 tracking-tighter uppercase font-archivo">
+          Danh sách của bạn đang trống
+        </h3>
+        <p className="text-zinc-500 text-base md:text-lg mb-10 max-w-md leading-relaxed font-medium">
+          Lưu lại những bộ phim và series "tâm đắc" để dễ dàng xem lại bất cứ lúc nào ní nhé!
+        </p>
 
-      {/* Secondary action */}
-      <NavigationLink
-        href="/series"
-        loadingType="fade"
-        className="mt-4 text-gray-400 hover:text-white text-sm font-medium transition-colors underline decoration-gray-600 hover:decoration-white underline-offset-4"
-      >
-        Hoặc xem phim bộ
-      </NavigationLink>
+        {/* Brutalist CTA Button */}
+        <NavigationLink
+          href="/movies"
+          loadingType="fade"
+          className="group relative inline-flex items-center gap-3 px-10 py-4 bg-[#E50914] hover:bg-[#F40612] text-white font-bold text-lg transition-all duration-300 shadow-[0_10px_30px_-10px_rgba(229,9,20,0.5)] hover:shadow-[0_15px_40px_-5px_rgba(229,9,20,0.6)] active:scale-95"
+        >
+          <Search className="w-5 h-5" />
+          <span className="uppercase tracking-widest">Khám phá ngay</span>
+          <div className="absolute inset-0 border border-white/20 scale-[1.03] opacity-0 group-hover:opacity-100 transition-all duration-300" />
+        </NavigationLink>
+      </div>
     </div>
   );
 
   return (
-    <div className="py-6">
-      <h2 className="text-xl md:text-2xl font-bold text-white mb-4">
-        Phim yêu thích
+    <div className="py-2">
+      {/* Standard Heading consistent with other tabs */}
+      <h2 className="text-xl md:text-2xl font-bold text-white mb-6">
+        Phim yêu thích ({movies.length})
       </h2>
 
       {isLoading ? (
-        <MovieGridSkeleton count={12} aspectRatio="2:3" />
+        <MovieGridSkeleton count={8} aspectRatio="2:3" />
       ) : (
         <ResponsiveMovieGrid
           movies={movies}

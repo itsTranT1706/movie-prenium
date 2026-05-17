@@ -35,6 +35,18 @@ export class UpdateUserProfileUseCase {
       user.updateAvatar(input.updateData.avatar);
     }
 
+    if (input.updateData.backdrop !== undefined) {
+      user.updateBackdrop(input.updateData.backdrop);
+    }
+
+    if (input.updateData.bio !== undefined) {
+      user.updateBio(input.updateData.bio);
+    }
+
+    if (input.updateData.gender !== undefined) {
+      user.updateGender(input.updateData.gender);
+    }
+
     // Persist changes via repository
     const updatedUser = await this.userRepository.update(user);
 

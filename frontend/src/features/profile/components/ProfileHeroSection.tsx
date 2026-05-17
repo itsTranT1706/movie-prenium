@@ -42,52 +42,52 @@ export const ProfileHeroSection: React.FC<ProfileHeroSectionProps> = ({
 
     // Validate file
     if (!file.type.startsWith('image/')) {
-        toast.error('Vui lòng chọn tệp hình ảnh');
-        return;
+      toast.error('Vui lòng chọn tệp hình ảnh');
+      return;
     }
     if (file.size > 5 * 1024 * 1024) {
-        toast.error('Ảnh quá lớn (tối đa 5MB)');
-        return;
+      toast.error('Ảnh quá lớn (tối đa 5MB)');
+      return;
     }
 
     try {
-        setIsUploading(true);
-        // 1. Upload to backend proxy -> freeimage.host
-        const uploadResult = await apiClient.uploadImage(file);
-        
-        if (uploadResult.success && uploadResult.data?.url) {
-            const newAvatarUrl = uploadResult.data.url;
-            
-            // 2. Update user profile with new URL
-            await apiClient.updateProfile(user.id, {
-                avatar: newAvatarUrl
-            });
-            
-            toast.success('Cập nhật ảnh đại diện thành công');
-            
-            // 3. Refresh Auth context to update everywhere
-            await refreshUser();
-        } else {
-            throw new Error('Upload failed');
-        }
+      setIsUploading(true);
+      // 1. Upload to backend proxy -> freeimage.host
+      const uploadResult = await apiClient.uploadImage(file);
+
+      if (uploadResult.success && uploadResult.data?.url) {
+        const newAvatarUrl = uploadResult.data.url;
+
+        // 2. Update user profile with new URL
+        await apiClient.updateProfile(user.id, {
+          avatar: newAvatarUrl
+        });
+
+        toast.success('Cập nhật ảnh đại diện thành công');
+
+        // 3. Refresh Auth context to update everywhere
+        await refreshUser();
+      } else {
+        throw new Error('Upload failed');
+      }
     } catch (error) {
-        console.error('Avatar upload error:', error);
-        toast.error('Không thể tải ảnh lên. Vui lòng thử lại sau.');
+      console.error('Avatar upload error:', error);
+      toast.error('Không thể tải ảnh lên. Vui lòng thử lại sau.');
     } finally {
-        setIsUploading(false);
-        if (fileInputRef.current) fileInputRef.current.value = '';
+      setIsUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
     }
   };
 
   return (
     <div className="relative w-full bg-[#141414] overflow-hidden">
       {/* Hidden File Input */}
-      <input 
-        type="file" 
-        ref={fileInputRef} 
-        onChange={handleFileChange} 
-        accept="image/*" 
-        className="hidden" 
+      <input
+        type="file"
+        ref={fileInputRef}
+        onChange={handleFileChange}
+        accept="image/*"
+        className="hidden"
       />
 
       {/* Ambient background glow */}
@@ -108,16 +108,16 @@ export const ProfileHeroSection: React.FC<ProfileHeroSectionProps> = ({
                 unoptimized
                 key={user.avatar || 'default-avatar'}
               />
-              
+
               {/* Upload Overlay */}
               <div className="absolute inset-0 bg-black/40 flex flex-col items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300">
                 {isUploading ? (
-                    <Loader2 className="w-8 h-8 text-white animate-spin" />
+                  <Loader2 className="w-8 h-8 text-white animate-spin" />
                 ) : (
-                    <>
-                        <Camera className="w-8 h-8 text-white mb-1" />
-                        <span className="text-[10px] text-white font-medium uppercase tracking-wider">Đổi ảnh</span>
-                    </>
+                  <>
+                    <Camera className="w-8 h-8 text-white mb-1" />
+                    <span className="text-[10px] text-white font-medium uppercase tracking-wider">Đổi ảnh</span>
+                  </>
                 )}
               </div>
             </div>

@@ -4,6 +4,9 @@ import { User } from '@/types';
 export interface UpdateProfileData {
     name?: string;
     avatar?: string;
+    backdrop?: string;
+    bio?: string;
+    gender?: string;
 }
 
 export interface ChangePasswordData {
@@ -28,6 +31,10 @@ class UserService extends BaseApiClient {
             method: 'PATCH',
             body: JSON.stringify(data),
         });
+    }
+
+    async getAllUsersForAdmin() {
+        return this.request<{ success: boolean; data: User[] }>('/users/admin/all');
     }
 }
 

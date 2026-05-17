@@ -41,6 +41,9 @@ export class PrismaUserRepository implements UserRepositoryPort {
       password: entity.password,
       name: entity.name,
       avatar: entity.avatar,
+      backdrop: entity.backdrop,
+      bio: entity.bio,
+      gender: entity.gender,
       role: entity.role,
     };
 
@@ -72,6 +75,9 @@ export class PrismaUserRepository implements UserRepositoryPort {
       data: {
         name: user.name,
         avatar: user.avatar,
+        backdrop: user.backdrop,
+        bio: user.bio,
+        gender: user.gender,
         password: user.password,
         updatedAt: new Date(),
       },
@@ -86,6 +92,9 @@ export class PrismaUserRepository implements UserRepositoryPort {
       password: raw.password,
       name: raw.name,
       avatar: raw.avatar,
+      backdrop: raw.backdrop,
+      bio: raw.bio,
+      gender: raw.gender,
       role: raw.role as UserRole,
       createdAt: raw.createdAt,
       updatedAt: raw.updatedAt,

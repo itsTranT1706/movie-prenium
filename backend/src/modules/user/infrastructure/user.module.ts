@@ -1,6 +1,6 @@
 import { Module, forwardRef } from '@nestjs/common';
 import { USER_REPOSITORY } from '../domain';
-import { GetUserByIdUseCase } from '../application';
+import { GetUserByIdUseCase, GetAllUsersUseCase } from '../application';
 import { UpdateUserProfileUseCase } from '../application/use-cases/update-user-profile.use-case';
 import { ChangePasswordUseCase } from '../application/use-cases/change-password.use-case';
 import { PrismaUserRepository } from './adapters';
@@ -13,6 +13,7 @@ import { AuthModule } from '@/modules/auth/infrastructure/auth.module';
   providers: [
     // Use Cases
     GetUserByIdUseCase,
+    GetAllUsersUseCase,
     UpdateUserProfileUseCase,
     ChangePasswordUseCase,
     // Repository binding (Port -> Adapter)

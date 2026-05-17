@@ -16,7 +16,8 @@ export type { ViewingStats } from './components/ProfileHeroSection';
 export { ProfileLayout } from './components/ProfileLayout';
 
 export { ProfileSidebar } from './components/ProfileSidebar';
-export type { ProfileTab } from './components/ProfileSidebar';
+export { ProfileTabs } from './components/ProfileTabs';
+export type { ProfileTab } from './components/ProfileTabs';
 
 export { ResponsiveMovieGrid } from './components/ResponsiveMovieGrid';
 

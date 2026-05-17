@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import Image from 'next/image';
 import { Movie } from '@/types';
 import { NavigationLink } from '@/shared/components/ui';
+import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
 import { Play, Trash2, Info } from 'lucide-react';
 
 /**
@@ -47,6 +48,7 @@ function formatServerName(serverName?: string): string | undefined {
 export interface MovieCardMetadata {
   episode?: string;
   serverName?: string;
+  serverId?: string;
   watchedAt?: Date;
   remainingTime?: string;
 }
@@ -79,8 +81,8 @@ export const MovieCard: React.FC<MovieCardProps> = ({
 
   const paddingBottom = aspectRatio === '16:9' ? '56.25%' : '150%';
 
-  // Use externalId for links if available, fallback to internal id
-  const movieLink = movie.externalId || movie.id;
+  // Use slug.hash format for links, fallback to slug or internal ID
+  const movieLink = getWatchUrlId(movie as any) || movie.slug || movie.id;
 
   return (
     <div
@@ -124,7 +126,7 @@ export const MovieCard: React.FC<MovieCardProps> = ({
             <div className="flex gap-2 mb-2">
               {onPlay ? (
                 <NavigationLink
-                  href={`/watch/${movieLink}${metadata?.serverName || metadata?.episode ? '?' : ''}${metadata?.serverName ? `server=${metadata.serverName}` : ''}${metadata?.serverName && metadata?.episode ? '&' : ''}${metadata?.episode ? `episode=e${metadata.episode.match(/\d+/)?.[0] || '1'}` : ''}`}
+                  href={`/watch/${movieLink}${metadata?.serverId || metadata?.serverName || metadata?.episode ? '?' : ''}${metadata?.serverId || metadata?.serverName ? `server=${metadata.serverId || metadata.serverName}` : ''}${ (metadata?.serverId || metadata?.serverName) && metadata?.episode ? '&' : ''}${metadata?.episode ? `episode=e${metadata.episode.match(/\d+/)?.[0] || '1'}` : ''}`}
                   loadingType="fade"
                   className="w-9 h-9 rounded-full bg-white hover:bg-white/90 flex items-center justify-center profile-transition-fast"
                   title="Xem phim"

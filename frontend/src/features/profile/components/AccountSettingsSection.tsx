@@ -14,6 +14,8 @@ export interface ProfileUpdate {
   name?: string;
   email?: string;
   avatar?: string;
+  bio?: string;
+  gender?: string;
 }
 
 export interface PasswordChange {
@@ -37,6 +39,8 @@ export const AccountSettingsSection: React.FC<AccountSettingsSectionProps> = ({
   const [profileForm, setProfileForm] = useState({
     name: user.name || '',
     email: user.email,
+    bio: user.bio || '',
+    gender: user.gender || '',
   });
   const [profileLoading, setProfileLoading] = useState(false);
   const [profileSuccess, setProfileSuccess] = useState(false);
@@ -68,6 +72,8 @@ export const AccountSettingsSection: React.FC<AccountSettingsSectionProps> = ({
       // Only send name and avatar (email is read-only)
       await onUpdateProfile({
         name: profileForm.name,
+        bio: profileForm.bio,
+        gender: profileForm.gender,
       });
       setProfileSuccess(true);
       setTimeout(() => setProfileSuccess(false), 3000);
@@ -148,6 +154,38 @@ export const AccountSettingsSection: React.FC<AccountSettingsSectionProps> = ({
                 </div>
 
                 <div>
+                  <label htmlFor="gender" className="block text-sm font-medium text-gray-300 mb-2">
+                    Giới tính
+                  </label>
+                  <select
+                    id="gender"
+                    value={profileForm.gender}
+                    onChange={(e) => setProfileForm({ ...profileForm, gender: e.target.value })}
+                    className="w-full h-12 px-4 bg-[#2a2a2a] border border-transparent focus:border-[#e50914] focus:ring-0 rounded text-white transition-colors outline-none appearance-none"
+                  >
+                    <option value="" disabled>Chọn giới tính</option>
+                    <option value="male">Nam</option>
+                    <option value="female">Nữ</option>
+                    <option value="other">Khác</option>
+                    <option value="secret">Bí mật</option>
+                  </select>
+                </div>
+
+                <div className="md:col-span-2">
+                  <label htmlFor="bio" className="block text-sm font-medium text-gray-300 mb-2">
+                    Mô tả bản thân
+                  </label>
+                  <textarea
+                    id="bio"
+                    rows={4}
+                    value={profileForm.bio}
+                    onChange={(e) => setProfileForm({ ...profileForm, bio: e.target.value })}
+                    className="w-full p-4 bg-[#2a2a2a] border border-transparent focus:border-[#e50914] focus:ring-0 rounded text-white transition-colors outline-none placeholder:text-gray-600 resize-none"
+                    placeholder="Viết vài dòng giới thiệu về mình..."
+                  />
+                </div>
+
+                <div className="md:col-span-2">
                   <label htmlFor="email" className="block text-sm font-medium text-gray-300 mb-2">
                     Email
                   </label>

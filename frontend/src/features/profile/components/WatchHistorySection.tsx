@@ -60,8 +60,8 @@ export const WatchHistorySection: React.FC<WatchHistorySectionProps> = ({
 
   return (
     <div className="py-6">
-      <h2 className="text-xl md:text-2xl font-bold text-white mb-4">
-        Lịch sử xem
+      <h2 className="text-xl md:text-2xl font-bold text-white mb-6">
+        Lịch sử xem ({items.length})
       </h2>
 
       {isLoading ? (

@@ -7,8 +7,11 @@ import {
   Req,
   ForbiddenException,
   BadRequestException,
+  UseGuards,
 } from '@nestjs/common';
-import { GetUserByIdUseCase } from '../../application';
+import { JwtAuthGuard } from '@/modules/auth/infrastructure/guards/jwt-auth.guard';
+import { RolesGuard, Roles } from '@/modules/auth/infrastructure/guards/roles.guard';
+import { GetUserByIdUseCase, GetAllUsersUseCase } from '../../application';
 import { UpdateUserProfileUseCase } from '../../application/use-cases/update-user-profile.use-case';
 import { ChangePasswordUseCase } from '../../application/use-cases/change-password.use-case';
 import { UpdateUserDto } from '../../application/dto/update-user.dto';
@@ -18,9 +21,28 @@ import { ChangePasswordDto } from '../../application/dto/change-password.dto';
 export class UserController {
   constructor(
     private readonly getUserByIdUseCase: GetUserByIdUseCase,
+    private readonly getAllUsersUseCase: GetAllUsersUseCase,
     private readonly updateUserProfileUseCase: UpdateUserProfileUseCase,
     private readonly changePasswordUseCase: ChangePasswordUseCase,
   ) {}
+
+  @Get('admin/all')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
+  async getAllUsers() {
+    console.log('📡 [UserController] Admin fetching all users');
+    const users = await this.getAllUsersUseCase.execute();
+    return {
+      success: true,
+      data: users.map((user) => ({
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        avatar: user.avatar,
+        role: user.role,
+      })),
+    };
+  }
 
   @Get(':id')
   async getUserById(@Param('id') id: string) {
@@ -39,7 +61,11 @@ export class UserController {
         email: user.email,
         name: user.name,
         avatar: user.avatar,
+        backdrop: user.backdrop,
+        bio: user.bio,
+        gender: user.gender,
         role: user.role,
+        createdAt: user.createdAt,
       },
     };
     console.log('✅ [UserController] Returning user data:', response);
@@ -79,7 +105,11 @@ export class UserController {
         email: user.email,
         name: user.name,
         avatar: user.avatar,
+        backdrop: user.backdrop,
+        bio: user.bio,
+        gender: user.gender,
         role: user.role,
+        createdAt: user.createdAt,
       },
     };
     console.log('✅ [UserController] Profile updated:', response);
