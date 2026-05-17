@@ -8,7 +8,7 @@ interface AuthContextType {
     user: User | null;
     isLoading: boolean;
     isAuthenticated: boolean;
-    login: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
+    login: (email: string, password: string, rememberMe?: boolean) => Promise<{ success: boolean; error?: string }>;
     register: (email: string, password: string, name?: string) => Promise<{ success: boolean; error?: string }>;
     logout: () => Promise<void>;
     refreshUser: () => Promise<void>;
@@ -20,7 +20,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const [user, setUser] = useState<User | null>(null);
     const [isLoading, setIsLoading] = useState(true);
 
+    const initialized = useRef(false);
+
     useEffect(() => {
+        if (initialized.current) return;
+        initialized.current = true;
+
         // On mount, try to restore session via the /auth/me endpoint
         // The access token is fetched from memory / localStorage fallback
         const initSession = async () => {
@@ -59,10 +64,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
     };
 
-    const login = async (email: string, password: string): Promise<{ success: boolean; error?: string }> => {
+    const login = async (email: string, password: string, rememberMe?: boolean): Promise<{ success: boolean; error?: string }> => {
         try {
-            const response = await apiClient.login(email, password);
+            const response = await apiClient.login(email, password, rememberMe);
             if (response.success && response.data) {
+                apiClient.setRememberMe(!!rememberMe);
                 apiClient.setAccessToken(response.data.accessToken);
                 setUser(response.data.user);
                 return { success: true };

@@ -11,11 +11,13 @@ interface ApiResponse<T> {
 }
 
 const ACCESS_TOKEN_KEY = 'access_token';
+const REMEMBER_ME_KEY = 'remember_me';
 
 class BaseApiClient {
     protected baseUrl: string;
-    // Access token lives in memory (primary) + sessionStorage (tab-persistent)
+    // Access token lives in memory (primary) + storage (persistent)
     private accessToken: string | null = null;
+    private rememberMe: boolean = false;
 
     // Refresh token request queue — prevents multiple concurrent refresh calls
     private refreshPromise: Promise<boolean> | null = null;
@@ -25,9 +27,27 @@ class BaseApiClient {
         const BASE_URL = API_BASE_URL.includes('/api/v1') ? API_BASE_URL : `${API_BASE_URL}/api/v1`;
         this.baseUrl = baseUrl || BASE_URL;
 
-        // Restore from sessionStorage on init (survives page reload within the same tab)
+        // Restore from storage on init
         if (typeof window !== 'undefined') {
-            this.accessToken = sessionStorage.getItem(ACCESS_TOKEN_KEY);
+            this.rememberMe = localStorage.getItem(REMEMBER_ME_KEY) === 'true';
+            this.accessToken = this.getStorage().getItem(ACCESS_TOKEN_KEY);
+        }
+    }
+
+    private getStorage(): Storage {
+        if (typeof window === 'undefined') return { getItem: () => null, setItem: () => {}, removeItem: () => {} } as any;
+        return this.rememberMe ? localStorage : sessionStorage;
+    }
+
+    setRememberMe(value: boolean) {
+        this.rememberMe = value;
+        if (typeof window !== 'undefined') {
+            localStorage.setItem(REMEMBER_ME_KEY, String(value));
+            // Migration: if we change storage type, we might want to move the token
+            const token = this.accessToken;
+            if (token) {
+                this.setAccessToken(token);
+            }
         }
     }
 
@@ -35,9 +55,10 @@ class BaseApiClient {
         this.accessToken = token;
         if (typeof window !== 'undefined') {
             if (token) {
-                sessionStorage.setItem(ACCESS_TOKEN_KEY, token);
+                this.getStorage().setItem(ACCESS_TOKEN_KEY, token);
             } else {
                 sessionStorage.removeItem(ACCESS_TOKEN_KEY);
+                localStorage.removeItem(ACCESS_TOKEN_KEY);
             }
         }
     }
@@ -48,7 +69,7 @@ class BaseApiClient {
 
     getAccessToken(): string | null {
         if (!this.accessToken && typeof window !== 'undefined') {
-            this.accessToken = sessionStorage.getItem(ACCESS_TOKEN_KEY);
+            this.accessToken = this.getStorage().getItem(ACCESS_TOKEN_KEY);
         }
         return this.accessToken;
     }
@@ -122,6 +143,17 @@ class BaseApiClient {
 
         this.refreshPromise = (async () => {
             try {
+                // Before requesting a new one, check if another tab already refreshed it
+                if (typeof window !== 'undefined') {
+                    const latestToken = this.getStorage().getItem(ACCESS_TOKEN_KEY);
+                    // Only "inherit" the token if it's actually different from what we already tried
+                    if (latestToken && latestToken !== this.accessToken) {
+                        console.log('✨ [BaseApiClient] Inherited fresh token from another tab');
+                        this.accessToken = latestToken;
+                        return true;
+                    }
+                }
+
                 const response = await fetch(`${this.baseUrl}/auth/refresh`, {
                     method: 'POST',
                     credentials: 'include',
@@ -134,7 +166,33 @@ class BaseApiClient {
                         this.setAccessToken(data.data.accessToken);
                         return true;
                     }
+                    
+                    // Specific check: if it's a "concurrent refresh rejected" error, 
+                    // we retry once after a short delay so the browser can pick up 
+                    // the new cookie set by the other tab.
+                    if (data.error?.toLowerCase().includes('concurrent')) {
+                        console.warn('🔄 [BaseApiClient] Concurrent refresh detected. Retrying in 1s...');
+                        await new Promise(resolve => setTimeout(resolve, 1000));
+                        
+                        // Retry the refresh request with the new cookie
+                        const retryResponse = await fetch(`${this.baseUrl}/auth/refresh`, {
+                            method: 'POST',
+                            credentials: 'include',
+                            headers: { 'Content-Type': 'application/json' },
+                        });
+
+                        if (retryResponse.ok) {
+                            const retryData = await retryResponse.json();
+                            if (retryData.success && retryData.data?.accessToken) {
+                                this.setAccessToken(retryData.data.accessToken);
+                                return true;
+                            }
+                        }
+                        return false; 
+                    }
                 }
+                
+                // Real failure (expired refresh token, revoked, etc)
                 this.clearAccessToken();
                 return false;
             } catch {
@@ -144,6 +202,7 @@ class BaseApiClient {
                 this.refreshPromise = null;
             }
         })();
+
 
         return this.refreshPromise;
     }

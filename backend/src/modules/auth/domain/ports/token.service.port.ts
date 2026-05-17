@@ -14,6 +14,7 @@ export interface TokenPayload {
   userId: string;
   email: string;
   role: string;
+  rememberMe?: boolean;
 }
 
 export const TOKEN_SERVICE = Symbol('TOKEN_SERVICE');

@@ -2,10 +2,10 @@ import BaseApiClient from '@/shared/lib/api/base-client';
 import { AuthResponse } from '@/types';
 
 class AuthService extends BaseApiClient {
-    async login(email: string, password: string) {
+    async login(email: string, password: string, rememberMe?: boolean) {
         return this.request<AuthResponse>('/auth/login', {
             method: 'POST',
-            body: JSON.stringify({ email, password }),
+            body: JSON.stringify({ email, password, rememberMe }),
         });
     }
 

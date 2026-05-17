@@ -6,6 +6,7 @@ import { CommentService, commentService } from '@/features/comments/api';
 import { StreamingService, streamingService } from '@/features/watch/api';
 import { watchTogetherService } from '@/features/watch-together/api/watch-together.service';
 import RecommendationService, { recommendationService } from '@/features/movies/api/recommendation.service';
+import { NotificationService, notificationService } from '@/features/notification';
 
 // ---------------------------------------------------------------------------
 // Shared token management across all service instances
@@ -20,6 +21,7 @@ const setAccessToken = (token: string | null) => {
     watchHistoryService.setAccessToken(token);
     commentService.setAccessToken(token);
     watchTogetherService.setAccessToken(token);
+    notificationService.setAccessToken(token);
 };
 
 const getAccessToken = () => authService.getAccessToken();
@@ -35,6 +37,7 @@ export const apiClient = {
     setAccessToken,
     getAccessToken,
     clearAccessToken,
+    setRememberMe: (value: boolean) => authService.setRememberMe(value),
 
     // Token management (deprecated — kept for backward compat)
     setToken,
@@ -117,6 +120,12 @@ export const apiClient = {
             headers: {}, 
         });
     },
+
+    // Notifications
+    getNotifications: notificationService.getNotifications.bind(notificationService),
+    getNotificationUnreadCount: notificationService.getUnreadCount.bind(notificationService),
+    markNotificationAsRead: notificationService.markAsRead.bind(notificationService),
+    markAllNotificationsAsRead: notificationService.markAllAsRead.bind(notificationService),
 };
 
 // Export as default for convenience
@@ -131,4 +140,5 @@ export {
     StreamingService,
     UserService,
     CommentService,
+    NotificationService,
 };

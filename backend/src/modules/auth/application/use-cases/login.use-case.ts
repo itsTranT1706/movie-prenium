@@ -48,7 +48,12 @@ export class LoginUseCase {
       return Result.fail(new Error('Invalid credentials'));
     }
 
-    const payload = { userId: user.id, email: user.email, role: user.role };
+    const payload = { 
+      userId: user.id, 
+      email: user.email, 
+      role: user.role,
+      rememberMe: !!dto.rememberMe
+    };
 
     // Generate tokens
     const accessToken = this.tokenService.generateAccessToken(payload);

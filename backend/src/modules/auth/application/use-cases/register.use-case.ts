@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { v4 as uuidv4 } from 'uuid';
 import { Result } from '@/shared/domain';
 import {
@@ -32,6 +33,7 @@ export class RegisterUseCase {
     @Inject(PASSWORD_SERVICE)
     private readonly passwordService: PasswordServicePort,
     private readonly prisma: PrismaService,
+    private readonly configService: ConfigService,
   ) {}
 
   async execute(dto: RegisterDto): Promise<Result<RegisterResult>> {
@@ -46,7 +48,8 @@ export class RegisterUseCase {
 
     // Generate user ID
     const userId = uuidv4();
-    const avatarUrl = `https://i.pravatar.cc/150?u=${userId}`;
+    const avatarFallback = this.configService.get<string>('app.avatarFallbackUrl');
+    const avatarUrl = `${avatarFallback}?u=${userId}`;
 
     // Create user entity
     const user = User.create(userId, {
@@ -62,7 +65,7 @@ export class RegisterUseCase {
     // Save user
     await this.userRepository.save(user);
 
-    const payload = { userId: user.id, email: user.email, role: user.role };
+    const payload = { userId: user.id, email: user.email, role: user.role, rememberMe: false };
 
     // Generate tokens
     const accessToken = this.tokenService.generateAccessToken(payload);

@@ -68,12 +68,14 @@ interface TopBanner {
 /**
  * Server-side fetch with error handling
  */
-async function serverFetch<T>(endpoint: string): Promise<ApiResponse<T>> {
+async function serverFetch<T>(endpoint: string, options?: { revalidate?: number | false }): Promise<ApiResponse<T>> {
     try {
         const url = `${BASE_URL}${endpoint}`;
+        const revalidate = options?.revalidate !== undefined ? options.revalidate : 60;
 
         const response = await fetch(url, {
-            cache: 'no-store', // Always get fresh data
+            next: revalidate === false ? undefined : { revalidate },
+            cache: revalidate === false ? 'no-store' : undefined,
             headers: {
                 'Content-Type': 'application/json',
             },
@@ -107,14 +109,6 @@ export const serverApi = {
      */
     async getPopularMovies(page: number = 1, mediaType: 'movie' | 'tv' = 'movie'): Promise<Movie[]> {
         const result = await serverFetch<Movie[]>(`/movies/popular?page=${page}&mediaType=${mediaType}`);
-        return result.data || [];
-    },
-
-    /**
-     * Get cinema movies
-     */
-    async getCinemaMovies(page: number = 1, limit: number = 10): Promise<Movie[]> {
-        const result = await serverFetch<Movie[]>(`/movies/cinema?page=${page}&limit=${limit}`);
         return result.data || [];
     },
 
@@ -226,7 +220,7 @@ export const serverApi = {
         try {
             const url = `${BASE_URL}/top-banners`;
             const response = await fetch(url, {
-                cache: 'no-store',
+                next: { revalidate: 300 }, // Cache 5 phút - banners không đổi thường xuyên
                 headers: { 'Content-Type': 'application/json' },
             });
 
@@ -267,9 +261,24 @@ export const serverApi = {
     /**
      * Get curated movies by listKey (e.g., THEATER)
      */
-    async getCuratedMovies(listKey: string): Promise<CuratedMovie[]> {
-        const result = await serverFetch<CuratedMovie[]>(`/curated-movies?listKey=${listKey}`);
-        return result.data || [];
+    async getCuratedMovies(listKey: string, activeOnly: boolean = true, limit?: number, page?: number): Promise<{ movies: CuratedMovie[], total: number }> {
+        let url = `/curated-movies?listKey=${listKey}&activeOnly=${activeOnly}`;
+        if (limit) url += `&limit=${limit}`;
+        if (page) url += `&page=${page}`;
+        
+        const result = await serverFetch<CuratedMovie[]>(url);
+        return {
+            movies: result.data || [],
+            total: result.pagination?.total || (result.data?.length || 0)
+        };
+    },
+
+    /**
+     * Get country sections (combined)
+     */
+    async getCountrySections(): Promise<{ korea: CuratedMovie[], china: CuratedMovie[], usuk: CuratedMovie[] }> {
+        const result = await serverFetch<any>('/curated-movies/sections/countries');
+        return result.data || { korea: [], china: [], usuk: [] };
     },
 
     /**

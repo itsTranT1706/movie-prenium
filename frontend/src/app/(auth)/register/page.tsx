@@ -64,37 +64,33 @@ function RegisterForm() {
                 <div className="absolute inset-0 bg-black/60" />
             </div>
 
+            {/* Brand Logo (Responsive: Centered on mobile, Corner on desktop) */}
+            <div className="absolute top-6 left-0 right-0 md:left-12 md:right-auto flex justify-center md:justify-start z-20 px-6">
+                <Link href="/">
+                    <img 
+                        src="/logo-phephim-remake.png" 
+                        alt="PhePhim Logo" 
+                        className="h-14 md:h-28 lg:h-36 w-auto object-contain"
+                    />
+                </Link>
+            </div>
+
             {/* Theater Spotlight Effect */}
             <div className="absolute inset-0 z-[1] pointer-events-none">
                 {/* Main spotlight from top */}
-                <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[800px] bg-gradient-radial from-white/10 via-white/5 to-transparent rounded-full blur-3xl animate-spotlight" />
-
-                {/* Side spotlights */}
-                <div className="absolute top-1/4 left-1/4 w-[400px] h-[400px] bg-gradient-radial from-red-500/10 via-red-500/5 to-transparent rounded-full blur-2xl animate-spotlight-delay-1" />
-                <div className="absolute top-1/3 right-1/4 w-[400px] h-[400px] bg-gradient-radial from-purple-500/10 via-purple-500/5 to-transparent rounded-full blur-2xl animate-spotlight-delay-2" />
-
-                {/* Theater curtain effect - top */}
-                <div className="absolute top-0 left-0 right-0 h-32 bg-gradient-to-b from-black/80 via-black/40 to-transparent" />
-
-                {/* Theater curtain effect - sides */}
-                <div className="absolute inset-y-0 left-0 w-32 bg-gradient-to-r from-black/60 to-transparent" />
-                <div className="absolute inset-y-0 right-0 w-32 bg-gradient-to-l from-black/60 to-transparent" />
-
-                {/* Floating particles */}
-                <div className="absolute inset-0 opacity-30">
-                    <div className="absolute top-1/4 left-1/3 w-2 h-2 bg-white/40 rounded-full animate-float-1" />
-                    <div className="absolute top-1/3 right-1/3 w-1.5 h-1.5 bg-white/30 rounded-full animate-float-2" />
-                    <div className="absolute top-2/3 left-1/4 w-1 h-1 bg-white/20 rounded-full animate-float-3" />
-                    <div className="absolute top-1/2 right-1/4 w-2 h-2 bg-white/25 rounded-full animate-float-4" />
-                </div>
+                <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full md:w-[800px] h-[800px] bg-gradient-radial from-white/10 via-white/5 to-transparent rounded-full blur-3xl animate-spotlight" />
+                
+                {/* Side spotlights - hidden on mobile for better performance */}
+                <div className="hidden md:block absolute top-1/4 left-1/4 w-[400px] h-[400px] bg-gradient-radial from-red-500/10 via-red-500/5 to-transparent rounded-full blur-2xl animate-spotlight-delay-1" />
+                <div className="hidden md:block absolute top-1/3 right-1/4 w-[400px] h-[400px] bg-gradient-radial from-purple-500/10 via-purple-500/5 to-transparent rounded-full blur-2xl animate-spotlight-delay-2" />
             </div>
 
             {/* Main Content */}
-            <div className="relative z-10 flex flex-grow items-center justify-center px-4 py-8">
-                <div className="w-full max-w-[380px]">
+            <div className="relative z-10 flex flex-grow items-center justify-center px-4 py-20 md:py-8">
+                <div className="w-full max-w-[400px]">
                     {/* Form Card */}
-                    <div className="bg-black/80 rounded-lg px-8 py-10 backdrop-blur-sm shadow-2xl shadow-black/50 animate-fade-in-up">
-                        <h1 className="text-2xl font-semibold text-white mb-6">Đăng ký</h1>
+                    <div className="bg-black/80 md:bg-black/75 rounded-lg px-6 py-10 md:px-12 md:py-16 backdrop-blur-md shadow-2xl shadow-black/50 animate-fade-in-up">
+                        <h1 className="text-3xl font-bold text-white mb-8">Đăng ký</h1>
 
                         <form onSubmit={handleSubmit} className="space-y-3">
                             {/* Email */}
@@ -148,13 +144,20 @@ function RegisterForm() {
                             </div>
 
                             {/* Submit */}
-                            <button
-                                type="submit"
-                                disabled={isLoading}
-                                className="w-full py-3 bg-[#e50914] hover:bg-[#f40612] text-white font-medium text-sm rounded transition-colors disabled:opacity-50 disabled:cursor-not-allowed mt-5"
-                            >
-                                {isLoading ? 'Đang tạo tài khoản...' : 'Đăng ký'}
-                            </button>
+                            <div className="pt-2">
+                                <button
+                                    type="submit"
+                                    disabled={isLoading}
+                                    className="liquid-button-container group w-full"
+                                >
+                                    <div className="liquid-bg" />
+                                    <div className="liquid-button-wrapper w-full py-3">
+                                        <span className="relative z-10">
+                                            {isLoading ? 'Đang tạo tài khoản...' : 'Đăng ký'}
+                                        </span>
+                                    </div>
+                                </button>
+                            </div>
 
                             {/* OR Divider */}
                             <div className="relative py-4">
@@ -170,16 +173,22 @@ function RegisterForm() {
                             <button
                                 type="button"
                                 onClick={() => toast.info('Chức năng đang được phát triển')}
-                                className="w-full py-3 bg-white hover:bg-gray-100 text-gray-800 font-medium text-sm rounded transition-colors flex items-center justify-center gap-2"
+                                className="liquid-button-google w-full py-2.5 group"
                             >
-                                <svg className="w-5 h-5" viewBox="0 0 24 24">
-                                    <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
-                                    <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
-                                    <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" />
-                                    <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
-                                </svg>
-                                Đăng ký bằng Google
+                                <div className="google-soul-flow" />
+                                <div className="google-icon-wrapper">
+                                    <svg className="w-5 h-5" viewBox="0 0 24 24">
+                                        <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
+                                        <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
+                                        <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" />
+                                        <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
+                                    </svg>
+                                </div>
+                                <span className="relative z-10 font-medium text-sm">
+                                    Đăng ký bằng Google
+                                </span>
                             </button>
+
 
                             {/* Terms */}
                             <div className="text-xs text-gray-400 leading-relaxed pt-2">

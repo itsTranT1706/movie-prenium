@@ -29,8 +29,6 @@ const COOKIE_OPTIONS = {
   httpOnly: true,
   secure: process.env.NODE_ENV === 'production',
   sameSite: process.env.NODE_ENV === 'production' ? 'none' as const : 'lax' as const,
-  // Fix for local dev: explicitly set domain to localhost
-  ...(process.env.NODE_ENV !== 'production' && { domain: 'localhost' }),
   maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days in ms
   path: '/',
 };
@@ -68,7 +66,11 @@ export class AuthController {
           email: user.email,
           name: user.name,
           avatar: user.avatar,
+          backdrop: user.backdrop,
+          bio: user.bio,
+          gender: user.gender,
           role: user.role,
+          createdAt: user.createdAt,
         },
         accessToken,
       },
@@ -89,7 +91,14 @@ export class AuthController {
     }
 
     const { user, accessToken, refreshToken } = result.value;
-    res.cookie(REFRESH_COOKIE_NAME, refreshToken, COOKIE_OPTIONS);
+    
+    // Set cookie options based on rememberMe
+    const cookieOptions = { ...COOKIE_OPTIONS };
+    if (!dto.rememberMe) {
+      delete (cookieOptions as any).maxAge; // Session cookie
+    }
+    
+    res.cookie(REFRESH_COOKIE_NAME, refreshToken, cookieOptions);
 
     return {
       success: true,
@@ -99,7 +108,11 @@ export class AuthController {
           email: user.email,
           name: user.name,
           avatar: user.avatar,
+          backdrop: user.backdrop,
+          bio: user.bio,
+          gender: user.gender,
           role: user.role,
+          createdAt: user.createdAt,
         },
         accessToken,
       },
@@ -126,12 +139,26 @@ export class AuthController {
     const result = await this.refreshTokenUseCase.execute(incomingRefreshToken);
 
     if (result.isFailure) {
-      res.clearCookie(REFRESH_COOKIE_NAME, { path: '/' });
+      // Don't clear the cookie if it's a concurrent refresh, another tab might have succeeded
+      if (!result.error.message.includes('Concurrent')) {
+        res.clearCookie(REFRESH_COOKIE_NAME, { path: '/' });
+      }
       return { success: false, error: result.error.message };
     }
 
     const { accessToken, refreshToken: newRefreshToken } = result.value;
-    res.cookie(REFRESH_COOKIE_NAME, newRefreshToken, COOKIE_OPTIONS);
+    
+    // Preserve cookie persistence if original login was "Remember Me"
+    const cookieOptions = { ...COOKIE_OPTIONS };
+    const rememberMe = !!(req.user as any)?.rememberMe;
+    
+    console.log(`🔄 [AuthController] Refreshing token. RememberMe: ${rememberMe}`);
+    
+    if (!rememberMe) {
+      delete (cookieOptions as any).maxAge;
+    }
+    
+    res.cookie(REFRESH_COOKIE_NAME, newRefreshToken, cookieOptions);
 
     return { success: true, data: { accessToken } };
   }
@@ -161,7 +188,11 @@ export class AuthController {
         email: user.email,
         name: user.name,
         avatar: user.avatar,
+        backdrop: user.backdrop,
+        bio: user.bio,
+        gender: user.gender,
         role: user.role,
+        createdAt: user.createdAt,
       },
     };
   }

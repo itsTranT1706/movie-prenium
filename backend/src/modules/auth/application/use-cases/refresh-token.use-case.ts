@@ -40,14 +40,16 @@ export class RefreshTokenUseCase {
     if (storedToken.isRevoked) {
       // 30-second Grace Period for concurrent tab refreshes
       const now = new Date();
-      const thirtySecondsAgo = new Date(now.getTime() - 30 * 1000);
+      const sixtySecondsAgo = new Date(now.getTime() - 60 * 1000);
 
-      if (storedToken.updatedAt > thirtySecondsAgo) {
+      if (storedToken.updatedAt > sixtySecondsAgo) {
         // Token was revoked very recently. This is a concurrent refresh from another tab.
         // We deny the request but DO NOT log the user out everywhere.
         // The frontend API client's retry logic/deduplication will naturally handle this.
         return Result.fail(new Error('Concurrent refresh request rejected'));
       }
+
+      console.warn(`❌ [RefreshTokenUseCase] Malicious reuse detected for user ${payload.userId}. Token revoked at ${storedToken.updatedAt.toISOString()}, current time ${now.toISOString()}. Diff: ${now.getTime() - storedToken.updatedAt.getTime()}ms`);
 
       // Possible malicious token reuse — revoke all for this user (security)
       await this.prisma.refreshToken.updateMany({
@@ -62,6 +64,7 @@ export class RefreshTokenUseCase {
       userId: payload.userId,
       email: payload.email,
       role: payload.role,
+      rememberMe: !!payload.rememberMe,
     };
 
     // Token rotation: revoke old, issue new
