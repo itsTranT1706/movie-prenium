@@ -31,4 +31,8 @@ export class CreateCommentDto {
   @IsString()
   @IsOptional()
   type?: string;
+
+  @IsString()
+  @IsOptional()
+  movieSlug?: string;
 }
