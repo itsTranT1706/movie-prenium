@@ -104,6 +104,29 @@ export function BannerManagementClient() {
         }
     };
 
+    const handleRefreshBanner = async (banner: AdminTopBanner) => {
+        const toastId = toast.loading(`Đang tải từ KKPhim: ${banner.title}...`);
+        try {
+            const response = await apiClient.request<AdminTopBanner>(`/top-banners/${banner.id}/refresh`, {
+                method: 'POST',
+            });
+            if (response.success && response.data) {
+                setBanners(prev => prev.map(b => b.id === banner.id ? response.data! : b));
+                const updated = response.data;
+                const changes = [
+                    updated.episodeCurrent && `Tập: ${updated.episodeCurrent}`,
+                    updated.quality && `Chất lượng: ${updated.quality}`,
+                    updated.lang && `Ngôn ngữ: ${updated.lang}`,
+                ].filter(Boolean).join(' · ');
+                toast.success(changes || 'Đã cập nhật metadata banner', { id: toastId });
+            } else {
+                toast.error(`Không thể cập nhật: ${response.error}`, { id: toastId });
+            }
+        } catch (error) {
+            toast.error('Lỗi khi kết nối tới nguồn', { id: toastId });
+        }
+    };
+
     const handleReorder = async (newOrder: AdminTopBanner[]) => {
         // Optimistically update local state
         setBanners(newOrder);
@@ -213,6 +236,7 @@ export function BannerManagementClient() {
                                 onEdit={() => handleEdit(banner)}
                                 onDelete={() => handleDelete(banner.id)}
                                 onToggleActive={() => handleToggleActive(banner)}
+                                onRefresh={() => handleRefreshBanner(banner)}
                             />
                         ))}
                     </AnimatePresence>

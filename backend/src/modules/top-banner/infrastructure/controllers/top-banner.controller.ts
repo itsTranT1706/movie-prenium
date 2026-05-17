@@ -14,6 +14,7 @@ import {
   UpdateTopBannerUseCase,
   DeleteTopBannerUseCase,
   ReorderTopBannersUseCase,
+  RefreshTopBannerUseCase,
 } from '../../application';
 import { RolesGuard, Roles } from '@/modules/auth/infrastructure/guards';
 import { Public } from '@/modules/auth/infrastructure/decorators/public.decorator';
@@ -26,6 +27,7 @@ export class TopBannerController {
     private readonly updateTopBannerUseCase: UpdateTopBannerUseCase,
     private readonly deleteTopBannerUseCase: DeleteTopBannerUseCase,
     private readonly reorderTopBannersUseCase: ReorderTopBannersUseCase,
+    private readonly refreshTopBannerUseCase: RefreshTopBannerUseCase,
   ) {}
 
   // Admin: Reorder banners
@@ -132,6 +134,24 @@ export class TopBannerController {
     return {
       success: true,
       message: 'Top banner deleted successfully',
+    };
+  }
+
+  // Admin: Refresh a single banner's metadata from KKPhim
+  @Post(':id/refresh')
+  @UseGuards(RolesGuard)
+  @Roles('ADMIN')
+  async refreshBanner(@Param('id') id: string) {
+    const result = await this.refreshTopBannerUseCase.execute(id);
+
+    if (result.isFailure) {
+      return { success: false, error: result.error?.message };
+    }
+
+    return {
+      success: true,
+      data: result.value,
+      message: 'Banner metadata refreshed from source successfully',
     };
   }
 }

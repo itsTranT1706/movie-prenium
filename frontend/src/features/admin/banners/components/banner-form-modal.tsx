@@ -35,11 +35,15 @@ export function BannerFormModal({ isOpen, onClose, banner, onSuccess }: BannerFo
         posterUrl: '',
         backdropUrl: '',
         logoUrl: '',
-        trailerUrl: '',
         rating: 0,
+        duration: 0,
         order: 0,
         isActive: true,
-        genres: []
+        genres: [],
+        episodeCurrent: '',
+        quality: '',
+        lang: '',
+        releaseDate: ''
     });
 
     // Debounced search
@@ -79,6 +83,11 @@ export function BannerFormModal({ isOpen, onClose, banner, onSuccess }: BannerFo
                 backdropUrl: banner.backdropUrl || '',
                 logoUrl: banner.logoUrl || '',
                 trailerUrl: banner.trailerUrl || '',
+                duration: banner.duration || 0,
+                episodeCurrent: banner.episodeCurrent || '',
+                quality: banner.quality || '',
+                lang: banner.lang || '',
+                releaseDate: banner.releaseDate ? new Date(banner.releaseDate).toISOString().split('T')[0] : ''
             });
         } else {
             setFormData({
@@ -93,9 +102,14 @@ export function BannerFormModal({ isOpen, onClose, banner, onSuccess }: BannerFo
                 logoUrl: '',
                 trailerUrl: '',
                 rating: 0,
+                duration: 0,
                 order: 0,
                 isActive: true,
-                genres: []
+                genres: [],
+                episodeCurrent: '',
+                quality: '',
+                lang: '',
+                releaseDate: ''
             });
         }
         setSearchQuery('');
@@ -142,7 +156,12 @@ export function BannerFormModal({ isOpen, onClose, banner, onSuccess }: BannerFo
                     logoUrl: movieData.logoUrl || prev.logoUrl,
                     trailerUrl: movieData.trailerUrl || prev.trailerUrl || '',
                     rating: movieData.rating || prev.rating,
-                    genres: movieData.genres || prev.genres
+                    duration: movieData.duration || prev.duration,
+                    genres: movieData.genres || prev.genres,
+                    episodeCurrent: movieData.episodeCurrent || prev.episodeCurrent || '',
+                    quality: movieData.quality || prev.quality || '',
+                    lang: movieData.lang || prev.lang || '',
+                    releaseDate: movieData.releaseDate ? new Date(movieData.releaseDate).toISOString().split('T')[0] : prev.releaseDate
                 }));
                 toast.success(`Đã tổng hợp dữ liệu chi tiết cho: ${movieData.title}`);
             } else {
@@ -423,6 +442,61 @@ export function BannerFormModal({ isOpen, onClose, banner, onSuccess }: BannerFo
                                             value={formData.rating ?? 0}
                                             onChange={handleChange}
                                             className="w-full bg-white/5 border border-white/5 rounded-xl py-3 px-4 text-sm focus:outline-none focus:ring-1 focus:ring-[#e50914]/50 focus:bg-white/10 transition-all font-mono"
+                                        />
+                                    </div>
+
+                                    <div className="space-y-2">
+                                        <label className="text-xs font-bold text-zinc-400 flex items-center gap-1.5">
+                                            <Clock className="w-3.5 h-3.5" /> Thời lượng (phút)
+                                        </label>
+                                        <input 
+                                            type="number"
+                                            name="duration"
+                                            value={formData.duration ?? 0}
+                                            onChange={handleChange}
+                                            className="w-full bg-white/5 border border-white/5 rounded-xl py-3 px-4 text-sm focus:outline-none focus:ring-1 focus:ring-[#e50914]/50 focus:bg-white/10 transition-all font-mono"
+                                        />
+                                    </div>
+
+                                    <div className="space-y-2">
+                                        <label className="text-xs font-bold text-zinc-400">Tập hiện tại</label>
+                                        <input 
+                                            name="episodeCurrent"
+                                            value={formData.episodeCurrent ?? ''}
+                                            onChange={handleChange}
+                                            className="w-full bg-white/5 border border-white/5 rounded-xl py-3 px-4 text-sm focus:outline-none focus:ring-1 focus:ring-[#e50914]/50 focus:bg-white/10 transition-all"
+                                            placeholder="Tập 12, Hoàn tất, ..."
+                                        />
+                                    </div>
+                                    <div className="space-y-2">
+                                        <label className="text-xs font-bold text-zinc-400">Chất lượng</label>
+                                        <input 
+                                            name="quality"
+                                            value={formData.quality ?? ''}
+                                            onChange={handleChange}
+                                            className="w-full bg-white/5 border border-white/5 rounded-xl py-3 px-4 text-sm focus:outline-none focus:ring-1 focus:ring-[#e50914]/50 focus:bg-white/10 transition-all"
+                                            placeholder="FHD, HD, CAM..."
+                                        />
+                                    </div>
+                                    <div className="space-y-2">
+                                        <label className="text-xs font-bold text-zinc-400">Ngôn ngữ</label>
+                                        <input 
+                                            name="lang"
+                                            value={formData.lang ?? ''}
+                                            onChange={handleChange}
+                                            className="w-full bg-white/5 border border-white/5 rounded-xl py-3 px-4 text-sm focus:outline-none focus:ring-1 focus:ring-[#e50914]/50 focus:bg-white/10 transition-all"
+                                            placeholder="Vietsub, Lồng Tiếng..."
+                                        />
+                                    </div>
+                                    <div className="space-y-2">
+                                        <label className="text-xs font-bold text-zinc-400">Năm phát hành (VD: 2024)</label>
+                                        <input 
+                                            type="text"
+                                            name="releaseDate"
+                                            value={formData.releaseDate ?? ''}
+                                            onChange={handleChange}
+                                            className="w-full bg-white/5 border border-white/5 rounded-xl py-3 px-4 text-sm focus:outline-none focus:ring-1 focus:ring-[#e50914]/50 focus:bg-white/10 transition-all font-mono"
+                                            placeholder="2024"
                                         />
                                     </div>
 

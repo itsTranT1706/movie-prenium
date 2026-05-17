@@ -6,6 +6,22 @@ import { TopBannerRepository, TopBanner } from '../../domain';
 export class PrismaTopBannerRepository implements TopBannerRepository {
   constructor(private readonly prisma: PrismaService) {}
 
+  private formatData(data: any) {
+    const formatted = { ...data };
+    
+    // If releaseDate is a string (year only), convert to Date for Prisma
+    if (typeof data.releaseDate === 'string' && data.releaseDate) {
+        const year = parseInt(data.releaseDate, 10);
+        if (!isNaN(year)) {
+            formatted.releaseDate = new Date(year, 0, 1);
+        }
+    } else if (data.releaseDate === null) {
+        formatted.releaseDate = null;
+    }
+
+    return formatted;
+  }
+
   async findAll(): Promise<TopBanner[]> {
     const banners = await this.prisma.topBanner.findMany({
       orderBy: { order: 'asc' },
@@ -31,24 +47,7 @@ export class PrismaTopBannerRepository implements TopBannerRepository {
     data: Omit<TopBanner, 'id' | 'createdAt' | 'updatedAt'>,
   ): Promise<TopBanner> {
     const banner = await this.prisma.topBanner.create({
-      data: {
-        externalId: data.externalId,
-        slug: data.slug,
-        title: data.title,
-        originalTitle: data.originalTitle,
-        mediaType: data.mediaType,
-        description: data.description,
-        posterUrl: data.posterUrl,
-        backdropUrl: data.backdropUrl,
-        logoUrl: data.logoUrl,
-        trailerUrl: data.trailerUrl,
-        releaseDate: data.releaseDate,
-        duration: data.duration,
-        rating: data.rating,
-        genres: data.genres,
-        order: data.order,
-        isActive: data.isActive,
-      },
+      data: this.formatData(data),
     });
     return this.mapToEntity(banner);
   }
@@ -56,24 +55,7 @@ export class PrismaTopBannerRepository implements TopBannerRepository {
   async update(id: string, data: Partial<TopBanner>): Promise<TopBanner> {
     const banner = await this.prisma.topBanner.update({
       where: { id },
-      data: {
-        externalId: data.externalId,
-        slug: data.slug,
-        title: data.title,
-        originalTitle: data.originalTitle,
-        mediaType: data.mediaType,
-        description: data.description,
-        posterUrl: data.posterUrl,
-        backdropUrl: data.backdropUrl,
-        logoUrl: data.logoUrl,
-        trailerUrl: data.trailerUrl,
-        releaseDate: data.releaseDate,
-        duration: data.duration,
-        rating: data.rating,
-        genres: data.genres,
-        order: data.order,
-        isActive: data.isActive,
-      },
+      data: this.formatData(data),
     });
     return this.mapToEntity(banner);
   }
@@ -85,6 +67,11 @@ export class PrismaTopBannerRepository implements TopBannerRepository {
   }
 
   private mapToEntity(banner: any): TopBanner {
+    // Convert Date to string (Year only) for Domain Entity
+    const releaseDate = banner.releaseDate instanceof Date 
+        ? banner.releaseDate.getFullYear().toString() 
+        : banner.releaseDate;
+
     return {
       id: banner.id,
       externalId: banner.externalId,
@@ -97,12 +84,15 @@ export class PrismaTopBannerRepository implements TopBannerRepository {
       backdropUrl: banner.backdropUrl,
       logoUrl: banner.logoUrl,
       trailerUrl: banner.trailerUrl,
-      releaseDate: banner.releaseDate,
+      releaseDate,
       duration: banner.duration,
       rating: banner.rating,
       genres: banner.genres,
       order: banner.order,
       isActive: banner.isActive,
+      quality: banner.quality,
+      lang: banner.lang,
+      episodeCurrent: banner.episodeCurrent,
       createdAt: banner.createdAt,
       updatedAt: banner.updatedAt,
     };

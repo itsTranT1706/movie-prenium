@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import { motion, Reorder, useDragControls } from 'framer-motion';
 import { 
     Edit2, 
@@ -12,7 +12,8 @@ import {
     Tv, 
     Hash,
     ExternalLink,
-    Play
+    Play,
+    RefreshCw
 } from 'lucide-react';
 import { cn } from '@/shared/lib/utils';
 import { AdminTopBanner } from './banner-management-client';
@@ -23,10 +24,21 @@ interface BannerCardProps {
     onEdit: () => void;
     onDelete: () => void;
     onToggleActive: () => void;
+    onRefresh: () => Promise<void>;
 }
 
-export function BannerCard({ banner, index, onEdit, onDelete, onToggleActive }: BannerCardProps) {
+export function BannerCard({ banner, index, onEdit, onDelete, onToggleActive, onRefresh }: BannerCardProps) {
     const controls = useDragControls();
+    const [isRefreshing, setIsRefreshing] = useState(false);
+
+    const handleRefresh = async () => {
+        setIsRefreshing(true);
+        try {
+            await onRefresh();
+        } finally {
+            setIsRefreshing(false);
+        }
+    };
 
     return (
         <Reorder.Item
@@ -127,6 +139,19 @@ export function BannerCard({ banner, index, onEdit, onDelete, onToggleActive }: 
 
             {/* Actions */}
             <div className="flex items-center gap-2 mt-4 md:mt-0">
+                <button 
+                    onClick={handleRefresh}
+                    disabled={isRefreshing || !banner.slug}
+                    title={banner.slug ? 'Đồng bộ từ KKPhim' : 'Không có slug để đồng bộ'}
+                    className={cn(
+                        "p-2.5 rounded-xl transition-all duration-200",
+                        banner.slug
+                            ? "bg-white/5 text-zinc-400 hover:text-cyan-400 hover:bg-cyan-500/10 disabled:opacity-40 disabled:cursor-not-allowed"
+                            : "bg-white/5 text-zinc-700 cursor-not-allowed opacity-30"
+                    )}
+                >
+                    <RefreshCw className={cn("w-5 h-5", isRefreshing && "animate-spin text-cyan-400")} />
+                </button>
                 <button 
                     onClick={onToggleActive}
                     title={banner.isActive ? "Ẩn banner" : "Hiện banner"}

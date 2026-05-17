@@ -20,6 +20,9 @@ export interface CreateTopBannerInput {
   duration?: number;
   rating?: number;
   genres?: string[];
+  episodeCurrent?: string;
+  quality?: string;
+  lang?: string;
   order?: number;
   isActive?: boolean;
 }
@@ -61,10 +64,13 @@ export class CreateTopBannerUseCase {
         backdropUrl: input.backdropUrl || null,
         logoUrl: input.logoUrl || null,
         trailerUrl: input.trailerUrl || null,
-        releaseDate: input.releaseDate ? new Date(input.releaseDate) : null,
+        releaseDate: input.releaseDate || null,
         duration: input.duration || null,
         rating: input.rating || null,
         genres: input.genres || [],
+        episodeCurrent: input.episodeCurrent || null,
+        quality: input.quality || null,
+        lang: input.lang || null,
         order: input.order ?? 0,
         isActive: input.isActive ?? true,
       });

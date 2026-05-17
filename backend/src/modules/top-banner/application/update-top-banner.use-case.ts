@@ -21,6 +21,9 @@ export interface UpdateTopBannerInput {
   duration?: number;
   rating?: number;
   genres?: string[];
+  episodeCurrent?: string;
+  quality?: string;
+  lang?: string;
   order?: number;
   isActive?: boolean;
 }
@@ -61,10 +64,13 @@ export class UpdateTopBannerUseCase {
       if (input.trailerUrl !== undefined)
         updateData.trailerUrl = input.trailerUrl;
       if (input.releaseDate !== undefined)
-        updateData.releaseDate = new Date(input.releaseDate);
+        updateData.releaseDate = input.releaseDate;
       if (input.duration !== undefined) updateData.duration = input.duration;
       if (input.rating !== undefined) updateData.rating = input.rating;
       if (input.genres !== undefined) updateData.genres = input.genres;
+      if (input.episodeCurrent !== undefined) updateData.episodeCurrent = input.episodeCurrent;
+      if (input.quality !== undefined) updateData.quality = input.quality;
+      if (input.lang !== undefined) updateData.lang = input.lang;
       if (input.order !== undefined) updateData.order = input.order;
       if (input.isActive !== undefined) updateData.isActive = input.isActive;
 

@@ -12,10 +12,13 @@ export interface TopBanner {
   backdropUrl?: string | null;
   logoUrl?: string | null;
   trailerUrl?: string | null;
-  releaseDate?: Date | null;
+  releaseDate?: string | null;
   duration?: number | null;
   rating?: number | null;
   genres: string[];
+  episodeCurrent?: string | null;
+  quality?: string | null;
+  lang?: string | null;
   order: number;
   isActive: boolean;
   createdAt: Date;

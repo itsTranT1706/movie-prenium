@@ -6,11 +6,14 @@ import {
   UpdateTopBannerUseCase,
   DeleteTopBannerUseCase,
   ReorderTopBannersUseCase,
+  RefreshTopBannerUseCase,
 } from '../application';
 import { PrismaTopBannerRepository } from './adapters';
 import { TopBannerController } from './controllers';
+import { MovieModule } from '@/modules/movie/infrastructure/movie.module';
 
 @Module({
+  imports: [MovieModule],
   controllers: [TopBannerController],
   providers: [
     GetTopBannersUseCase,
@@ -18,6 +21,7 @@ import { TopBannerController } from './controllers';
     UpdateTopBannerUseCase,
     DeleteTopBannerUseCase,
     ReorderTopBannersUseCase,
+    RefreshTopBannerUseCase,
     {
       provide: TOP_BANNER_REPOSITORY,
       useClass: PrismaTopBannerRepository,
