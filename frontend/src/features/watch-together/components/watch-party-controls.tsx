@@ -330,19 +330,88 @@ export const WatchPartyControls = () => {
                                 </div>
                             )}
 
-                            {/* Typing Indicator */}
-                            <div className="h-[20px] flex items-center px-1 mb-1">
-                                {typingUsers.length > 0 && (
-                                    <div className="flex items-center gap-2 text-[11px] font-medium text-zinc-500 animate-in fade-in slide-in-from-bottom-1 uppercase tracking-tight">
-                                        <span className="ml-1">
-                                            <span className="text-zinc-300">
-                                                {typingUsers.map(u => u.user.name).slice(0, 2).join(', ')}
-                                                {typingUsers.length > 2 ? ` và ${typingUsers.length - 2} người khác` : ''}
-                                            </span>
-                                            {' '}đang soạn...
-                                        </span>
-                                    </div>
-                                )}
+                            {/* Typing Indicator - Restored with Avatars & Animation */}
+                            <div className="h-[24px] flex items-center px-1 mb-1">
+                                <AnimatePresence>
+                                    {typingUsers.length > 0 && (
+                                        <motion.div 
+                                            initial={{ opacity: 0, y: 5 }}
+                                            animate={{ opacity: 1, y: 0 }}
+                                            exit={{ opacity: 0, y: 5 }}
+                                            className="flex items-center gap-2 text-[12px] text-zinc-500"
+                                        >
+                                            {/* Avatar Stack - Smart Handling for Multiple Users */}
+                                            <div className="flex -space-x-2.5 items-center mr-2">
+                                                {typingUsers.slice(0, 3).map((u, idx) => (
+                                                    <motion.div
+                                                        key={u.userId}
+                                                        animate={{ 
+                                                            scale: [1, 1.05, 1],
+                                                            opacity: [0.8, 1, 0.8]
+                                                        }}
+                                                        transition={{ 
+                                                            duration: 2, 
+                                                            repeat: Infinity, 
+                                                            delay: idx * 0.3 
+                                                        }}
+                                                        className="relative z-[10]"
+                                                        style={{ zIndex: 10 - idx }}
+                                                    >
+                                                        <Avatar className="h-6.5 w-6.5 border-2 border-[#1a1b1e] shadow-md">
+                                                            <AvatarImage src={u.user?.avatar} />
+                                                            <AvatarFallback className="bg-zinc-800 text-[10px] text-white font-bold">
+                                                                {u.user?.name?.[0]}
+                                                            </AvatarFallback>
+                                                        </Avatar>
+                                                    </motion.div>
+                                                ))}
+                                                
+                                                {/* More Users Indicator (+X) */}
+                                                {typingUsers.length > 3 && (
+                                                    <motion.div
+                                                        animate={{ 
+                                                            scale: [1, 1.05, 1],
+                                                            opacity: [0.8, 1, 0.8]
+                                                        }}
+                                                        transition={{ 
+                                                            duration: 2, 
+                                                            repeat: Infinity, 
+                                                            delay: 0.9 
+                                                        }}
+                                                        className="h-6.5 w-6.5 rounded-full bg-zinc-900 border-2 border-[#1a1b1e] shadow-lg flex items-center justify-center -ml-2.5 relative z-0"
+                                                    >
+                                                        <span className="text-[9px] font-black text-zinc-400">
+                                                            +{typingUsers.length - 3}
+                                                        </span>
+                                                    </motion.div>
+                                                )}
+                                            </div>
+
+                                            {/* Messenger Style Typing - Minimalist (Avatars + Dots only) */}
+                                            <div className="flex items-center gap-2 mb-[-2px]">
+                                                <div className="flex gap-1">
+                                                    {[0, 1, 2].map((i) => (
+                                                        <motion.div
+                                                            key={i}
+                                                            animate={{ 
+                                                                y: [0, -3.5, 0],
+                                                                opacity: [0.4, 1, 0.4],
+                                                                scale: [1, 1.1, 1]
+                                                            }}
+                                                            transition={{ 
+                                                                duration: 0.8, 
+                                                                repeat: Infinity, 
+                                                                delay: i * 0.15,
+                                                                ease: "easeInOut"
+                                                            }}
+                                                            className="w-1.5 h-1.5 bg-zinc-400 rounded-full"
+                                                        />
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        </motion.div>
+                                    )}
+                                </AnimatePresence>
                             </div>
 
                             <div className="flex items-center gap-2 p-1.5 bg-black/40 rounded-xl border border-white/5 transition-all focus-within:border-white/10 focus-within:bg-black/60">

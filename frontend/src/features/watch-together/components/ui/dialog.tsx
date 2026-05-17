@@ -74,22 +74,22 @@ export const DialogContent: React.FC<{ children: React.ReactNode; className?: st
                         animate={{ opacity: 1 }}
                         exit={{ opacity: 0 }}
                         transition={{ duration: 0.2 }}
-                        className="fixed inset-0 bg-black/80 backdrop-blur-sm"
+                        className="fixed inset-0 z-[1000] bg-black/80 backdrop-blur-sm"
                         onClick={() => context.onOpenChange(false)}
                     />
 
-                    {/* Content */}
                     <motion.div
-                        initial={{ opacity: 0, scale: 0.95, y: 0 }}
-                        animate={{ opacity: 1, scale: 1, y: 0 }}
-                        exit={{ opacity: 0, scale: 0.95, y: 0 }}
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: 10 }}
                         transition={{ duration: 0.2, ease: "easeOut" }}
                         className={cn(
-                            "relative z-50 grid w-full max-w-lg gap-4 bg-background p-6 shadow-lg sm:rounded-lg",
+                            "relative z-[1001] grid w-full max-w-lg gap-0 bg-[#141414] shadow-2xl rounded-none border border-white/10 overflow-hidden",
                             className
                         )}
                         onClick={(e) => e.stopPropagation()}
                     >
+                        <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-white/20 to-transparent" />
                         {children}
                         {!hideCloseButton && (
                             <button
@@ -114,13 +114,13 @@ export const DialogHeader: React.FC<{ className?: string; children: React.ReactN
 )
 
 export const DialogTitle: React.FC<{ className?: string; children: React.ReactNode }> = ({ className, children }) => (
-    <h2 className={cn("text-lg font-semibold leading-none tracking-tight", className)}>
+    <h2 className={cn("text-xl font-bold text-white", className)}>
         {children}
     </h2>
 )
 
 export const DialogDescription: React.FC<{ className?: string; children: React.ReactNode }> = ({ className, children }) => (
-    <p className={cn("text-sm text-muted-foreground", className)}>
+    <p className={cn("text-white/50 text-sm leading-relaxed", className)}>
         {children}
     </p>
 )

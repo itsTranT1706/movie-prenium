@@ -21,6 +21,7 @@ import {
   IRoomRepository,
   ROOM_REPOSITORY,
 } from '../../domain/ports/room.repository.port';
+import { RoomCacheService } from '../services/room-cache.service';
 
 // TODO: specialized AuthGuard for WS?
 // For now, assuming client sends JWT in auth query or header, but typical NestJS usage
@@ -43,6 +44,9 @@ export class WatchTogetherGateway
   private clientRoomMap: Map<string, { userId: string; roomId: string }> = new Map();
   private userSocketMap: Map<string, string> = new Map(); // userId -> socketId
   private disconnectTimeouts: Map<string, NodeJS.Timeout> = new Map(); // userId -> Timeout
+  
+  // Throttle map to prevent event flooding (RoomId -> LastUpdateTimestamp)
+  private readonly lastControlTimestamp = new Map<string, number>();
 
   constructor(
     private readonly joinRoomUseCase: JoinRoomUseCase,
@@ -50,6 +54,7 @@ export class WatchTogetherGateway
     private readonly syncPlaybackUseCase: SyncPlaybackUseCase,
     private readonly sendChatMessageUseCase: SendChatMessageUseCase,
     private readonly leaveRoomUseCase: LeaveRoomUseCase,
+    private readonly roomCacheService: RoomCacheService,
     @Inject(ROOM_REPOSITORY)
     private readonly roomRepository: IRoomRepository,
   ) {}
@@ -84,13 +89,21 @@ export class WatchTogetherGateway
     const timeout = setTimeout(async () => {
       console.log(`Grace period expired for user ${userId}. Finalizing leave.`);
       try {
-        await this.leaveRoomUseCase.execute(userId, roomId);
-
-        // Stop heartbeat if no more clients in room
+        // Before leaving, check if we need to persist state from cache to DB
         const roomSockets = await this.server.in(roomId).fetchSockets();
         if (roomSockets.length === 0) {
+          console.log(`Room ${roomId} is empty. Persisting final state from cache to DB.`);
+          const cachedState = await this.roomCacheService.getRoomState(roomId);
+          if (cachedState) {
+            await this.syncPlaybackUseCase.execute(userId, roomId, cachedState as any);
+          }
           this.stopHeartbeatSync(roomId);
         }
+
+        await this.leaveRoomUseCase.execute(userId, roomId);
+        
+        // Broadcast to others that this participant has left
+        this.server.to(roomId).emit('participant-left', userId);
       } catch (error) {
         console.error('Error in final leave after grace period:', error);
       } finally {
@@ -136,23 +149,30 @@ export class WatchTogetherGateway
       this.clientRoomMap.set(client.id, { userId, roomId });
       this.userSocketMap.set(userId, client.id);
 
+      // Check cache first for sync state
+      let syncState = result.room.syncState;
+      const cachedState = await this.roomCacheService.getRoomState(roomId);
+      if (cachedState) {
+        syncState = cachedState;
+      }
+
       // Send initial timeline state to the joining user
-      if (result.room.syncState) {
+      if (syncState) {
         // Calculate current video time based on stored state
-        const storedServerTime = result.room.syncState.serverTime;
+        const storedServerTime = Number(syncState.serverTime);
         const currentServerTime = Date.now();
         const elapsed = (currentServerTime - storedServerTime) / 1000; // seconds
 
         // Calculate current video time if playing
-        const currentVideoTime = result.room.syncState.state === 'playing'
-          ? result.room.syncState.videoTime + (elapsed * result.room.syncState.playbackRate)
-          : result.room.syncState.videoTime;
+        const currentVideoTime = syncState.state === 'playing'
+          ? syncState.videoTime + (elapsed * syncState.playbackRate)
+          : syncState.videoTime;
 
         client.emit('timeline-sync', {
-          state: result.room.syncState.state,
+          state: syncState.state,
           videoTime: currentVideoTime,
           serverTime: currentServerTime,
-          playbackRate: result.room.syncState.playbackRate,
+          playbackRate: syncState.playbackRate,
         });
       }
 
@@ -201,7 +221,20 @@ export class WatchTogetherGateway
       this.disconnectTimeouts.delete(userId);
     }
 
+    // If intentional close by owner, we should persist and cleanup
+    if (isIntentionalClose) {
+        const cachedState = await this.roomCacheService.getRoomState(roomId);
+        if (cachedState) {
+            await this.syncPlaybackUseCase.execute(userId, roomId, cachedState as any);
+        }
+        await this.roomCacheService.deleteRoomState(roomId);
+    }
+
     await this.leaveRoomUseCase.execute(userId, roomId, isIntentionalClose);
+    
+    // Broadcast to others that this participant has left
+    client.to(roomId).emit('participant-left', userId);
+    
     client.leave(roomId);
     this.clientRoomMap.delete(client.id);
     this.userSocketMap.delete(userId);
@@ -222,13 +255,28 @@ export class WatchTogetherGateway
     payload: { roomId: string; userId: string; control: PlaybackControlDto },
   ) {
     const { roomId, userId, control } = payload;
-    console.log('[Gateway] Received playbackControl:', { roomId, userId, control });
+    
+    // SERVER-SIDE THROTTLING: Prevent event flooding
+    const now = Date.now();
+    const lastUpdate = this.lastControlTimestamp.get(roomId) || 0;
+    
+    // If events are too close ( < 200ms), ignore to protect clients
+    if (now - lastUpdate < 200) {
+        // Optional: you could still update cache but skip broadcast, 
+        // but skipping everything is safer for sync stability
+        return;
+    }
+    
+    this.lastControlTimestamp.set(roomId, now);
+    console.log('[Gateway] Received playbackControl (Throttled/Cached):', { roomId, userId, control });
 
-    await this.syncPlaybackUseCase.execute(userId, roomId, control);
-
-    // Check how many clients are in the room
-    const socketsInRoom = await this.server.in(roomId).fetchSockets();
-    console.log('[Gateway] Sockets in room:', roomId, 'count:', socketsInRoom.length, 'ids:', socketsInRoom.map(s => s.id));
+    // UPDATE CACHE INSTEAD OF DB
+    await this.roomCacheService.setRoomState(roomId, {
+        state: control.state,
+        videoTime: control.videoTime,
+        serverTime: control.serverTime,
+        playbackRate: control.playbackRate
+    });
 
     // Broadcast timeline state to all participants (including sender)
     const timelineSync = {
@@ -238,7 +286,6 @@ export class WatchTogetherGateway
       playbackRate: control.playbackRate,
     };
 
-    console.log('[Gateway] Broadcasting timeline-sync to room:', roomId, timelineSync);
     this.server.in(roomId).emit('timeline-sync', timelineSync);
   }
 
@@ -278,24 +325,35 @@ export class WatchTogetherGateway
     this.clientRoomMap.set(client.id, { userId, roomId });
     this.userSocketMap.set(userId, client.id);
 
-    // Get current state to catch them up
-    const room = await this.getRoomUseCase.execute(roomId);
-    if (room && room.syncState) {
+    // Get current state to catch them up - CHECK CACHE FIRST
+    const cachedState = await this.roomCacheService.getRoomState(roomId);
+    let syncState: any = null;
+
+    if (cachedState) {
+        syncState = cachedState;
+    } else {
+        const room = await this.getRoomUseCase.execute(roomId);
+        syncState = room?.syncState;
+    }
+
+    if (syncState) {
       const currentServerTime = Date.now();
-      const elapsed = (currentServerTime - Number(room.syncState.serverTime)) / 1000;
-      const currentVideoTime = room.syncState.state === 'playing'
-        ? room.syncState.videoTime + (elapsed * room.syncState.playbackRate)
-        : room.syncState.videoTime;
+      const elapsed = (currentServerTime - Number(syncState.serverTime)) / 1000;
+      const currentVideoTime = syncState.state === 'playing'
+        ? syncState.videoTime + (elapsed * syncState.playbackRate)
+        : syncState.videoTime;
 
       client.emit('timeline-sync', {
-        state: room.syncState.state,
+        state: syncState.state,
         videoTime: currentVideoTime,
         serverTime: currentServerTime,
-        playbackRate: room.syncState.playbackRate,
+        playbackRate: syncState.playbackRate,
       });
     }
 
     // Broadcast to room that the user has successfully rejoined
+    // (Optional: fetch room to get fresh participant info if needed)
+    const room = await this.getRoomUseCase.execute(roomId);
     const participant = room?.participants?.find(p => p.userId === userId);
     if (participant) {
       this.server.to(roomId).emit('participant-joined', participant);
@@ -345,21 +403,36 @@ export class WatchTogetherGateway
     
     // Determine if we should preserve video time (e.g. only changing server on the same episode)
     let newVideoTime = 0;
-    if (room.currentEpisode === currentEpisode && room.syncState) {
+    
+    // CHECK CACHE FIRST
+    const cachedState = await this.roomCacheService.getRoomState(roomId);
+    const syncState = cachedState || room.syncState;
+
+    if (room.currentEpisode === currentEpisode && syncState) {
         // Calculate current video time based on stored state
-        const storedServerTime = Number(room.syncState.serverTime);
+        const storedServerTime = Number(syncState.serverTime);
         const currentServerTime = Date.now();
         const elapsed = (currentServerTime - storedServerTime) / 1000; // seconds
 
-        newVideoTime = room.syncState.state === 'playing'
-            ? room.syncState.videoTime + (elapsed * room.syncState.playbackRate)
-            : room.syncState.videoTime;
+        newVideoTime = syncState.state === 'playing'
+            ? syncState.videoTime + (elapsed * syncState.playbackRate)
+            : syncState.videoTime;
         
         console.log(`[Gateway] Preserving video time at ${newVideoTime}s for server switch.`);
     }
     
-    // Update repository
+    // Update repository (This is a significant change, so we hit DB)
     await this.roomRepository.updateEpisode(roomId, currentEpisode, serverIndex, newVideoTime);
+
+    // Update Cache to match the new episode start
+    await this.roomCacheService.setRoomState(roomId, {
+        state: 'paused',
+        videoTime: newVideoTime,
+        serverTime: Date.now(),
+        playbackRate: 1.0,
+        currentEpisode,
+        serverIndex
+    });
 
     // Broadcast event to ALL users in the room
     this.server.to(roomId).emit('episodeChanged', { currentEpisode, serverIndex });
@@ -385,25 +458,37 @@ export class WatchTogetherGateway
 
     const interval = setInterval(async () => {
       try {
-        // Get current room state from database
-        const room = await this.getRoomUseCase.execute(roomId);
-        if (room && room.syncState) {
+        // CHECK CACHE FIRST - Avoid DB lookup every 3 seconds
+        let syncState = await this.roomCacheService.getRoomState(roomId);
+        
+        if (!syncState) {
+            // Fallback to DB if cache is empty
+            const room = await this.getRoomUseCase.execute(roomId);
+            syncState = room?.syncState as any;
+            
+            // Populate cache if we found it in DB
+            if (syncState) {
+                await this.roomCacheService.setRoomState(roomId, syncState as any);
+            }
+        }
+
+        if (syncState) {
           // Calculate current video time based on stored state
-          const storedServerTime = room.syncState.serverTime;
+          const storedServerTime = Number(syncState.serverTime);
           const currentServerTime = Date.now();
           const elapsed = (currentServerTime - storedServerTime) / 1000; // seconds
 
           // Calculate current video time if playing
-          const currentVideoTime = room.syncState.state === 'playing'
-            ? room.syncState.videoTime + (elapsed * room.syncState.playbackRate)
-            : room.syncState.videoTime;
+          const currentVideoTime = syncState.state === 'playing'
+            ? syncState.videoTime + (elapsed * syncState.playbackRate)
+            : syncState.videoTime;
 
           // Broadcast current timeline state to all participants
           this.server.to(roomId).emit('timeline-sync', {
-            state: room.syncState.state,
+            state: syncState.state,
             videoTime: currentVideoTime,
             serverTime: currentServerTime,
-            playbackRate: room.syncState.playbackRate,
+            playbackRate: syncState.playbackRate,
           });
         }
       } catch (error) {

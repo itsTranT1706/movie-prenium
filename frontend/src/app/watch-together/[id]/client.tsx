@@ -7,13 +7,15 @@ import { VideoGrid } from '@/features/watch-together/components/video-grid';
 import { MediaControls } from '@/features/watch-together/components/media-controls';
 import { SyncVideoPlayer } from '@/features/watch-together/components/sync-video-player';
 import { PasswordModal } from '@/features/watch-together/components/password-modal';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/features/watch-together/components/ui/dialog';
 import { Button } from '@/features/watch-together/components/ui/button';
-import { Copy, ArrowLeft, Lock, SkipBack, SkipForward, MessageSquare, ChevronDown, ChevronRight, Users as UsersIcon, LogOut, X } from 'lucide-react';
+import { Copy, ArrowLeft, Lock, SkipBack, SkipForward, MessageSquare, ChevronDown, ChevronRight, Users as UsersIcon, LogOut, X, Info } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'sonner';
 import { useRouter } from 'next/navigation';
 import { NavigationLink } from '@/shared/components/ui';
 import { useMediaQuery } from '@/shared/hooks/use-media-query';
+import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
 
 import { useAuth } from '@/features/auth';
 import { EpisodeListPanel } from '@/features/watch-together/components/episode-list-panel';
@@ -218,8 +220,10 @@ export const WatchTogetherClient = ({ roomId, publicCode, initialRoom, movie }: 
         return () => clearInterval(interval);
     }, [isOwnerOrModerator, artInstance, timelineState]);
 
+    // Use a ref to store the seek timeout for debouncing
+    const seekTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
     // Reactive event listener setup — runs when isOwnerOrModerator or artInstance changes
-    // This fixes the race condition where handlePlayerReady ran before isOwnerOrModerator was true
     useEffect(() => {
         if (!artInstance || !isOwnerOrModerator) return;
 
@@ -248,14 +252,22 @@ export const WatchTogetherClient = ({ roomId, publicCode, initialRoom, movie }: 
         };
 
         const onSeek = () => {
-            console.log('Player seek event');
-            sendPlaybackControlRef.current({
-                action: 'SEEK',
-                state: artInstance.paused ? 'paused' : 'playing',
-                videoTime: artInstance.currentTime,
-                serverTime: Date.now() + clockOffsetRef.current,
-                playbackRate: 1.0
-            });
+            // DEBOUNCE SEEK: Wait for user to stop dragging (300ms)
+            if (seekTimeoutRef.current) {
+                clearTimeout(seekTimeoutRef.current);
+            }
+
+            seekTimeoutRef.current = setTimeout(() => {
+                console.log('Player seek event (Debounced)');
+                sendPlaybackControlRef.current({
+                    action: 'SEEK',
+                    state: artInstance.video.paused ? 'paused' : 'playing',
+                    videoTime: artInstance.currentTime,
+                    serverTime: Date.now() + clockOffsetRef.current,
+                    playbackRate: 1.0
+                });
+                seekTimeoutRef.current = null;
+            }, 3000 / 10); // 300ms
         };
 
         artInstance.on('play', onPlay);
@@ -266,6 +278,7 @@ export const WatchTogetherClient = ({ roomId, publicCode, initialRoom, movie }: 
             artInstance.off('play', onPlay);
             artInstance.off('pause', onPause);
             artInstance.off('seek', onSeek);
+            if (seekTimeoutRef.current) clearTimeout(seekTimeoutRef.current);
         };
     }, [artInstance, isOwnerOrModerator]);
 
@@ -582,93 +595,78 @@ export const WatchTogetherClient = ({ roomId, publicCode, initialRoom, movie }: 
                 </AnimatePresence>
 
                 {/* Owner Exit Dialog */}
-                <AnimatePresence>
-                    {showExitDialog && (
-                        <motion.div
-                            initial={{ opacity: 0 }}
-                            animate={{ opacity: 1 }}
-                            exit={{ opacity: 0 }}
-                            className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"
-                        >
-                            <motion.div
-                                initial={{ scale: 0.9, opacity: 0, y: 20 }}
-                                animate={{ scale: 1, opacity: 1, y: 0 }}
-                                exit={{ scale: 0.9, opacity: 0, y: 20 }}
-                                className="bg-[#141414] border border-white/10 p-8 rounded-3xl shadow-2xl max-w-sm w-full relative overflow-hidden"
-                            >
-                                <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-white/0 via-white/20 to-white/0" />
-                                
-                                <h2 className="text-xl font-bold text-white mb-2">
-                                    {isOwner ? 'Thoát phòng' : 'Rời khỏi phòng'}
-                                </h2>
-                                <p className="text-white/50 text-sm mb-6 leading-relaxed">
-                                    {isOwner 
-                                      ? 'Bạn là chủ phòng. Bạn muốn chỉ mình mình rời đi hay kết thúc buổi xem chung cho tất cả mọi người?'
-                                      : 'Bạn có chắc chắn muốn rời khỏi phòng xem chung này và quay lại trang chi tiết phim?'}
-                                </p>
-                                
-                                <div className="flex flex-col gap-2.5">
-                                    {isOwner ? (
-                                        <>
-                                            <Button
-                                                variant="default"
-                                                loading={isExiting}
-                                                loadingText="ĐANG KẾT THÚC..."
-                                                onClick={async () => {
-                                                    setIsExiting(true);
-                                                    await leaveRoom(true);
-                                                    router.push('/watch-together');
-                                                }}
-                                                className="w-full py-3 bg-white text-black font-bold rounded-lg hover:bg-zinc-200 transition-all active:scale-[0.98]"
-                                            >
-                                                <LogOut className="w-4 h-4 mr-2" />
-                                                Kết thúc cho tất cả
-                                            </Button>
-                                            
-                                            <Button
-                                                variant="outline"
-                                                loading={isExiting}
-                                                loadingText="ĐANG RỜI PHÒNG..."
-                                                onClick={async () => {
-                                                    setIsExiting(true);
-                                                    await leaveRoom(false);
-                                                    router.push(`/movies/${movie?.externalId || movie?.id}`);
-                                                }}
-                                                className="w-full py-3 bg-white/5 hover:bg-white/10 text-white font-bold rounded-lg border border-white/10 transition-all active:scale-[0.98]"
-                                            >
-                                                Chỉ rời phòng
-                                            </Button>
-                                        </>
-                                    ) : (
-                                        <Button
-                                            variant="default"
-                                            loading={isExiting}
-                                            loadingText="ĐANG RỜI PHÒNG..."
-                                            onClick={async () => {
-                                                setIsExiting(true);
-                                                await leaveRoom(false);
-                                                router.push(`/movies/${movie?.externalId || movie?.id}`);
-                                            }}
-                                            className="w-full py-3 bg-white text-black font-bold rounded-lg hover:bg-zinc-200 transition-all active:scale-[0.98]"
-                                        >
-                                            <LogOut className="w-4 h-4 mr-2" />
-                                            Rời phòng ngay
-                                        </Button>
-                                    )}
+                <Dialog open={showExitDialog} onOpenChange={setShowExitDialog}>
+                    <DialogContent className="max-w-sm p-8" hideCloseButton>
+                        <DialogHeader className="text-left mb-10">
+                            <DialogTitle className="text-2xl">
+                                {isOwner ? 'Thoát phòng' : 'Rời khỏi phòng'}
+                            </DialogTitle>
+                            <DialogDescription>
+                                {isOwner 
+                                  ? 'Bạn là chủ phòng. Bạn muốn chỉ mình mình rời đi hay kết thúc buổi xem chung cho tất cả mọi người?'
+                                  : 'Bạn có chắc chắn muốn rời khỏi phòng xem chung này và quay lại trang chi tiết phim?'}
+                            </DialogDescription>
+                        </DialogHeader>
+                        
+                        <div className="flex flex-col gap-3">
+                            {isOwner ? (
+                                <>
+                                    <Button
+                                        variant="default"
+                                        loading={isExiting}
+                                        onClick={async () => {
+                                            setIsExiting(true);
+                                            await leaveRoom(true);
+                                            router.push('/watch-together');
+                                        }}
+                                        className="w-full h-12 bg-white text-black font-bold rounded-none hover:bg-zinc-200 transition-all active:scale-[0.98] flex items-center justify-center gap-2"
+                                    >
+                                        <LogOut className="w-4 h-4" />
+                                        Kết thúc cho tất cả
+                                    </Button>
                                     
-                                    {!isExiting && (
-                                        <button
-                                            onClick={() => setShowExitDialog(false)}
-                                            className="w-full py-3 text-white/40 hover:text-white text-xs font-medium transition-colors mt-1"
-                                        >
-                                            Hủy
-                                        </button>
-                                    )}
-                                </div>
-                            </motion.div>
-                        </motion.div>
-                    )}
-                </AnimatePresence>
+                                    <Button
+                                        variant="outline"
+                                        loading={isExiting}
+                                        onClick={async () => {
+                                            setIsExiting(true);
+                                            await leaveRoom(false);
+                                            const watchId = movie ? (getWatchUrlId(movie) || movie.slug || movie.id) : null;
+                                            router.push(watchId ? `/movies/${watchId}` : '/watch-together');
+                                        }}
+                                        className="w-full h-12 bg-white/5 hover:bg-white/10 text-white font-bold rounded-none border border-white/10 transition-all active:scale-[0.98]"
+                                    >
+                                        Chỉ rời phòng
+                                    </Button>
+                                </>
+                            ) : (
+                                <Button
+                                    variant="default"
+                                    loading={isExiting}
+                                    onClick={async () => {
+                                        setIsExiting(true);
+                                        await leaveRoom(false);
+                                        const watchId = movie ? (getWatchUrlId(movie) || movie.slug || movie.id) : null;
+                                        router.push(watchId ? `/movies/${watchId}` : '/watch-together');
+                                    }}
+                                    className="w-full h-12 bg-white text-black font-bold rounded-none hover:bg-zinc-200 transition-all active:scale-[0.98] flex items-center justify-center gap-2"
+                                >
+                                    <LogOut className="w-4 h-4" />
+                                    Rời phòng ngay
+                                </Button>
+                            )}
+                            
+                            {!isExiting && (
+                                <button
+                                    onClick={() => setShowExitDialog(false)}
+                                    className="w-full py-3 text-white/40 hover:text-white text-xs font-medium transition-colors mt-1"
+                                >
+                                    Hủy
+                                </button>
+                            )}
+                        </div>
+                    </DialogContent>
+                </Dialog>
 
                 {/* Reconnecting Overlay */}
                 <AnimatePresence>

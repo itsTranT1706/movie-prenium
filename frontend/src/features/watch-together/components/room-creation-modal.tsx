@@ -86,16 +86,16 @@ export const RoomCreationModal: React.FC<RoomCreationModalProps> = ({
             <DialogTrigger asChild>
                 {trigger || <Button variant="outline"><Users className="mr-2 h-4 w-4" /> Watch Together</Button>}
             </DialogTrigger>
-            <DialogContent className="sm:max-w-[850px] !p-0 bg-[#0a0a0a] border border-white/10 text-white shadow-[0_32px_80px_rgba(0,0,0,0.8)] overflow-hidden !rounded-2xl">
+            <DialogContent className="sm:max-w-[850px] !p-0 bg-[#0a0a0a] border border-white/10 text-white shadow-[0_32px_80px_rgba(0,0,0,0.8)] overflow-hidden !rounded-lg">
                 <div className="flex flex-col md:flex-row min-h-[550px]">
                     {/* ═══════ LEFT SIDE: MOVIE POSTER ═══════ */}
-                    <div className="hidden md:block w-[340px] relative overflow-hidden group">
+                    <div className="hidden md:block w-[340px] relative overflow-hidden">
                         {posterUrl ? (
                             <>
                                 <img
                                     src={posterUrl}
                                     alt={movieTitle}
-                                    className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
+                                    className="absolute inset-0 w-full h-full object-cover"
                                 />
                                 <div className="absolute inset-0 bg-gradient-to-r from-transparent via-black/20 to-[#0a0a0a]" />
                                 <div className="absolute inset-0 bg-gradient-to-t from-[#0a0a0a] via-transparent to-transparent opacity-60" />
@@ -127,9 +127,9 @@ export const RoomCreationModal: React.FC<RoomCreationModalProps> = ({
                             {/* Header */}
                             <div className="mb-10">
                                 <div className="flex items-center gap-3 mb-2">
-                                    <div className="p-2.5 rounded-xl bg-white/5 border border-white/10">
-                                        <Users className="h-5 w-5 text-zinc-300" />
-                                    </div>
+                                <div className="mr-1">
+                                    <Users className="h-6 w-6 text-zinc-300" />
+                                </div>
                                     <h2 className="text-2xl font-bold tracking-tight text-white">
                                         Xem cùng bạn bè
                                     </h2>
@@ -153,7 +153,7 @@ export const RoomCreationModal: React.FC<RoomCreationModalProps> = ({
                                         value={title}
                                         onChange={(e) => setTitle(e.target.value)}
                                         placeholder="Nhập tên phòng của bạn..."
-                                        className="w-full h-12 px-5 rounded-xl bg-[#141414] border border-white/10 text-[15px] text-white placeholder:text-zinc-600 outline-none transition-all duration-300 focus:border-white/30 focus:bg-[#1a1a1a] focus:ring-4 focus:ring-white/5"
+                                        className="w-full h-12 px-5 rounded-lg bg-[#141414] border border-white/10 text-[15px] text-white placeholder:text-zinc-600 outline-none transition-all duration-300 focus:border-white/30 focus:bg-[#1a1a1a] focus:ring-4 focus:ring-white/5"
                                     />
                                 </div>
 
@@ -163,10 +163,10 @@ export const RoomCreationModal: React.FC<RoomCreationModalProps> = ({
                                         Ai có thể tham gia?
                                     </label>
 
-                                    <div className="flex items-center justify-between p-4 rounded-2xl bg-[#141414] border border-white/10 hover:border-white/20 transition-all group/toggle">
+                                    <div className="flex items-center justify-between p-4 rounded-lg bg-[#141414] border border-white/10 hover:border-white/20 transition-all group/toggle">
                                         <div className="flex items-center gap-4">
-                                            <div className="flex items-center justify-center w-11 h-11 rounded-xl bg-white/5 border border-white/10 text-white transition-all duration-300">
-                                                {isPrivate ? <Lock className="h-5 w-5" /> : <Clapperboard className="h-5 w-5" />}
+                                            <div className="flex items-center justify-center text-white mr-1">
+                                                {isPrivate ? <Lock className="h-6 w-6" /> : <Clapperboard className="h-6 w-6" />}
                                             </div>
                                             <div>
                                                 <p className="text-sm font-bold text-white tracking-wide">
@@ -211,7 +211,7 @@ export const RoomCreationModal: React.FC<RoomCreationModalProps> = ({
                                                         value={password}
                                                         onChange={(e) => setPassword(e.target.value)}
                                                         placeholder="Mật khẩu của bạn..."
-                                                        className="w-full h-12 px-5 pr-12 rounded-xl bg-[#141414] border border-white/10 text-white placeholder:text-zinc-600 outline-none transition-all duration-300 focus:border-amber-500/40 focus:bg-[#1a1a1a] focus:ring-4 focus:ring-amber-500/5"
+                                                        className="w-full h-12 px-5 pr-12 rounded-lg bg-[#141414] border border-white/10 text-white placeholder:text-zinc-600 outline-none transition-all duration-300 focus:border-amber-500/40 focus:bg-[#1a1a1a] focus:ring-4 focus:ring-amber-500/5"
                                                     />
                                                     <button
                                                         type="button"
@@ -239,7 +239,7 @@ export const RoomCreationModal: React.FC<RoomCreationModalProps> = ({
                                     onClick={handleCreate}
                                     disabled={isLoading}
                                     className="
-                                        relative px-8 py-3 text-sm font-black text-black bg-white rounded-xl
+                                        relative px-8 py-3 text-sm font-black text-black bg-white rounded-lg
                                         hover:bg-zinc-200 active:scale-[0.98] transition-all
                                         shadow-[0_8px_30px_rgba(255,255,255,0.1)]
                                         disabled:opacity-40 disabled:cursor-not-allowed

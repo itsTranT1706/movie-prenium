@@ -235,13 +235,15 @@ export const WatchTogetherLanding = () => {
                                     <div key={index} className="relative group">
                                         <input
                                             type="text"
+                                            inputMode="numeric"
+                                            pattern="[0-9]*"
                                             maxLength={1}
                                             autoComplete="off"
                                             className="w-12 h-14 sm:w-16 sm:h-20 md:w-20 md:h-24 bg-transparent border-2 border-white/20 group-hover:border-white/40 focus:border-white text-center text-2xl sm:text-3xl md:text-5xl font-bold text-white transition-all outline-none"
                                             value={roomCode[index] || ''}
                                             id={`otp-${index}`}
                                             onChange={(e) => {
-                                                const val = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+                                                const val = e.target.value.replace(/[^0-9]/g, '');
                                                 if (!val) return;
                                                 
                                                 const newCode = roomCode.split('');
@@ -275,10 +277,10 @@ export const WatchTogetherLanding = () => {
                             
                             <Button
                                 onClick={handleJoinByCode}
-                                className="cursor-pointer bg-white hover:bg-[#e6e6e6] text-black font-extrabold h-14 md:h-16 px-12 text-lg md:text-xl transition-all shadow-2xl rounded-[4px] flex items-center justify-center gap-4 uppercase tracking-wider active:scale-95 group/btn"
+                                className="cursor-pointer bg-white hover:bg-[#e6e6e6] text-black font-extrabold h-14 md:h-16 px-12 text-lg md:text-xl transition-all shadow-2xl rounded-[4px] flex items-center justify-center gap-4 uppercase tracking-wider group/btn"
                             >
                                 <span>Bắt đầu vào</span>
-                                <Play className="w-6 h-6 fill-black transition-transform group-hover/btn:scale-110" />
+                                <Play className="w-6 h-6 fill-black" />
                             </Button>
                         </div>
 
@@ -347,13 +349,13 @@ export const WatchTogetherLanding = () => {
                     <div className="flex bg-white/5 p-1 rounded-full border border-white/10 self-start md:self-auto backdrop-blur-sm">
                         <button 
                             onClick={() => setActiveTab('explore')}
-                            className={`px-6 py-2 rounded-full text-xs font-bold transition-all duration-300 ${activeTab === 'explore' ? 'bg-white text-black shadow-[0_0_15px_rgba(255,255,255,0.3)] scale-105' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}
+                            className={`px-6 py-2 rounded-full text-xs font-bold transition-all duration-300 ${activeTab === 'explore' ? 'bg-white text-black shadow-[0_0_15px_rgba(255,255,255,0.3)]' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}
                         >
                             Khám phá
                         </button>
                         <button 
                             onClick={() => setActiveTab('my-rooms')}
-                            className={`px-6 py-2 rounded-full text-xs font-bold transition-all duration-300 ${activeTab === 'my-rooms' ? 'bg-white text-black shadow-[0_0_15px_rgba(255,255,255,0.3)] scale-105' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}
+                            className={`px-6 py-2 rounded-full text-xs font-bold transition-all duration-300 ${activeTab === 'my-rooms' ? 'bg-white text-black shadow-[0_0_15px_rgba(255,255,255,0.3)]' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}
                         >
                             Phòng của tôi
                         </button>
@@ -422,13 +424,13 @@ export const WatchTogetherLanding = () => {
             </div>
 
             <Dialog open={isInstructionsOpen} onOpenChange={setIsInstructionsOpen}>
-                <DialogContent className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[100] w-full max-w-[90%] sm:max-w-[500px] bg-[#141414] border border-white/10 text-white p-6 shadow-2xl rounded-2xl outline-none">
-                    <DialogHeader className="text-left">
-                        <DialogTitle className="text-xl font-bold text-white flex items-center justify-start gap-2">
-                            <Info className="w-5 h-5 text-[#e50914]" />
-                            Hướng dẫn lấy ID phòng Xem chung
+                <DialogContent className="max-w-[500px] p-8" hideCloseButton>
+                    <DialogHeader className="text-left mb-6">
+                        <DialogTitle className="flex items-center justify-start gap-3 mb-2 text-2xl">
+                            <Info className="w-6 h-6 text-[#e50914]" />
+                            Hướng dẫn lấy ID phòng
                         </DialogTitle>
-                        <DialogDescription className="text-gray-400 mt-2 text-left">
+                        <DialogDescription>
                             Trải nghiệm xem phim và trò chuyện cùng bạn bè chỉ với vài thao tác cơ bản.
                         </DialogDescription>
                     </DialogHeader>
@@ -455,35 +457,39 @@ export const WatchTogetherLanding = () => {
                             </div>
                         </div>
                     </div>
+                    <div className="mt-8 pt-6 border-t border-white/10">
+                        <Button 
+                            onClick={() => setIsInstructionsOpen(false)}
+                            className="w-full h-12 bg-white text-black font-bold rounded-none hover:bg-zinc-200 transition-all uppercase tracking-wider"
+                        >
+                            Đã hiểu, cảm ơn!
+                        </Button>
+                    </div>
                 </DialogContent>
             </Dialog>
             
+            {/* Disband Room Dialog */}
             <Dialog open={isDeleteModalOpen} onOpenChange={setIsDeleteModalOpen}>
-                <DialogContent className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[100] w-full max-w-[90%] sm:max-w-[400px] bg-[#141414] border border-white/10 text-white p-6 shadow-2xl rounded-2xl outline-none overflow-hidden">
-                    <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-[#e50914] to-transparent opacity-50" />
-                    
-                    <DialogHeader className="text-center flex flex-col items-center gap-3">
-                        <div className="w-14 h-14 rounded-full bg-[#141414] border border-[#e50914]/30 flex items-center justify-center text-[#e50914] shadow-[0_0_20px_rgba(229,9,20,0.15)] mb-1">
-                            <X className="w-7 h-7" />
-                        </div>
-                        <DialogTitle className="text-xl font-bold text-white tracking-tight">
+                <DialogContent className="max-w-[420px] p-8" hideCloseButton>
+                    <DialogHeader className="text-left mb-10">
+                        <DialogTitle className="text-2xl">
                             Giải tán phòng xem chung?
                         </DialogTitle>
-                        <DialogDescription className="text-gray-400 text-[14px] leading-relaxed">
+                        <DialogDescription>
                             Hành động này sẽ xóa phòng vĩnh viễn và ngắt kết nối với tất cả thành viên hiện có. Bạn có chắc chắn muốn tiếp tục?
                         </DialogDescription>
                     </DialogHeader>
 
-                    <div className="flex flex-col sm:flex-row gap-3 mt-6">
+                    <div className="flex flex-row items-center justify-end gap-4">
                         <Button
-                            variant="outline"
-                            className="flex-1 bg-transparent border-white/10 hover:bg-white/5 text-white font-semibold transition-all duration-300"
+                            variant="ghost"
+                            className="flex-1 text-white hover:bg-white/10 h-12 font-bold uppercase tracking-widest text-xs transition-all"
                             onClick={() => setIsDeleteModalOpen(false)}
                         >
                             Hủy bỏ
                         </Button>
                         <Button
-                            className="flex-1 bg-[#e50914] hover:bg-[#b00710] text-white font-bold shadow-[0_4px_15px_rgba(229,9,20,0.3)] transition-all duration-300"
+                            className="flex-1 bg-white hover:bg-zinc-200 text-black font-black uppercase tracking-widest text-xs h-12 shadow-lg transition-all"
                             onClick={() => roomToDelete && handleDeleteRoom(roomToDelete)}
                             disabled={!!isDeleting}
                         >
@@ -534,7 +540,7 @@ const RoomGridCard = ({
                     <img
                         src={room.movie?.backdropUrl || room.movie?.posterUrl || "https://images.unsplash.com/photo-1536440136628-849c177e76a1?w=500&auto=format&fit=crop&q=60&ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxzZWFyY2h8M3x8bW92aWV8ZW58MHx8MHx8fDA%3D"}
                         alt={room.name}
-                        className="w-full h-full object-cover transition-transform duration-1000 group-hover:scale-110 brightness-[0.4] group-hover:brightness-[0.6]"
+                        className="w-full h-full object-cover transition-all duration-500 brightness-[0.4] group-hover:brightness-[0.6]"
                     />
 
                     <div
