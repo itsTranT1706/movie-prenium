@@ -20,13 +20,9 @@ export class PrismaCommentRepository implements ICommentRepository {
     private readonly prisma: PrismaService,
     private readonly configService: ConfigService,
   ) {
-    this.tmdbApiKey = this.configService.get<string>('TMDB_API_KEY') || '';
-    this.tmdbBaseUrl =
-      this.configService.get<string>('TMDB_BASE_URL') ||
-      'https://api.themoviedb.org/3';
-    this.tmdbImageBaseUrl =
-      this.configService.get<string>('TMDB_IMAGE_BASE_URL') ||
-      'https://image.tmdb.org/t/p/w500';
+    this.tmdbApiKey = this.configService.get<string>('tmdb.apiKey') || '';
+    this.tmdbBaseUrl = this.configService.get<string>('tmdb.baseUrl') || '';
+    this.tmdbImageBaseUrl = this.configService.get<string>('tmdb.imageBaseUrl') || '';
   }
 
   async create(data: CreateCommentData): Promise<Comment> {
@@ -40,6 +36,7 @@ export class PrismaCommentRepository implements ICommentRepository {
           type: (data.type as any) ?? 'TEXT',
           imageUrl: data.imageUrl ?? null,
           isSpoiler: data.isSpoiler ?? false,
+          repliedToUserId: data.repliedToUserId ?? null,
         },
         include: {
           user: {
@@ -47,6 +44,12 @@ export class PrismaCommentRepository implements ICommentRepository {
               id: true,
               name: true,
               avatar: true,
+            },
+          },
+          repliedTo: {
+            select: {
+              id: true,
+              name: true,
             },
           },
         },
@@ -77,6 +80,12 @@ export class PrismaCommentRepository implements ICommentRepository {
             avatar: true,
           },
         },
+        repliedTo: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
         replies: {
           include: {
             user: {
@@ -84,6 +93,12 @@ export class PrismaCommentRepository implements ICommentRepository {
                 id: true,
                 name: true,
                 avatar: true,
+              },
+            },
+            repliedTo: {
+              select: {
+                id: true,
+                name: true,
               },
             },
           },
@@ -113,6 +128,12 @@ export class PrismaCommentRepository implements ICommentRepository {
             avatar: true,
           },
         },
+        repliedTo: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
         replies: {
           include: {
             user: {
@@ -120,6 +141,12 @@ export class PrismaCommentRepository implements ICommentRepository {
                 id: true,
                 name: true,
                 avatar: true,
+              },
+            },
+            repliedTo: {
+              select: {
+                id: true,
+                name: true,
               },
             },
           },
@@ -247,7 +274,7 @@ export class PrismaCommentRepository implements ICommentRepository {
         id: movieId,
         title,
         posterUrl: data.poster_path
-          ? `${this.tmdbImageBaseUrl}${data.poster_path}`
+          ? `${this.tmdbImageBaseUrl}/w500${data.poster_path}`
           : null,
         slug: title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, ''),
         externalId: movieId,
@@ -272,6 +299,12 @@ export class PrismaCommentRepository implements ICommentRepository {
             id: true,
             name: true,
             avatar: true,
+          },
+        },
+        repliedTo: {
+          select: {
+            id: true,
+            name: true,
           },
         },
       },
@@ -435,6 +468,13 @@ export class PrismaCommentRepository implements ICommentRepository {
       parent: comment.parent ? this.mapToComment(comment.parent) : undefined,
       replies: comment.replies
         ? comment.replies.map((reply: any) => this.mapToComment(reply))
+        : undefined,
+      repliedToUserId: comment.repliedToUserId,
+      repliedTo: comment.repliedTo
+        ? {
+            id: comment.repliedTo.id,
+            name: comment.repliedTo.name,
+          }
         : undefined,
     };
 

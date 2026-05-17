@@ -22,7 +22,11 @@ export interface CreateReplyInput {
   content: string;
   imageUrl?: string;
   isSpoiler?: boolean;
+  repliedToUserId?: string;
+  movieSlug?: string;
 }
+
+import { EventEmitter2 } from '@nestjs/event-emitter';
 
 @Injectable()
 export class CreateReplyUseCase {
@@ -31,6 +35,7 @@ export class CreateReplyUseCase {
     private readonly commentRepository: ICommentRepository,
     @Inject(SPAM_DETECTOR)
     private readonly spamDetector: ISpamDetector,
+    private readonly eventEmitter: EventEmitter2,
   ) {}
 
   async execute(input: CreateReplyInput): Promise<Comment> {
@@ -86,7 +91,21 @@ export class CreateReplyUseCase {
       imageUrl: input.imageUrl,
       isSpoiler: input.isSpoiler ?? false,
       parentId: input.parentId,
+      repliedToUserId: input.repliedToUserId,
     });
+
+    // Emit event for notifications (only if not replying to self)
+    if (parentComment.userId !== input.userId) {
+      this.eventEmitter.emit('comment.reply_created', {
+        parentAuthorId: parentComment.userId,
+        replierId: input.userId,
+        movieId: parentComment.movieId,
+        content: trimmedContent,
+        repliedToUserId: input.repliedToUserId,
+        commentId: reply.id,
+        movieSlug: input.movieSlug,
+      });
+    }
 
     return reply;
   }

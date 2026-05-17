@@ -11,6 +11,7 @@ export interface Comment {
   downvotes: number;
   createdAt: Date;
   updatedAt: Date;
+  repliedToUserId: string | null;
 
   // Relations
   user?: {
@@ -28,6 +29,10 @@ export interface Comment {
   };
   parent?: Comment;
   replies?: Comment[];
+  repliedTo?: {
+    id: string;
+    name: string | null;
+  };
   votes?: Array<{
     id: string;
     userId: string;
@@ -43,6 +48,7 @@ export interface CreateCommentData {
   type?: string;
   imageUrl?: string | null;
   isSpoiler?: boolean;
+  repliedToUserId?: string | null;
 }
 
 export interface UpdateCommentData {

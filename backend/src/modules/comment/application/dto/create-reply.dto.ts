@@ -23,4 +23,12 @@ export class CreateReplyDto {
   @IsString()
   @IsOptional()
   type?: string;
+
+  @IsString()
+  @IsOptional()
+  repliedToUserId?: string;
+
+  @IsString()
+  @IsOptional()
+  movieSlug?: string;
 }
