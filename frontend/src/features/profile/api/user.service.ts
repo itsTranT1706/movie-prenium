@@ -34,7 +34,14 @@ class UserService extends BaseApiClient {
     }
 
     async getAllUsersForAdmin() {
-        return this.request<{ success: boolean; data: User[] }>('/users/admin/all');
+        return this.request<User[]>('/users/admin/all');
+    }
+
+    async updateUserTierForAdmin(userId: string, tier: 'FREE' | 'PRO') {
+        return this.request<{ success: boolean; data: any }>(`/users/admin/${userId}/tier`, {
+            method: 'PATCH',
+            body: JSON.stringify({ tier }),
+        });
     }
 }
 

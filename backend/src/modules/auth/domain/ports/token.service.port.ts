@@ -13,7 +13,7 @@ export interface TokenServicePort {
 export interface TokenPayload {
   userId: string;
   email: string;
-  role: string;
+  sessionId: string;
   rememberMe?: boolean;
 }
 

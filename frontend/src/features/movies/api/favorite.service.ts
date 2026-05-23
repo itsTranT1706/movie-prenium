@@ -33,6 +33,18 @@ class FavoriteService extends BaseApiClient {
 
         return response;
     }
+
+    async toggleEpisodeNotification(movieId: string) {
+        const response = await this.request<{ success: boolean; notifyOnNewEpisode: boolean; message: string; error?: string }>(`/favorites/${movieId}/toggle-notify`, {
+            method: 'PATCH'
+        });
+
+        if (!response.success && response.error) {
+            throw new Error(response.error);
+        }
+
+        return response;
+    }
 }
 
 export const favoriteService = new FavoriteService();

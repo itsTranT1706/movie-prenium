@@ -3,8 +3,10 @@
 import { useState, useEffect } from 'react';
 import { ArrowUp } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { useAuth } from '@/features/auth';
 
 export function ScrollToTop() {
+    const { isPremium } = useAuth();
     const [isVisible, setIsVisible] = useState(false);
 
     useEffect(() => {
@@ -26,6 +28,8 @@ export function ScrollToTop() {
             behavior: 'smooth',
         });
     };
+
+    if (!isPremium) return null;
 
     return (
         <AnimatePresence>

@@ -6,9 +6,10 @@ import { ChangePasswordUseCase } from '../application/use-cases/change-password.
 import { PrismaUserRepository } from './adapters';
 import { UserController } from './controllers';
 import { AuthModule } from '@/modules/auth/infrastructure/auth.module';
+import { NotificationModule } from '@/modules/notification/infrastructure/notification.module';
 
 @Module({
-  imports: [forwardRef(() => AuthModule)],
+  imports: [forwardRef(() => AuthModule), NotificationModule],
   controllers: [UserController],
   providers: [
     // Use Cases

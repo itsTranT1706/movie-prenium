@@ -16,9 +16,10 @@ import {
   ReorderTopBannersUseCase,
   RefreshTopBannerUseCase,
 } from '../../application';
-import { RolesGuard, Roles } from '@/modules/auth/infrastructure/guards';
-import { Public } from '@/modules/auth/infrastructure/decorators/public.decorator';
+import { RolesGuard, Roles, TierGuard, JwtAuthGuard } from '@/modules/auth/infrastructure/guards';
 
+// @UseGuards(TierGuard)
+@UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('top-banners')
 export class TopBannerController {
   constructor(
@@ -48,7 +49,6 @@ export class TopBannerController {
   }
 
   // Public: Get all active banners
-  @Public()
   @Get()
   async getTopBanners() {
     const result = await this.getTopBannersUseCase.execute({

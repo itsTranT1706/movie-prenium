@@ -1,11 +1,13 @@
-import { Controller, Post, Get, Body, Param, Request } from '@nestjs/common';
-import { Public } from '../../../auth/infrastructure/decorators/public.decorator';
+import { Controller, Post, Get, Body, Param, Request, UseGuards } from '@nestjs/common';
+import { TierGuard, JwtAuthGuard, RolesGuard } from '@/modules/auth/infrastructure/guards';
 import {
   ReactToMovieUseCase,
   GetReactionStatsUseCase,
 } from '../../application/use-cases';
 import { ReactionType } from '../../domain/entities/reaction.entity';
 
+// @UseGuards(TierGuard)
+@UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('movies/reactions')
 export class MovieReactionController {
   constructor(
@@ -32,7 +34,6 @@ export class MovieReactionController {
     };
   }
 
-  @Public()
   @Get(':id/stats')
   async getStats(@Param('id') movieId: string) {
     const stats = await this.getReactionStatsUseCase.execute(movieId);

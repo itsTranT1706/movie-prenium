@@ -1,5 +1,15 @@
 import { BaseEntity } from '@/shared/domain';
 
+export enum UserRole {
+  USER = 'USER',
+  ADMIN = 'ADMIN',
+}
+
+export enum UserTier {
+  FREE = 'FREE',
+  PRO = 'PRO',
+}
+
 export interface UserProps {
   email: string;
   password: string;
@@ -9,13 +19,9 @@ export interface UserProps {
   bio?: string;
   gender?: string;
   role: UserRole;
+  tier: UserTier;
   createdAt: Date;
   updatedAt: Date;
-}
-
-export enum UserRole {
-  USER = 'USER',
-  ADMIN = 'ADMIN',
 }
 
 /**
@@ -59,6 +65,10 @@ export class User extends BaseEntity<string> {
 
   get role(): UserRole {
     return this.props.role;
+  }
+
+  get tier(): UserTier {
+    return this.props.tier;
   }
 
   get createdAt(): Date {

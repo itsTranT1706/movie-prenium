@@ -1,6 +1,9 @@
-import { Controller, Get, Param, Req } from '@nestjs/common';
+import { Controller, Get, Param, Req, UseGuards } from '@nestjs/common';
+import { RolesGuard, TierGuard, JwtAuthGuard } from '@/modules/auth/infrastructure/guards';
 import { GetStreamUseCase } from '../../application';
 
+// @UseGuards(TierGuard)
+@UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('streaming')
 export class StreamingController {
   constructor(private readonly getStreamUseCase: GetStreamUseCase) {}

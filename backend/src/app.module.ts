@@ -9,6 +9,8 @@ import kkphimConfig from './config/kkphim.config';
 import { PrismaModule } from '@/shared/infrastructure/prisma/prisma.module';
 import { TMDBModule } from './shared/infrastructure/tmdb';
 import { EventEmitterModule } from '@nestjs/event-emitter';
+import { UpstashRedisModule } from './shared/infrastructure/redis/upstash-redis.module';
+
 
 // Domain Modules
 import { AuthModule } from './modules/auth/infrastructure/auth.module';
@@ -37,6 +39,7 @@ import { NotificationModule } from './modules/notification/infrastructure/notifi
     ScheduleModule.forRoot(),
     PrismaModule,
     TMDBModule,
+    UpstashRedisModule,
     EventEmitterModule.forRoot(),
     AuthModule,
     UserModule,

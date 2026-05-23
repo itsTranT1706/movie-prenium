@@ -17,7 +17,7 @@ export default function AdminCategoriesPage() {
 
     const loadCategories = async () => {
         const result = await reviewService.getCategories();
-        if (result.success) setCategories(result.data);
+        if (result.success && result.data) setCategories(result.data);
     };
 
     const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {

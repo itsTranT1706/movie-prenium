@@ -23,19 +23,22 @@ export class SyncPlaybackUseCase {
     userId: string,
     roomId: string,
     control: PlaybackControlDto,
+    isSystemAction: boolean = false,
   ): Promise<void> {
-    const participant = await this.roomRepository.findParticipantByUserAndRoom(
-      userId,
-      roomId,
-    );
+    if (!isSystemAction) {
+      const participant = await this.roomRepository.findParticipantByUserAndRoom(
+        userId,
+        roomId,
+      );
 
-    if (!participant) {
-      throw new ForbiddenException('Not a participant of this room');
-    }
+      if (!participant) {
+        throw new ForbiddenException('Not a participant of this room');
+      }
 
-    if (participant.role === ParticipantRole.VIEWER) {
-      // Viewers cannot control playback
-      throw new ForbiddenException('Only owner/moderator can control playback');
+      if (participant.role === ParticipantRole.VIEWER) {
+        // Viewers cannot control playback
+        throw new ForbiddenException('Only owner/moderator can control playback');
+      }
     }
 
     // Update Room Timeline State in database
@@ -47,13 +50,15 @@ export class SyncPlaybackUseCase {
       playbackRate: control.playbackRate,
     });
 
-    // Broadcast timeline state to all participants
-    await this.roomSyncService.broadcastPlaybackControl(roomId, {
-      action: control.action,
-      state: control.state,
-      videoTime: control.videoTime,
-      serverTime: control.serverTime,
-      playbackRate: control.playbackRate,
-    });
+    // Broadcast timeline state to all participants (only if not a system action)
+    if (!isSystemAction) {
+      await this.roomSyncService.broadcastPlaybackControl(roomId, {
+        action: control.action,
+        state: control.state,
+        videoTime: control.videoTime,
+        serverTime: control.serverTime,
+        playbackRate: control.playbackRate,
+      });
+    }
   }
 }

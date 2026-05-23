@@ -1,4 +1,7 @@
-import { Inject, Injectable, UnauthorizedException } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
+import { v4 as uuidv4 } from 'uuid';
+import { Redis } from '@upstash/redis';
+import { UPSTASH_REDIS_CLIENT } from '@/shared/infrastructure/redis/upstash-redis.module';
 import { Result } from '@/shared/domain';
 import { TOKEN_SERVICE, TokenServicePort } from '../../domain';
 import { PrismaService } from '@/shared/infrastructure/prisma/prisma.service';
@@ -13,6 +16,8 @@ export class RefreshTokenUseCase {
   constructor(
     @Inject(TOKEN_SERVICE)
     private readonly tokenService: TokenServicePort,
+    @Inject(UPSTASH_REDIS_CLIENT)
+    private readonly redis: Redis,
     private readonly prisma: PrismaService,
   ) { }
 
@@ -60,10 +65,36 @@ export class RefreshTokenUseCase {
       return Result.fail(new Error('Refresh token reused maliciously'));
     }
 
+    // Fetch latest user info from Database to sync role/tier
+    const user = await this.prisma.user.findUnique({
+      where: { id: payload.userId },
+    });
+    if (!user) {
+      return Result.fail(new Error('User not found'));
+    }
+
+    // Revoke old Redis session
+    if (payload.sessionId) {
+      await this.redis.del(`session:${payload.sessionId}`);
+    }
+
+    // Generate new Redis session
+    const newSessionId = uuidv4();
+    await this.redis.set(
+      `session:${newSessionId}`,
+      JSON.stringify({
+        userId: user.id,
+        email: user.email,
+        role: user.role,
+        tier: user.tier,
+      }),
+      { ex: 900 },
+    );
+
     const tokenPayload = {
-      userId: payload.userId,
-      email: payload.email,
-      role: payload.role,
+      userId: user.id,
+      email: user.email,
+      sessionId: newSessionId,
       rememberMe: !!payload.rememberMe,
     };
 

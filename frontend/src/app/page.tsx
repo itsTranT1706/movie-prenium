@@ -1,98 +1,64 @@
-import {
-  HeroBanner,
-  MobileHeroCarousel,
-  ContinueWatchingWrapper,
-  GenreCardGrid,
-  DynamicCuratedSections,
-} from '@/features/home';
-import { LazySection } from '@/shared/components/ui';
+import React from 'react';
+import { cookies } from 'next/headers';
 import { serverApi } from '@/shared/lib/api/server';
+import DynamicCuratedSections from '@/features/home/components/dynamic-curated-sections';
+import DecoyBlogShell from '@/blog/components/decoy-blog-shell';
+import nextDynamic from 'next/dynamic';
 import { SplashIntro } from '@/features/home';
 
+const MovieHomeClient = nextDynamic(
+  () => import('@/features/home/components/movie-home-client'),
+  { ssr: true }
+);
 
-// ISR: revalidate every 60 seconds instead of always server-rendering
-// → trang được cache, load cực nhanh, ảnh hiện ngay
-export const revalidate = 60;
+export const dynamic = 'force-dynamic';
 
-/**
- * Homepage - Movie Streaming Platform
- * 
- * Optimized for OPhim-centric architecture:
- * 1. Uses admin-managed Curated Lists via DynamicCuratedSections.
- * 2. Removed legacy TMDB-dependent list fetching.
- */
 export default async function HomePage() {
-  // Fetch top banners on server (Admin managed)
-  let topBannerData: any[] = [];
+  const cookieStore = await cookies();
+  const isPremium = cookieStore.get('is_premium')?.value === 'true';
 
-  try {
-    topBannerData = await serverApi.getTopBanners();
-  } catch (error) {
-    console.error('[HomePage] Failed to fetch top banners:', error);
+  if (isPremium) {
+    try {
+      const topBanners = await serverApi.getTopBanners();
+      return (
+        <SplashIntro>
+          <MovieHomeClient topBanners={topBanners}>
+            <DynamicCuratedSections />
+          </MovieHomeClient>
+        </SplashIntro>
+      );
+    } catch (error) {
+      console.error('[Home Server] Failed to load top banners:', error);
+      return (
+        <SplashIntro>
+          <MovieHomeClient topBanners={[]}>
+            <DynamicCuratedSections />
+          </MovieHomeClient>
+        </SplashIntro>
+      );
+    }
   }
 
-  // Map top banners for hero section
-  const featuredMovies = (topBannerData || []).map((banner) => {
-    const parsedYear = banner.releaseDate ? new Date(banner.releaseDate).getFullYear() : null;
-    return {
-      id: banner.id,
-      externalId: banner.externalId,
-      slug: banner.slug,
-      provider: banner.provider,
-      title: banner.title,
-      description: banner.description || '',
-      logoUrl: banner.logoUrl,
-      posterUrl: banner.posterUrl || '',
-      backdropUrl: banner.backdropUrl || '',
-      trailerUrl: banner.trailerUrl,
-      rating: banner.rating || 0,
-      year: (parsedYear && parsedYear > 1970) ? parsedYear : '',
-      quality: 'HD',
-      genre: banner.genres?.length > 0 ? banner.genres.join(', ') : 'Movie',
-      isNew: true,
-      genres: banner.genres || [],
-      duration: banner.duration ? `${Math.floor(banner.duration / 60)}h ${banner.duration % 60}m` : '',
-      episodeCurrent: banner.episodeCurrent || '',
-      ageRating: '13+',
-    };
-  }).slice(0, 6);
+  // Decoy Blog Mode (SSR)
+  let categories: any[] = [];
+  let sections: any[] = [];
+  try {
+    const catResult = await serverApi.request<any[]>('/reviews/categories');
+    if (catResult.success && catResult.data && catResult.data.length > 0) {
+      categories = catResult.data;
+      const defaultCat = catResult.data.find((c: any) => c.slug === 'review-phim') || catResult.data[0];
+      if (defaultCat) {
+        const sectionsResult = await serverApi.request<any[]>(`/reviews/category/${defaultCat.slug}/sections`);
+        if (sectionsResult.success && sectionsResult.data) {
+          sections = sectionsResult.data;
+        }
+      }
+    }
+  } catch (error) {
+    console.error('[BlogHome Server] Failed to fetch blog data:', error);
+  }
 
   return (
-    <SplashIntro>
-      <div className="min-h-screen bg-[#0a0a0a]">
-        {/* Hero Banner - Desktop */}
-        <div className="hidden lg:block">
-          <HeroBanner
-            movies={featuredMovies}
-            isLoading={false}
-            key={`hero-desktop-${featuredMovies.length}`}
-          />
-        </div>
-
-        {/* Hero Banner - Mobile */}
-        <div className="lg:hidden">
-          <MobileHeroCarousel
-            movies={featuredMovies}
-          />
-        </div>
-
-        {/* Content sections */}
-        <div className="relative z-10 -mt-2 lg:-mt-6">
-          {/* Genre Section */}
-          <LazySection minHeight="200px">
-            <GenreCardGrid />
-          </LazySection>
-
-          {/* Continue Watching */}
-          <LazySection minHeight="200px">
-            <ContinueWatchingWrapper />
-          </LazySection>
-
-          {/* Dynamic Curated Sections (The primary way to display movie lists) */}
-          <DynamicCuratedSections />
-
-        </div>
-      </div>
-    </SplashIntro>
+    <DecoyBlogShell categories={categories} initialSections={sections} />
   );
 }

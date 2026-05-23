@@ -15,7 +15,7 @@ export default function MainLayoutWrapper({ children }: MainLayoutWrapperProps) 
     return (
         <main className={cn(
             "min-h-screen",
-            (!isAdmin && !isWatchTogether) ? "pt-12 lg:pt-0 pb-16 lg:pb-0" : ""
+            (!isAdmin && !isWatchTogether) ? "pb-16 lg:pb-0" : ""
         )}>
             {children}
         </main>

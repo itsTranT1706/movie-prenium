@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '@/shared/infrastructure/prisma';
-import { User, UserRole, UserRepositoryPort } from '../../domain';
+import { User, UserRole, UserTier, UserRepositoryPort } from '../../domain';
 
 /**
  * Prisma User Repository Adapter
@@ -45,6 +45,7 @@ export class PrismaUserRepository implements UserRepositoryPort {
       bio: entity.bio,
       gender: entity.gender,
       role: entity.role,
+      tier: entity.tier,
     };
 
     const user = await this.prisma.user.upsert({
@@ -96,6 +97,7 @@ export class PrismaUserRepository implements UserRepositoryPort {
       bio: raw.bio,
       gender: raw.gender,
       role: raw.role as UserRole,
+      tier: raw.tier as UserTier,
       createdAt: raw.createdAt,
       updatedAt: raw.updatedAt,
     });

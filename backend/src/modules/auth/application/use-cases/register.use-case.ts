@@ -1,10 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { v4 as uuidv4 } from 'uuid';
+import { Redis } from '@upstash/redis';
+import { UPSTASH_REDIS_CLIENT } from '@/shared/infrastructure/redis/upstash-redis.module';
 import { Result } from '@/shared/domain';
 import {
   User,
   UserRole,
+  UserTier,
   USER_REPOSITORY,
   UserRepositoryPort,
 } from '@/modules/user/domain';
@@ -32,6 +35,8 @@ export class RegisterUseCase {
     private readonly tokenService: TokenServicePort,
     @Inject(PASSWORD_SERVICE)
     private readonly passwordService: PasswordServicePort,
+    @Inject(UPSTASH_REDIS_CLIENT)
+    private readonly redis: Redis,
     private readonly prisma: PrismaService,
     private readonly configService: ConfigService,
   ) {}
@@ -58,6 +63,7 @@ export class RegisterUseCase {
       name: dto.name,
       avatar: avatarUrl,
       role: UserRole.USER,
+      tier: UserTier.FREE,
       createdAt: new Date(),
       updatedAt: new Date(),
     });
@@ -65,7 +71,20 @@ export class RegisterUseCase {
     // Save user
     await this.userRepository.save(user);
 
-    const payload = { userId: user.id, email: user.email, role: user.role, rememberMe: false };
+    const sessionId = uuidv4();
+    const payload = { userId: user.id, email: user.email, sessionId, rememberMe: false };
+
+    // Save session in Upstash Redis (TTL 15 minutes = 900 seconds)
+    await this.redis.set(
+      `session:${sessionId}`,
+      JSON.stringify({
+        userId: user.id,
+        email: user.email,
+        role: user.role,
+        tier: 'FREE',
+      }),
+      { ex: 900 },
+    );
 
     // Generate tokens
     const accessToken = this.tokenService.generateAccessToken(payload);

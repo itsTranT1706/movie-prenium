@@ -73,7 +73,7 @@ export default function VisualReviewEditor() {
     useEffect(() => {
         async function init() {
             const catRes = await reviewService.getCategories();
-            if (catRes.success) setCategories(catRes.data);
+            if (catRes.success && catRes.data) setCategories(catRes.data);
 
             if (slug) {
                 const detailRes = await reviewService.getReviewDetail(slug);
@@ -113,7 +113,7 @@ export default function VisualReviewEditor() {
                         const matchedCat = catRes.data?.find((c: any) => c.name === post.category || c.slug === post.category);
                         if (matchedCat) setSelectedTab(matchedCat.slug);
                         else {
-                            const tabSlug = Object.keys(TAB_COLORS).find(key => key.replace('-', ' ').toLowerCase() === post.category.toLowerCase());
+                            const tabSlug = Object.keys(TAB_COLORS).find(key => key.replace('-', ' ').toLowerCase() === post.category?.toLowerCase());
                             if (tabSlug) setSelectedTab(tabSlug);
                         }
                     }
@@ -131,7 +131,7 @@ export default function VisualReviewEditor() {
         async function loadSections() {
             if (selectedTab) {
                 const result = await reviewSectionService.getAdminSections(selectedTab);
-                if (result.success) {
+                if (result.success && result.data) {
                     setSections(result.data);
                 }
             }

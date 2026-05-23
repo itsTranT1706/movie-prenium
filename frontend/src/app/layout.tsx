@@ -1,14 +1,35 @@
 import type { Metadata, Viewport } from "next";
 import { Bebas_Neue, Archivo } from "next/font/google";
 import "./globals.css";
-import { Header, Footer, BottomNav, MobileTopNav } from "@/shared/components/layout";
+import { cookies } from "next/headers";
 import { AuthProviderWrapper } from "@/features/auth";
-import { ScrollToTop } from "@/shared/components/ui";
 import { LoadingProvider } from "@/shared/contexts";
-import { NavigationLoadingProvider } from "@/shared/components/providers";
+import { NavigationLoadingProvider, QueryProvider } from "@/shared/components/providers";
 import { Toaster } from "sonner";
 import ConditionalRender from "@/shared/components/layout/conditional-render";
 import MainLayoutWrapper from "@/shared/components/layout/main-layout-wrapper";
+import PremiumGuard from "@/shared/components/layout/premium-guard";
+import dynamicImport from 'next/dynamic';
+
+const Header = dynamicImport(
+  () => import("@/shared/components/layout").then((mod) => mod.Header)
+);
+
+const Footer = dynamicImport(
+  () => import("@/shared/components/layout").then((mod) => mod.Footer)
+);
+
+const MobileHeader = dynamicImport(
+  () => import("@/features/mobile").then((mod) => mod.MobileHeader)
+);
+
+const MobileBottomNav = dynamicImport(
+  () => import("@/features/mobile").then((mod) => mod.MobileBottomNav)
+);
+
+const ScrollToTop = dynamicImport(
+  () => import("@/shared/components/ui").then((mod) => mod.ScrollToTop)
+);
 
 export const dynamic = 'force-dynamic';
 
@@ -69,42 +90,48 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const cookieStore = await cookies();
+  const isPremium = cookieStore.get('is_premium')?.value === 'true';
+
   return (
-    <html lang="en" className={`dark ${bebasNeue.variable} ${archivoBlack.variable}`}>
-      <body className="min-h-screen bg-black text-white font-sans antialiased">
+    <html lang="en" className={`dark ${bebasNeue.variable} ${archivoBlack.variable} overflow-x-hidden w-full`}>
+      <body className="min-h-screen bg-black text-white font-sans antialiased overflow-x-hidden w-full">
         <LoadingProvider>
           <NavigationLoadingProvider>
-              <AuthProviderWrapper>
-              {/* Header - hidden on watch-together and admin routes */}
-              <ConditionalRender hiddenPrefixes={['/watch-together/', '/admin/']}>
-                <Header />
-                <MobileTopNav />
-              </ConditionalRender>
+            <QueryProvider>
+              <AuthProviderWrapper initialIsPremium={isPremium}>
+                <PremiumGuard>
+                  {/* Header - hidden on watch-together and admin routes */}
+                  <ConditionalRender hiddenPrefixes={['/watch-together/', '/admin/']}>
+                    <Header />
+                    <MobileHeader />
+                  </ConditionalRender>
 
-              {/* Main Content - conditional padding for user/admin routes */}
-              <MainLayoutWrapper>
-                {children}
-              </MainLayoutWrapper>
+                  {/* Main Content - conditional padding for user/admin routes */}
+                  <MainLayoutWrapper>
+                    {children}
+                  </MainLayoutWrapper>
 
-              {/* Footer */}
-              <ConditionalRender hiddenRoutes={['/login', '/register']} hiddenPrefixes={['/watch-together/', '/admin/', '/reviews']}>
-                <Footer />
-              </ConditionalRender>
+                  {/* Footer */}
+                  <ConditionalRender hiddenRoutes={['/login', '/register']} hiddenPrefixes={['/watch-together/', '/admin/', '/reviews']}>
+                    <Footer />
+                  </ConditionalRender>
 
-              {/* Mobile Bottom Navigation */}
-              <ConditionalRender hiddenRoutes={['/login', '/register']} hiddenPrefixes={['/watch-together/', '/admin/']}>
-                <BottomNav />
-              </ConditionalRender>
+                  {/* Mobile Bottom Navigation */}
+                  <ConditionalRender hiddenRoutes={['/login', '/register']} hiddenPrefixes={['/watch-together/', '/admin/']}>
+                    <MobileBottomNav />
+                  </ConditionalRender>
 
-              {/* Scroll to Top Button */}
-              <ConditionalRender hiddenPrefixes={['/watch-together/', '/admin/']}>
-                <ScrollToTop />
-              </ConditionalRender>
+                  {/* Scroll to Top Button */}
+                  <ConditionalRender hiddenPrefixes={['/watch-together/', '/admin/']}>
+                    <ScrollToTop />
+                  </ConditionalRender>
+                </PremiumGuard>
 
               {/* Toast Notifications */}
               <Toaster
@@ -123,8 +150,9 @@ export default function RootLayout({
                 }}
               />
             </AuthProviderWrapper>
-          </NavigationLoadingProvider>
-        </LoadingProvider>
+          </QueryProvider>
+        </NavigationLoadingProvider>
+      </LoadingProvider>
       </body>
     </html>
   );

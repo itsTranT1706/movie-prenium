@@ -1,6 +1,8 @@
-import { Controller, Get, Req, Query } from '@nestjs/common';
+import { Controller, Get, Req, Query, UseGuards } from '@nestjs/common';
+import { TierGuard } from '@/modules/auth/infrastructure/guards';
 import { GetRecommendationsUseCase } from '../../application';
 
+@UseGuards(TierGuard)
 @Controller('recommendations')
 export class RecommendationController {
   constructor(

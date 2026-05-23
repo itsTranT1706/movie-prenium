@@ -39,7 +39,11 @@ function LoginForm() {
 
         if (result.success) {
             toast.success('Đăng nhập thành công!');
-            router.push(redirectTo);
+            if (typeof window !== 'undefined') {
+                window.location.href = redirectTo;
+            } else {
+                router.push(redirectTo);
+            }
         } else {
             toast.error(result.error || 'Đăng nhập thất bại');
         }

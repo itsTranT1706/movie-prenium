@@ -5,8 +5,9 @@ import {
   Param,
   HttpException,
   HttpStatus,
+  UseGuards,
 } from '@nestjs/common';
-import { Public } from '@/modules/auth/infrastructure/decorators/public.decorator';
+import { RolesGuard, JwtAuthGuard, TierGuard } from '@/modules/auth/infrastructure/guards';
 import {
   SearchMoviesUseCase,
   GetMovieStreamsUseCase,
@@ -18,6 +19,7 @@ import {
   GetMoviesByActorUseCase,
 } from '../../application';
 import { KKPhimMovieProvider, TMDBMovieProvider } from '../adapters';
+import { MovieSyncCronService } from '../services/movie-sync.cron';
 
 /**
  * Movie Controller
@@ -25,7 +27,8 @@ import { KKPhimMovieProvider, TMDBMovieProvider } from '../adapters';
  * Refactored to use KKPhim as the sole provider for lists and metadata.
  * Removed OPhim and multi-source aggregation dependencies.
  */
-@Public()
+// @UseGuards(TierGuard)
+@UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('movies')
 export class MovieController {
   constructor(
@@ -39,10 +42,43 @@ export class MovieController {
     private readonly getMoviesByActorUseCase: GetMoviesByActorUseCase,
     private readonly kkphimProvider: KKPhimMovieProvider,
     private readonly tmdbProvider: TMDBMovieProvider,
+    private readonly movieSyncCronService: MovieSyncCronService,
   ) { }
 
+  @Get('sync/force')
+  async forceSyncMovies() {
+    try {
+      const result = await this.movieSyncCronService.syncLatestMovies();
+      return {
+        success: true,
+        message: 'Sync triggered successfully!',
+        data: result,
+      };
+    } catch (error) {
+      throw new HttpException(
+        `Sync failed: ${error.message}`,
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
+  }
+
+  @Get('sync/logs')
+  async getSyncLogs() {
+    try {
+      const logs = await this.movieSyncCronService.getLogs();
+      return {
+        success: true,
+        data: logs,
+      };
+    } catch (error) {
+      throw new HttpException(
+        `Failed to fetch logs: ${error.message}`,
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
+  }
+
   @Get('search')
-  @Public()
   async searchMovies(@Query('q') query: string, @Query('page') page = 1) {
     const result = await this.searchMoviesUseCase.execute({
       query,
@@ -63,7 +99,6 @@ export class MovieController {
   }
 
   @Get('filter')
-  @Public()
   async filterMovies(
     @Query('search') search?: string,
     @Query('genres') genres?: string,
@@ -111,7 +146,6 @@ export class MovieController {
   }
 
   @Get('type/:type')
-  @Public()
   async getMoviesByType(@Param('type') type: string, @Query('page') page = 1) {
     try {
       const { movies, totalPages, currentPage } =
@@ -136,7 +170,6 @@ export class MovieController {
   }
 
   @Get('genre/:genre')
-  @Public()
   async getMoviesByGenre(@Param('genre') genre: string, @Query('page') page = 1) {
     try {
       const { movies, totalPages, currentPage } =
@@ -161,7 +194,6 @@ export class MovieController {
   }
 
   @Get('country/:country')
-  @Public()
   async getMoviesByCountry(@Param('country') country: string, @Query('page') page = 1) {
     try {
       const { movies, totalPages, currentPage } =
@@ -200,7 +232,6 @@ export class MovieController {
   }
 
   @Get(':id/streams')
-  @Public()
   async getMovieStreams(@Param('id') id: string) {
     const { slug, tmdbId } = this.parseIdentifier(id);
     const lookupId = tmdbId || slug;
@@ -229,7 +260,6 @@ export class MovieController {
   }
 
   @Get(':id')
-  @Public()
   async getMovieDetails(
     @Param('id') id: string,
     @Query('preview') preview?: string,
@@ -291,7 +321,6 @@ export class MovieController {
   }
 
   @Get(':id/collection')
-  @Public()
   async getMovieCollection(@Param('id') id: string) {
     const { tmdbId } = this.parseIdentifier(id);
     if (!tmdbId) {
@@ -321,7 +350,6 @@ export class MovieController {
   }
 
   @Get(':id/cast')
-  @Public()
   async getMovieCast(@Param('id') id: string) {
     const { slug, tmdbId } = this.parseIdentifier(id);
     const lookupId = slug !== id ? slug : (tmdbId ?? slug);
@@ -341,7 +369,6 @@ export class MovieController {
   }
 
   @Get('actor/:actorId')
-  @Public()
   async getMoviesByActor(@Param('actorId') actorId: string) {
     const result = await this.getMoviesByActorUseCase.execute(actorId);
 
@@ -359,7 +386,6 @@ export class MovieController {
   }
 
   @Get('actor/:actorId/profile')
-  @Public()
   async getActorProfile(@Param('actorId') actorId: string) {
     const result = await this.getActorProfileUseCase.execute(actorId);
 

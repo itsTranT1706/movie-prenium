@@ -45,7 +45,11 @@ function RegisterForm() {
 
         if (result.success) {
             toast.success('Đăng ký thành công!');
-            router.push(redirectTo);
+            if (typeof window !== 'undefined') {
+                window.location.href = redirectTo;
+            } else {
+                router.push(redirectTo);
+            }
         } else {
             toast.error(result.error || 'Đăng ký thất bại');
         }

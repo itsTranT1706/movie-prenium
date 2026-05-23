@@ -20,9 +20,10 @@ import {
     GetCountrySectionsUseCase,
     RefreshCuratedMovieUseCase,
 } from '../../application';
-import { RolesGuard, Roles } from '@/modules/auth/infrastructure/guards';
-import { Public } from '@/modules/auth/infrastructure/decorators/public.decorator';
+import { RolesGuard, Roles, TierGuard, JwtAuthGuard } from '@/modules/auth/infrastructure/guards';
 
+// @UseGuards(TierGuard)
+@UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('curated-movies')
 export class CuratedMovieController {
     constructor(
@@ -55,7 +56,6 @@ export class CuratedMovieController {
     }
 
     // Public: Get country sections (combined)
-    @Public()
     @Get('sections/countries')
     async getCountrySections() {
         const result = await this.getCountrySectionsUseCase.execute();
@@ -71,7 +71,6 @@ export class CuratedMovieController {
     }
 
     // Public: Get curated movies by listKey
-    @Public()
     @Get()
     async getCuratedMovies(
         @Query('listKey') listKey: string,

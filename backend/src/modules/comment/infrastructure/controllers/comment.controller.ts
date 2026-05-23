@@ -10,9 +10,9 @@ import {
   HttpCode,
   HttpStatus,
   Query,
+  UseGuards,
 } from '@nestjs/common';
-
-import { Public } from '@/modules/auth/infrastructure/decorators/public.decorator';
+import { JwtAuthGuard, RolesGuard, TierGuard } from '@/modules/auth/infrastructure/guards';
 import {
   CreateCommentUseCase,
   CreateReplyUseCase,
@@ -30,6 +30,8 @@ import {
   VoteCommentDto,
 } from '../../application/dto';
 
+// @UseGuards(TierGuard)
+@UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('comments')
 export class CommentController {
   constructor(
@@ -92,7 +94,6 @@ export class CommentController {
     };
   }
 
-  @Public()
   @Get('movie/:movieId')
   async getMovieComments(@Param('movieId') movieId: string) {
     try {
@@ -121,7 +122,6 @@ export class CommentController {
     }
   }
 
-  @Public()
   @Get('recent')
   async getRecentComments(@Query('limit') limit?: string) {
     try {
@@ -153,7 +153,6 @@ export class CommentController {
     }
   }
 
-  @Public()
   @Get('movie/:movieId/count')
   async getCommentCount(@Param('movieId') movieId: string) {
     try {

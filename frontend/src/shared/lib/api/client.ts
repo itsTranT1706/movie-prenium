@@ -73,6 +73,7 @@ export const apiClient = {
     getFavorites: favoriteService.getFavorites.bind(favoriteService),
     addFavorite: favoriteService.addFavorite.bind(favoriteService),
     removeFavorite: favoriteService.removeFavorite.bind(favoriteService),
+    toggleEpisodeNotification: favoriteService.toggleEpisodeNotification.bind(favoriteService),
 
     // Recommendations
     getRecommendations: recommendationService.getRecommendations.bind(recommendationService),
@@ -84,6 +85,8 @@ export const apiClient = {
     getUser: userService.getUser.bind(userService),
     updateProfile: userService.updateProfile.bind(userService),
     changePassword: userService.changePassword.bind(userService),
+    getAllUsersForAdmin: userService.getAllUsersForAdmin.bind(userService),
+    updateUserTierForAdmin: userService.updateUserTierForAdmin.bind(userService),
 
     // Watch History
     addWatchHistory: (movieId: string, episodeNumber?: number, movieData?: any, serverName?: string, serverDisplayName?: string) =>

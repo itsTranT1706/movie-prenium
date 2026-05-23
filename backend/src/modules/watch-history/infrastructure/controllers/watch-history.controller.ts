@@ -9,7 +9,9 @@ import {
   Req,
   Param,
   ParseIntPipe,
+  UseGuards,
 } from '@nestjs/common';
+import { JwtAuthGuard, RolesGuard, TierGuard } from '@/modules/auth/infrastructure/guards';
 import {
   AddWatchHistoryUseCase,
   MarkCompletedUseCase,
@@ -18,6 +20,8 @@ import {
   RemoveWatchHistoryUseCase,
 } from '../../application';
 
+// @UseGuards(TierGuard)
+@UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('watch-history')
 export class WatchHistoryController {
   constructor(

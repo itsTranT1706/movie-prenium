@@ -1,4 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { v4 as uuidv4 } from 'uuid';
+import { Redis } from '@upstash/redis';
+import { UPSTASH_REDIS_CLIENT } from '@/shared/infrastructure/redis/upstash-redis.module';
 import { Result } from '@/shared/domain';
 import {
   User,
@@ -29,6 +32,8 @@ export class LoginUseCase {
     private readonly tokenService: TokenServicePort,
     @Inject(PASSWORD_SERVICE)
     private readonly passwordService: PasswordServicePort,
+    @Inject(UPSTASH_REDIS_CLIENT)
+    private readonly redis: Redis,
     private readonly prisma: PrismaService,
   ) { }
 
@@ -48,12 +53,25 @@ export class LoginUseCase {
       return Result.fail(new Error('Invalid credentials'));
     }
 
+    const sessionId = uuidv4();
     const payload = { 
       userId: user.id, 
       email: user.email, 
-      role: user.role,
+      sessionId,
       rememberMe: !!dto.rememberMe
     };
+
+    // Save session in Upstash Redis (TTL 15 minutes = 900 seconds)
+    await this.redis.set(
+      `session:${sessionId}`,
+      JSON.stringify({
+        userId: user.id,
+        email: user.email,
+        role: user.role,
+        tier: user.tier,
+      }),
+      { ex: 900 },
+    );
 
     // Generate tokens
     const accessToken = this.tokenService.generateAccessToken(payload);

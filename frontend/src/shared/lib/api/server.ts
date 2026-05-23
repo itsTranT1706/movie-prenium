@@ -8,6 +8,7 @@ import { CuratedMovie } from '@/types';
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
 const API_PREFIX = '/api/v1';
 const BASE_URL = API_BASE_URL + API_PREFIX;
+const SERVER_API_KEY = process.env.SERVER_API_KEY || '';
 
 interface ApiResponse<T> {
     success: boolean;
@@ -78,6 +79,7 @@ async function serverFetch<T>(endpoint: string, options?: { revalidate?: number 
             cache: revalidate === false ? 'no-store' : undefined,
             headers: {
                 'Content-Type': 'application/json',
+                'x-server-api-key': SERVER_API_KEY,
             },
         });
 
@@ -155,7 +157,7 @@ export const serverApi = {
     /**
      * Get movies by type (phim-bo, phim-le, hoat-hinh, tv-shows)
      */
-    async getMoviesByType(type: string, page: number = 1, limit?: number): Promise<{ movies: Movie[], totalPages: number, page: number }> {
+    async getMoviesByType(type: string, page: number = 1, limit?: number): Promise<{ movies: Movie[], totalPages: number, page: number, total: number }> {
         const queryParams = new URLSearchParams({ page: String(page) });
         if (limit) queryParams.append('limit', String(limit));
         
@@ -163,7 +165,8 @@ export const serverApi = {
         return {
             movies: result.data || [],
             totalPages: result.pagination?.totalPages || 1,
-            page: result.pagination?.page || page
+            page: result.pagination?.page || page,
+            total: result.pagination?.total || 0
         };
     },
 
@@ -221,7 +224,10 @@ export const serverApi = {
             const url = `${BASE_URL}/top-banners`;
             const response = await fetch(url, {
                 next: { revalidate: 300 }, // Cache 5 phút - banners không đổi thường xuyên
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 
+                    'Content-Type': 'application/json',
+                    'x-server-api-key': SERVER_API_KEY,
+                },
             });
 
             if (!response.ok) {

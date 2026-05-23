@@ -1,135 +1,44 @@
+'use client';
 
-import Link from 'next/link';
-import { Mail, AlertCircle } from 'lucide-react';
-
-export const metadata = {
-    title: "Bản quyền & DMCA - PhePhim",
-    description: "Chính sách bản quyền và quy trình báo cáo vi phạm.",
-};
+import React from 'react';
+import BlogHeader from '@/blog/components/blog-header';
+import BlogFooter from '@/blog/components/blog-footer';
+import { motion } from 'framer-motion';
 
 export default function DmcaPage() {
-    return (
-        <div className="min-h-screen bg-[#141414] text-[#e5e5e5] font-sans selection:bg-red-600/30">
+  return (
+    <div className="min-h-screen bg-[#07070a] text-slate-100 font-sans antialiased flex flex-col justify-between w-full">
+      <BlogHeader />
 
-            {/* HEADER */}
-            <div className="bg-black/50 border-b border-white/10 relative z-50 backdrop-blur-md">
-                <div className="container max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
-                    <Link href="/" className="text-red-600 font-bold text-2xl tracking-tighter">PHEPHIM</Link>
-                    <div className="text-sm font-medium text-neutral-400 hidden sm:block">Intellectual Property</div>
-                </div>
-            </div>
-
-            <div className="container max-w-7xl mx-auto px-6 py-12 md:py-20 lg:flex gap-16">
-
-                {/* SIDEBAR NAVIGATION (Sticky) */}
-                <aside className="hidden lg:block w-64 flex-shrink-0">
-                    <div className="sticky top-32 space-y-8">
-                        <div className="space-y-4">
-                            <h3 className="text-white font-bold uppercase text-xs tracking-widest mb-4">Các phần</h3>
-                            <nav className="space-y-1">
-                                <NavLink href="#policy" label="Chính sách chung" active />
-                                <NavLink href="#disclaimer" label="Miễn trừ trách nhiệm" />
-                                <NavLink href="#reporting" label="Quy trình báo cáo" />
-                                <NavLink href="#contact" label="Thông tin liên hệ" />
-                            </nav>
-                        </div>
-                    </div>
-                </aside>
-
-                {/* MAIN CONTENT */}
-                <main className="flex-1 max-w-4xl space-y-16">
-
-                    {/* PAGE TITLE */}
-                    <div className="space-y-6 pb-12 border-b border-white/10">
-                        <h1 className="text-4xl md:text-5xl font-bold text-white tracking-tight">
-                            Bản Quyền & DMCA
-                        </h1>
-                        <p className="text-xl text-neutral-400 leading-relaxed">
-                            PhePhim cam kết tôn trọng quyền sở hữu trí tuệ và tuân thủ Đạo luật Bản quyền Kỹ thuật số Thiên niên kỷ (DMCA).
-                        </p>
-                    </div>
-
-                    {/* SECTIONS */}
-                    <div className="space-y-16 text-lg leading-relaxed text-neutral-300">
-
-                        <section id="policy" className="scroll-mt-32">
-                            <h2 className="text-2xl font-bold text-white mb-6">Chính sách chung</h2>
-                            <p>
-                                Chúng tôi sẽ phản hồi các thông báo rõ ràng về việc cáo buộc vi phạm bản quyền tuân theo DMCA. Chính sách của chúng tôi là gỡ bỏ mọi nội dung bị phát hiện vi phạm bản quyền và chấm dứt tài khoản của những người vi phạm nhiều lần.
-                            </p>
-                        </section>
-
-                        <section id="disclaimer" className="scroll-mt-32">
-                            <h2 className="text-2xl font-bold text-white mb-6">Miễn trừ trách nhiệm nội dung</h2>
-                            <div className="bg-[#1f1f1f] p-6 rounded-xl border border-white/5 flex gap-4">
-                                <AlertCircle className="w-6 h-6 text-neutral-400 flex-shrink-0 mt-1" />
-                                <div>
-                                    <p className="mb-2 font-bold text-white">PhePhim không lưu trữ nội dung.</p>
-                                    <p className="text-base text-neutral-400">
-                                        PhePhim hoạt động như một công cụ tìm kiếm. Chúng tôi không tải lên, không lưu trữ và không truyền phát bất kỳ video nào từ máy chủ của mình. Mọi nội dung đều được nhúng từ các nguồn thứ ba (YouTube, Fembed, Dailymotion...).
-                                    </p>
-                                </div>
-                            </div>
-                        </section>
-
-                        <section id="reporting" className="scroll-mt-32">
-                            <h2 className="text-2xl font-bold text-white mb-6">Quy trình báo cáo vi phạm</h2>
-                            <p className="mb-4">
-                                Để gửi yêu cầu gỡ bỏ nội dung hợp lệ, vui lòng cung cấp thông báo bằng văn bản bao gồm các thông tin sau:
-                            </p>
-                            <ul className="grid gap-4 mt-6">
-                                <li className="flex gap-4">
-                                    <span className="bg-white/10 w-8 h-8 rounded-full flex items-center justify-center font-bold text-white text-sm flex-shrink-0">1</span>
-                                    <span>Chữ ký điện tử hoặc vật lý của người được ủy quyền đại diện cho chủ sở hữu bản quyền.</span>
-                                </li>
-                                <li className="flex gap-4">
-                                    <span className="bg-white/10 w-8 h-8 rounded-full flex items-center justify-center font-bold text-white text-sm flex-shrink-0">2</span>
-                                    <span>Mô tả chi tiết về tác phẩm có bản quyền mà bạn cho rằng đã bị vi phạm.</span>
-                                </li>
-                                <li className="flex gap-4">
-                                    <span className="bg-white/10 w-8 h-8 rounded-full flex items-center justify-center font-bold text-white text-sm flex-shrink-0">3</span>
-                                    <span>Mô tả vị trí (URL) của tài liệu vi phạm trên trang web của chúng tôi.</span>
-                                </li>
-                                <li className="flex gap-4">
-                                    <span className="bg-white/10 w-8 h-8 rounded-full flex items-center justify-center font-bold text-white text-sm flex-shrink-0">4</span>
-                                    <span>Thông tin liên hệ của bạn (Địa chỉ, số điện thoại và email).</span>
-                                </li>
-                            </ul>
-                        </section>
-
-                        <section id="contact" className="scroll-mt-32">
-                            <h2 className="text-2xl font-bold text-white mb-6">Thông tin liên hệ</h2>
-                            <p className="mb-6">
-                                Vui lòng gửi tất cả các thông báo DMCA đến Đại lý Bản quyền được chỉ định của chúng tôi qua email:
-                            </p>
-                            <div className="inline-flex items-center gap-3 px-6 py-4 bg-white text-black font-bold rounded hover:bg-neutral-200 transition-colors">
-                                <Mail className="w-5 h-5" />
-                                <a href="mailto:dmca@phephim.com">dmca@phephim.com</a>
-                            </div>
-                            <p className="mt-4 text-sm text-neutral-500">
-                                * Chúng tôi thường phản hồi trong vòng 1-2 ngày làm việc.
-                            </p>
-                        </section>
-
-                    </div>
-
-                </main>
-            </div>
-
-        </div>
-    );
-}
-
-function NavLink({ href, label, active = false }: { href: string, label: string, active?: boolean }) {
-    return (
-        <a
-            href={href}
-            className={`block py-2 text-sm border-l-2 pl-4 transition-colors ${active
-                ? 'border-red-600 text-white font-bold'
-                : 'border-transparent text-neutral-400 hover:border-neutral-600 hover:text-neutral-200'
-                }`}
+      <main className="max-w-3xl mx-auto px-4 py-12 flex-grow w-full space-y-6">
+        <motion.div
+          initial={{ opacity: 0, y: 15 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5 }}
+          className="space-y-6"
         >
-            {label}
-        </a>
-    )
+          <h1 className="text-3xl font-black uppercase tracking-tight text-white border-b border-slate-800 pb-3">
+            Bản quyền tác giả (DMCA)
+          </h1>
+          <p className="text-sm text-slate-300 leading-relaxed font-medium">
+            PhePHIM News tôn trọng quyền sở hữu trí tuệ của người khác và yêu cầu người dùng cũng thực hiện tương tự. Mọi bài viết phê bình, tóm tắt và đánh giá phim trên trang đều tuân thủ nguyên tắc &ldquo;sử dụng hợp lý&rdquo; (Fair Use) của luật bản quyền, nhằm mục đích đưa tin, bình luận và thảo luận học thuật.
+          </p>
+          <h2 className="text-lg font-bold text-white uppercase tracking-wider pt-4">Báo cáo vi phạm</h2>
+          <p className="text-sm text-slate-300 leading-relaxed font-medium">
+            Nếu bạn là chủ sở hữu bản quyền hoặc đại diện được ủy quyền của chủ sở hữu bản quyền và tin rằng bất kỳ nội dung nào trên trang web của chúng tôi vi phạm bản quyền của bạn, vui lòng gửi thông báo bằng văn bản cho ban quản trị qua trang Liên hệ, cung cấp đầy đủ thông tin chi tiết bao gồm:
+          </p>
+          <ul className="list-disc pl-5 text-sm text-slate-300 space-y-2 font-medium">
+            <li>Link bài viết chứa nội dung được cho là vi phạm.</li>
+            <li>Bằng chứng chứng minh bạn là chủ sở hữu hợp pháp của tác phẩm gốc.</li>
+            <li>Thông tin liên hệ của bạn (Email, Số điện thoại).</li>
+          </ul>
+          <p className="text-sm text-slate-300 leading-relaxed font-medium">
+            Chúng tôi cam kết sẽ xem xét và gỡ bỏ các nội dung vi phạm nhanh nhất có thể (thường trong vòng 48 giờ làm việc) sau khi nhận được yêu cầu hợp lệ.
+          </p>
+        </motion.div>
+      </main>
+
+      <BlogFooter />
+    </div>
+  );
 }

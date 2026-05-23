@@ -19,6 +19,7 @@ model User {
   bio           String?
   gender        String?
   role          UserRole                   @default(USER)
+  tier          UserTier                   @default(FREE)
   createdAt     DateTime                   @default(now())
   updatedAt     DateTime                   @updatedAt
   commentVotes  CommentVote[]
@@ -70,12 +71,13 @@ model Movie {
 }
 
 model Favorite {
-  id        String   @id @default(uuid())
-  userId    String
-  movieId   String
-  createdAt DateTime @default(now())
-  movie     Movie    @relation(fields: [movieId], references: [id], onDelete: Cascade)
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id                 String   @id @default(uuid())
+  userId             String
+  movieId            String
+  notifyOnNewEpisode Boolean  @default(false)
+  createdAt          DateTime @default(now())
+  movie              Movie    @relation(fields: [movieId], references: [id], onDelete: Cascade)
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, movieId])
   @@map("favorites")
@@ -322,103 +324,7 @@ model WatchTogetherMessage {
   @@schema("public")
 }
 
-model MovieStandard {
-  id             String            @id @default(uuid())
-  tmdbId         Int?              @unique
-  imdbId         String?           @unique
-  slug           String            @unique
-  title          String
-  originalTitle  String?
-  description    String?
-  tagline        String?
-  mediaType      MediaType         @default(MOVIE)
-  genres         String[]
-  country        String[]
-  year           Int?
-  ageRating      String?
-  logoUrl        String?
-  posterUrl      String?
-  backdropUrl    String?
-  backdrops      String[]
-  posters        String[]
-  trailerUrl     String?
-  status         String?           @default("released")
-  quality        String?           @default("HD")
-  lang           String?           @default("Vietsub")
-  episodeCurrent String?
-  totalEpisodes  Int?              @default(1)
-  rating         Float?            @default(0)
-  voteCount      Int?              @default(0)
-  popularity     Float?            @default(0)
-  cast           Json?
-  director       Json?
-  collectionId   String?
-  collectionName String?
-  partNumber     Int?              @default(1)
-  syncSources    Json?
-  lastSyncAt     DateTime?         @default(now())
-  createdAt      DateTime          @default(now())
-  updatedAt      DateTime          @updatedAt
-  episodes       EpisodeStandard[]
-  seasons        SeasonStandard[]
 
-  @@index([slug])
-  @@index([year])
-  @@map("movies_standard")
-  @@schema("public")
-}
-
-model SeasonStandard {
-  id           String            @id @default(uuid())
-  movieId      String
-  seasonNumber Int               @default(1)
-  title        String?
-  isVirtual    Boolean           @default(false)
-  tmdbId       Int?
-  overview     String?
-  posterUrl    String?
-  episodes     EpisodeStandard[]
-  movie        MovieStandard     @relation(fields: [movieId], references: [id], onDelete: Cascade)
-
-  @@unique([movieId, seasonNumber])
-  @@map("seasons_standard")
-  @@schema("public")
-}
-
-model EpisodeStandard {
-  id            String          @id @default(uuid())
-  movieId       String
-  seasonId      String?
-  episodeNumber Int
-  title         String?
-  slug          String?
-  stillUrl      String?
-  duration      Int?
-  sources       EpisodeSource[]
-  movie         MovieStandard   @relation(fields: [movieId], references: [id], onDelete: Cascade)
-  season        SeasonStandard? @relation(fields: [seasonId], references: [id], onDelete: Cascade)
-
-  @@unique([movieId, seasonId, episodeNumber])
-  @@map("episodes_standard")
-  @@schema("public")
-}
-
-model EpisodeSource {
-  id         String          @id @default(uuid())
-  episodeId  String
-  provider   String
-  serverName String
-  quality    String          @default("HD")
-  sourceSlug String
-  embedUrl   String?
-  isActive   Boolean         @default(true)
-  episode    EpisodeStandard @relation(fields: [episodeId], references: [id], onDelete: Cascade)
-
-  @@index([episodeId])
-  @@index([provider])
-  @@map("episode_sources")
-  @@schema("public")
-}
 
 model crawler_state {
   id          String        @id @default("ophim_full_sync")
@@ -449,6 +355,13 @@ model sync_history {
 enum UserRole {
   USER
   ADMIN
+
+  @@schema("public")
+}
+
+enum UserTier {
+  FREE
+  PRO
 
   @@schema("public")
 }
@@ -668,6 +581,34 @@ model Notification {
   @@index([userId, isRead])
   @@index([userId, createdAt])
   @@map("notifications")
+  @@schema("public")
+}
+
+model MovieSyncState {
+  id            String   @id @default(uuid())
+  movieSlug     String   @unique // KKPhim slug
+  tmdbId        String?  @unique // TMDB ID (Optional)
+  latestEpisode String   // Ví dụ: "Tập 12"
+  modifiedTime  DateTime // Giá trị modified.time từ API
+  updatedAt     DateTime @updatedAt
+
+  @@map("movie_sync_states")
+  @@schema("public")
+}
+
+model CronJobLog {
+  id              String    @id @default(uuid())
+  jobName         String    // Tên Job (VD: "MovieSyncCron")
+  status          String    // Trạng thái: "RUNNING", "SUCCESS", "FAILED"
+  startedAt       DateTime  @default(now())
+  completedAt     DateTime?
+  durationMs      Int?      // Tổng thời gian chạy (milliseconds)
+  processedCount  Int       @default(0) // Số lượng phim đã quét
+  alertCount      Int       @default(0) // Số lượng tập mới phát hiện được
+  errorMessage    String?   @db.Text    // Chi tiết lỗi nếu bị crash/FAILED
+  
+  @@index([jobName, startedAt])
+  @@map("cron_job_logs")
   @@schema("public")
 }
 

@@ -16,6 +16,7 @@ import { NewBadge } from '@/shared/components/ui/new-badge';
 import { GENRES, COUNTRIES } from '@/shared/constants/filter-options';
 import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
 import { motion, AnimatePresence } from 'framer-motion';
+import { useQuery } from '@tanstack/react-query';
 import {
     Dialog,
     DialogContent,
@@ -36,30 +37,22 @@ import { NotificationBell } from '@/features/notification';
 export default function Header() {
     const router = useRouter();
     const pathname = usePathname();
-    const { user, logout } = useAuth();
-
-    // Hide header on specific pages that have their own custom headers
-    // Using startsWith to handle potential sub-routes or trailing slashes
-    const hiddenRoutes = ['/about', '/terms', '/privacy', '/dmca', '/contact'];
-    const currentPath = pathname.toLowerCase();
-    const shouldHideHeader = hiddenRoutes.some(route => currentPath === route || currentPath.startsWith(`${route}/`));
-
-    if (shouldHideHeader) {
-        return null;
-    }
+    const { user, logout, isPremium } = useAuth();
     const { showLoading } = useLoading();
+
+    // --- All state hooks must be declared before any conditional return ---
     const [isScrolled, setIsScrolled] = useState(false);
     const [isSearchOpen, setIsSearchOpen] = useState(false);
     const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
     const [isGenresOpen, setIsGenresOpen] = useState(false);
-
     const [isCountriesOpen, setIsCountriesOpen] = useState(false);
 
     // Search state
     const [searchQuery, setSearchQuery] = useState('');
-    const [searchResults, setSearchResults] = useState<Movie[]>([]);
-    const [isSearching, setIsSearching] = useState(false);
+    const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
+    const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+
     const MAX_VISIBLE_RESULTS = 4;
     const searchInputRef = useRef<HTMLInputElement>(null);
     const searchContainerRef = useRef<HTMLDivElement>(null);
@@ -72,32 +65,26 @@ export default function Header() {
         return () => window.removeEventListener('scroll', handleScroll);
     }, []);
 
-    // Debounced search effect
+    // Debounce search query input
     useEffect(() => {
         if (!searchQuery.trim()) {
-            setSearchResults([]);
+            setDebouncedSearchQuery('');
             return;
         }
-
-        const timeoutId = setTimeout(async () => {
-            setIsSearching(true);
-            try {
-                const response = await apiClient.searchMovies(searchQuery);
-                if (response.success && response.data) {
-                    setSearchResults(response.data);
-                } else {
-                    setSearchResults([]);
-                }
-            } catch (error) {
-                console.error('Search failed:', error);
-                setSearchResults([]);
-            } finally {
-                setIsSearching(false);
-            }
+        const timeoutId = setTimeout(() => {
+            setDebouncedSearchQuery(searchQuery);
         }, 500); // 500ms debounce
-
         return () => clearTimeout(timeoutId);
     }, [searchQuery]);
+
+    // Query for movies matching debounced search query
+    const { data: searchResultsResponse, isLoading: isSearching } = useQuery({
+        queryKey: ['movies', 'search', debouncedSearchQuery],
+        queryFn: () => apiClient.searchMovies(debouncedSearchQuery),
+        enabled: !!debouncedSearchQuery.trim() && isSearchOpen,
+    });
+
+    const searchResults = searchResultsResponse?.success && searchResultsResponse.data ? searchResultsResponse.data : [];
 
     // Focus search input when modal opens
     useEffect(() => {
@@ -112,29 +99,16 @@ export default function Header() {
             if (e.key === 'Escape' && isSearchOpen) {
                 setIsSearchOpen(false);
                 setSearchQuery('');
-                setSearchResults([]);
             }
         };
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
     }, [isSearchOpen]);
 
-    // Close search and navigate to movie
-    const handleMovieClick = (movie: Movie) => {
-        setIsSearchOpen(false);
-        setSearchQuery('');
-        setSearchResults([]);
-
-        // Use the centralized utility to get the correct URL ID
-        const identifier = getWatchUrlId(movie as any) || movie.slug || movie.id;
-        router.push(`/movies/${identifier}`);
-    };
-
     // Close search modal - memoized to prevent recreation
     const closeSearch = useCallback(() => {
         setIsSearchOpen(false);
         setSearchQuery('');
-        setSearchResults([]);
     }, []);
 
     // Memoize visible results to prevent recalculation
@@ -143,7 +117,21 @@ export default function Header() {
         [searchResults]
     );
 
-    const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+    // Hide header if the user is not premium (or during auth check)
+    // ⚠️ This return must come AFTER all hooks above — Rules of Hooks
+    if (!isPremium) {
+        return null;
+    }
+
+    // Close search and navigate to movie
+    const handleMovieClick = (movie: Movie) => {
+        setIsSearchOpen(false);
+        setSearchQuery('');
+
+        // Use the centralized utility to get the correct URL ID
+        const identifier = getWatchUrlId(movie as any) || movie.slug || movie.id;
+        router.push(`/movies/${identifier}`);
+    };
 
     const handleLogout = () => {
         setShowLogoutConfirm(true);
@@ -272,18 +260,18 @@ export default function Header() {
                             </button>
 
                             {/* PheReviews Experience Entry */}
-                            <NavigationLink
-                                href="/reviews"
+                            <Link
+                                href="/"
                                 className="hidden xl:flex items-center gap-1 px-6 py-2 border-x border-white/10 hover:bg-white/[0.03] transition-all group"
                             >
                                 <div className="w-12 h-12 overflow-hidden flex items-center justify-center group-hover:scale-110 transition-all">
                                     <img src="/phereviewslogo.png" alt="PheReviews Logo" className="w-full h-full object-cover" />
                                 </div>
-                                <div className="flex flex-col">
+                                <div className="flex flex-col text-left">
                                     <span className="text-[10px] text-gray-400 font-bold uppercase tracking-widest leading-none mb-1">Trải nghiệm</span>
                                     <span className="text-sm font-black text-white uppercase tracking-tighter leading-none">PheReviews</span>
                                 </div>
-                            </NavigationLink>
+                            </Link>
 
                             {/* Notifications */}
                             <NotificationBell />

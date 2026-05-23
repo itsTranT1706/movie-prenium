@@ -47,7 +47,7 @@ export default function AdminNotificationsPage() {
         try {
             const response = await userService.getAllUsersForAdmin();
             console.log('✅ [AdminNotifications] Users response:', response);
-            if (response.success) {
+            if (response.success && response.data) {
                 setUsers(response.data);
             }
         } catch (error) {
