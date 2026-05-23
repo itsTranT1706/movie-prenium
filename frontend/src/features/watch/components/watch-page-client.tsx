@@ -15,7 +15,7 @@ import { TopWeeklyMoviesSidebar } from '@/features/movies/components/top-weekly-
 import { useAuth, useRequireAuth } from '@/features/auth';
 import { useFavorite } from '@/shared/hooks/use-favorite';
 import { apiClient } from '@/shared/lib/api';
-import { MobileWatchLayout } from './mobile-watch-layout';
+import { MobileWatchLayout } from '@/features/mobile';
 import { useMediaQuery } from '@/shared/hooks/use-media-query';
 
 interface WatchPageClientProps {
@@ -57,8 +57,13 @@ export function WatchPageClient({
     const requireAuth = useRequireAuth();
     const playerRef = useRef<HTMLDivElement>(null);
     const isDesktop = useMediaQuery('(min-width: 1024px)');
+    const [isMounted, setIsMounted] = useState(false);
 
-    const { isFavorite, isLoadingFavorite, toggleFavorite: handleToggleFavorite } = useFavorite(getWatchUrlId(movie) || movie.slug || movie.id, {
+    useEffect(() => {
+        setIsMounted(true);
+    }, []);
+
+    const { isFavorite, isLoadingFavorite, toggleFavorite: handleToggleFavorite } = useFavorite(movie.externalId || movie.id, {
         movieData: {
             title: movie.title,
             originalTitle: movie.originalTitle,
@@ -205,22 +210,32 @@ export function WatchPageClient({
         toast.success('Bình luận đã được đăng!');
     };
 
+    if (!isMounted) {
+        return (
+            <div className="min-h-screen bg-[#0a0a0a] flex items-center justify-center">
+                <Loader2 className="w-8 h-8 text-zinc-500 animate-spin" />
+            </div>
+        );
+    }
+
     return (
         <>
             {/* Mobile Layout */}
-            <div className="block lg:hidden">
-                <MobileWatchLayout
-                    movie={movie}
-                    seasons={seasons}
-                    comments={comments}
-                    currentServerId={currentServerId}
-                    currentEpisodeId={currentEpisodeId}
-                    videoUrl={!isDesktop ? videoUrl : ''}
-                />
-            </div>
+            {!isDesktop && (
+                <div className="block lg:hidden">
+                    <MobileWatchLayout
+                        movie={movie}
+                        seasons={seasons}
+                        currentServerId={currentServerId}
+                        currentEpisodeId={currentEpisodeId}
+                        videoUrl={videoUrl}
+                    />
+                </div>
+            )}
 
             {/* Desktop Layout */}
-            <div className="hidden lg:block min-h-screen bg-[#0a0a0a] pt-16">
+            {isDesktop && (
+                <div className="hidden lg:block min-h-screen bg-[#0a0a0a] pt-16">
 
                 {/* Video Player Section */}
                 <div className="relative bg-[#0a0a0a] pb-8 pt-4">
@@ -388,6 +403,7 @@ export function WatchPageClient({
                     </div>
                 </div>
             </div>
-        </>
+        )}
+    </>
     );
 }

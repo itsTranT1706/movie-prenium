@@ -15,6 +15,7 @@ import { notFound } from 'next/navigation';
 import { WatchTogetherClient } from './client';
 import { apiClient } from '@/shared/lib/api/client';
 import { ProtectedRoute } from '@/features/auth';
+import { useQuery } from '@tanstack/react-query';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,50 +25,34 @@ interface PageProps {
 
 export default function WatchTogetherPage({ params }: PageProps) {
     const { id } = use(params);
-    const [room, setRoom] = React.useState<any>(null);
-    const [movie, setMovie] = React.useState<any>(null);
-    const [loading, setLoading] = React.useState(true);
+    const isCode = id.length === 6;
+    const roomEndpoint = isCode ? `/watch-together/rooms/code/${id}` : `/watch-together/rooms/${id}`;
     const { hideLoading } = useLoading();
 
-    React.useEffect(() => {
-        async function fetchData() {
-            try {
-                // Determine if it's a 6-digit public code or a UUID
-                const isCode = id.length === 6;
-                const endpoint = isCode ? `/watch-together/rooms/code/${id}` : `/watch-together/rooms/${id}`;
-                
-                // Use apiClient for standardized room fetching
-                const roomResponse = await apiClient.get<any>(endpoint);
-                console.log(`[Page] Room data (by ${isCode ? 'code' : 'id'}):`, roomResponse);
-                
-                if (roomResponse.success && roomResponse.data) {
-                    const roomData = roomResponse.data;
-                    setRoom(roomData);
+    // Query for room data
+    const { data: roomResponse, isLoading: isRoomLoading } = useQuery({
+        queryKey: ['watch-together', 'room', id],
+        queryFn: () => apiClient.get<any>(roomEndpoint),
+    });
 
-                    // Fetch full movie details by movieId (TMDB ID or UUID)
-                    if (roomData.movieId) {
-                        console.log('[Page] Fetching movie details:', roomData.movieId);
-                        try {
-                            const movieResponse = await apiClient.get<any>(`/movies/${roomData.movieId}`);
-                            console.log('[Page] Movie response:', movieResponse);
-                            
-                            if (movieResponse.success && movieResponse.data) {
-                                setMovie(movieResponse.data);
-                            }
-                        } catch (err) {
-                            console.error('[Page] Failed to fetch movie:', err);
-                        }
-                    }
-                }
-            } catch (e) {
-                console.error('Error fetching watch party data:', e);
-            } finally {
-                setLoading(false);
-                hideLoading();
-            }
+    const room = roomResponse?.success ? roomResponse.data : null;
+    const movieId = room?.movieId;
+
+    // Query for movie details (dependent on room query)
+    const { data: movieResponse, isLoading: isMovieLoading } = useQuery({
+        queryKey: ['movie', movieId],
+        queryFn: () => apiClient.get<any>(`/movies/${movieId}`),
+        enabled: !!movieId,
+    });
+
+    const movie = movieResponse?.success ? movieResponse.data : null;
+    const loading = isRoomLoading || (!!movieId && isMovieLoading);
+
+    React.useEffect(() => {
+        if (!loading) {
+            hideLoading();
         }
-        fetchData();
-    }, [id]);
+    }, [loading, hideLoading]);
 
     if (loading) {
         return null; // Global overlay is already showing

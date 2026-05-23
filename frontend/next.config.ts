@@ -11,6 +11,13 @@ const nextConfig: NextConfig = {
   /* config options here */
   // Add empty turbopack config to silence warning
   turbopack: {},
+
+  // 🔒 SECURITY: Disable source maps in production.
+  // Without this, DevTools > Sources would expose the entire project
+  // folder structure (features/movies, features/auth, etc.) even to
+  // users who are currently on the decoy interface.
+  productionBrowserSourceMaps: false,
+
   images: {
     remotePatterns: [
       {

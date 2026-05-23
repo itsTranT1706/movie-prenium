@@ -73,7 +73,7 @@ export function FilterBar({ filters, onFilterChange, className }: FilterBarProps
             <button 
                 onClick={() => setIsOpen(!isOpen)}
                 className={cn(
-                    "flex items-center gap-2 px-5 py-2.5 rounded-2xl transition-all border",
+                    "flex items-center gap-2 px-5 py-2.5 rounded-md transition-all border",
                     isOpen 
                         ? "bg-white text-black border-white shadow-[0_0_20px_rgba(255,255,255,0.1)]" 
                         : "bg-white/5 border-white/10 text-gray-400 hover:text-white hover:border-white/20"
@@ -93,12 +93,12 @@ export function FilterBar({ filters, onFilterChange, className }: FilterBarProps
                         transition={{ duration: 0.3, ease: [0.23, 1, 0.32, 1] }}
                         className="overflow-hidden"
                     >
-                        <div className="bg-[#111111]/90 backdrop-blur-3xl border border-dashed border-white/20 rounded-2xl shadow-2xl overflow-hidden">
+                        <div className="bg-[#111111]/90 backdrop-blur-3xl border border-dashed border-white/20 rounded-md shadow-2xl overflow-hidden">
                             {/* Simple Minimalist Header */}
                             <div className="px-8 py-6 border-b border-dashed border-white/10 flex items-center justify-between">
                                 <div className="flex items-center gap-2">
                                     <SlidersHorizontal className="w-4 h-4 text-white" />
-                                    <span className="text-sm font-black uppercase tracking-widest text-white">Tùy chỉnh bộ lọc</span>
+                                    <span className="text-sm font-bold uppercase tracking-widest text-white">Tùy chỉnh bộ lọc</span>
                                 </div>
                                 
                                 <div className="relative w-full max-w-xs ml-auto">
@@ -108,7 +108,7 @@ export function FilterBar({ filters, onFilterChange, className }: FilterBarProps
                                         value={localFilters.search}
                                         onChange={(e) => updateFilter('search', e.target.value)}
                                         placeholder="Tìm tên phim..."
-                                        className="w-full bg-white/5 text-xs text-white pl-10 pr-10 py-2.5 rounded-xl border border-dashed border-white/10 focus:border-white/30 focus:outline-none transition-all placeholder:text-gray-600"
+                                        className="w-full bg-white/5 text-xs text-white pl-10 pr-10 py-2.5 rounded-md border border-dashed border-white/10 focus:border-white/30 focus:outline-none transition-all placeholder:text-gray-600"
                                     />
                                     {localFilters.search && (
                                         <button onClick={() => updateFilter('search', '')} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-white">
@@ -221,7 +221,7 @@ export function FilterBar({ filters, onFilterChange, className }: FilterBarProps
                             <div className="px-8 py-6 bg-white/[0.02] border-t border-dashed border-white/10 flex items-center gap-4">
                                 <button
                                     onClick={handleApply}
-                                    className="flex items-center gap-3 px-8 py-3 bg-white hover:bg-zinc-200 text-black font-black rounded-xl transition-all active:scale-95 shadow-[0_0_30px_rgba(255,255,255,0.1)] text-xs uppercase tracking-wider"
+                                    className="flex items-center gap-3 px-8 py-3 bg-white hover:bg-zinc-200 text-black font-bold rounded-md transition-all active:scale-95 shadow-[0_0_30px_rgba(255,255,255,0.1)] text-xs uppercase tracking-wider"
                                 >
                                     Lọc kết quả
                                     <ArrowRight className="w-4 h-4" />
@@ -229,7 +229,7 @@ export function FilterBar({ filters, onFilterChange, className }: FilterBarProps
                                 
                                 <button
                                     onClick={() => setIsOpen(false)}
-                                    className="px-8 py-3 bg-white/5 hover:bg-white/10 text-white font-bold rounded-xl border border-dashed border-white/20 transition-all text-xs uppercase tracking-wider"
+                                    className="px-8 py-3 bg-white/5 hover:bg-white/10 text-white font-semibold rounded-md border border-dashed border-white/20 transition-all text-xs uppercase tracking-wider"
                                 >
                                     Đóng
                                 </button>
@@ -255,7 +255,7 @@ export function FilterBar({ filters, onFilterChange, className }: FilterBarProps
 function FilterRow({ label, children }: { label: string, children: React.ReactNode }) {
     return (
         <div className="border-b border-dashed border-white/10 pb-6 last:border-0 last:pb-0">
-            <span className="text-[10px] font-black text-white/30 uppercase tracking-[0.2em] w-28 shrink-0 mt-2 block mb-4">{label}</span>
+            <span className="text-[10px] font-bold text-white/40 uppercase tracking-[0.2em] w-28 shrink-0 mt-2 block mb-4">{label}</span>
             <div className="flex flex-wrap gap-x-8 gap-y-4">
                 {children}
             </div>
@@ -268,7 +268,7 @@ function FilterOption({ label, isActive, onClick }: { label: string, isActive: b
         <button
             onClick={onClick}
             className={cn(
-                "text-xs font-bold transition-all relative py-1.5 px-3 rounded-lg",
+                "text-xs font-medium transition-all relative py-1.5 px-3 rounded-md",
                 isActive 
                     ? "text-white bg-white/20" 
                     : "text-gray-500 hover:text-white hover:bg-white/5"

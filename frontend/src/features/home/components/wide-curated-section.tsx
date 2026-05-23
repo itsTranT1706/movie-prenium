@@ -48,7 +48,7 @@ export default function WideCuratedSection({ title, movies, viewAllHref }: WideC
             <div className="w-full px-4 md:px-12 lg:px-16">
                 {/* Header Area */}
                 <div className="flex items-center justify-start gap-4 mb-4">
-                    <h2 className="text-2xl md:text-3xl font-extrabold text-white uppercase tracking-widest border-l-4 border-red-600 pl-4 drop-shadow-lg">
+                    <h2 className="text-lg sm:text-xl md:text-2xl lg:text-3xl font-extrabold text-white uppercase tracking-widest border-l-4 border-red-600 pl-4 drop-shadow-lg leading-tight">
                         {title}
                     </h2>
                     {viewAllHref && (

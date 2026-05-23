@@ -2,6 +2,6 @@
 
 import { AuthProvider } from '../hooks';
 
-export function AuthProviderWrapper({ children }: { children: React.ReactNode }) {
-    return <AuthProvider>{children}</AuthProvider>;
+export function AuthProviderWrapper({ children, initialIsPremium }: { children: React.ReactNode; initialIsPremium?: boolean }) {
+    return <AuthProvider initialIsPremium={initialIsPremium}>{children}</AuthProvider>;
 }

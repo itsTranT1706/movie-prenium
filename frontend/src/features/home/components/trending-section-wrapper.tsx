@@ -1,108 +1,87 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import TrendingSection from './trending-section';
 import { apiClient } from '@/shared/lib/api';
 import type { RecentComment } from '@/features/comments/api/comment.service';
+import { useQuery } from '@tanstack/react-query';
 
 /**
  * Trending Section Wrapper with Real Data
  * Displays trending movies, favorites, hot genres, and recent comments
  */
 export default function TrendingSectionWrapper() {
-    const [recentComments, setRecentComments] = useState<any[]>([]);
-    const [popularMovies, setPopularMovies] = useState<any[]>([]);
-    const [trendingMovies, setTrendingMovies] = useState<any[]>([]);
-    const [loading, setLoading] = useState(true);
+    // Check if we are on desktop
+    const isDesktop = typeof window !== 'undefined' && window.innerWidth >= 1024;
 
+    // Fetch recent comments
+    const { data: recentComments = [], isLoading: loadingComments } = useQuery({
+        queryKey: ['comments', 'recent'],
+        queryFn: async () => {
+            const commentsResponse = await apiClient.get<RecentComment[]>('/comments/recent?limit=10');
+            const comments = commentsResponse.data || [];
+            return comments.map((comment: RecentComment) => ({
+                id: comment.id,
+                username: comment.user?.name || 'Anonymous',
+                avatar: comment.user?.avatar || `https://i.pravatar.cc/150?u=${comment.userId}`,
+                content: comment.content,
+                movieTitle: comment.movie?.title || 'Unknown Movie',
+                movieId: comment.movieId,
+                movieSlug: comment.movie?.slug,
+                movieExternalId: comment.movie?.externalId,
+                movieProvider: comment.movie?.provider,
+                moviePoster: null,
+                isVip: false,
+                likeCount: comment.upvotes,
+                parent: comment.parent && {
+                    user: {
+                        name: comment.parent.user.name
+                    }
+                },
+            }));
+        },
+        enabled: isDesktop,
+    });
 
-    useEffect(() => {
-        // Skip fetching on mobile/tablet to save bandwidth
-        if (typeof window !== 'undefined' && window.innerWidth < 1024) {
-            setLoading(false);
-            return;
-        }
+    // Fetch popular movies (Sôi Nổi Nhất)
+    const { data: popularMovies = [], isLoading: loadingPopular } = useQuery({
+        queryKey: ['movies', 'popular'],
+        queryFn: async () => {
+            const popularResponse = await apiClient.getPopularMovies(1);
+            const popularResults = popularResponse?.data || popularResponse || [];
+            return (Array.isArray(popularResults) ? popularResults : []).slice(0, 5).map((movie: any, index: number) => ({
+                id: movie.id,
+                externalId: movie.externalId,
+                slug: movie.slug,
+                provider: movie.provider,
+                rank: index + 1,
+                title: movie.title,
+                posterUrl: movie.posterUrl || 'https://via.placeholder.com/92x138?text=No+Image',
+            }));
+        },
+        enabled: isDesktop,
+    });
 
-        const fetchData = async () => {
-            try {
-                // console.log('🔄 Fetching trending section data...');
+    // Fetch trending movies (Yêu Thích Nhất)
+    const { data: trendingMovies = [], isLoading: loadingTrending } = useQuery({
+        queryKey: ['movies', 'trending', 'day'],
+        queryFn: async () => {
+            const trendingResponse = await apiClient.getTrendingMovies('day');
+            const trendingResults = trendingResponse?.data || trendingResponse || [];
+            return (Array.isArray(trendingResults) ? trendingResults : []).slice(0, 5).map((movie: any, index: number) => ({
+                id: movie.id,
+                externalId: movie.externalId,
+                slug: movie.slug,
+                provider: movie.provider,
+                rank: index + 1,
+                title: movie.title,
+                posterUrl: movie.posterUrl || 'https://via.placeholder.com/92x138?text=No+Image',
+            }));
+        },
+        enabled: isDesktop,
+    });
 
-                // Fetch all data in parallel
-                const [commentsResponse, popularResponse, trendingResponse] = await Promise.all([
-                    apiClient.get<RecentComment[]>('/comments/recent?limit=10'),
-                    apiClient.getPopularMovies(1),
-                    apiClient.getTrendingMovies('day'),
-                ]);
-
-                // console.log('📊 Raw responses:', { commentsResponse, popularResponse, trendingResponse });
-
-                // Transform comments
-                const comments = commentsResponse.data || [];
-                // console.log('💬 Comments:', comments);
-                const transformedComments = comments.map((comment: RecentComment) => ({
-                    id: comment.id,
-                    username: comment.user?.name || 'Anonymous',
-                    avatar: comment.user?.avatar || `https://i.pravatar.cc/150?u=${comment.userId}`,
-                    content: comment.content,
-                    movieTitle: comment.movie?.title || 'Unknown Movie',
-                    movieId: comment.movieId,
-                    movieSlug: comment.movie?.slug,
-                    movieExternalId: comment.movie?.externalId,
-                    movieProvider: comment.movie?.provider,
-                    moviePoster: null, // comment.movie?.posterUrl is not available on type
-                    isVip: false, // TODO: Add VIP status to API
-                    likeCount: comment.upvotes,
-                    parent: comment.parent && {
-                        user: {
-                            name: comment.parent.user.name
-                        }
-                    },
-                }));
-                setRecentComments(transformedComments);
-
-                // Transform popular movies (Sôi Nổi Nhất)
-                const popularResults = popularResponse?.data || popularResponse || [];
-                // console.log('🔥 Popular results:', popularResults);
-                const popular = (Array.isArray(popularResults) ? popularResults : []).slice(0, 5).map((movie: any, index: number) => ({
-                    id: movie.id,
-                    externalId: movie.externalId,
-                    slug: movie.slug,
-                    provider: movie.provider,
-                    rank: index + 1,
-                    title: movie.title,
-                    posterUrl: movie.posterUrl || 'https://via.placeholder.com/92x138?text=No+Image',
-                }));
-                // console.log('🔥 Transformed popular:', popular);
-                setPopularMovies(popular);
-
-                // Transform trending movies (Yêu Thích Nhất)
-                const trendingResults = trendingResponse?.data || trendingResponse || [];
-                // console.log('⭐ Trending results:', trendingResults);
-                const trending = (Array.isArray(trendingResults) ? trendingResults : []).slice(0, 5).map((movie: any, index: number) => ({
-                    id: movie.id,
-                    externalId: movie.externalId,
-                    slug: movie.slug,
-                    provider: movie.provider,
-                    rank: index + 1,
-                    title: movie.title,
-                    posterUrl: movie.posterUrl || 'https://via.placeholder.com/92x138?text=No+Image',
-                }));
-                // console.log('⭐ Transformed trending:', trending);
-                setTrendingMovies(trending);
-
-            } catch (error) {
-                console.error('❌ Failed to fetch trending section data:', error);
-                setRecentComments([]);
-                setPopularMovies([]);
-                setTrendingMovies([]);
-            } finally {
-                setLoading(false);
-            }
-        };
-
-
-        fetchData();
-    }, []);
+    const loading = isDesktop && (loadingComments || loadingPopular || loadingTrending);
 
     // Mock hot categories
     const hotCategories = [

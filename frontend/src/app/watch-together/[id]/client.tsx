@@ -61,6 +61,7 @@ export const WatchTogetherClient = ({ roomId, publicCode, initialRoom, movie }: 
     const [showPreview, setShowPreview] = useState(false);
     const [isExiting, setIsExiting] = useState(false);
     const [showReconnecting, setShowReconnecting] = useState(false);
+    const [isHovered, setIsHovered] = useState(false);
 
     // Episode State
     const [currentEpisode, setCurrentEpisode] = useState(initialRoom?.currentEpisode || 1);
@@ -82,7 +83,7 @@ export const WatchTogetherClient = ({ roomId, publicCode, initialRoom, movie }: 
     // Calculate role permissions properly
     const activeRoom = contextRoom || initialRoom;
     const currentParticipant = activeRoom?.participants?.find((p: any) => p.userId === user?.id);
-    const isOwner = (activeRoom?.ownerId === user?.id) || (currentParticipant?.role === 'OWNER');
+    const isOwner = (activeRoom?.ownerId === user?.id) || (currentParticipant?.role === 'OWNER') || (initialRoom?.ownerId === user?.id);
     const isOwnerOrModerator = isOwner || currentParticipant?.role === 'MODERATOR';
 
     const router = useRouter();
@@ -355,9 +356,15 @@ export const WatchTogetherClient = ({ roomId, publicCode, initialRoom, movie }: 
             />
             <div className="fixed top-0 bottom-0 left-0 right-0 z-[1000] flex flex-col md:flex-row overflow-hidden bg-[#0a0a0a]">
                 {/* Main Content Area */}
-                <div className={`${isMobile ? 'w-full shrink-0' : 'flex-1'} flex flex-col min-w-0 min-h-0 overflow-hidden relative bg-[#050505]`}>
+                <div 
+                    className={`${isMobile ? 'w-full shrink-0' : 'flex-1'} flex flex-col min-w-0 min-h-0 overflow-hidden relative bg-[#050505]`}
+                    onMouseEnter={() => setIsHovered(true)}
+                    onMouseLeave={() => setIsHovered(false)}
+                >
                     {/* Header / Top Bar (Absolute to overlay on video ONLY on desktop) */}
-                    <div className={`${isMobile ? 'relative' : 'absolute top-0 left-0 right-0 items-start pointer-events-none'} z-50 p-3 flex justify-between pointer-events-auto`}>
+                    <div className={`${isMobile ? 'relative' : 'absolute top-0 left-0 right-0 items-start pointer-events-none'} z-50 p-3 flex justify-between transition-all duration-300 ${
+                        !isMobile && !isHovered ? 'opacity-0 -translate-y-2 pointer-events-none' : 'opacity-100 translate-y-0 pointer-events-auto'
+                    }`}>
                         <div className="group pointer-events-auto flex items-center gap-2 bg-black/70 backdrop-blur-xl px-2.5 py-1 rounded-xl border border-white/10 shadow-lg transition-all duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:rounded-lg">
                                 <button 
                                     onClick={handleBack}
@@ -466,7 +473,9 @@ export const WatchTogetherClient = ({ roomId, publicCode, initialRoom, movie }: 
                     {!isMobile && (
                         <div className="relative shrink-0 z-30 pb-2">
                             {/* Grid Toggle Button */}
-                            <div className="absolute -top-10 left-1/2 -translate-x-1/2 z-50">
+                            <div className={`absolute -top-10 left-1/2 -translate-x-1/2 z-50 transition-all duration-300 ${
+                                !isHovered ? 'opacity-0 translate-y-2 pointer-events-none' : 'opacity-100 translate-y-0 pointer-events-auto'
+                            }`}>
                                 <button
                                     onClick={() => setShowGrid(!showGrid)}
                                     className={`
@@ -616,8 +625,7 @@ export const WatchTogetherClient = ({ roomId, publicCode, initialRoom, movie }: 
                                         loading={isExiting}
                                         onClick={async () => {
                                             setIsExiting(true);
-                                            await leaveRoom(true);
-                                            router.push('/watch-together');
+                                            leaveRoom(true, '/watch-together');
                                         }}
                                         className="w-full h-12 bg-white text-black font-bold rounded-none hover:bg-zinc-200 transition-all active:scale-[0.98] flex items-center justify-center gap-2"
                                     >
@@ -630,9 +638,8 @@ export const WatchTogetherClient = ({ roomId, publicCode, initialRoom, movie }: 
                                         loading={isExiting}
                                         onClick={async () => {
                                             setIsExiting(true);
-                                            await leaveRoom(false);
                                             const watchId = movie ? (getWatchUrlId(movie) || movie.slug || movie.id) : null;
-                                            router.push(watchId ? `/movies/${watchId}` : '/watch-together');
+                                            leaveRoom(false, watchId ? `/movies/${watchId}` : '/watch-together');
                                         }}
                                         className="w-full h-12 bg-white/5 hover:bg-white/10 text-white font-bold rounded-none border border-white/10 transition-all active:scale-[0.98]"
                                     >
@@ -645,9 +652,8 @@ export const WatchTogetherClient = ({ roomId, publicCode, initialRoom, movie }: 
                                     loading={isExiting}
                                     onClick={async () => {
                                         setIsExiting(true);
-                                        await leaveRoom(false);
                                         const watchId = movie ? (getWatchUrlId(movie) || movie.slug || movie.id) : null;
-                                        router.push(watchId ? `/movies/${watchId}` : '/watch-together');
+                                        leaveRoom(false, watchId ? `/movies/${watchId}` : '/watch-together');
                                     }}
                                     className="w-full h-12 bg-white text-black font-bold rounded-none hover:bg-zinc-200 transition-all active:scale-[0.98] flex items-center justify-center gap-2"
                                 >

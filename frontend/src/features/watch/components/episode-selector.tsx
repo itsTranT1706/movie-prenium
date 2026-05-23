@@ -1,9 +1,9 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import Link from 'next/link';
 import { NavigationLink } from '@/shared/components/ui/navigation-link';
-import { Play, AudioLines, ChevronDown, Server } from 'lucide-react';
+import { Play, AudioLines, ChevronDown, Server, Search, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { formatServerName } from '@/shared/lib/utils';
 import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
@@ -60,6 +60,50 @@ export function EpisodeSelector({
     const dropdownRef = useRef<HTMLDivElement>(null);
 
     const selectedSeason = seasons.find((s) => s.id === selectedSeasonId);
+
+    const rawEpisodes = selectedSeason?.episodes || [];
+
+    // Deduplicate and sort episodes ascending by number to ensure a sequential list
+    const episodes = useMemo(() => {
+        const seen = new Set();
+        const deduped = rawEpisodes.filter((ep: any) => {
+            const num = Number(ep.number);
+            if (seen.has(num)) return false;
+            seen.add(num);
+            return true;
+        });
+        return deduped.sort((a: any, b: any) => Number(a.number) - Number(b.number));
+    }, [rawEpisodes]);
+
+    const CHUNK_SIZE = 50;
+
+    // Chunk episodes into ranges of CHUNK_SIZE (50)
+    const chunks = useMemo(() => {
+        const result: any[][] = [];
+        for (let i = 0; i < episodes.length; i += CHUNK_SIZE) {
+            result.push(episodes.slice(i, i + CHUNK_SIZE));
+        }
+        return result;
+    }, [episodes]);
+
+    const [selectedChunkIndex, setSelectedChunkIndex] = useState(0);
+    const [searchQuery, setSearchQuery] = useState('');
+
+    // Reset chunk index and query when season/server changes
+    useEffect(() => {
+        setSelectedChunkIndex(0);
+        setSearchQuery('');
+    }, [selectedSeasonId]);
+
+    // Filter episodes based on user search query
+    const filteredEpisodes = useMemo(() => {
+        if (!searchQuery.trim()) return [];
+        const query = searchQuery.toLowerCase().trim();
+        return episodes.filter((ep: any) => 
+            String(ep.number).includes(query) || 
+            (ep.title && ep.title.toLowerCase().includes(query))
+        );
+    }, [episodes, searchQuery]);
     // Guard: if externalId is a raw TMDB numeric ID it would cause a 404.
     const safeExternalId = externalId && /^\d+$/.test(externalId) ? undefined : externalId;
     const watchId = getWatchUrlId({ slug, externalId, provider, id: movieId }) || slug || safeExternalId || movieId;
@@ -217,30 +261,123 @@ export function EpisodeSelector({
                 )}
             </div>
 
-            {/* Episode Grid */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-2">
-                {selectedSeason?.episodes.map((episode) => {
-                    const isActive = episode.id === currentEpisodeId;
-                    const href = `/watch/${watchId}?server=${selectedSeasonId}&episode=${episode.id}`;
-
-                    return (
-                        <NavigationLink
-                            key={episode.id}
-                            href={href}
-                            className={`
-                                flex items-center justify-center gap-2 px-4 py-2.5 rounded text-xs font-bold uppercase tracking-wider transition-all
-                                ${isActive
-                                    ? 'bg-white text-black shadow-xl shadow-white/5'
-                                    : 'bg-zinc-900/40 text-zinc-500 hover:bg-zinc-800 hover:text-white border border-white/5'
-                                }
-                            `}
+            {/* Premium Episode Search Box */}
+            {episodes.length > 5 && (
+                <div className="relative mb-5 max-w-xs">
+                    <input
+                        type="text"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        placeholder="Tìm tập nhanh... (Ví dụ: 10, 100)"
+                        className="w-full pl-9 pr-9 py-2 bg-zinc-900/40 hover:bg-zinc-900/60 focus:bg-zinc-900/80 border border-white/5 focus:border-white/20 rounded text-xs text-white placeholder-zinc-500 outline-none transition-all"
+                    />
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-zinc-500" />
+                    {searchQuery && (
+                        <button
+                            onClick={() => setSearchQuery('')}
+                            className="absolute right-3 top-1/2 -translate-y-1/2 p-0.5 rounded-full hover:bg-white/10 text-zinc-500 hover:text-white transition-colors"
                         >
-                            {!isActive && <Play className="w-2.5 h-2.5 fill-current opacity-50" />}
-                            <span>Tập {episode.number}</span>
-                        </NavigationLink>
-                    );
-                })}
-            </div>
+                            <X className="w-3 h-3" />
+                        </button>
+                    )}
+                </div>
+            )}
+
+            {searchQuery.trim() ? (
+                /* Search Query Active Layout */
+                filteredEpisodes.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center py-8 px-4 rounded bg-zinc-900/10 border border-white/5 border-dashed text-center">
+                        <p className="text-xs text-zinc-400 font-bold uppercase tracking-wider mb-1">Không tìm thấy tập</p>
+                        {/^\d+$/.test(searchQuery.trim()) && parseInt(searchQuery.trim(), 10) > episodes.length ? (
+                            <p className="text-[10px] text-zinc-500 font-medium leading-relaxed max-w-[280px] mx-auto">
+                                Phim này chỉ có tối đa {episodes.length} tập thôi ní! Vui lòng nhập số nhỏ hơn hoặc bằng {episodes.length}.
+                            </p>
+                        ) : (
+                            <p className="text-[10px] text-zinc-500 font-medium leading-relaxed">
+                                Không tìm thấy tập khớp với từ khóa "{searchQuery}"
+                            </p>
+                        )}
+                    </div>
+                ) : (
+                    <div className="grid grid-cols-2 sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-5 xl:grid-cols-7 2xl:grid-cols-8 gap-2">
+                        {filteredEpisodes.map((episode) => {
+                            const isActive = episode.id === currentEpisodeId;
+                            const href = `/watch/${watchId}?server=${selectedSeasonId}&episode=${episode.id}`;
+
+                            return (
+                                <NavigationLink
+                                    key={episode.id}
+                                    href={href}
+                                    className={`
+                                        flex items-center justify-center gap-2 px-4 py-2.5 rounded text-xs font-bold uppercase tracking-wider transition-all
+                                        ${isActive
+                                            ? 'bg-white text-black shadow-xl shadow-white/5'
+                                            : 'bg-zinc-900/40 text-zinc-500 hover:bg-zinc-800 hover:text-white border border-white/5'
+                                        }
+                                    `}
+                                >
+                                    {!isActive && <Play className="w-2.5 h-2.5 fill-current opacity-50" />}
+                                    <span>Tập {episode.number}</span>
+                                </NavigationLink>
+                            );
+                        })}
+                    </div>
+                )
+            ) : (
+                /* Default Range Chunked Layout */
+                <>
+                    {/* Horizontal Episode Range Selector (Only shows when multiple chunks exist) */}
+                    {chunks.length > 1 && (
+                        <div className="flex gap-2 overflow-x-auto pb-3 mb-5 border-b border-white/5 scrollbar-none scroll-smooth">
+                            {chunks.map((chunk, index) => {
+                                const startNum = chunk[0].number;
+                                const endNum = chunk[chunk.length - 1].number;
+                                const isChunkSelected = index === selectedChunkIndex;
+                                return (
+                                    <button
+                                        key={index}
+                                        onClick={() => setSelectedChunkIndex(index)}
+                                        className={`
+                                            flex-shrink-0 px-3.5 py-2 rounded text-[10px] font-black uppercase tracking-wider transition-all duration-300 border
+                                            ${isChunkSelected
+                                                ? 'bg-white border-white text-black shadow-[0_4px_12px_rgba(255,255,255,0.08)]'
+                                                : 'bg-zinc-950/40 border-white/5 text-zinc-500 hover:text-white hover:border-white/10'
+                                            }
+                                        `}
+                                    >
+                                        {startNum} - {endNum}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    )}
+
+                    {/* Episode Grid */}
+                    <div className="grid grid-cols-2 sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-5 xl:grid-cols-7 2xl:grid-cols-8 gap-2">
+                        {(chunks[selectedChunkIndex] || episodes).map((episode) => {
+                            const isActive = episode.id === currentEpisodeId;
+                            const href = `/watch/${watchId}?server=${selectedSeasonId}&episode=${episode.id}`;
+
+                            return (
+                                <NavigationLink
+                                    key={episode.id}
+                                    href={href}
+                                    className={`
+                                        flex items-center justify-center gap-2 px-4 py-2.5 rounded text-xs font-bold uppercase tracking-wider transition-all
+                                        ${isActive
+                                            ? 'bg-white text-black shadow-xl shadow-white/5'
+                                            : 'bg-zinc-900/40 text-zinc-500 hover:bg-zinc-800 hover:text-white border border-white/5'
+                                        }
+                                    `}
+                                >
+                                    {!isActive && <Play className="w-2.5 h-2.5 fill-current opacity-50" />}
+                                    <span>Tập {episode.number}</span>
+                                </NavigationLink>
+                            );
+                        })}
+                    </div>
+                </>
+            )}
         </div>
     );
 }

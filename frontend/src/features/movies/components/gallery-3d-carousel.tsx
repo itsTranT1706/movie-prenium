@@ -282,7 +282,7 @@ export function Gallery3DCarousel({ items }: Gallery3DCarouselProps) {
                         className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/40 backdrop-blur-2xl p-4 md:p-8 lg:p-12 pt-20 md:pt-24 lg:pt-32"
                         onClick={handleCloseLightbox}
                     >
-                        {/* Ambient Background Glow */}
+                         {/* Ambient Background Glow */}
                         <div
                             className="absolute inset-0 opacity-40 blur-[120px] pointer-events-none"
                             style={{

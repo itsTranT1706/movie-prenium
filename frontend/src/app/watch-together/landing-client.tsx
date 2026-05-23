@@ -11,6 +11,7 @@ import { toast } from 'sonner';
 import { apiClient } from '@/shared/lib/api';
 import { useAuth } from '@/features/auth';
 import { useLoading } from '@/shared/contexts';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 
 interface PublicRoom {
     id: string;
@@ -58,27 +59,45 @@ const getRelativeTimeVN = (dateString: string) => {
 export const WatchTogetherLanding = () => {
     const router = useRouter();
     const { showLoading, hideLoading } = useLoading();
-    const [publicRooms, setPublicRooms] = useState<PublicRoom[]>([]);
-    const [myRooms, setMyRooms] = useState<PublicRoom[]>([]);
     const [activeTab, setActiveTab] = useState<'explore' | 'my-rooms'>('explore');
-    const [loading, setLoading] = useState(true);
-    const [isDeleting, setIsDeleting] = useState<string | null>(null);
     const [roomCode, setRoomCode] = useState('');
     const [isInstructionsOpen, setIsInstructionsOpen] = useState(false);
     const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
     const [roomToDelete, setRoomToDelete] = useState<string | null>(null);
 
-    const { user, isLoading } = useAuth();
+    const { user } = useAuth();
+    const queryClient = useQueryClient();
 
-    useEffect(() => {
-        if (activeTab === 'explore') {
-            fetchPublicRooms();
-        } else if (activeTab === 'my-rooms' && user) {
-            fetchMyRooms();
-        } else {
-            setLoading(false);
-        }
-    }, [activeTab, user]);
+    // Query for Explore Rooms (Public Rooms)
+    const { data: publicRooms = [], isLoading: loadingPublicRooms } = useQuery<PublicRoom[]>({
+        queryKey: ['watch-together', 'public-rooms'],
+        queryFn: async () => {
+            const result = await apiClient.get<PublicRoom[]>('/watch-together/rooms?limit=20');
+            if (result.success) {
+                return result.data || [];
+            }
+            throw new Error(result.error || 'Failed to fetch public rooms');
+        },
+        enabled: activeTab === 'explore',
+    });
+
+    // Query for User's Owned Rooms
+    const { data: myRooms = [], isLoading: loadingMyRooms } = useQuery<PublicRoom[]>({
+        queryKey: ['watch-together', 'my-rooms'],
+        queryFn: async () => {
+            const result = await apiClient.getMyRooms(20);
+            if (result.success) {
+                return result.data || [];
+            }
+            if (result.error?.includes('Unauthorized') || result.error?.includes('Session expired')) {
+                toast.error('Phiên đăng nhập hết hạn. Vui lòng đăng nhập lại.');
+            }
+            throw new Error(result.error || 'Failed to fetch my rooms');
+        },
+        enabled: activeTab === 'my-rooms' && !!user,
+    });
+
+    const loading = activeTab === 'explore' ? loadingPublicRooms : loadingMyRooms;
 
     const handleJoinByCode = async () => {
         if (!user) {
@@ -108,63 +127,32 @@ export const WatchTogetherLanding = () => {
         }
     };
 
-    const fetchPublicRooms = async () => {
-        setLoading(true);
-        try {
-            const result = await apiClient.get<PublicRoom[]>('/watch-together/rooms?limit=20');
-            if (result.success) {
-                setPublicRooms(result.data || []);
-            } else {
-                console.error('Failed to fetch rooms:', result.error);
-            }
-        } catch (error) {
-            console.error('Error fetching public rooms:', error);
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    const fetchMyRooms = async () => {
-        setLoading(true);
-        try {
-            const result = await apiClient.getMyRooms(20);
-            
-            if (result.success) {
-                setMyRooms(result.data || []);
-            } else {
-                console.error('Failed to fetch my rooms:', result.error);
-                if (result.error?.includes('Unauthorized') || result.error?.includes('Session expired')) {
-                    toast.error('Phiên đăng nhập hết hạn. Vui lòng đăng nhập lại.');
-                }
-            }
-        } catch (error) {
-            console.error('Error fetching my rooms:', error);
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    const handleDeleteRoom = async (roomId: string) => {
-        setIsDeleting(roomId);
-        try {
-            const result = await apiClient.deleteRoom(roomId);
-
+    // Mutation for Disbanding (Deleting) Rooms
+    const deleteRoomMutation = useMutation({
+        mutationFn: (roomId: string) => apiClient.deleteRoom(roomId),
+        onSuccess: (result) => {
             if (result.success) {
                 toast.success('Giải tán phòng thành công');
-                setMyRooms(prev => prev.filter(r => r.id !== roomId));
-                setPublicRooms(prev => prev.filter(r => r.id !== roomId));
+                queryClient.invalidateQueries({ queryKey: ['watch-together'] });
                 setIsDeleteModalOpen(false);
             } else {
                 toast.error(result.error || 'Không thể giải tán phòng');
             }
-        } catch (error) {
+        },
+        onError: (error) => {
             console.error('Error deleting room:', error);
             toast.error('Có lỗi xảy ra khi xóa phòng');
-        } finally {
-            setIsDeleting(null);
+        },
+        onSettled: () => {
             setRoomToDelete(null);
         }
+    });
+
+    const handleDeleteRoom = async (roomId: string) => {
+        deleteRoomMutation.mutate(roomId);
     };
+
+    const isDeleting = deleteRoomMutation.isPending ? roomToDelete : null;
 
     const confirmDelete = (roomId: string) => {
         setRoomToDelete(roomId);
@@ -254,6 +242,22 @@ export const WatchTogetherLanding = () => {
                                                 // Focus next
                                                 if (index < 5) {
                                                     document.getElementById(`otp-${index + 1}`)?.focus();
+                                                }
+                                            }}
+                                            onPaste={(e) => {
+                                                e.preventDefault();
+                                                const pastedData = e.clipboardData.getData('text');
+                                                const digitsOnly = pastedData.replace(/[^0-9]/g, '').slice(0, 6);
+                                                if (digitsOnly.length > 0) {
+                                                    setRoomCode(digitsOnly);
+                                                    // Focus the last input box filled, or the 6th input box
+                                                    const focusIndex = Math.min(digitsOnly.length - 1, 5);
+                                                    setTimeout(() => {
+                                                        const focusInput = document.getElementById(`otp-${focusIndex}`);
+                                                        if (focusInput) {
+                                                            focusInput.focus();
+                                                        }
+                                                    }, 0);
                                                 }
                                             }}
                                             onKeyDown={(e) => {

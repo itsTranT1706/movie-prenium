@@ -48,7 +48,7 @@ interface WatchTogetherContextType {
     messages: Message[];
     isConnected: boolean;
     joinRoom: (roomId: string, password?: string) => Promise<void>;
-    leaveRoom: (isIntentionalClose?: boolean) => void;
+    leaveRoom: (isIntentionalClose?: boolean, redirectTo?: string) => void;
     sendPlaybackControl: (control: PlaybackControl) => void;
     sendMessage: (content: string, type?: string) => void;
     toggleAudio: (enabled: boolean) => Promise<void>;
@@ -87,6 +87,14 @@ export const WatchTogetherProvider: React.FC<{ children: React.ReactNode }> = ({
         participantsRef.current = participants;
     }, [participants]);
 
+    const userRef = useRef(user);
+    useEffect(() => {
+        userRef.current = user;
+    }, [user]);
+
+    const leaveRoomRef = useRef<(isIntentionalClose?: boolean, redirectTo?: string) => void>(() => {});
+
+
     const [messages, setMessages] = useState<Message[]>([]);
     const [isConnected, setIsConnected] = useState(false);
     const [isReconnecting, setIsReconnecting] = useState(false);
@@ -99,6 +107,11 @@ export const WatchTogetherProvider: React.FC<{ children: React.ReactNode }> = ({
         videoTrack: ICameraVideoTrack | null,
         audioTrack: IMicrophoneAudioTrack | null
     }>({ videoTrack: null, audioTrack: null });
+
+    const localTracksRef = useRef(localTracks);
+    useEffect(() => {
+        localTracksRef.current = localTracks;
+    }, [localTracks]);
 
     const [isVideoEnabled, setIsVideoEnabled] = useState(true);
     const [isAudioEnabled, setIsAudioEnabled] = useState(true);
@@ -148,12 +161,25 @@ export const WatchTogetherProvider: React.FC<{ children: React.ReactNode }> = ({
         return () => {
             // Unmount should just disconnect socket to let backend handle cleanup
             // We shouldn't call leave() explicitly here as it breaks hot reloads
-            newSocket.disconnect();
+            try {
+                newSocket.disconnect();
+            } catch (e) {
+                console.error('Error disconnecting socket in unmount:', e);
+            }
 
             // Clean up tracks but don't force leave channel here 
             // otherwise refresh kicks you out permanently if backend hasn't timed out
-            if (localTracks.videoTrack) localTracks.videoTrack.close();
-            if (localTracks.audioTrack) localTracks.audioTrack.close();
+            const tracks = localTracksRef.current;
+            try {
+                if (tracks.videoTrack) tracks.videoTrack.close();
+            } catch (e) {
+                console.error('Error closing video track in unmount:', e);
+            }
+            try {
+                if (tracks.audioTrack) tracks.audioTrack.close();
+            } catch (e) {
+                console.error('Error closing audio track in unmount:', e);
+            }
         };
     }, []);
 
@@ -166,18 +192,18 @@ export const WatchTogetherProvider: React.FC<{ children: React.ReactNode }> = ({
             console.log('Socket connected, socket.id:', socket.id);
 
             // AUTO-REJOIN: If we were already in a room, rejoin silently
-            if (roomIdRef.current && user) {
+            if (roomIdRef.current && userRef.current) {
                 console.log('Socket reconnected, attempting to rejoin room:', roomIdRef.current);
                 socket.emit('rejoinRoom', { 
                     roomId: roomIdRef.current, 
-                    userId: user.id 
+                    userId: userRef.current.id 
                 }, (response: any) => {
                     if (response?.status === 'success') {
                         console.log('Successfully rejoined room after reconnection');
                     } else if (response?.status === 'expired') {
                         console.warn('Rejoin failed: session expired. Leaving room.');
                         toast.error('Kết nối mạng không ổn định, bạn đã bị ngắt kết nối khỏi phòng.');
-                        leaveRoom(false);
+                        leaveRoomRef.current(false);
                     }
                 });
             }
@@ -289,7 +315,7 @@ export const WatchTogetherProvider: React.FC<{ children: React.ReactNode }> = ({
             setMessages(prev => [...prev, message]);
 
             // Handle sound notification for incoming messages from others
-            if (user?.id && message.userId !== user.id && message.type !== 'SYSTEM') {
+            if (userRef.current?.id && message.userId !== userRef.current.id && message.type !== 'SYSTEM') {
                 playSound('message');
             }
         };
@@ -302,15 +328,36 @@ export const WatchTogetherProvider: React.FC<{ children: React.ReactNode }> = ({
             });
             // Cleanup and redirect
             if (agoraClient) {
-                agoraClient.leave();
-                if (localTracks.videoTrack) localTracks.videoTrack.close();
-                if (localTracks.audioTrack) localTracks.audioTrack.close();
+                try {
+                    agoraClient.leave();
+                } catch (e) {
+                    console.error('Error leaving Agora client in onRoomClosed:', e);
+                }
+                const tracks = localTracksRef.current;
+                try {
+                    if (tracks.videoTrack) tracks.videoTrack.close();
+                } catch (e) {
+                    console.error('Error closing video track in onRoomClosed:', e);
+                }
+                try {
+                    if (tracks.audioTrack) tracks.audioTrack.close();
+                } catch (e) {
+                    console.error('Error closing audio track in onRoomClosed:', e);
+                }
                 setLocalTracks({ videoTrack: null, audioTrack: null });
             }
             // Disconnect socket to avoid further events
             socket.disconnect();
 
             router.push('/watch-together');
+
+            // Fallback redirect if next/router gets stuck
+            setTimeout(() => {
+                if (window.location.pathname.startsWith('/watch-together/')) {
+                    console.warn('[onRoomClosed] Router redirect stuck, executing fallback reload redirect');
+                    window.location.href = '/watch-together';
+                }
+            }, 1500);
         };
 
         const onUserTyping = ({ userId, isTyping }: { userId: string, isTyping: boolean }) => {
@@ -349,7 +396,7 @@ export const WatchTogetherProvider: React.FC<{ children: React.ReactNode }> = ({
             socket.off('room-closed', onRoomClosed);
             socket.off('user-typing', onUserTyping);
         };
-    }, [socket, agoraClient, localTracks, router]);
+    }, [socket, agoraClient, router]);
 
     // Agora Event Listeners
     useEffect(() => {
@@ -530,26 +577,67 @@ export const WatchTogetherProvider: React.FC<{ children: React.ReactNode }> = ({
         });
     }, [socket, agoraClient, user]);
 
-    const leaveRoom = useCallback((isIntentionalClose: boolean = false) => {
+    const leaveRoom = useCallback((isIntentionalClose: boolean = false, redirectTo: string = '/watch-together') => {
         if (socket && roomIdRef.current && user) {
-            socket.emit('leaveRoom', { roomId: roomIdRef.current, userId: user.id, isIntentionalClose });
-            socket.disconnect();
+            try {
+                socket.emit('leaveRoom', { roomId: roomIdRef.current, userId: user.id, isIntentionalClose });
+            } catch (e) {
+                console.error('Error emitting leaveRoom on socket:', e);
+            }
+            try {
+                socket.disconnect();
+            } catch (e) {
+                console.error('Error disconnecting socket:', e);
+            }
         }
         if (agoraClient) {
-            agoraClient.leave();
-            if (localTracks.videoTrack) {
-                localTracks.videoTrack.close();
+            try {
+                agoraClient.leave();
+            } catch (e) {
+                console.error('Error leaving Agora client in leaveRoom:', e);
             }
-            if (localTracks.audioTrack) {
-                localTracks.audioTrack.close();
+            const tracks = localTracksRef.current;
+            try {
+                if (tracks.videoTrack) {
+                    tracks.videoTrack.close();
+                }
+            } catch (e) {
+                console.error('Error closing video track in leaveRoom:', e);
+            }
+            try {
+                if (tracks.audioTrack) {
+                    tracks.audioTrack.close();
+                }
+            } catch (e) {
+                console.error('Error closing audio track in leaveRoom:', e);
             }
             setLocalTracks({ videoTrack: null, audioTrack: null });
             setRemoteUsers([]);
         }
         setParticipants([]);
         setMessages([]);
+        setTimelineState(null);
+        setVideoElement(null);
+        setRoom(null);
+        setIsReconnecting(false);
         roomIdRef.current = null;
-    }, [socket, agoraClient, localTracks]);
+
+        // Perform router redirection to ensure user does not get stuck in the room page
+        router.push(redirectTo);
+
+        // Fallback redirect if next/router gets stuck
+        setTimeout(() => {
+            const currentPath = window.location.pathname;
+            if (currentPath.startsWith('/watch-together/') && currentPath !== redirectTo) {
+                console.warn('[leaveRoom] Router redirect stuck, executing fallback reload redirect to:', redirectTo);
+                window.location.href = redirectTo;
+            }
+        }, 1500);
+    }, [socket, agoraClient, router, user]);
+
+    useEffect(() => {
+        leaveRoomRef.current = leaveRoom;
+    }, [leaveRoom]);
 
     const sendPlaybackControl = (control: PlaybackControl) => {
         if (socket && roomIdRef.current && user) {

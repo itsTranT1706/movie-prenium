@@ -59,7 +59,7 @@ interface MovieCardProps {
 export default function MovieCard({ movie, enablePreview = true, priority = false, layout = 'poster', aspectRatioClass }: MovieCardProps) {
     const [imageLoaded, setImageLoaded] = useState(false);
     const [imageError, setImageError] = useState(false);
-    const isDesktop = useMediaQuery('(min-width: 1024px)');
+    const isDesktop = useMediaQuery('(min-width: 1024px) and (hover: hover)');
 
     // Default aspects
     const defaultAspect = layout === 'backdrop' ? 'aspect-[16/10]' : 'aspect-[2/3]';

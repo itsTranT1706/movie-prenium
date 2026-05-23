@@ -54,7 +54,7 @@ export default function MovieRow({ title, href, movies, isLoading, fluid = false
             <div className={fluid ? 'w-full px-4 md:px-12 lg:px-16 2xl:px-12' : 'container'}>
                 {/* Header */}
                 <div className="flex justify-start items-center mb-3">
-                    <h2 className={`text-2xl md:text-3xl font-extrabold flex items-center gap-3 tracking-widest ${!titleGradient ? 'border-l-4 border-[#ff2020] pl-4 shadow-black drop-shadow-lg text-white uppercase' : `bg-gradient-to-r ${titleGradient} bg-clip-text text-transparent`} mr-4`}>
+                    <h2 className={`text-lg sm:text-xl md:text-2xl lg:text-3xl font-extrabold flex items-center gap-3 tracking-widest leading-tight ${!titleGradient ? 'border-l-4 border-[#ff2020] pl-4 shadow-black drop-shadow-lg text-white uppercase' : `bg-gradient-to-r ${titleGradient} bg-clip-text text-transparent`} mr-4`}>
                         <span>{title}</span>
                     </h2>
                     {href && (

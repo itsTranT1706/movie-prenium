@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Save, Search, Film, Calendar, Star, Clock, Globe, Info, Image as ImageIcon } from 'lucide-react';
-import { AdminCuratedMovie } from '../types';
+import { AdminCuratedMovie } from './curated-movie-card';
 import { apiClient } from '@/shared/lib/api/client';
 import { toast } from 'sonner';
 
@@ -89,7 +89,7 @@ export const CuratedMovieFormModal: React.FC<CuratedMovieFormModalProps> = ({
         setShowResults(true);
         try {
             const results = await apiClient.searchMovies(searchQuery);
-            setSearchResults(results);
+            setSearchResults(results.data || []);
         } catch (error) {
             console.error('Search error:', error);
             toast.error('Lỗi khi tìm kiếm phim');

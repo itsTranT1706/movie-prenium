@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { Play, ChevronRight, Trash2 } from 'lucide-react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import Image from 'next/image';
 import { NavigationLink, ViewAllLink } from '@/shared/components/ui';
@@ -46,47 +47,50 @@ function formatServerName(serverName?: string): string | undefined {
  */
 export function ContinueWatchingWrapper() {
     const { isAuthenticated } = useAuth();
-    const [items, setItems] = useState<any[]>([]);
-    const [isLoading, setIsLoading] = useState(true);
+    const queryClient = useQueryClient();
 
-    useEffect(() => {
-        const fetchData = async () => {
-            if (!isAuthenticated) {
-                setItems([]);
-                setIsLoading(false);
-                return;
-            }
-
-            try {
-                setIsLoading(true);
-                const data = await apiClient.getContinueWatching(10);
-                console.log('🎬 [ContinueWatching] Raw data:', data);
-                data?.forEach((item: any) => {
-                    console.log(`Item: ${item.movie?.title}`, {
-                        serverName: item.serverName,
-                        serverDisplayName: item.serverDisplayName,
-                        formatted: formatServerName(item.serverName)
-                    });
+    // Query to fetch continue watching list
+    const { data: items = [], isLoading } = useQuery<any[]>({
+        queryKey: ['continue-watching'],
+        queryFn: async () => {
+            const data = await apiClient.getContinueWatching(10);
+            console.log('🎬 [ContinueWatching] Raw data:', data);
+            data?.forEach((item: any) => {
+                console.log(`Item: ${item.movie?.title}`, {
+                    serverName: item.serverName,
+                    serverDisplayName: item.serverDisplayName,
+                    formatted: formatServerName(item.serverName)
                 });
-                setItems(data || []);
-            } catch (error) {
-                console.error('[ContinueWatchingWrapper] Failed to fetch:', error);
-                setItems([]);
-            } finally {
-                setIsLoading(false);
+            });
+            return data || [];
+        },
+        enabled: isAuthenticated,
+        staleTime: 5000,
+    });
+
+    // Mutation to remove item from history
+    const removeMutation = useMutation({
+        mutationFn: (movieId: string) => apiClient.removeWatchHistory(movieId),
+        onMutate: async (movieId) => {
+            await queryClient.cancelQueries({ queryKey: ['continue-watching'] });
+            const previousItems = queryClient.getQueryData<any[]>(['continue-watching']) || [];
+            queryClient.setQueryData(['continue-watching'], (prev: any[] | undefined) => {
+                return (prev || []).filter(i => i.movie?.id !== movieId);
+            });
+            return { previousItems };
+        },
+        onError: (err, movieId, context) => {
+            if (context) {
+                queryClient.setQueryData(['continue-watching'], context.previousItems);
             }
-        };
-
-        fetchData();
-    }, [isAuthenticated]);
-
-    const handleRemove = async (movieId: string) => {
-        try {
-            await apiClient.removeWatchHistory(movieId);
-            setItems(prev => prev.filter(i => i.movie?.id !== movieId));
-        } catch (error) {
-            console.error('[ContinueWatchingWrapper] Failed to remove:', error);
+        },
+        onSettled: () => {
+            queryClient.invalidateQueries({ queryKey: ['continue-watching'] });
         }
+    });
+
+    const handleRemove = (movieId: string) => {
+        removeMutation.mutate(movieId);
     };
 
     // Don't render if not logged in or no items
@@ -100,7 +104,7 @@ export function ContinueWatchingWrapper() {
             <section className="py-4 lg:py-5">
                 <div className="w-full px-4 md:px-12 lg:px-16 2xl:px-12">
                     <div className="flex justify-between items-center mb-3">
-                        <h2 className="text-2xl md:text-3xl font-extrabold text-white flex items-center gap-3 uppercase tracking-widest border-l-4 border-[#ff2020] pl-4 shadow-black drop-shadow-lg">
+                        <h2 className="text-lg sm:text-xl md:text-2xl lg:text-3xl font-extrabold text-white flex items-center gap-3 uppercase tracking-widest border-l-4 border-[#ff2020] pl-4 shadow-black drop-shadow-lg leading-tight">
                             <Play className="w-6 h-6 md:w-8 md:h-8 text-red-600 fill-red-600" />
                             <span>Continue Watching</span>
                         </h2>
@@ -123,7 +127,7 @@ export function ContinueWatchingWrapper() {
             <div className="w-full px-4 md:px-12 lg:px-16 2xl:px-12">
                 {/* Header */}
                 <div className="flex justify-start items-center mb-3">
-                    <h2 className="text-2xl md:text-3xl font-extrabold text-white flex items-center gap-3 uppercase tracking-widest border-l-4 border-[#ff2020] pl-4 shadow-black drop-shadow-lg mr-4">
+                    <h2 className="text-lg sm:text-xl md:text-2xl lg:text-3xl font-extrabold text-white flex items-center gap-3 uppercase tracking-widest border-l-4 border-[#ff2020] pl-4 shadow-black drop-shadow-lg mr-4 leading-tight">
                         <span>tiếp tục xem đi bồ</span>
                     </h2>
                     <ViewAllLink 

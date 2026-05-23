@@ -16,7 +16,7 @@ interface FeaturedMovie {
     posterUrl: string;
     backdropUrl: string; // Used for background blur
     rating: number;
-    year: number;
+    year: number | string;
     quality: string;
     duration?: string;
     genre: string;
@@ -112,7 +112,7 @@ export function MobileHeroCarousel({ movies }: MobileHeroCarouselProps) {
     if (!activeMovie) return null;
 
     return (
-        <div className="relative w-full h-[75vh] overflow-hidden bg-black flex flex-col">
+        <div className="relative w-full h-[73vh] overflow-hidden bg-black flex flex-col">
             {/* Background Blur */}
             <div className="absolute inset-0 z-0">
                 <div
@@ -123,14 +123,13 @@ export function MobileHeroCarousel({ movies }: MobileHeroCarouselProps) {
                 <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-transparent to-transparent" />
             </div>
 
-            {/* Carousel Container */}
             <div
-                className="relative z-10 flex-1 flex items-center justify-center pt-20 pb-0"
+                className="relative z-10 flex-1 flex items-center justify-center pt-28 pb-0"
                 onTouchStart={onTouchStart}
                 onTouchMove={onTouchMove}
                 onTouchEnd={onTouchEnd}
             >
-                <div className="relative w-full h-full perspective-1000 flex items-center justify-center">
+                <div className="relative w-full h-full perspective-1000 flex items-start justify-center pt-2">
                     <AnimatePresence mode="popLayout">
                         {getVisibleItems().map((item) => {
                             const isCenter = item.offset === 0;
@@ -150,7 +149,7 @@ export function MobileHeroCarousel({ movies }: MobileHeroCarouselProps) {
                                     }}
                                     transition={{ type: 'spring', stiffness: 300, damping: 30 }}
                                     className={cn(
-                                        "absolute w-[65%] sm:w-[55%] aspect-[2/3] rounded-2xl overflow-hidden shadow-[0_10px_40px_rgba(0,0,0,0.5)] origin-center will-change-transform bg-black border border-white/10",
+                                        "absolute w-[58%] sm:w-[50%] aspect-[2/3] max-h-[38vh] rounded-2xl overflow-hidden shadow-[0_10px_40px_rgba(0,0,0,0.5)] origin-center will-change-transform bg-black border border-white/10",
                                         isCenter ? "ring-1 ring-white/20" : "pointer-events-none"
                                     )}
                                     onClick={() => {

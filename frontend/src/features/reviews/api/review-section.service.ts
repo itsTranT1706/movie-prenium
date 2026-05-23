@@ -14,40 +14,40 @@ export interface ReviewSection {
 
 class ReviewSectionService extends BaseApiClient {
   async getSectionsByCategory(categorySlug: string) {
-    return this.request<{ success: boolean; data: ReviewSection[] }>(`/reviews/category/${categorySlug}/sections`);
+    return this.request<ReviewSection[]>(`/reviews/category/${categorySlug}/sections`);
   }
 
   async getSectionById(id: string) {
-    return this.request<{ success: boolean; data: ReviewSection }>(`/reviews/sections/${id}`);
+    return this.request<ReviewSection>(`/reviews/sections/${id}`);
   }
 
   // Admin Methods
   async getAdminSections(categorySlug: string) {
-    return this.request<{ success: boolean; data: ReviewSection[] }>(`/admin/reviews/sections?categorySlug=${categorySlug}`);
+    return this.request<ReviewSection[]>(`/admin/reviews/sections?categorySlug=${categorySlug}`);
   }
 
-  async createSection(data: { name: string; categorySlug: string; layoutType: string }) {
-    return this.request<{ success: boolean; data: ReviewSection }>('/admin/reviews/sections', {
+  async createSection(data: { name: string; categorySlug: string; layoutType: string,  backgroundColor?: string  }) {
+    return this.request<ReviewSection>('/admin/reviews/sections', {
       method: 'POST',
       body: JSON.stringify(data),
     });
   }
 
   async updateSection(id: string, data: Partial<ReviewSection>) {
-    return this.request<{ success: boolean; data: ReviewSection }>(`/admin/reviews/sections/${id}`, {
+    return this.request<ReviewSection>(`/admin/reviews/sections/${id}`, {
       method: 'PUT',
       body: JSON.stringify(data),
     });
   }
 
   async deleteSection(id: string) {
-    return this.request<{ success: boolean }>((`/admin/reviews/sections/${id}`), {
+    return this.request<any>((`/admin/reviews/sections/${id}`), {
       method: 'DELETE',
     });
   }
 
   async reorderSections(orders: { id: string; order: number }[]) {
-    return this.request<{ success: boolean }>('/admin/reviews/sections/reorder', {
+    return this.request<any>('/admin/reviews/sections/reorder', {
       method: 'PATCH',
       body: JSON.stringify({ orders }),
     });

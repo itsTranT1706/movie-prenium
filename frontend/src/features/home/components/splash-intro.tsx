@@ -3,11 +3,15 @@
 import { motion, AnimatePresence } from "framer-motion";
 import Image from "next/image";
 import { useState, useEffect } from "react";
+import { useAuth } from "@/features/auth/hooks";
 
 export function SplashIntro({ children }: { children: React.ReactNode }) {
+  const { isPremium } = useAuth();
   const [isVisible, setIsVisible] = useState(true);
 
   useEffect(() => {
+    if (!isPremium) return;
+
     // Phát âm thanh Ta-dum đặc trưng
     const audio = new Audio("/netflix-tudum-sfx-n-c.mp3");
     audio.volume = 0.6;
@@ -26,7 +30,11 @@ export function SplashIntro({ children }: { children: React.ReactNode }) {
       audio.pause();
       audio.src = ""; 
     };
-  }, []);
+  }, [isPremium]);
+
+  if (!isPremium) {
+    return <>{children}</>;
+  }
 
   return (
     <>

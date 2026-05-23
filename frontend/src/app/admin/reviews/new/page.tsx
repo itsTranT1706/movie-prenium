@@ -73,7 +73,7 @@ export default function VisualReviewEditor() {
     useEffect(() => {
         async function loadCategories() {
             const result = await reviewService.getCategories();
-            if (result.success) setCategories(result.data);
+            if (result.success && result.data) setCategories(result.data);
         }
         loadCategories();
     }, []);
@@ -82,7 +82,7 @@ export default function VisualReviewEditor() {
         async function loadSections() {
             if (selectedTab) {
                 const result = await reviewSectionService.getAdminSections(selectedTab);
-                if (result.success) {
+                if (result.success && result.data) {
                     setSections(result.data);
                     // Only auto-select if not already selected from query param
                     if (!selectedSectionId && result.data.length > 0) {

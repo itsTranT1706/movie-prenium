@@ -23,10 +23,10 @@ export const FavoritesSection: React.FC<FavoritesSectionProps> = ({
   isLoading = false,
 }) => {
   const emptyState = (
-    <div className="relative group overflow-hidden rounded-3xl border-2 border-dashed border-white/5 bg-white/[0.02] transition-all duration-500 hover:border-red-500/20 hover:bg-white/[0.04]">
+    <div className="relative overflow-hidden w-full flex items-center justify-center min-h-[400px]">
       {/* Cinematic Watermark background */}
-      <div className="absolute inset-0 flex items-center justify-center opacity-[0.03] pointer-events-none select-none overflow-hidden">
-        <Film className="w-[400px] h-[400px] rotate-12" />
+      <div className="absolute inset-0 flex items-center justify-center opacity-[0.02] pointer-events-none select-none overflow-hidden">
+        <Film className="w-[320px] h-[320px] rotate-12" />
       </div>
 
       <div className="relative z-10 flex flex-col items-center justify-center py-24 px-8 text-center">

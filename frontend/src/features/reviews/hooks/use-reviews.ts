@@ -12,7 +12,7 @@ export function useReviews() {
         async function init() {
             try {
                 const catResult = await reviewService.getCategories();
-                if (catResult.success && catResult.data.length > 0) {
+                if (catResult.success && catResult.data && catResult.data.length > 0) {
                     setCategories(catResult.data);
                     // Set first category as active by default if not set
                     if (!activeCategory) {
@@ -32,10 +32,12 @@ export function useReviews() {
         async function loadPosts() {
             setLoading(true);
             try {
-                const result = await reviewService.getReviewsByCategory(activeCategory);
-                if (result.success) {
-                    setPosts(result.data);
-                    setPagination(result.pagination);
+                if (activeCategory) {
+                    const result = await reviewService.getReviewsByCategory(activeCategory);
+                    if (result.success && result.data) {
+                        setPosts(result.data);
+                        setPagination(result.pagination);
+                    }
                 }
             } catch (error) {
                 console.error('Failed to load posts', error);

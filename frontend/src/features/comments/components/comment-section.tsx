@@ -1,11 +1,12 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
-import { useAuth, useRequireAuth } from '@/features/auth';
+import { useAuth } from '@/features/auth';
 import { apiClient } from '@/shared/lib/api';
 import type { Comment } from '@/features/comments';
 import { CommentItem } from './comment-item';
 import { CommentForm } from './comment-form';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 
 interface CommentSectionProps {
     movieId: string;
@@ -13,25 +14,30 @@ interface CommentSectionProps {
 
 /**
  * Reusable Comment Section Component
- * Uses optimistic updates for all actions (vote/reply/edit/delete)
+ * Uses TanStack Query with optimistic updates for all actions (vote/reply/edit/delete)
  * to avoid full re-fetches and provide a smooth UX.
  */
 export function CommentSection({ movieId }: CommentSectionProps) {
     const { user } = useAuth();
     const searchParams = useSearchParams();
     const targetCommentId = searchParams.get('commentId');
+    const queryClient = useQueryClient();
 
-    const [comments, setComments] = useState<Comment[]>([]);
-    const [commentCount, setCommentCount] = useState(0);
-    const [loading, setLoading] = useState(true);
-    const [submitting, setSubmitting] = useState(false);
     const [highlightedId, setHighlightedId] = useState<string | null>(null);
 
-    // Fetch comments on mount
-    useEffect(() => {
-        fetchComments();
-        fetchCommentCount();
-    }, [movieId]);
+    // Query to fetch comments
+    const { data: comments = [], isLoading: loading } = useQuery<Comment[]>({
+        queryKey: ['comments', movieId],
+        queryFn: () => apiClient.getMovieComments(movieId),
+        staleTime: 5000,
+    });
+
+    // Query to fetch comment count
+    const { data: commentCount = 0 } = useQuery<number>({
+        queryKey: ['commentCount', movieId],
+        queryFn: () => apiClient.getCommentCount(movieId),
+        staleTime: 5000,
+    });
 
     // Handle deep linking / scroll to comment
     useEffect(() => {
@@ -52,201 +58,251 @@ export function CommentSection({ movieId }: CommentSectionProps) {
         }
     }, [loading, comments, targetCommentId]);
 
-    const fetchComments = async () => {
-        try {
-            setLoading(true);
-            const result = await apiClient.getMovieComments(movieId);
-            setComments(result);
-        } catch (error) {
-            console.error('Error fetching comments:', error);
-            toast.error('Không thể tải bình luận');
-        } finally {
-            setLoading(false);
-        }
-    };
+    // Mutation: Submit new comment
+    const submitCommentMutation = useMutation({
+        mutationFn: async (vars: { content: string; isSpoiler: boolean; imageUrl?: string; type?: string }) => {
+            return apiClient.createComment({
+                movieId,
+                content: vars.content,
+                imageUrl: vars.imageUrl,
+                type: vars.type,
+                isSpoiler: vars.isSpoiler,
+                movieSlug: movieId
+            });
+        },
+        onMutate: async (newCommentVars) => {
+            await queryClient.cancelQueries({ queryKey: ['comments', movieId] });
+            await queryClient.cancelQueries({ queryKey: ['commentCount', movieId] });
 
-    const fetchCommentCount = async () => {
-        try {
-            const count = await apiClient.getCommentCount(movieId);
-            setCommentCount(count);
-        } catch (error) {
-            console.error('Error fetching comment count:', error);
-        }
-    };
+            const previousComments = queryClient.getQueryData<Comment[]>(['comments', movieId]) || [];
+            const previousCount = queryClient.getQueryData<number>(['commentCount', movieId]) || 0;
 
-    // ─── Submit new comment (optimistic) ───
+            const optimisticComment: Comment = {
+                id: `temp-${Date.now()}`,
+                movieId,
+                content: newCommentVars.content,
+                imageUrl: newCommentVars.imageUrl || null,
+                type: newCommentVars.type || 'TEXT',
+                isSpoiler: newCommentVars.isSpoiler,
+                userId: user?.id || '',
+                parentId: null,
+                user: {
+                    id: user?.id || '',
+                    name: user?.name || 'Bạn',
+                    avatar: user?.avatar || null,
+                },
+                upvotes: 0,
+                downvotes: 0,
+                createdAt: new Date().toISOString(),
+                updatedAt: new Date().toISOString(),
+                replies: [],
+            };
+
+            queryClient.setQueryData(['comments', movieId], [optimisticComment, ...previousComments]);
+            queryClient.setQueryData(['commentCount', movieId], previousCount + 1);
+
+            return { previousComments, previousCount, optimisticCommentId: optimisticComment.id };
+        },
+        onError: (err, newCommentVars, context) => {
+            if (context) {
+                queryClient.setQueryData(['comments', movieId], context.previousComments);
+                queryClient.setQueryData(['commentCount', movieId], context.previousCount);
+            }
+            toast.error('Không thể đăng bình luận');
+        },
+        onSuccess: (newCommentData, newCommentVars, context) => {
+            if (context) {
+                queryClient.setQueryData(['comments', movieId], (prev: Comment[] | undefined) => {
+                    return (prev || []).map(c => c.id === context.optimisticCommentId ? newCommentData : c);
+                });
+            }
+            toast.success('Bình luận đã được đăng!');
+        },
+        onSettled: () => {
+            queryClient.invalidateQueries({ queryKey: ['comments', movieId] });
+            queryClient.invalidateQueries({ queryKey: ['commentCount', movieId] });
+        }
+    });
+
+    // Mutation: Delete comment
+    const deleteCommentMutation = useMutation({
+        mutationFn: (commentId: string) => apiClient.deleteComment(commentId),
+        onMutate: async (commentId) => {
+            await queryClient.cancelQueries({ queryKey: ['comments', movieId] });
+            await queryClient.cancelQueries({ queryKey: ['commentCount', movieId] });
+
+            const previousComments = queryClient.getQueryData<Comment[]>(['comments', movieId]) || [];
+            const previousCount = queryClient.getQueryData<number>(['commentCount', movieId]) || 0;
+
+            queryClient.setQueryData(['comments', movieId], (prev: Comment[] | undefined) => {
+                return (prev || [])
+                    .filter(c => c.id !== commentId)
+                    .map(c => ({
+                        ...c,
+                        replies: c.replies?.filter(r => r.id !== commentId)
+                    }));
+            });
+            queryClient.setQueryData(['commentCount', movieId], Math.max(0, previousCount - 1));
+
+            return { previousComments, previousCount };
+        },
+        onError: (err, commentId, context) => {
+            if (context) {
+                queryClient.setQueryData(['comments', movieId], context.previousComments);
+                queryClient.setQueryData(['commentCount', movieId], context.previousCount);
+            }
+            toast.error('Không thể xóa bình luận');
+        },
+        onSuccess: () => {
+            toast.success('Đã xóa bình luận');
+        },
+        onSettled: () => {
+            queryClient.invalidateQueries({ queryKey: ['comments', movieId] });
+            queryClient.invalidateQueries({ queryKey: ['commentCount', movieId] });
+        }
+    });
+
+    // Mutation: Edit comment
+    const editCommentMutation = useMutation({
+        mutationFn: (vars: { commentId: string; content: string; isSpoiler: boolean }) =>
+            apiClient.updateComment(vars.commentId, { content: vars.content, isSpoiler: vars.isSpoiler }),
+        onMutate: async (vars) => {
+            await queryClient.cancelQueries({ queryKey: ['comments', movieId] });
+
+            const previousComments = queryClient.getQueryData<Comment[]>(['comments', movieId]) || [];
+
+            queryClient.setQueryData(['comments', movieId], (prev: Comment[] | undefined) => {
+                return (prev || []).map(c => {
+                    if (c.id === vars.commentId) {
+                        return { ...c, content: vars.content, isSpoiler: vars.isSpoiler, updatedAt: new Date().toISOString() };
+                    }
+                    if (c.replies?.some(r => r.id === vars.commentId)) {
+                        return {
+                            ...c,
+                            replies: c.replies.map(r => r.id === vars.commentId ? { ...r, content: vars.content, isSpoiler: vars.isSpoiler, updatedAt: new Date().toISOString() } : r)
+                        };
+                    }
+                    return c;
+                });
+            });
+
+            return { previousComments };
+        },
+        onError: (err, vars, context) => {
+            if (context) {
+                queryClient.setQueryData(['comments', movieId], context.previousComments);
+            }
+            toast.error('Không thể cập nhật bình luận');
+        },
+        onSuccess: () => {
+            toast.success('Đã cập nhật bình luận');
+        },
+        onSettled: () => {
+            queryClient.invalidateQueries({ queryKey: ['comments', movieId] });
+        }
+    });
+
+    // Mutation: Reply comment
+    const replyCommentMutation = useMutation({
+        mutationFn: (vars: { parentId: string; content: string; isSpoiler: boolean; imageUrl?: string; type?: string; repliedToUserId?: string }) => {
+            return apiClient.createReply(vars.parentId, {
+                content: vars.content,
+                isSpoiler: vars.isSpoiler,
+                imageUrl: vars.imageUrl,
+                type: vars.type,
+                repliedToUserId: vars.repliedToUserId,
+                movieSlug: movieId
+            });
+        },
+        onMutate: async (vars) => {
+            await queryClient.cancelQueries({ queryKey: ['comments', movieId] });
+            await queryClient.cancelQueries({ queryKey: ['commentCount', movieId] });
+
+            const previousComments = queryClient.getQueryData<Comment[]>(['comments', movieId]) || [];
+            const previousCount = queryClient.getQueryData<number>(['commentCount', movieId]) || 0;
+
+            const optimisticReply: Comment = {
+                id: `temp-reply-${Date.now()}`,
+                movieId,
+                content: vars.content,
+                imageUrl: vars.imageUrl || null,
+                type: vars.type || 'TEXT',
+                isSpoiler: vars.isSpoiler,
+                userId: user?.id || '',
+                parentId: vars.parentId,
+                repliedToUserId: vars.repliedToUserId || null,
+                user: {
+                    id: user?.id || '',
+                    name: user?.name || 'Bạn',
+                    avatar: user?.avatar || null,
+                },
+                upvotes: 0,
+                downvotes: 0,
+                createdAt: new Date().toISOString(),
+                updatedAt: new Date().toISOString(),
+            };
+
+            queryClient.setQueryData(['comments', movieId], (prev: Comment[] | undefined) => {
+                return (prev || []).map(c =>
+                    c.id === vars.parentId
+                        ? { ...c, replies: [...(c.replies || []), optimisticReply] }
+                        : c
+                );
+            });
+            queryClient.setQueryData(['commentCount', movieId], previousCount + 1);
+
+            return { previousComments, previousCount, optimisticReplyId: optimisticReply.id, parentId: vars.parentId };
+        },
+        onError: (err, vars, context) => {
+            if (context) {
+                queryClient.setQueryData(['comments', movieId], context.previousComments);
+                queryClient.setQueryData(['commentCount', movieId], context.previousCount);
+            }
+            toast.error('Không thể trả lời bình luận');
+        },
+        onSuccess: (newReplyData, vars, context) => {
+            if (context) {
+                queryClient.setQueryData(['comments', movieId], (prev: Comment[] | undefined) => {
+                    return (prev || []).map(c =>
+                        c.id === context.parentId
+                            ? {
+                                ...c,
+                                replies: (c.replies || []).map(r =>
+                                    r.id === context.optimisticReplyId ? newReplyData : r
+                                )
+                            }
+                            : c
+                    );
+                });
+            }
+            toast.success('Đã trả lời bình luận');
+        },
+        onSettled: () => {
+            queryClient.invalidateQueries({ queryKey: ['comments', movieId] });
+            queryClient.invalidateQueries({ queryKey: ['commentCount', movieId] });
+        }
+    });
+
     const handleSubmitComment = async (content: string, isSpoiler: boolean, imageUrl?: string, type?: string) => {
         if (!user) {
             toast.error('Vui lòng đăng nhập để bình luận');
             return;
         }
-
-        const optimisticComment: Comment = {
-            id: `temp-${Date.now()}`,
-            movieId,
-            content,
-            imageUrl: imageUrl || null,
-            type: type || 'TEXT',
-            isSpoiler,
-            userId: user.id,
-            parentId: null,
-            user: {
-                id: user.id,
-                name: user.name || 'Bạn',
-                avatar: user.avatar || null,
-            },
-            upvotes: 0,
-            downvotes: 0,
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString(),
-            replies: [],
-        };
-
-        // Optimistic: add to top immediately
-        setComments(prev => [optimisticComment, ...prev]);
-        setCommentCount(prev => prev + 1);
-
-        try {
-            setSubmitting(true);
-            const newComment = await apiClient.createComment({
-                movieId,
-                content,
-                imageUrl,
-                type,
-                isSpoiler,
-                movieSlug: movieId
-            });
-
-            // Replace optimistic with real comment
-            setComments(prev => prev.map(c =>
-                c.id === optimisticComment.id ? newComment : c
-            ));
-            toast.success('Bình luận đã được đăng!');
-        } catch (error: any) {
-            // Rollback
-            setComments(prev => prev.filter(c => c.id !== optimisticComment.id));
-            setCommentCount(prev => prev - 1);
-            console.error('Error submitting comment:', error);
-            toast.error(error.message || 'Không thể đăng bình luận');
-        } finally {
-            setSubmitting(false);
-        }
+        submitCommentMutation.mutate({ content, isSpoiler, imageUrl, type });
     };
 
-    // ─── Delete comment (optimistic) ───
     const handleDeleteComment = useCallback(async (commentId: string) => {
-        // Save for rollback
-        const prevComments = comments;
-        const prevCount = commentCount;
+        deleteCommentMutation.mutate(commentId);
+    }, []);
 
-        // Optimistic: remove immediately (from both top-level and nested replies)
-        setComments(prev => prev
-            .filter(c => c.id !== commentId)
-            .map(c => ({
-                ...c,
-                replies: c.replies?.filter(r => r.id !== commentId)
-            }))
-        );
-        setCommentCount(prev => Math.max(0, prev - 1));
-
-        try {
-            await apiClient.deleteComment(commentId);
-            toast.success('Đã xóa bình luận');
-        } catch (error: any) {
-            // Rollback
-            setComments(prevComments);
-            setCommentCount(prevCount);
-            toast.error(error.message || 'Không thể xóa bình luận');
-        }
-    }, [comments, commentCount]);
-
-    // ─── Edit comment (optimistic) ───
     const handleEditComment = useCallback(async (commentId: string, content: string, isSpoiler: boolean) => {
-        // Save for rollback
-        const prevComments = comments;
+        editCommentMutation.mutate({ commentId, content, isSpoiler });
+    }, []);
 
-        // Optimistic: update in place
-        setComments(prev => prev.map(c =>
-            c.id === commentId
-                ? { ...c, content, isSpoiler, updatedAt: new Date().toISOString() }
-                : c
-        ));
-
-        try {
-            await apiClient.updateComment(commentId, { content, isSpoiler });
-            toast.success('Đã cập nhật bình luận');
-        } catch (error: any) {
-            // Rollback
-            setComments(prevComments);
-            toast.error(error.message || 'Không thể cập nhật bình luận');
-        }
-    }, [comments]);
-
-    // ─── Reply to comment (optimistic) ───
     const handleReplyComment = useCallback(async (parentId: string, content: string, isSpoiler: boolean, imageUrl?: string, type?: string, repliedToUserId?: string) => {
         if (!user) return;
-
-        const optimisticReply: Comment = {
-            id: `temp-reply-${Date.now()}`,
-            movieId,
-            content,
-            imageUrl: imageUrl || null,
-            type: type || 'TEXT',
-            isSpoiler,
-            userId: user.id,
-            parentId,
-            repliedToUserId: repliedToUserId || null,
-            user: {
-                id: user.id,
-                name: user.name || 'Bạn',
-                avatar: user.avatar || null,
-            },
-            upvotes: 0,
-            downvotes: 0,
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString(),
-        };
-
-        // Optimistic: add reply into parent's replies
-        setComments(prev => prev.map(c =>
-            c.id === parentId
-                ? { ...c, replies: [...(c.replies || []), optimisticReply] }
-                : c
-        ));
-        setCommentCount(prev => prev + 1);
-
-        try {
-            const newReply = await apiClient.createReply(parentId, { 
-                content, 
-                isSpoiler, 
-                imageUrl, 
-                type,
-                repliedToUserId,
-                movieSlug: movieId
-            });
-            // Replace optimistic reply with real one
-            setComments(prev => prev.map(c =>
-                c.id === parentId
-                    ? {
-                        ...c,
-                        replies: (c.replies || []).map(r =>
-                            r.id === optimisticReply.id ? newReply : r
-                        )
-                    }
-                    : c
-            ));
-            toast.success('Đã trả lời bình luận');
-        } catch (error: any) {
-            // Rollback
-            setComments(prev => prev.map(c =>
-                c.id === parentId
-                    ? { ...c, replies: (c.replies || []).filter(r => r.id !== optimisticReply.id) }
-                    : c
-            ));
-            setCommentCount(prev => prev - 1);
-            toast.error(error.message || 'Không thể trả lời');
-        }
-    }, [user, movieId]);
+        replyCommentMutation.mutate({ parentId, content, isSpoiler, imageUrl, type, repliedToUserId });
+    }, [user]);
 
     return (
         <div>
@@ -268,7 +324,7 @@ export function CommentSection({ movieId }: CommentSectionProps) {
             <div className="mb-6">
                 <CommentForm
                     onSubmit={handleSubmitComment}
-                    submitting={submitting}
+                    submitting={submitCommentMutation.isPending}
                     placeholder="Chia sẻ ngay cảm nhận của mình nhé..."
                 />
             </div>

@@ -4,6 +4,12 @@ import React, { useEffect, useRef } from 'react';
 import Artplayer from 'artplayer';
 import Hls from 'hls.js';
 
+declare module 'artplayer' {
+  interface Artplayer {
+    seeking: boolean;
+  }
+}
+
 interface SyncVideoPlayerProps {
     videoUrl: string;
     title: string;
@@ -90,8 +96,7 @@ export const SyncVideoPlayer: React.FC<SyncVideoPlayerProps> = ({
             miniProgressBar: true,
             mutex: true,
             backdrop: true,
-            autoplay: false,
-            autoPlayback: false,
+            // autoPlayback: false,
             playsInline: true,
             hotkey: isOwnerOrModerator, // Disable hotkeys for viewers
             contextmenu: isOwnerOrModerator ? [
@@ -138,6 +143,9 @@ export const SyncVideoPlayer: React.FC<SyncVideoPlayerProps> = ({
             ],
             icons: {
                 state: `<div style="display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 0 20px rgba(0,0,0,0.4))"><svg width="80" height="80" viewBox="0 0 24 24" fill="white"><path d="M7 4v16l13-8z"/></svg></div>`,
+                loading: `<div class="custom-art-loader">
+                    <div class="loader-ring-inner"></div>
+                </div>`,
             },
             theme: '#ef4444',
             lang: 'vi',
@@ -243,7 +251,7 @@ export const SyncVideoPlayer: React.FC<SyncVideoPlayerProps> = ({
             const side = isForward ? 'right' : 'left';
             
             // Create container for the specific side if not exists
-            let sideContainer = feedbackLayer.querySelector(`.seek-side-${side}`);
+            let sideContainer = feedbackLayer.querySelector(`.seek-side-${side}`) as HTMLDivElement | null;
             if (!sideContainer) {
                 sideContainer = document.createElement('div');
                 sideContainer.className = `seek-side-${side}`;
@@ -331,7 +339,7 @@ export const SyncVideoPlayer: React.FC<SyncVideoPlayerProps> = ({
 
         let prevTime = art.currentTime;
         art.on('video:timeupdate', () => {
-            if (!art.seeking) {
+            if (!(art as any).seeking) {
                 prevTime = art.currentTime;
             }
         });
@@ -377,7 +385,7 @@ export const SyncVideoPlayer: React.FC<SyncVideoPlayerProps> = ({
 
         // --- Viewer Restrictions ---
         if (!isOwnerOrModerator) {
-            art.on('ready', () => {
+            const applyViewerRestrictions = () => {
                 const container = artRef.current;
                 if (!container) return;
 
@@ -389,9 +397,12 @@ export const SyncVideoPlayer: React.FC<SyncVideoPlayerProps> = ({
                     '.art-control-time'
                 ];
                 selectors.forEach(s => {
-                    const el = container.querySelector(s);
-                    if (el) (el as HTMLElement).style.display = 'none';
+                    const el = container.querySelector(s) as HTMLElement;
+                    if (el) el.style.display = 'none';
                 });
+
+                // Avoid duplicate layers
+                if (art.layers['viewer-guard']) return;
 
                 // Viewer Guard Overlay
                 const videoOverlay = document.createElement('div');
@@ -426,7 +437,13 @@ export const SyncVideoPlayer: React.FC<SyncVideoPlayerProps> = ({
                         pointerEvents: 'auto'
                     }
                 });
-            });
+            };
+
+            if (art.isReady) {
+                applyViewerRestrictions();
+            } else {
+                art.on('ready', applyViewerRestrictions);
+            }
         }
 
 

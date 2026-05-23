@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function MoviesPage() {
     // Fetch newly updated movies on server
-    const { movies: movieData, totalPages: initialTotalPages } = await serverApi.filterMovies({
+    const { movies: movieData, totalPages: initialTotalPages, total: initialTotal } = await serverApi.filterMovies({
         page: 1,
         limit: 18
     });
@@ -35,6 +35,7 @@ export default async function MoviesPage() {
         <MoviesUnifiedPage
             initialMovies={movies as any}
             initialTotalPages={initialTotalPages}
+            initialTotal={initialTotal}
             pageTitle="Phim Mới Cập Nhật"
             baseUrl="/movies"
             spotlightColor="cyan"

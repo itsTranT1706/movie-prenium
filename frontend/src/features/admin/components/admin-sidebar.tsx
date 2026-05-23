@@ -16,12 +16,14 @@ import {
     PenTool,
     FolderTree,
     FileText,
-    BellRing
+    BellRing,
+    Users
 } from 'lucide-react';
 import { cn } from '@/shared/lib/utils';
 
 const navItems = [
     { name: 'Tổng quan', href: '/admin', icon: LayoutDashboard },
+    { name: 'Quản lý người dùng', href: '/admin/users', icon: Users },
     { name: 'Banner chính', href: '/admin/banners', icon: Images },
     { name: 'Danh sách phim', href: '/admin/curated', icon: Clapperboard },
     { name: 'Danh sách Review', href: '/admin/reviews', icon: FileText },
@@ -29,6 +31,7 @@ const navItems = [
     { name: 'Viết Review', href: '/admin/reviews/new', icon: PenTool },
     { name: 'Chuyên mục Review', href: '/admin/reviews/categories', icon: FolderTree },
     { name: 'Thống kê', href: '/admin/analytics', icon: BarChart3 },
+    { name: 'Giám sát CronJob', href: '/admin/cron-logs', icon: Activity },
 ];
 
 export function AdminSidebar() {

@@ -39,9 +39,8 @@ interface AnimeMovie {
 interface AnimeShowcaseSectionProps {
     movies: AnimeMovie[];
 }
-
 function FavoriteButton({ movie }: { movie: AnimeMovie }) {
-    const movieId = getWatchUrlId(movie as any) || movie.slug || movie.id;
+    const movieId = movie.externalId || movie.id;
 
     // Use the shared hook
     const { isFavorite, isLoadingFavorite, toggleFavorite } = useFavorite(movieId, {
@@ -55,7 +54,9 @@ function FavoriteButton({ movie }: { movie: AnimeMovie }) {
             releaseDate: movie.year ? new Date(`${movie.year}-01-01`).toISOString() : undefined,
             duration: movie.duration,
             rating: movie.rating,
-            genres: movie.genres || []
+            genres: movie.genres || [],
+            externalId: movie.externalId,
+            slug: movie.slug
         }
     });
 
@@ -101,7 +102,7 @@ export default function AnimeShowcaseSection({ movies = [] }: AnimeShowcaseSecti
             <div className="w-full px-4 md:px-12 lg:px-16 2xl:px-12">
                 {/* Header */}
                 <div className="flex items-center justify-between mb-4">
-                    <h2 className="text-xl md:text-2xl lg:text-3xl font-extrabold text-white uppercase flex items-center gap-3">
+                    <h2 className="text-lg sm:text-xl md:text-2xl lg:text-3xl font-extrabold text-white uppercase flex items-center gap-3 leading-tight">
                         <span className="w-1.5 h-6 md:h-8 bg-red-600 rounded-sm"></span>
                         Kho Tàng Anime Mới Nhất
                         <ViewAllLink 

@@ -27,6 +27,9 @@ export interface AdminTopBanner {
     genres: string[];
     order: number;
     isActive: boolean;
+    episodeCurrent?: string | null;
+    quality?: string | null;
+    lang?: string | null;
 }
 
 export function BannerManagementClient() {

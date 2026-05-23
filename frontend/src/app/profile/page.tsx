@@ -24,6 +24,7 @@ import {
 } from '@/features/profile';
 import { Movie } from '@/types';
 import { apiClient } from '@/shared/lib/api/client';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 
 /**
  * Profile Page - Netflix-style Profile with Full API Integration
@@ -51,12 +52,7 @@ export default function ProfilePage() {
   const searchParams = useSearchParams();
   const { user, isAuthenticated, isLoading, logout, refreshUser } = useAuth();
   const [activeTab, setActiveTab] = useState<ProfileTab>('favorites');
-  const [favoriteMovies, setFavoriteMovies] = useState<Movie[]>([]);
-  const [continueWatchingItems, setContinueWatchingItems] = useState<WatchingItem[]>([]);
-  const [watchHistoryItems, setWatchHistoryItems] = useState<HistoryItem[]>([]);
-  const [loadingFavorites, setLoadingFavorites] = useState(false);
-  const [loadingContinueWatching, setLoadingContinueWatching] = useState(false);
-  const [loadingHistory, setLoadingHistory] = useState(false);
+  const queryClient = useQueryClient();
 
   useEffect(() => {
     const tabParam = searchParams.get('tab');
@@ -65,112 +61,79 @@ export default function ProfilePage() {
     }
   }, [searchParams]);
 
-  useEffect(() => {
-    const loadFavorites = async () => {
-      if (isAuthenticated && activeTab === 'favorites') {
-        try {
-          setLoadingFavorites(true);
-          const response = await apiClient.getFavorites();
+  // Favorites Query
+  const { data: favoriteMovies = [], isLoading: loadingFavorites } = useQuery({
+    queryKey: ['favorites'],
+    queryFn: async () => {
+      const response = await apiClient.getFavorites();
 
-          let favoriteData: any[] = [];
-          if (response && typeof response === 'object') {
-            if ('success' in response && 'data' in response && Array.isArray(response.data)) {
-              favoriteData = response.data;
-            } else if (Array.isArray(response)) {
-              favoriteData = response;
-            }
-          }
-
-          const movies: Movie[] = favoriteData
-            .filter((fav: any) => !!fav.movie)
-            .map((fav: any) => ({
-              id: fav.movie.id,
-              externalId: fav.movie.externalId,
-              title: fav.movie.title,
-              originalTitle: fav.movie.originalTitle,
-              mediaType: fav.movie.mediaType || 'movie',
-              description: fav.movie.description,
-              posterUrl: fav.movie.posterUrl,
-              backdropUrl: fav.movie.backdropUrl,
-              trailerUrl: fav.movie.trailerUrl,
-              releaseDate: fav.movie.releaseDate,
-              duration: fav.movie.duration,
-              rating: fav.movie.rating,
-              genres: fav.movie.genres || [],
-            }));
-
-          setFavoriteMovies(movies);
-        } catch (error) {
-          console.error('❌ Failed to load favorites:', error);
-          toast.error('Không thể tải danh sách yêu thích');
-          setFavoriteMovies([]);
-        } finally {
-          setLoadingFavorites(false);
+      let favoriteData: any[] = [];
+      if (response && typeof response === 'object') {
+        if ('success' in response && 'data' in response && Array.isArray(response.data)) {
+          favoriteData = response.data;
+        } else if (Array.isArray(response)) {
+          favoriteData = response;
         }
       }
-    };
 
-    loadFavorites();
-  }, [activeTab, isAuthenticated]);
+      const movies: Movie[] = favoriteData
+        .filter((fav: any) => !!fav.movie)
+        .map((fav: any) => ({
+          id: fav.movie.id,
+          externalId: fav.movie.externalId,
+          title: fav.movie.title,
+          originalTitle: fav.movie.originalTitle,
+          mediaType: fav.movie.mediaType || 'movie',
+          description: fav.movie.description,
+          posterUrl: fav.movie.posterUrl,
+          backdropUrl: fav.movie.backdropUrl,
+          trailerUrl: fav.movie.trailerUrl,
+          releaseDate: fav.movie.releaseDate,
+          duration: fav.movie.duration,
+          rating: fav.movie.rating,
+          genres: fav.movie.genres || [],
+        }));
+      return movies;
+    },
+    enabled: isAuthenticated,
+  });
 
-  useEffect(() => {
-    const loadContinueWatching = async () => {
-      if (isAuthenticated && activeTab === 'continue-watching') {
-        try {
-          setLoadingContinueWatching(true);
-          const data = await apiClient.getContinueWatching(20);
+  // Continue Watching Query
+  const { data: continueWatchingItems = [], isLoading: loadingContinueWatching } = useQuery({
+    queryKey: ['continue-watching'],
+    queryFn: async () => {
+      const data = await apiClient.getContinueWatching(20);
 
-          const items: WatchingItem[] = data.map((item: any) => ({
-            movie: item.movie,
-            progress: 0,
-            lastWatchedAt: new Date(item.lastWatchedAt),
-            currentEpisode: item.episodeNumber ? `Tập ${item.episodeNumber}` : undefined,
-            serverName: item.serverName,
-            serverId: item.serverName,
-            serverDisplayName: item.serverDisplayName || formatServerName(item.serverName),
-            remainingTime: undefined,
-          }));
+      const items: WatchingItem[] = data.map((item: any) => ({
+        movie: item.movie,
+        progress: 0,
+        lastWatchedAt: new Date(item.lastWatchedAt),
+        currentEpisode: item.episodeNumber ? `Tập ${item.episodeNumber}` : undefined,
+        serverName: item.serverName,
+        serverId: item.serverName,
+        serverDisplayName: item.serverDisplayName || formatServerName(item.serverName),
+        remainingTime: undefined,
+      }));
+      return items;
+    },
+    enabled: isAuthenticated,
+  });
 
-          setContinueWatchingItems(items);
-        } catch (error) {
-          console.error('Failed to load continue watching:', error);
-          toast.error('Không thể tải danh sách xem tiếp');
-          setContinueWatchingItems([]);
-        } finally {
-          setLoadingContinueWatching(false);
-        }
-      }
-    };
+  // Watch History Query
+  const { data: watchHistoryItems = [], isLoading: loadingHistory } = useQuery({
+    queryKey: ['watch-history', 50, 0],
+    queryFn: async () => {
+      const data = await apiClient.getWatchHistory(50, 0);
 
-    loadContinueWatching();
-  }, [activeTab, isAuthenticated]);
-
-  useEffect(() => {
-    const loadHistory = async () => {
-      if (isAuthenticated && activeTab === 'history') {
-        try {
-          setLoadingHistory(true);
-          const data = await apiClient.getWatchHistory(50, 0);
-
-          const items: HistoryItem[] = data.map((item: any) => ({
-            movie: item.movie,
-            watchedAt: new Date(item.lastWatchedAt),
-            completed: item.completed,
-          }));
-
-          setWatchHistoryItems(items);
-        } catch (error) {
-          console.error('Failed to load watch history:', error);
-          toast.error('Không thể tải lịch sử xem');
-          setWatchHistoryItems([]);
-        } finally {
-          setLoadingHistory(false);
-        }
-      }
-    };
-
-    loadHistory();
-  }, [activeTab, isAuthenticated]);
+      const items: HistoryItem[] = data.map((item: any) => ({
+        movie: item.movie,
+        watchedAt: new Date(item.lastWatchedAt),
+        completed: item.completed,
+      }));
+      return items;
+    },
+    enabled: isAuthenticated,
+  });
 
   const viewingStats: ViewingStats = {
     moviesWatched: watchHistoryItems.length,
@@ -180,33 +143,44 @@ export default function ProfilePage() {
 
   const recentMovies: Movie[] = watchHistoryItems.slice(0, 4).map(item => item.movie).filter(Boolean);
 
-  const handleRemoveContinueWatching = async (movieId: string) => {
-    try {
-      await apiClient.removeWatchHistory(movieId);
+  // Mutations
+  const removeContinueWatchingMutation = useMutation({
+    mutationFn: (movieId: string) => apiClient.removeWatchHistory(movieId),
+    onSuccess: () => {
       toast.success('Đã xóa khỏi danh sách xem tiếp');
-      setContinueWatchingItems(prev => prev.filter(i => i.movie.id !== movieId));
-    } catch (error) {
+      queryClient.invalidateQueries({ queryKey: ['continue-watching'] });
+      queryClient.invalidateQueries({ queryKey: ['watch-history'] });
+    },
+    onError: (error) => {
       console.error('Failed to remove from continue watching:', error);
       toast.error('Không thể xóa khỏi danh sách xem tiếp');
     }
+  });
+
+  const handleRemoveContinueWatching = async (movieId: string) => {
+    removeContinueWatchingMutation.mutate(movieId);
   };
 
-  const handleRemoveFavorite = async (movieId: string) => {
-    try {
-      await apiClient.removeFavorite(movieId);
+  const removeFavoriteMutation = useMutation({
+    mutationFn: (movieId: string) => apiClient.removeFavorite(movieId),
+    onSuccess: () => {
       toast.success('Đã xóa khỏi danh sách yêu thích');
-      setFavoriteMovies(prev => prev.filter(m => m.id !== movieId));
-    } catch (error: any) {
+      queryClient.invalidateQueries({ queryKey: ['favorites'] });
+    },
+    onError: (error: any) => {
       console.error('Remove favorite error:', error);
       toast.error(error?.message || 'Không thể xóa khỏi danh sách yêu thích');
     }
+  });
+
+  const handleRemoveFavorite = async (movieId: string) => {
+    removeFavoriteMutation.mutate(movieId);
   };
 
-  const handleUpdateProfile = async (data: ProfileUpdate) => {
-    try {
+  const updateProfileMutation = useMutation({
+    mutationFn: async (data: ProfileUpdate) => {
       if (!user?.id) {
-        toast.error('Không tìm thấy thông tin người dùng');
-        return;
+        throw new Error('Không tìm thấy thông tin người dùng');
       }
       const updateData = {
         name: data.name,
@@ -214,32 +188,44 @@ export default function ProfilePage() {
         bio: data.bio,
         gender: data.gender,
       };
-      await apiClient.updateProfile(user.id, updateData);
+      return apiClient.updateProfile(user.id, updateData);
+    },
+    onSuccess: async () => {
       toast.success('Cập nhật thông tin thành công');
       await refreshUser();
-    } catch (error) {
+    },
+    onError: (error: any) => {
       toast.error('Không thể cập nhật thông tin');
       console.error('Update profile error:', error);
-      throw error;
     }
+  });
+
+  const handleUpdateProfile = async (data: ProfileUpdate) => {
+    await updateProfileMutation.mutateAsync(data);
   };
 
-  const handleChangePassword = async (data: PasswordChange) => {
-    try {
+  const changePasswordMutation = useMutation({
+    mutationFn: async (data: PasswordChange) => {
       if (!user?.id) {
-        toast.error('Không tìm thấy thông tin người dùng');
-        return;
+        throw new Error('Không tìm thấy thông tin người dùng');
       }
-      await apiClient.changePassword(user.id, {
+      return apiClient.changePassword(user.id, {
         currentPassword: data.currentPassword,
         newPassword: data.newPassword,
       });
+    },
+    onSuccess: () => {
       toast.success('Đổi mật khẩu thành công');
-    } catch (error) {
+    },
+    onError: (error: any) => {
       toast.error('Không thể đổi mật khẩu. Vui lòng kiểm tra mật khẩu hiện tại');
       console.error('Change password error:', error);
       throw error;
     }
+  });
+
+  const handleChangePassword = async (data: PasswordChange) => {
+    await changePasswordMutation.mutateAsync(data);
   };
 
   const handleLogout = () => {

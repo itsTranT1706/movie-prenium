@@ -38,6 +38,8 @@ export interface AdminCuratedMovie {
     isActive: boolean;
     listKey: string;
     category?: string | null;
+    quality?: string | null;
+    lang?: string | null;
 }
 
 // ...

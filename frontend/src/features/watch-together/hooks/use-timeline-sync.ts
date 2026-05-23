@@ -7,19 +7,26 @@ export interface TimelineState {
   playbackRate: number;
 }
 
+// Global Constants for Synchronization
+const HARD_SEEK_DRIFT_THRESHOLD_S = 1.5;
+const RATE_ADJUST_DRIFT_THRESHOLD_S = 0.25;
+const BUFFER_STABILIZATION_MS = 8000;
+const SYNC_INTERVAL_MS = 500; // Increased frequency (2 Hz) for tight synchronization
+const POST_SEEK_GRACE_PERIOD_MS = 2000; // Grace period after a hard seek to allow buffer alignment
+
+/**
+ * Computes the server-authoritative expected playback position.
+ */
+export function computeExpectedTime(state: TimelineState, correctedTime: number): number {
+  const elapsed = (correctedTime - state.serverTime) / 1000;
+  return state.state === 'playing'
+    ? state.videoTime + (elapsed * state.playbackRate)
+    : state.videoTime;
+}
+
 /**
  * Hook for synchronizing video playback using authoritative timeline approach.
- * Implements drift correction using playback rate adjustment.
- *
- * KEY DESIGN:
- * - For VIEWERS: syncs both position (drift correction) AND play/pause state
- * - For OWNERS: syncs position only — owner controls play/pause via Artplayer UI
- *
- * The play/pause sync is skipped for owners because:
- * 1. Owner's pause action fires `sendPlaybackControl({ action: 'PAUSE' })`
- * 2. But `timelineState` still says 'playing' until the server echoes back
- * 3. The sync loop would immediately call `.play()` — fighting the user's action
- * 4. This triggers Artplayer's internal event system on a stale DOM → $parent null error
+ * Implements drift correction using playback rate adjustment and hard seeks.
  */
 export function useTimelineSync(
   videoElement: HTMLVideoElement | null,
@@ -32,140 +39,144 @@ export function useTimelineSync(
   const isSyncingRef = useRef(false);
   const lastSyncRef = useRef<number>(0);
 
+  const isStallingRef = useRef(false);
+  const lastStallRecoveryRef = useRef<number>(0);
+  const mountedRef = useRef(true);
+
+  // Track component mount lifecycle to prevent memory leaks in async callbacks
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
   // Use a ref for timelineState so the interval doesn't need to restart
   const stateRef = useRef(timelineState);
   useEffect(() => {
     stateRef.current = timelineState;
   }, [timelineState]);
 
-  // Handle immediate sync whenever timelineState changes (for viewers only)
+  // Listen to video element stalling and buffering events to protect viewer sync
   useEffect(() => {
-    if (!videoElement || !timelineState || isOwnerOrModerator) return;
+    if (!videoElement) return;
 
-    // FIX: When paused, expectedTime is exactly videoTime (no elapsed time added!)
+    const onWaiting = () => {
+      console.log('[TimelineSync] Video is stalling/buffering...');
+      isStallingRef.current = true;
+    };
+
+    const onPlaying = () => {
+      if (isStallingRef.current) {
+        console.log('[TimelineSync] Video recovered from stall.');
+        isStallingRef.current = false;
+        lastStallRecoveryRef.current = Date.now();
+      }
+    };
+
+    const onCanPlay = () => {
+      if (isStallingRef.current) {
+        console.log('[TimelineSync] Video can play (recovered).');
+        isStallingRef.current = false;
+        lastStallRecoveryRef.current = Date.now();
+      }
+    };
+
+    videoElement.addEventListener('waiting', onWaiting);
+    videoElement.addEventListener('playing', onPlaying);
+    videoElement.addEventListener('canplay', onCanPlay);
+
+    return () => {
+      videoElement.removeEventListener('waiting', onWaiting);
+      videoElement.removeEventListener('playing', onPlaying);
+      videoElement.removeEventListener('canplay', onCanPlay);
+    };
+  }, [videoElement]);
+
+  /**
+   * Unified, flattened synchronization engine.
+   * Handles immediate reaction to host commands and periodic drift correction ticks.
+   */
+  const syncVideoWithState = useCallback((currentState: TimelineState) => {
+    // 1. Guard clauses - Abort sync under unstable conditions
+    if (!videoElement || videoElement.seeking || isStallingRef.current || videoElement.readyState < 3) return;
+
+    // Coordinate immediate vs. interval loops using a shared post-seek grace period
+    const timeSinceLastSync = Date.now() - lastSyncRef.current;
+    if (timeSinceLastSync < POST_SEEK_GRACE_PERIOD_MS) return;
+
     const now = getCorrectedTime();
-    const elapsed = (now - timelineState.serverTime) / 1000;
-    const expectedTime = timelineState.state === 'playing'
-      ? timelineState.videoTime + (elapsed * timelineState.playbackRate)
-      : timelineState.videoTime; // <-- critical: paused = frozen at videoTime
+    const expectedTime = computeExpectedTime(currentState, now);
+    const currentDrift = videoElement.currentTime - expectedTime;
+    driftRef.current = currentDrift;
+    const absDrift = Math.abs(currentDrift);
 
-    const drift = Math.abs(videoElement.currentTime - expectedTime);
+    // 2. Play/Pause State Alignment
+    const isPausedState = currentState.state === 'paused';
 
-    // ALWAYS enforce play/pause state on any timelineState change
-    if (timelineState.state === 'paused') {
-        // Ensure viewer is paused
-        if (!videoElement.paused) {
-            videoElement.pause();
-        }
-        // Seek to correct position if needed
-        if (drift > 1.0) {
-            const timeSinceLastHardSync = Date.now() - lastSyncRef.current;
-            if (timeSinceLastHardSync > 500) {
-                console.log(`[TimelineSync] Paused seek: ${videoElement.currentTime.toFixed(1)}s -> ${expectedTime.toFixed(1)}s`);
-                videoElement.currentTime = expectedTime;
-                lastSyncRef.current = Date.now();
-                // Re-pause after seek since setting currentTime can trigger play in some browsers
-                requestAnimationFrame(() => {
-                    if (stateRef.current?.state === 'paused' && !videoElement.paused) {
-                        videoElement.pause();
-                    }
-                });
-            }
-        }
-    } else if (timelineState.state === 'playing') {
-        // Seek if big jump (likely a SEEK action)
-        if (drift > 2.0) {
-            const timeSinceLastHardSync = Date.now() - lastSyncRef.current;
-            if (timeSinceLastHardSync > 500) {
-                console.log(`[TimelineSync] Playing seek: ${videoElement.currentTime.toFixed(1)}s -> ${expectedTime.toFixed(1)}s`);
-                videoElement.currentTime = expectedTime;
-                lastSyncRef.current = Date.now();
-            }
-        }
-        if (videoElement.paused) {
-            videoElement.play().catch(() => {});
-        }
+    if (isPausedState && !isOwnerOrModerator && !videoElement.paused) {
+      videoElement.pause();
     }
-  }, [timelineState, videoElement, getCorrectedTime, isOwnerOrModerator]);
 
+    if (!isPausedState && !isOwnerOrModerator && videoElement.paused) {
+      videoElement.play().catch(() => {});
+    }
+
+    // 3. Hard Seek Alignment
+    const isStabilizing = !isPausedState && (Date.now() - lastStallRecoveryRef.current < BUFFER_STABILIZATION_MS);
+    const needsHardSeek = absDrift > HARD_SEEK_DRIFT_THRESHOLD_S && !isStabilizing;
+
+    if (needsHardSeek) {
+      console.log(`[TimelineSync] Seek: ${videoElement.currentTime.toFixed(1)}s -> ${expectedTime.toFixed(1)}s`);
+      videoElement.currentTime = expectedTime;
+      lastSyncRef.current = Date.now();
+
+      if (isPausedState) {
+        requestAnimationFrame(() => {
+          if (stateRef.current?.state === 'paused' && !videoElement.paused) {
+            videoElement.pause();
+          }
+        });
+      }
+      return; // Stop processing further adjustments on a hard seek
+    }
+
+    // 4. Smooth Playback Rate Adjustments (Viewers only, during playing state)
+    if (isOwnerOrModerator || isPausedState) return;
+
+    let targetRate = 1.0;
+    if (currentDrift > RATE_ADJUST_DRIFT_THRESHOLD_S) targetRate = 0.95;
+    if (currentDrift < -RATE_ADJUST_DRIFT_THRESHOLD_S) targetRate = 1.05;
+
+    if (videoElement.playbackRate !== targetRate) {
+      videoElement.playbackRate = targetRate;
+      isSyncingRef.current = targetRate !== 1.0;
+      if (mountedRef.current) setIsSyncing(isSyncingRef.current);
+    }
+  }, [videoElement, getCorrectedTime, isOwnerOrModerator]);
+
+  // Luồng 1: Kích hoạt TỨC THỜI khi Host gửi lệnh mới (Play/Pause/Seek)
+  useEffect(() => {
+    if (!timelineState) return;
+    syncVideoWithState(timelineState);
+  }, [timelineState, syncVideoWithState]);
+
+  // Luồng 2: Kích hoạt ĐỊNH KỲ 500ms để giữ nhịp phát mượt mà
   useEffect(() => {
     if (!videoElement) return;
 
     const syncInterval = setInterval(() => {
       const currentState = stateRef.current;
       if (!currentState) return;
-
-      if (!videoElement.parentElement) return;
-      if (videoElement.seeking) return;
-      if (videoElement.readyState < 1) return;
-
-      const now = getCorrectedTime();
-      const elapsed = (now - currentState.serverTime) / 1000;
-      const expectedTime = currentState.state === 'playing'
-        ? currentState.videoTime + (elapsed * currentState.playbackRate)
-        : currentState.videoTime;
-
-      const currentDrift = videoElement.currentTime - expectedTime;
-      driftRef.current = currentDrift;
-      const absDrift = Math.abs(currentDrift);
-
-      if (absDrift > 1.5) {
-        const timeSinceLastSync = Date.now() - lastSyncRef.current;
-        if (timeSinceLastSync > 2000) {
-          console.log(`[TimelineSync] Interval hard seek: drift=${currentDrift.toFixed(3)}s`);
-          try {
-            videoElement.currentTime = expectedTime;
-            lastSyncRef.current = Date.now();
-          } catch (e) {}
-          if (!isSyncingRef.current) {
-            isSyncingRef.current = true;
-            setIsSyncing(true);
-          }
-        }
-      } else if (currentDrift > 0.25) {
-        if (videoElement.playbackRate !== 0.95) {
-          videoElement.playbackRate = 0.95;
-          if (!isSyncingRef.current) {
-            isSyncingRef.current = true;
-            setIsSyncing(true);
-          }
-        }
-      } else if (currentDrift < -0.25) {
-        if (videoElement.playbackRate !== 1.05) {
-          videoElement.playbackRate = 1.05;
-          if (!isSyncingRef.current) {
-            isSyncingRef.current = true;
-            setIsSyncing(true);
-          }
-        }
-      } else {
-        if (videoElement.playbackRate !== 1.0) {
-          videoElement.playbackRate = 1.0;
-        }
-        if (isSyncingRef.current && Date.now() - lastSyncRef.current > 2000) {
-          isSyncingRef.current = false;
-          setIsSyncing(false);
-        }
-      }
-
-      if (!isOwnerOrModerator) {
-        try {
-          if (currentState.state === 'playing' && videoElement.paused) {
-            videoElement.play().catch(() => {});
-          } else if (currentState.state === 'paused' && !videoElement.paused) {
-            videoElement.pause();
-          }
-        } catch (e) {}
-      }
-    }, 1000);
+      syncVideoWithState(currentState);
+    }, SYNC_INTERVAL_MS);
 
     return () => clearInterval(syncInterval);
-  }, [videoElement, getCorrectedTime, isOwnerOrModerator]);
+  }, [videoElement, syncVideoWithState]);
 
   const getDrift = useCallback(() => driftRef.current, []);
 
   return {
-    drift: driftRef,
     getDrift,
     isSyncing,
   };

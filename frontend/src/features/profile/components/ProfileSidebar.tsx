@@ -80,8 +80,8 @@ export const ProfileSidebar: React.FC<ProfileSidebarProps> = ({
       // We use the direct upload endpoint
       const response = await apiClient.uploadImage(file);
       
-      if (response?.url || response?.data?.url) {
-        const imageUrl = response.url || response.data.url;
+      if (response?.data?.url) {
+        const imageUrl = response.data.url;
         // Update user profile with new image URL
         const updateData = type === 'avatar' 
           ? { avatar: imageUrl } 

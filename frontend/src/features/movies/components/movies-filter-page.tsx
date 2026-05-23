@@ -12,11 +12,13 @@ import { SimplePagination } from './simple-pagination';
 import { apiClient } from '@/shared/lib/api';
 import { Movie } from '@/types';
 import { FILTER_DEFAULTS, hasActiveFilters, countActiveFilters } from '@/shared/constants/filter-options';
+import { useQuery } from '@tanstack/react-query';
 
 export interface MoviesFilterPageProps {
     initialMovies?: Movie[];
     initialPage?: number;
     initialTotalPages?: number;
+    initialTotal?: number;
     pageTitle?: string;
     baseUrl?: string;
     initialSearchQuery?: string;
@@ -31,6 +33,7 @@ export function MoviesFilterPage({
     initialMovies = [],
     initialPage = 1,
     initialTotalPages = 1,
+    initialTotal = 0,
     pageTitle = 'Phim Phổ Biến',
     baseUrl = '/movies',
     initialSearchQuery = '',
@@ -50,138 +53,120 @@ export function MoviesFilterPage({
         ...initialFilters,
     });
     const [movieType] = useState<string | undefined>(initialFilters.type);
-    const [movies, setMovies] = useState<Movie[]>(initialMovies);
     const [currentPage, setCurrentPage] = useState(initialPage);
-    const [totalPages, setTotalPages] = useState(initialTotalPages);
-    const [isLoading, setIsLoading] = useState(false);
     const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
-    const [isUsingFilterApi, setIsUsingFilterApi] = useState(false);
 
     // Sync search when URL search query changes (e.g. from Header search)
     useEffect(() => {
         if (initialSearchQuery !== filters.search) {
-            const newFilters = { ...filters, search: initialSearchQuery };
-            setFilters(newFilters);
-            // URL changes (from top search bar) should trigger immediately
-            fetchFilteredMovies(1, newFilters);
+            setFilters(prev => ({ ...prev, search: initialSearchQuery }));
+            setCurrentPage(1);
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [initialSearchQuery]);
 
-    // Initial load fetch if results are empty
-    useEffect(() => {
-        const hasUrlFilters = Object.keys(initialFilters).length > 0 || initialSearchQuery;
-        if (movies.length === 0) {
-            if (hasUrlFilters) {
-                fetchFilteredMovies(1);
-            } else if (apiEndpoint) {
-                fetchOriginalMovies(1);
-            }
-        }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
-
-    // Initialize pagination for apiEndpoint mode
-    useEffect(() => {
-        if (apiEndpoint && initialMovies.length > 0) {
-            setTotalPages(initialMovies.length >= 20 ? 2 : 1);
-        }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
-
     // Check if user has applied additional filters beyond initial
     const hasAdditionalFilters = hasActiveFilters(filters);
     const activeFilterCount = countActiveFilters(filters);
+    const hasActiveFiltersOrSearch = hasAdditionalFilters || !!filters.search || !!filters.type;
 
-    // Fetch filtered movies (filter API)
-    const fetchFilteredMovies = useCallback(async (page: number = 1, currentFilters: FilterState = filters) => {
-        setIsLoading(true);
-        setIsUsingFilterApi(true);
-        try {
-            const response = await apiClient.filterMovies({
-                search: currentFilters.search || undefined,
-                genres: currentFilters.genres.length > 0 ? currentFilters.genres : undefined,
-                countries: currentFilters.countries.length > 0 ? currentFilters.countries : undefined,
-                yearFrom: currentFilters.yearRange[0] !== FILTER_DEFAULTS.YEAR_FROM ? currentFilters.yearRange[0] : undefined,
-                yearTo: currentFilters.yearRange[1] !== FILTER_DEFAULTS.YEAR_TO ? currentFilters.yearRange[1] : undefined,
-                year: currentFilters.year,
-                languages: currentFilters.languages.length > 0 ? currentFilters.languages : undefined,
-                type: currentFilters.type || movieType,
-                sort: currentFilters.sort,
-                rating: currentFilters.rating,
-                page,
-                limit: isMobile ? 6 : FILTER_DEFAULTS.PAGE_LIMIT,
-            });
+    // React Query to fetch movies based on filters and pagination
+    const { data: queryData, isLoading: isQueryLoading } = useQuery({
+        queryKey: ['movies-filter', { apiEndpoint, filters, currentPage, isMobile, movieType }],
+        queryFn: async () => {
+            if (hasActiveFiltersOrSearch) {
+                const response = await apiClient.filterMovies({
+                    search: filters.search || undefined,
+                    genres: filters.genres.length > 0 ? filters.genres : undefined,
+                    countries: filters.countries.length > 0 ? filters.countries : undefined,
+                    yearFrom: filters.yearRange[0] !== FILTER_DEFAULTS.YEAR_FROM ? filters.yearRange[0] : undefined,
+                    yearTo: filters.yearRange[1] !== FILTER_DEFAULTS.YEAR_TO ? filters.yearRange[1] : undefined,
+                    year: filters.year,
+                    languages: filters.languages.length > 0 ? filters.languages : undefined,
+                    type: filters.type || movieType,
+                    sort: filters.sort,
+                    rating: filters.rating,
+                    page: currentPage,
+                    limit: isMobile ? 6 : FILTER_DEFAULTS.PAGE_LIMIT,
+                });
 
-            if (response.success && response.data) {
-                setMovies(response.data);
-                setCurrentPage(page);
-                if (response.pagination?.totalPages) {
-                    setTotalPages(response.pagination.totalPages);
-                } else if (response.data.length >= (isMobile ? 6 : FILTER_DEFAULTS.PAGE_LIMIT)) {
-                    setTotalPages(page + 1);
-                } else if (response.data.length > 0) {
-                    setTotalPages(page);
-                } else {
-                    setTotalPages(1);
+                if (response.success && response.data) {
+                    let calcTotalPages = 1;
+                    const limit = isMobile ? 6 : FILTER_DEFAULTS.PAGE_LIMIT;
+                    if (response.pagination?.totalPages) {
+                        calcTotalPages = response.pagination.totalPages;
+                    } else if (response.data.length >= limit) {
+                        calcTotalPages = currentPage + 1;
+                    } else if (response.data.length > 0) {
+                        calcTotalPages = currentPage;
+                    }
+
+                    return {
+                        movies: response.data,
+                        totalPages: calcTotalPages,
+                        totalResults: response.pagination?.total !== undefined ? response.pagination.total : response.data.length,
+                        isUsingFilterApi: true,
+                    };
+                }
+            } else if (apiEndpoint) {
+                const limit = isMobile ? 6 : 18;
+                const response = await apiClient.get(`${apiEndpoint}?page=${currentPage}&limit=${limit}`);
+                if (response.success && response.data) {
+                    const moviesList = response.data as Movie[];
+                    let calcTotalPages = 1;
+                    if (response.pagination?.totalPages) {
+                        calcTotalPages = response.pagination.totalPages;
+                    } else {
+                        calcTotalPages = moviesList.length >= limit ? currentPage + 1 : currentPage;
+                    }
+
+                    return {
+                        movies: moviesList,
+                        totalPages: calcTotalPages,
+                        totalResults: response.pagination?.total !== undefined ? response.pagination.total : moviesList.length,
+                        isUsingFilterApi: false,
+                    };
                 }
             }
-        } catch (error) {
-            console.error('Failed to fetch filtered movies:', error);
-        } finally {
-            setIsLoading(false);
-        }
-    }, [filters, movieType, isMobile]);
+
+            // Fallback
+            return {
+                movies: initialMovies,
+                totalPages: initialMovies.length >= (isMobile ? 6 : 18) ? 2 : 1,
+                totalResults: initialTotal || initialMovies.length,
+                isUsingFilterApi: false,
+            };
+        },
+        initialData: () => {
+            const isInitialState = currentPage === initialPage && !hasActiveFiltersOrSearch;
+            if (isInitialState && initialMovies.length > 0) {
+                return {
+                    movies: initialMovies,
+                    totalPages: initialMovies.length >= (isMobile ? 6 : 18) ? 2 : 1,
+                    totalResults: initialTotal || initialMovies.length,
+                    isUsingFilterApi: false,
+                };
+            }
+            return undefined;
+        },
+        placeholderData: (previousData) => previousData,
+        staleTime: 5000,
+    });
+
+    const movies = queryData?.movies || [];
+    const totalPages = queryData?.totalPages || 1;
+    const totalResults = queryData?.totalResults || 0;
+    const isUsingFilterApi = queryData?.isUsingFilterApi || false;
+    const isLoading = isQueryLoading;
 
     const handleFilterChange = (newFilters: FilterState) => {
         setFilters(newFilters);
-        fetchFilteredMovies(1, newFilters);
+        setCurrentPage(1);
     };
 
-    // Fetch via original API endpoint (for popular/trending pages)
-    const fetchOriginalMovies = useCallback(async (page: number = 1) => {
-        if (!apiEndpoint) return;
-        setIsLoading(true);
-        setIsUsingFilterApi(false);
-        const limit = isMobile ? 6 : 18;
-        try {
-            const response = await apiClient.get(`${apiEndpoint}?page=${page}&limit=${limit}`);
-            if (response.success && response.data) {
-                setMovies(response.data as Movie[]);
-                setCurrentPage(page);
-                if (response.pagination?.totalPages) {
-                    setTotalPages(response.pagination.totalPages);
-                } else {
-                    setTotalPages((response.data as Movie[]).length >= limit ? page + 1 : page);
-                }
-            }
-        } catch (error) {
-            console.error('Failed to fetch movies:', error);
-        } finally {
-            setIsLoading(false);
-        }
-    }, [apiEndpoint, isMobile]);
-
-    // Simple effect to handle initial movies reset
-    useEffect(() => {
-        if (!hasAdditionalFilters && !initialFilters.type && apiEndpoint) {
-            setMovies(initialMovies);
-            setCurrentPage(1);
-            setIsUsingFilterApi(false);
-            setTotalPages(initialMovies.length >= (isMobile ? 6 : 18) ? 2 : 1);
-        }
-    }, [filters, hasAdditionalFilters, initialFilters.type, apiEndpoint, initialMovies, isMobile]);
-
-    // Handle page navigation
     const handlePageChange = (page: number) => {
         window.scrollTo({ top: 0, behavior: 'smooth' });
-        if (isUsingFilterApi || Object.keys(initialFilters).length > 0) {
-            fetchFilteredMovies(page);
-        } else if (apiEndpoint) {
-            fetchOriginalMovies(page);
-        } else {
-            fetchFilteredMovies(page);
-        }
+        setCurrentPage(page);
     };
 
     return (
@@ -203,20 +188,20 @@ export function MoviesFilterPage({
                     <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
                         <div className="flex items-start justify-between w-full md:w-auto">
                             <div>
-                                <h1 className="text-3xl lg:text-4xl font-black text-white mb-2 uppercase tracking-tighter italic">
+                                <h1 className="text-2xl lg:text-3xl font-bold text-white mb-2 uppercase tracking-wider border-l-4 border-[#ff2020] pl-4 shadow-black drop-shadow-lg">
                                     {pageTitle}
                                 </h1>
-                                <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-zinc-500">
+                                <div className="flex items-center gap-2 text-xs text-zinc-400">
                                     {isLoading ? (
                                         <span>Đang tải...</span>
                                     ) : (
                                         <>
-                                            <span className="text-white">{movies.length}</span>
-                                            <span>Kết quả</span>
+                                            <span className="text-white font-medium">{totalResults}</span>
+                                            <span>kết quả</span>
                                             {enablePagination && totalPages > 1 && (
                                                 <>
                                                     <span className="text-zinc-800">•</span>
-                                                    <span>Trang {currentPage}/{totalPages}</span>
+                                                    <span>trang {currentPage}/{totalPages}</span>
                                                 </>
                                             )}
                                         </>
@@ -227,7 +212,7 @@ export function MoviesFilterPage({
                             {/* New Mobile Filter Button - Visible right next to title on mobile */}
                             <button
                                 onClick={() => setIsMobileFilterOpen(true)}
-                                className="lg:hidden flex items-center gap-2 bg-white text-black px-4 py-2.5 rounded-xl font-black shadow-[0_10px_30px_rgba(255,255,255,0.1)] active:scale-95 transition-all text-[10px] uppercase tracking-widest border border-white/20"
+                                className="lg:hidden flex items-center gap-2 bg-white text-black px-4 py-2 rounded-md font-bold shadow-[0_10px_30px_rgba(255,255,255,0.1)] active:scale-95 transition-all text-xs border border-white/20"
                             >
                                 <SlidersHorizontal className="w-3.5 h-3.5" />
                                 <span>Lọc</span>
@@ -320,9 +305,6 @@ export function MoviesFilterPage({
                         animate={{ opacity: 1 }}
                         className="flex flex-col items-center justify-center py-32 text-center"
                     >
-                        <div className="w-20 h-20 rounded-full bg-white/5 flex items-center justify-center mb-6">
-                            <X className="w-10 h-10 text-gray-600" />
-                        </div>
                         <h3 className="text-2xl font-bold text-white mb-2">Không tìm thấy kết quả</h3>
                         <p className="text-gray-500 max-w-md">
                             Chúng tôi không tìm thấy phim nào khớp với bộ lọc của bạn. Thử thay đổi tiêu chí hoặc xóa bộ lọc để xem thêm kết quả.

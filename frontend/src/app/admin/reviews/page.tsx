@@ -30,7 +30,7 @@ export default function AdminReviewsListPage() {
 
     const loadCategories = async () => {
         const result = await reviewService.getCategories();
-        if (result.success) {
+        if (result.success && result.data) {
             setCategories(result.data);
             if (result.data.length > 0 && !activeTab) {
                 setActiveTab(result.data[0].slug);
@@ -41,7 +41,7 @@ export default function AdminReviewsListPage() {
     const loadSections = async (categorySlug: string) => {
         setLoading(true);
         const result = await reviewSectionService.getAdminSections(categorySlug);
-        if (result.success) {
+        if (result.success && result.data) {
             setSections(result.data);
         }
         setLoading(false);

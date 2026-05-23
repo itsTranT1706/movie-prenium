@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import dynamic from 'next/dynamic';
-import { Play, Plus, Check, Star, Clock, Calendar, ArrowLeft, AlertCircle, Loader2 } from 'lucide-react';
+import { Play, Plus, Check, Star, Clock, Calendar, ArrowLeft, AlertCircle, Loader2, Bell, BellRing } from 'lucide-react';
 import { NavigationLink, LazySection, ExpandableText, MovieMetaBadges, MovieRow, GenreTags } from '@/shared/components/ui';
 import { toast } from 'sonner';
 
@@ -18,13 +18,14 @@ import { Gallery3DCarousel } from './gallery-3d-carousel';
 
 import { useAuth, useRequireAuth } from '@/features/auth';
 import { useFavorite } from '@/shared/hooks/use-favorite';
+import { useMediaQuery } from '@/shared/hooks/use-media-query';
 import { apiClient } from '@/shared/lib/api';
 import { getRandomImage } from '@/shared/lib/utils/image-utils';
 import { getYouTubeVideoId } from '@/shared/lib/utils/youtube';
 import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
 
 import { useRef } from 'react';
-import { motion, useScroll, useTransform } from 'framer-motion';
+import { motion, useScroll, useTransform, AnimatePresence } from 'framer-motion';
 
 interface MovieDetailClientProps {
     movie: any;
@@ -47,16 +48,25 @@ export function MovieDetailClient({
     const { user, isAuthenticated } = useAuth();
     const requireAuth = useRequireAuth();
     const [mounted, setMounted] = useState(false);
+    const isMdOrLarger = useMediaQuery('(min-width: 768px)');
+    const isXlOrLarger = useMediaQuery('(min-width: 1280px)');
 
     useEffect(() => {
         setMounted(true);
     }, []);
 
-    const { isFavorite, isLoadingFavorite, toggleFavorite } = useFavorite(movie?.externalId || movie?.id, {
+    const { 
+        isFavorite, 
+        notifyOnNewEpisode, 
+        isLoadingFavorite, 
+        isLoadingNotify, 
+        toggleFavorite, 
+        toggleNotification 
+    } = useFavorite(movie?.externalId || movie?.id, {
         movieData: {
             title: movie?.title,
             originalTitle: movie?.originalTitle || movie?.subtitle,
-            mediaType: 'movie',
+            mediaType: movie?.mediaType,
             description: movie?.description,
             posterUrl: movie?.posterUrl,
             backdropUrl: movie?.backdropUrl,
@@ -66,6 +76,21 @@ export function MovieDetailClient({
             genres: movie?.genres || [],
         }
     });
+
+    const [isJustAdded, setIsJustAdded] = useState(false);
+    const [showBellTooltip, setShowBellTooltip] = useState(false);
+
+    useEffect(() => {
+        const isTVSeries = movie.mediaType === 'TV' || movie.mediaType === 'tv' || movie.mediaType === 'series' || (seasons && seasons.length > 0);
+        if (isFavorite && isJustAdded && isTVSeries) {
+            setShowBellTooltip(true);
+            const timer = setTimeout(() => {
+                setShowBellTooltip(false);
+            }, 6000);
+            setIsJustAdded(false); // Reset immediately after triggering
+            return () => clearTimeout(timer);
+        }
+    }, [isFavorite, isJustAdded, seasons]);
 
     // Poster Scale Logic
     const { scrollY } = useScroll();
@@ -135,7 +160,7 @@ export function MovieDetailClient({
 
             {/* Content */}
             <div className="relative pt-16 md:pt-0 md:-mt-32 lg:-mt-40 z-10">
-                <div className="container px-4 md:px-6">
+                <div className="container mx-auto max-w-[1200px] px-4 md:px-6">
                     <div className="flex flex-col lg:flex-row gap-6">
                         {/* Poster - Desktop only */}
                         <div className="hidden lg:block flex-shrink-0 w-[200px]">
@@ -147,7 +172,7 @@ export function MovieDetailClient({
                         </div>
 
                         {/* Info */}
-                        <div className="flex-1 text-center md:text-left">
+                        <div className="flex-1 min-w-0 text-center md:text-left">
                             <h1 className="text-2xl md:text-3xl lg:text-4xl font-black text-white mb-2 md:mb-3">
                                 {movie.title}
                             </h1>
@@ -194,10 +219,18 @@ export function MovieDetailClient({
                                         <span>Sắp chiếu</span>
                                     </button>
                                 )}
-                                <button
-                                    onClick={toggleFavorite}
+                                <div className="flex flex-row gap-3 w-full sm:w-auto flex-1">
+                                    <button
+                                    onClick={async () => {
+                                        if (!isFavorite) {
+                                            setIsJustAdded(true);
+                                        } else {
+                                            setIsJustAdded(false);
+                                        }
+                                        await toggleFavorite();
+                                    }}
                                     disabled={isLoadingFavorite}
-                                    className={`cursor-pointer flex items-center justify-center gap-2 px-5 py-3 md:py-2.5 font-semibold text-sm rounded-lg md:rounded transition-all w-full sm:w-auto ${isFavorite
+                                    className={`cursor-pointer flex items-center justify-center gap-2 px-5 py-3 md:py-2.5 font-semibold text-sm rounded-lg md:rounded transition-all flex-1 sm:flex-initial sm:w-auto ${isFavorite
                                         ? 'bg-white/20 text-white hover:bg-white/30 border border-white/30'
                                         : 'bg-gray-700/50 text-white hover:bg-gray-700'
                                         } disabled:opacity-50 disabled:cursor-not-allowed`}
@@ -219,6 +252,61 @@ export function MovieDetailClient({
                                         </>
                                     )}
                                 </button>
+                                
+                                {/* Nút Chuông Premium (Chỉ hiện khi đã thích & là phim bộ) */}
+                                                                 {isFavorite && (movie.mediaType === 'TV' || movie.mediaType === 'tv' || movie.mediaType === 'series' || (seasons && seasons.length > 0)) && (
+                                    <div className="relative w-[52px] h-[52px] md:w-11 md:h-11 shrink-0">
+                                        <AnimatePresence>
+                                            {showBellTooltip && (
+                                                <motion.div
+                                                    initial={{ opacity: 0, y: 8, scale: 0.95 }}
+                                                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                                                    exit={{ opacity: 0, y: 6, scale: 0.95 }}
+                                                    transition={{ type: 'spring', stiffness: 450, damping: 16, delay: 0.5 }}
+                                                    onClick={() => setShowBellTooltip(false)}
+                                                    className="absolute bottom-full mb-3 right-0 md:left-1/2 md:-translate-x-1/2 z-50 whitespace-nowrap bg-[#1a1a1a]/95 backdrop-blur-md text-zinc-200 font-medium text-xs px-3.5 py-2 rounded-lg border border-white/10 shadow-[0_8px_30px_rgba(0,0,0,0.85)] cursor-pointer select-none flex items-center gap-1.5"
+                                                >
+                                                    <span>Bật nhận thông báo tập mới nhé 🔔</span>
+                                                    {/* Triangle pointing down */}
+                                                    <div className="absolute top-full right-[20px] md:left-1/2 md:translate-x-0 md:-translate-x-1/2 border-x-[6px] border-x-transparent border-t-[6px] border-t-[#1a1a1a]/95" />
+                                                </motion.div>
+                                            )}
+                                        </AnimatePresence>
+
+                                        <motion.button
+                                            initial={{ scale: 0.8, opacity: 0 }}
+                                            animate={{ scale: 1, opacity: 1 }}
+                                            transition={{ type: 'spring', stiffness: 450, damping: 16 }}
+                                            onClick={() => {
+                                                toggleNotification();
+                                                setShowBellTooltip(false);
+                                            }}
+                                            disabled={isLoadingNotify || !mounted}
+                                            title={notifyOnNewEpisode ? 'Tắt thông báo tập mới' : 'Bật thông báo tập mới'}
+                                            className={`
+                                                group cursor-pointer relative flex items-center justify-center w-[52px] h-[52px] md:w-11 md:h-11 rounded-lg md:rounded-full shrink-0 transition-colors duration-300
+                                                ${notifyOnNewEpisode 
+                                                    ? 'bg-red-500/10 border border-red-500/30 hover:bg-red-500/20 hover:border-red-500/50 shadow-[0_0_15px_rgba(239,68,68,0.15)]' 
+                                                    : 'bg-white/10 hover:bg-white/20 border border-white/10'
+                                                }
+                                                disabled:opacity-50 disabled:cursor-not-allowed
+                                            `}
+                                        >
+                                            {isLoadingNotify ? (
+                                                <Loader2 className="w-5 h-5 animate-spin text-white" />
+                                            ) : notifyOnNewEpisode ? (
+                                                <>
+                                                    {/* Hiệu ứng pulse tỏa sáng */}
+                                                    <span className="absolute inset-0 rounded-lg md:rounded-full animate-ping opacity-15 bg-red-500"></span>
+                                                    <BellRing className="w-5 h-5 text-red-500 drop-shadow-md group-hover:scale-110 transition-transform" />
+                                                </>
+                                            ) : (
+                                                <Bell className="w-5 h-5 text-white/70 group-hover:text-white group-hover:rotate-12 transition-transform" />
+                                            )}
+                                        </motion.button>
+                                    </div>
+                                )}
+                                </div>
                             </div>
 
 
@@ -252,7 +340,9 @@ export function MovieDetailClient({
 
                             {/* Mobile/Tablet: Community Pulse & Gallery (hidden on xl+) */}
                             <div className="xl:hidden mt-6 space-y-6">
-                                <CommunityPulse movie={movie} comments={comments} />
+                                {isMdOrLarger && (
+                                    <CommunityPulse movie={movie} comments={comments} />
+                                )}
 
                                 {/* Gallery for mobile - simplified layout */}
                                 <div className="overflow-hidden rounded-xl">
@@ -288,7 +378,9 @@ export function MovieDetailClient({
 
                         {/* Community Pulse & Trailer - Right Column (Desktop) */}
                         <div className="hidden xl:flex flex-col gap-4 w-[550px] flex-shrink-0 overflow-visible">
-                            <CommunityPulse movie={movie} comments={comments} />
+                            {isXlOrLarger && (
+                                <CommunityPulse movie={movie} comments={comments} />
+                            )}
 
                             {/* 3D Gallery Carousel */}
                             <div className="mt-4 overflow-visible">
@@ -328,11 +420,11 @@ export function MovieDetailClient({
 
 
                 {/* Main Content Section with 2 Columns */}
-                <div className="container mt-12">
+                <div className="container mx-auto max-w-[1200px] px-4 md:px-6 mt-12">
                     <div className="border-t border-white/10 pt-8">
                         <div className="flex flex-col lg:flex-row gap-8 lg:gap-0">
                             {/* Left Column: Episodes + Comments */}
-                            <div className="flex-1 lg:pr-8">
+                            <div className="flex-1 min-w-0 lg:pr-8">
                                 {seasons && seasons.length > 0 ? (
                                     <EpisodeSelector
                                         movieId={movie.id}
@@ -396,13 +488,15 @@ export function MovieDetailClient({
                                 )}
 
                                 {/* Comments Section */}
-                                <div className="mt-12 pt-8 border-t border-white/10">
-                                    <CommentSection movieId={movie?.externalId || movie?.id} />
-                                </div>
+                                {isMdOrLarger && (
+                                    <div className="mt-12 pt-8 border-t border-white/10">
+                                        <CommentSection movieId={movie?.externalId || movie?.id} />
+                                    </div>
+                                )}
                             </div>
 
                             {/* Right Column: Community Pulse & Top Movies */}
-                            <div className="w-full lg:w-80 flex-shrink-0 lg:pl-8 lg:border-l lg:border-white/10 space-y-8">
+                            <div className="hidden lg:block w-full lg:w-80 flex-shrink-0 lg:pl-8 lg:border-l lg:border-white/10 space-y-8">
                                 {/* Community Pulse Section moved to top */}
 
 

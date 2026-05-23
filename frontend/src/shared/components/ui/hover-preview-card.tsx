@@ -10,6 +10,7 @@ import { apiClient } from '@/shared/lib/api';
 import { useAuth } from '@/features/auth';
 import { useFavorite } from '@/shared/hooks/use-favorite';
 import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
+import { useQuery } from '@tanstack/react-query';
 
 export interface MoviePreviewData {
     id: string;
@@ -33,6 +34,7 @@ export interface MoviePreviewData {
     rating?: number;
     mediaType?: 'movie' | 'tv';
     provider?: string;
+
 }
 
 interface HoverPreviewCardProps {
@@ -70,22 +72,18 @@ export function HoverPreviewCard({
     const iframeRef = useRef<HTMLIFrameElement>(null);
     const timeoutRef = useRef<NodeJS.Timeout | null>(null);
     const trailerRevealTimerRef = useRef<NodeJS.Timeout | null>(null);
-    const hasFetchedDataRef = useRef(false);
 
     // Check if we already have sufficient data from props to skip the loading skeleton
     const hasSufficientData = !!(movie.genres?.length && movie.year && movie.rating);
-    const [isDataLoaded, setIsDataLoaded] = useState(hasSufficientData);
     
     // Check if we need to fetch anything at all
     const needsMoreData = !movie.trailerUrl || !movie.logoUrl || !movie.genres?.length;
-    
-    const [trailerUrl, setTrailerUrl] = useState<string | undefined>(movie.trailerUrl);
-    const [logoUrl, setLogoUrl] = useState<string | undefined>(movie.logoUrl);
     
     // Initialize backdropLoaded to true if we have data to completely bypass the initial shimmer frame
     const [backdropLoaded, setBackdropLoaded] = useState(hasSufficientData);
     const [showTrailer, setShowTrailer] = useState(false);
     const [isHovered, setIsHovered] = useState(false);
+    const [debouncedIsHovered, setDebouncedIsHovered] = useState(false);
     
     // Toggle mute/unmute via YouTube IFrame API postMessage (no iframe reload)
     const toggleMute = (e: React.MouseEvent) => {
@@ -108,11 +106,30 @@ export function HoverPreviewCard({
         return () => setIsMounted(false);
     }, []);
 
-    // Fetch missing data when hovered (Pre-fetch during hover delay)
-    const [fetchedMovie, setFetchedMovie] = useState<Partial<MoviePreviewData>>({});
+    // Debounce hover state to avoid calling API on quick mouse swipes
+    useEffect(() => {
+        if (!isHovered) {
+            setDebouncedIsHovered(false);
+            return;
+        }
+        const timer = setTimeout(() => {
+            setDebouncedIsHovered(true);
+        }, 150);
+        return () => clearTimeout(timer);
+    }, [isHovered]);
 
-    // Use effectively fetched IDs for favorite check to ensure consistency
-    const effectiveId = getWatchUrlId(fetchedMovie as any) || fetchedMovie.slug || movie.slug || movie.id;
+    const tmdbId = getWatchUrlId(movie as any) || movie.slug || movie.id;
+
+    // React Query to fetch movie details when hovered
+    const { data: movieDetailResponse, isLoading: isQueryLoading } = useQuery({
+        queryKey: ['movies', 'preview', tmdbId],
+        queryFn: () => apiClient.getMovieDetails(tmdbId, true),
+        enabled: debouncedIsHovered && needsMoreData,
+        staleTime: 60 * 1000,
+    });
+
+    const movieDetail = movieDetailResponse?.success ? movieDetailResponse.data : null;
+    const effectiveId = movieDetail?.externalId || movie.externalId || movieDetail?.id || movie.id;
 
     const { isFavorite, isLoadingFavorite, toggleFavorite } = useFavorite(effectiveId, {
         movieData: {
@@ -120,87 +137,25 @@ export function HoverPreviewCard({
             mediaType: movie.mediaType || 'movie',
             posterUrl: movie.posterUrl,
             backdropUrl: movie.backdropUrl,
-            description: movie.description,
-            year: movie.year,
-            rating: movie.rating,
-            genres: movie.genres
+            year: movie.year || (movieDetail?.year ? (movieDetail?.year) : undefined),
+            rating: movie.rating || movieDetail?.rating,
+            genres: movie.genres || movieDetail?.genres,
+            externalId: movieDetail?.externalId || movie.externalId,
+            slug: movieDetail?.slug || movie.slug
         }
     });
-    
-    useEffect(() => {
-        let isMounted = true;
-        let fetchTimer: NodeJS.Timeout;
 
-        if (isHovered && !hasFetchedDataRef.current) {
-            // If we have everything we need, don't even trigger the fetch timer
-            if (!needsMoreData) {
-                hasFetchedDataRef.current = true;
-                setIsDataLoaded(true);
-                return;
-            }
-
-            // Wait 150ms before fetching to avoid spamming API on quick mouse swipes
-            fetchTimer = setTimeout(() => {
-                const fetchData = async () => {
-                    try {
-                        hasFetchedDataRef.current = true;
-                        const tmdbId = getWatchUrlId(movie as any) || movie.slug || movie.id;
-                        const response = await apiClient.getMovieDetails(tmdbId, true);
-                        if (isMounted && response.success && response.data) {
-                            const movieDetail = response.data;
-                            setFetchedMovie({
-                                id: movieDetail.id,
-                                externalId: movieDetail.externalId,
-                                trailerUrl: movieDetail.trailerUrl,
-                                logoUrl: movieDetail.logoUrl,
-                                genres: movieDetail.genres,
-                                year: movieDetail.year,
-                                rating: movieDetail.rating,
-                                quality: movieDetail.quality,
-                                ageRating: movieDetail.ageRating,
-                                duration: movieDetail.duration,
-                                episodeCurrent: movieDetail.episodeCurrent,
-                                lang: movieDetail.lang,
-                            });
-                            if (movieDetail.trailerUrl) setTrailerUrl(movieDetail.trailerUrl);
-                            if (movieDetail.logoUrl) setLogoUrl(movieDetail.logoUrl);
-                        }
-                    } catch (error) {
-                        console.error(`Failed to fetch preview data for ${movie.title}:`, error);
-                    } finally {
-                        if (isMounted) {
-                            setIsDataLoaded(true);
-                        }
-                    }
-                };
-                fetchData();
-            }, 150);
-        } else if (isHovered && hasFetchedDataRef.current) {
-            // Already fetched or fetching
-            setIsDataLoaded(true);
-        }
-
-        if (!isHovered) {
-            // Reset state when hover ends
-            hasFetchedDataRef.current = false;
-            setIsDataLoaded(hasSufficientData);
-        }
-
-        return () => {
-            isMounted = false;
-            clearTimeout(fetchTimer);
-        };
-    }, [isHovered, movie.externalId, movie.id, movie.title]);
-
-    // Merge original movie data with fetched data
+    const trailerUrl = movieDetail?.trailerUrl || movie.trailerUrl;
+    const logoUrl = movieDetail?.logoUrl || movie.logoUrl;
+    const isDataLoaded = !needsMoreData || (!isQueryLoading && (!!movieDetail || !debouncedIsHovered));
 
     const displayMovie = {
         ...movie,
-        ...fetchedMovie,
+        ...movieDetail,
         // Keep original if fetched is missing
-        genres: fetchedMovie.genres || movie.genres,
-        trailerUrl: trailerUrl || movie.trailerUrl,
-        logoUrl: logoUrl || movie.logoUrl,
+        genres: movieDetail?.genres || movie.genres,
+        trailerUrl,
+        logoUrl,
     };
 
     // Reveal trailer with delay to allow iframe to buffer behind the backdrop
@@ -277,6 +232,10 @@ export function HoverPreviewCard({
 
     const handleMouseEnter = () => {
         if (disabled) return;
+        // Extra safeguard: prevent opening preview on mobile and touch devices
+        if (typeof window !== 'undefined' && window.matchMedia('(hover: none)').matches) {
+            return;
+        }
         setIsHovered(true);
         timeoutRef.current = setTimeout(() => {
             setIsVisible(true);

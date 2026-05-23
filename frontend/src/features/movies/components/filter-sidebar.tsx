@@ -23,6 +23,11 @@ interface FilterSidebarProps {
 
 // Constants moved to shared/constants/filter-options.ts
 
+interface FilterOptionItemProps {
+    label: string;
+    isActive: boolean;
+    onClick: () => void;
+}
 
 function FilterOptionItem({ label, isActive, onClick }: FilterOptionItemProps) {
     return (

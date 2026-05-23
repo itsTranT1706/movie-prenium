@@ -127,12 +127,12 @@ export function CuratedMovieBatchAddModal({ isOpen, onClose, listKey, onSuccess 
                 category: batchCategory || undefined
             }));
 
-            const response = await apiClient.request('/curated-movies/bulk', {
+            const response = await apiClient.request<{ addedCount: number; skippedCount: number }>('/curated-movies/bulk', {
                 method: 'POST',
                 body: JSON.stringify({ movies: moviesToAdd })
             });
 
-            if (response.success) {
+            if (response.success && response.data) {
                 const { addedCount, skippedCount } = response.data;
                 if (addedCount > 0) {
                     toast.success(`Đã thêm ${addedCount} phim mới.${skippedCount > 0 ? ` (Bỏ qua ${skippedCount} phim đã có)` : ''}`);

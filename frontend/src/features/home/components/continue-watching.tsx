@@ -31,7 +31,7 @@ export default function ContinueWatching({ items, isLoggedIn }: ContinueWatching
             <div className="w-full px-4 md:px-12 lg:px-16 2xl:px-12">
                 {/* Header */}
                 <div className="flex justify-between items-center mb-3">
-                    <h2 className="text-2xl md:text-3xl font-extrabold text-white flex items-center gap-3 uppercase tracking-widest border-l-4 border-[#ff2020] pl-4 shadow-black drop-shadow-lg">
+                    <h2 className="text-lg sm:text-xl md:text-2xl lg:text-3xl font-extrabold text-white flex items-center gap-3 uppercase tracking-widest border-l-4 border-[#ff2020] pl-4 shadow-black drop-shadow-lg leading-tight">
                         <Play className="w-6 h-6 md:w-8 md:h-8 text-red-600 fill-red-600" />
                         <span>Continue Watching</span>
                     </h2>

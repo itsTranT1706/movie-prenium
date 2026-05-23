@@ -20,4 +20,5 @@ export { default as GenreCardGrid } from './components/genre-card-grid';
 export * from './components/skeletons';
 export { default as AnimeShowcaseWrapper } from './components/anime-showcase-wrapper';
 export { default as DynamicCuratedSections } from './components/dynamic-curated-sections';
+export { default as MovieHomeClient } from './components/movie-home-client';
 export { SplashIntro } from './components/splash-intro';

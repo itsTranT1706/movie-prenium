@@ -19,6 +19,7 @@ export {
     CarouselItem,
     CarouselNext,
     CarouselPrevious,
+    type CarouselApi,
 } from './carousel';
 
 // Re-export Pagination components

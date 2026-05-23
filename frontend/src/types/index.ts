@@ -1,3 +1,5 @@
+export type UserTier = 'FREE' | 'PRO';
+
 export interface User {
     id: string;
     email: string;
@@ -8,6 +10,7 @@ export interface User {
     gender?: string;
     role: 'USER' | 'ADMIN';
     createdAt?: string;
+    tier?: UserTier;
 }
 
 export interface AuthResponse {
@@ -41,6 +44,7 @@ export interface Movie {
     episodeCurrent?: string;
     ageRating?: string;
     provider?: string;
+    year?: number;
 }
 
 export interface MovieWithSources extends Movie {
