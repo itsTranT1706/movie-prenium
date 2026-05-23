@@ -1,9 +1,7 @@
 'use client';
 
-
 import { motion, useScroll, useTransform, useSpring } from 'framer-motion';
 import { ChevronLeft, MoreVertical } from 'lucide-react';
-import { useRouter } from 'next/navigation';
 import { NavigationLink } from '@/shared/components/ui/navigation-link';
 
 interface MobileWatchPlayerProps {
@@ -14,18 +12,15 @@ interface MobileWatchPlayerProps {
 }
 
 export function MobileWatchPlayer({ videoUrl, title, posterUrl, movieId }: MobileWatchPlayerProps) {
-    const router = useRouter();
-
     const { scrollY } = useScroll();
 
-    // Parallax & Scale effects
+    // Parallax & Scale effects on scroll
     const scale = useTransform(scrollY, [0, 200], [1, 0.95]);
 
     // Header overlay opacity (show when scrolled down)
     const headerOpacity = useTransform(scrollY, [100, 200], [0, 1]);
 
     const springScale = useSpring(scale, { stiffness: 300, damping: 30 });
-
 
     return (
         <div className="relative w-full z-50">
@@ -80,8 +75,6 @@ export function MobileWatchPlayer({ videoUrl, title, posterUrl, movieId }: Mobil
                             <ChevronLeft className="w-6 h-6" />
                         </NavigationLink>
                     </div>
-
-
                 </motion.div>
             </div>
         </div>
