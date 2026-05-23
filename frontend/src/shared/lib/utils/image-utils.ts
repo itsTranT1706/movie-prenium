@@ -34,6 +34,11 @@ export function optimizeImageUrl(
 ): string {
     if (!url) return '';
 
+    // Convert KKPhim images to WebP via their proxy API
+    if (url.includes('phimimg.com') && !url.includes('phimapi.com/image.php')) {
+        return `https://phimapi.com/image.php?url=${encodeURIComponent(url)}`;
+    }
+
     // Only optimize TMDB images
     if (!url.includes('image.tmdb.org')) {
         return url;
