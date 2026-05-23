@@ -17,9 +17,10 @@ import {
     DeleteCuratedListUseCase,
     ReorderCuratedListsUseCase,
 } from '../../application';
-import { RolesGuard, Roles, TierGuard } from '@/modules/auth/infrastructure/guards';
+import { RolesGuard, Roles, TierGuard, JwtAuthGuard } from '@/modules/auth/infrastructure/guards';
 
-@UseGuards(TierGuard)
+// @UseGuards(TierGuard)
+@UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('curated-lists')
 export class CuratedListController {
     constructor(
