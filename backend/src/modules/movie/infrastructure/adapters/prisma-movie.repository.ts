@@ -14,18 +14,25 @@ export class PrismaMovieRepository implements MovieRepositoryPort {
   }
 
   async findByExternalId(externalId: string): Promise<Movie | null> {
+    if (!externalId || externalId === 'undefined' || externalId === 'null' || externalId.trim() === '') {
+      return null;
+    }
     const movie = await this.prisma.movie.findUnique({ where: { externalId } });
     if (!movie) return null;
     return this.toDomain(movie);
   }
 
   async findBySlug(slug: string): Promise<Movie | null> {
+    if (!slug || slug.trim() === '') return null;
     const movie = await this.prisma.movie.findFirst({ where: { slug } });
     if (!movie) return null;
     return this.toDomain(movie);
   }
 
   async findByExternalIdWithCache(externalId: string): Promise<Movie | null> {
+    if (!externalId || externalId === 'undefined' || externalId === 'null' || externalId.trim() === '') {
+      return null;
+    }
     const movie = await this.prisma.movie.findUnique({ where: { externalId } });
 
     if (!movie) return null;
@@ -105,25 +112,25 @@ export class PrismaMovieRepository implements MovieRepositoryPort {
   }
 
   async save(entity: Movie): Promise<Movie> {
-    // Validate externalId - must be a non-empty string that's not "undefined"
-    const externalId = entity.externalId;
-    if (
-      !externalId ||
-      externalId === 'undefined' ||
-      externalId === 'null' ||
-      externalId.trim() === ''
-    ) {
-      console.warn(
-        `[PrismaMovieRepository] Skipping save for movie with invalid externalId: "${externalId}", title: "${entity.title}"`,
-      );
-      // Return the entity as-is without saving to avoid Prisma errors
-      return entity;
-    }
+    const externalId =
+      entity.externalId &&
+      entity.externalId !== 'undefined' &&
+      entity.externalId !== 'null' &&
+      entity.externalId.trim() !== ''
+        ? entity.externalId
+        : null;
 
-    // Check if movie already exists in cache
-    const existing = await this.prisma.movie.findUnique({
-      where: { externalId },
-    });
+    // Check if movie already exists in cache (first by externalId if present, then by slug)
+    let existing: any = null;
+    if (externalId) {
+      existing = await this.prisma.movie.findUnique({
+        where: { externalId },
+      });
+    } else if (entity.slug) {
+      existing = await this.prisma.movie.findFirst({
+        where: { slug: entity.slug },
+      });
+    }
 
     const data = {
       externalId,
@@ -153,12 +160,19 @@ export class PrismaMovieRepository implements MovieRepositoryPort {
       streamUrl: entity.streamUrl,
     };
 
-    // Use externalId as the unique key for upsert to avoid duplicates
-    const movie = await this.prisma.movie.upsert({
-      where: { externalId },
-      update: data,
-      create: { id: entity.id, ...data },
-    });
+    let movie;
+    if (existing) {
+      // Update existing movie
+      movie = await this.prisma.movie.update({
+        where: { id: existing.id },
+        data,
+      });
+    } else {
+      // Create new movie
+      movie = await this.prisma.movie.create({
+        data: { id: entity.id, ...data },
+      });
+    }
 
     return this.toDomain(movie, entity);
   }

@@ -181,44 +181,71 @@ export class PrismaWatchHistoryRepository implements WatchHistoryRepository {
       }
       // ===== END EPISODE DEDUPLICATION LOGIC =====
 
-      const data = await this.prisma.watchHistory.upsert({
-        where: {
-          userId_movieId_episodeNumber: {
+      try {
+        const data = await this.prisma.watchHistory.upsert({
+          where: {
+            userId_movieId_episodeNumber: {
+              userId,
+              movieId: actualMovieId, // Use the actual movie ID
+              episodeNumber: episodeNum as any,
+            },
+          },
+          update: {
+            lastWatchedAt: new Date(),
+            completed: false,
+            serverName: serverName || undefined,
+            serverDisplayName: serverDisplayName || undefined,
+          },
+          create: {
             userId,
             movieId: actualMovieId, // Use the actual movie ID
-            episodeNumber: episodeNum as any,
+            episodeNumber: episodeNum,
+            serverName: serverName || undefined,
+            serverDisplayName: serverDisplayName || undefined,
+            firstWatchedAt: new Date(),
+            lastWatchedAt: new Date(),
+            completed: false,
           },
-        },
-        update: {
-          lastWatchedAt: new Date(),
-          completed: false,
-          serverName: serverName || undefined,
-          serverDisplayName: serverDisplayName || undefined,
-        },
-        create: {
-          userId,
-          movieId: actualMovieId, // Use the actual movie ID
-          episodeNumber: episodeNum,
-          serverName: serverName || undefined,
-          serverDisplayName: serverDisplayName || undefined,
-          firstWatchedAt: new Date(),
-          lastWatchedAt: new Date(),
-          completed: false,
-        },
-        include: {
-          movie: true,
-        },
-      });
+          include: {
+            movie: true,
+          },
+        });
 
-      console.log('✅ [Repository] Upserted successfully:', {
-        id: data.id,
-        movieId: data.movieId,
-        episodeNumber: data.episodeNumber,
-      });
+        console.log('✅ [Repository] Upserted successfully:', {
+          id: data.id,
+          movieId: data.movieId,
+          episodeNumber: data.episodeNumber,
+        });
 
-      return this.toDomain(data);
+        return this.toDomain(data);
+      } catch (error: any) {
+        if (error.code === 'P2002') {
+          console.log('ℹ️ [Repository] Concurrency conflict on watch history upsert. Retrying with update...');
+          const data = await this.prisma.watchHistory.update({
+            where: {
+              userId_movieId_episodeNumber: {
+                userId,
+                movieId: actualMovieId,
+                episodeNumber: episodeNum as any,
+              },
+            },
+            data: {
+              lastWatchedAt: new Date(),
+              completed: false,
+              serverName: serverName || undefined,
+              serverDisplayName: serverDisplayName || undefined,
+            },
+            include: {
+              movie: true,
+            },
+          });
+          return this.toDomain(data);
+        }
+        console.error('❌ [Repository] Upsert failed:', error);
+        throw error;
+      }
     } catch (error) {
-      console.error('❌ [Repository] Upsert failed:', error);
+      console.error('❌ [Repository] addOrUpdate error:', error);
       throw error;
     }
   }

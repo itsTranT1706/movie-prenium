@@ -141,9 +141,10 @@ export class FilterMoviesUseCase {
       }
       // Default: Get popular movies
       else {
-        movies = await this.kkphimProvider.getPopularMovies(page);
-        apiTotalPages = movies.length >= limit ? Math.min(page + 10, 50) : page;
-        console.log(`Popular movies returned ${movies.length} movies`);
+        const result = await this.kkphimProvider.getPopularMoviesWithPagination(page);
+        movies = result.movies;
+        apiTotalPages = result.totalPages;
+        console.log(`Popular movies returned ${movies.length} movies, ${apiTotalPages} total pages`);
       }
 
       // Apply MINIMAL client-side filters only for criteria not supported by API
@@ -176,14 +177,21 @@ export class FilterMoviesUseCase {
         `Pagination: page ${page}/${totalPages}, showing ${total} movies`,
       );
 
-      // Save each movie to repository for caching and return enriched movies
-      const enrichedMovies = await Promise.all(
-        filteredMovies.map((movie) => this.movieRepository.save(movie)),
-      );
+      // Save each movie to repository in the background for caching sequentially
+      // This prevents connection pool starvation and allows blazing fast responses
+      (async () => {
+        for (const movie of filteredMovies) {
+          try {
+            await this.movieRepository.save(movie);
+          } catch (err) {
+            console.error(`Failed to cache movie "${movie.title}" in background:`, err.message);
+          }
+        }
+      })();
 
       return Result.ok({
-        movies: enrichedMovies,
-        total: enrichedMovies.length,
+        movies: filteredMovies,
+        total: filteredMovies.length,
         page,
         totalPages,
       });

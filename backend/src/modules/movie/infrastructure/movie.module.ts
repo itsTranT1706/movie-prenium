@@ -26,6 +26,7 @@ import {
   StreamingProviderRegistry,
   PrismaReactionRepository,
 } from './adapters';
+import { MovieSyncCronService } from './services/movie-sync.cron';
 import { MovieController, MovieReactionController } from './controllers';
 
 @Module({
@@ -73,6 +74,9 @@ import { MovieController, MovieReactionController } from './controllers';
       provide: REACTION_REPOSITORY,
       useClass: PrismaReactionRepository,
     },
+
+    // Cron Services
+    MovieSyncCronService,
   ],
   exports: [
     MOVIE_REPOSITORY,
@@ -81,6 +85,7 @@ import { MovieController, MovieReactionController } from './controllers';
     TMDBMovieProvider,
     StreamingProviderRegistry,
     REACTION_REPOSITORY,
+    MovieSyncCronService,
   ],
 })
 export class MovieModule {}
