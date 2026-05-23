@@ -23,29 +23,29 @@ export interface NotificationResponse {
 
 export class NotificationService extends BaseApiClient {
   async getNotifications(page = 1, limit = 5) {
-    const response = await this.request<NotificationResponse>(`/notifications?page=${page}&limit=${limit}`);
+    const response = await this.request<NotificationResponse>(`/sync?page=${page}&limit=${limit}`);
     return response.data || { items: [], meta: { total: 0, page: 1, limit: 5, totalPages: 0 } };
   }
 
   async getUnreadCount() {
-    const response = await this.request<{ count: number }>('/notifications/unread-count');
+    const response = await this.request<{ count: number }>('/sync/unread-count');
     return response.data?.count || 0;
   }
 
   async markAsRead(id: string) {
-    await this.request(`/notifications/${id}/read`, {
+    await this.request(`/sync/${id}/read`, {
       method: 'PATCH',
     });
   }
 
   async markAllAsRead() {
-    await this.request('/notifications/read-all', {
+    await this.request('/sync/read-all', {
       method: 'PATCH',
     });
   }
 
   async deleteAll() {
-    await this.request('/notifications', {
+    await this.request('/sync', {
       method: 'DELETE',
     });
   }

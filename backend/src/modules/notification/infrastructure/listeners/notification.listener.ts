@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
 import { PrismaService } from '@/shared/infrastructure/prisma';
 import { NotificationService } from '../../application/services/notification.service';
+import * as crypto from 'crypto';
 
 @Injectable()
 export class NotificationListener {
@@ -55,15 +56,7 @@ export class NotificationListener {
       let movieSlug = payload.movieSlug;
       
       if (!movieSlug) {
-        const movie = await this.prisma.movieStandard.findFirst({
-          where: { 
-            OR: [
-              { slug: payload.movieId },
-              { tmdbId: !isNaN(Number(payload.movieId)) ? Number(payload.movieId) : undefined }
-            ]
-          },
-          select: { slug: true }
-        }) || await this.prisma.movie.findFirst({
+        const movie = await this.prisma.movie.findFirst({
           where: { 
             OR: [
               { slug: payload.movieId },
@@ -154,15 +147,7 @@ export class NotificationListener {
       }
 
       // 3. Resolve Movie Slug and Title
-      const movie = await this.prisma.movieStandard.findFirst({
-        where: { 
-          OR: [
-            { slug: comment.movieId },
-            { tmdbId: !isNaN(Number(comment.movieId)) ? Number(comment.movieId) : undefined }
-          ]
-        },
-        select: { slug: true, title: true }
-      }) || await this.prisma.movie.findFirst({
+      const movie = await this.prisma.movie.findFirst({
         where: { 
           OR: [
             { slug: comment.movieId },
@@ -253,6 +238,82 @@ export class NotificationListener {
       this.logger.log(`🗑️ Unupvoted. Milestone ${brokenMilestone} broken. Removed ${deleteResult.count} upvote notifications for comment ${payload.commentId}`);
     } catch (error) {
       this.logger.error(`❌ Failed to remove upvote notification: ${error.message}`);
+    }
+  }
+
+  @OnEvent('episode.released', { async: true })
+  async handleEpisodeReleased(payload: {
+    movieId: string;
+    movieTitle: string;
+    episodeNumber: number;
+    movieSlug: string;
+    lang: string;
+    isCompleted?: boolean;
+  }) {
+    try {
+      this.logger.log(`🎬 Episode released event received for movie: ${payload.movieId} (completed: ${payload.isCompleted})`);
+
+      // Chỉ lấy những người yêu thích phim này và CÓ BẬT CHUÔNG thông báo (notifyOnNewEpisode = true)
+      const subscribers = await this.prisma.favorite.findMany({
+        where: { 
+          movieId: payload.movieId,
+          notifyOnNewEpisode: true 
+        },
+        select: { userId: true },
+      });
+
+      if (subscribers.length === 0) {
+        this.logger.log(`   └─ No active bell subscribers for movie ${payload.movieId}`);
+        return;
+      }
+
+      // Lấy thông tin phim để dựng URL chuẩn xác theo chuẩn đặt tên phim
+      const localMovie = await this.prisma.movie.findUnique({
+        where: { id: payload.movieId },
+        select: { slug: true, externalId: true, posterUrl: true },
+      });
+
+      const effectiveSlug = localMovie?.slug || payload.movieSlug;
+      let urlIdentifier = effectiveSlug;
+
+      if (localMovie?.externalId && /^\d+$/.test(localMovie.externalId)) {
+        urlIdentifier = `${effectiveSlug}.tmdb.${Number(localMovie.externalId).toString(36)}`;
+      }
+
+      const isCompleted = payload.isCompleted ?? false;
+      const title = isCompleted ? '🎉 Phim đã trọn bộ!' : '🎉 Có tập mới cực hot!';
+      const message = isCompleted
+        ? `Bộ phim "${payload.movieTitle}" bạn yêu thích đã HOÀN TẤT (trọn bộ ${payload.episodeNumber} tập) ${payload.lang}. Xem trọn bộ ngay thôi! 🍿`
+        : `Tập ${payload.episodeNumber} của bộ phim "${payload.movieTitle}" bạn yêu thích đã có ${payload.lang}. Xem ngay thôi!`;
+      const linkUrl = `/movies/${urlIdentifier}`;
+
+      const notifications = subscribers.map((sub) => ({
+        id: crypto.randomUUID(),
+        userId: sub.userId,
+        type: 'EPISODE_RELEASE',
+        title,
+        message,
+        data: {
+          movieId: payload.movieId,
+          episodeNumber: payload.episodeNumber,
+          linkUrl,
+          posterUrl: localMovie?.posterUrl,
+        },
+        isRead: false,
+      }));
+
+      const created = await this.prisma.notification.createMany({ data: notifications });
+      this.logger.log(`✅ Bulk inserted ${created.count} EPISODE_RELEASE notifications successfully!`);
+
+      // Phát sự kiện SSE thời gian thực cho từng client
+      notifications.forEach((notification) => {
+        this.notificationService.emitLive({
+          ...notification,
+          createdAt: new Date(),
+        });
+      });
+    } catch (error) {
+      this.logger.error(`❌ Failed to send EPISODE_RELEASE notification: ${error.message}`);
     }
   }
 }

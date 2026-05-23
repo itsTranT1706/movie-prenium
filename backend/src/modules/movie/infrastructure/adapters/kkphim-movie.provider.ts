@@ -247,6 +247,38 @@ export class KKPhimMovieProvider implements MovieProviderPort {
   }
 
   /**
+   * Get popular/latest movies with pagination metadata
+   */
+  async getPopularMoviesWithPagination(
+    page = 1,
+  ): Promise<{ movies: Movie[]; totalPages: number; currentPage: number; totalItems: number }> {
+    try {
+      const url = `${this.baseUrl}/danh-sach/phim-moi-cap-nhat-v3?page=${page}`;
+      this.logger.debug(`Getting popular with pagination: ${url}`);
+
+      const response =
+        await this.httpService.axiosRef.get<KKPhimListResponse>(url);
+
+      if (!response.data?.status || !response.data?.items) {
+        return { movies: [], totalPages: 1, currentPage: 1, totalItems: 0 };
+      }
+
+      const movies = response.data.items.map((movie) =>
+        this.mapToMovie(movie, undefined, this.cdnImageUrl),
+      );
+
+      const totalPages = response.data.pagination?.totalPages || 1;
+      const currentPage = response.data.pagination?.currentPage || page;
+      const totalItems = response.data.pagination?.totalItems || movies.length;
+
+      return { movies, totalPages, currentPage, totalItems };
+    } catch (error) {
+      this.logger.error(`Get popular with pagination failed: ${error.message}`);
+      return { movies: [], totalPages: 1, currentPage: 1, totalItems: 0 };
+    }
+  }
+
+  /**
    * Get top rated movies
    * KKPhim doesn't have a dedicated top-rated endpoint, use popular as fallback
    */
@@ -635,7 +667,7 @@ export class KKPhimMovieProvider implements MovieProviderPort {
     const backdropUrl = this.buildImageUrl(kkphimMovie.thumb_url, imageCdn);
 
     return Movie.create(uuidv4(), {
-      externalId: kkphimMovie.tmdb?.id || kkphimMovie.slug,
+      externalId: kkphimMovie.tmdb?.id ? String(kkphimMovie.tmdb.id) : undefined,
       slug: kkphimMovie.slug,
       title: kkphimMovie.name,
       originalTitle: kkphimMovie.origin_name,
@@ -675,12 +707,22 @@ export class KKPhimMovieProvider implements MovieProviderPort {
     cdnUrl: string,
   ): string | undefined {
     if (!path) return undefined;
+    
+    let fullUrl = '';
     if (path.startsWith('http://') || path.startsWith('https://')) {
-      return path;
+      fullUrl = path;
+    } else {
+      // Remove leading slash if present
+      const cleanPath = path.startsWith('/') ? path.substring(1) : path;
+      fullUrl = `${cdnUrl}/${cleanPath}`;
     }
-    // Remove leading slash if present
-    const cleanPath = path.startsWith('/') ? path.substring(1) : path;
-    return `${cdnUrl}/${cleanPath}`;
+
+    // Convert KKPhim images to WebP via their proxy API
+    if (fullUrl.includes('phimimg.com') && !fullUrl.includes('phimapi.com/image.php')) {
+      return `https://phimapi.com/image.php?url=${encodeURIComponent(fullUrl)}`;
+    }
+
+    return fullUrl;
   }
 
   /**

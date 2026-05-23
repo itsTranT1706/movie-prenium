@@ -52,7 +52,6 @@ export class AddFavoriteUseCase {
         );
       }
     }
-
     // If not found by externalId, try using movieId as externalId
     if (!movie) {
       movie = await this.movieRepository.findByExternalId(input.movieId);
@@ -63,13 +62,43 @@ export class AddFavoriteUseCase {
       }
     }
 
+    // If still not found, try using movieId as slug
+    if (!movie) {
+      movie = await this.movieRepository.findBySlug(input.movieId);
+      if (movie) {
+        this.logger.log(
+          `Found movie by slug (from movieId): ${movie.id} - ${movie.title}`,
+        );
+      }
+    }
+
+    // If still not found, try using externalId as slug
+    if (!movie && input.externalId) {
+      movie = await this.movieRepository.findBySlug(input.externalId);
+      if (movie) {
+        this.logger.log(
+          `Found movie by slug (from externalId): ${movie.id} - ${movie.title}`,
+        );
+      }
+    }
+
     // If still not found and movieData provided, create new movie
     if (!movie && input.movieData) {
+      const rawExternalId = input.movieData.externalId || input.externalId || input.movieId;
+      const isInputSlug = this.isSlug(rawExternalId);
+
+      // If the incoming ID is a slug, we use it as the slug. If there's no separate externalId,
+      // we also populate externalId with the slug to satisfy DB constraints, but we NEVER leave slug as null!
+      const resolvedSlug = input.movieData.slug || (isInputSlug ? rawExternalId : undefined);
+      const resolvedExternalId = isInputSlug ? (input.movieData.externalId || rawExternalId) : rawExternalId;
+
       this.logger.log(
-        `Creating new movie with externalId: ${input.externalId || input.movieId}`,
+        `Creating new movie - resolvedExternalId: ${resolvedExternalId}, resolvedSlug: ${resolvedSlug}`,
       );
+
       const newMovie = Movie.create(uuidv4(), {
-        externalId: input.externalId || input.movieId,
+        externalId: resolvedExternalId,
+        slug: resolvedSlug,
         title: input.movieData.title,
         originalTitle: input.movieData.originalTitle,
         mediaType: input.movieData.mediaType || 'movie',
@@ -133,5 +162,17 @@ export class AddFavoriteUseCase {
       `Successfully added favorite: ${favorite.id} for movie ${movie.id}`,
     );
     return Result.ok(favorite);
+  }
+
+  private isSlug(id: string): boolean {
+    // If it's a UUID, it's not a slug
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (uuidRegex.test(id)) return false;
+    
+    // If it is numeric (TMDB ID), it's not a slug
+    if (/^\d+$/.test(id)) return false;
+    
+    // Otherwise, if it has letters/dashes/digits, it's a slug
+    return true;
   }
 }

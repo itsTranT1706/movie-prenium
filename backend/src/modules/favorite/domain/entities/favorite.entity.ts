@@ -4,6 +4,7 @@ export interface FavoriteProps {
   userId: string;
   movieId: string;
   createdAt: Date;
+  notifyOnNewEpisode?: boolean;
 }
 
 export class Favorite extends BaseEntity<string> {
@@ -24,6 +25,10 @@ export class Favorite extends BaseEntity<string> {
 
   get createdAt(): Date {
     return this.props.createdAt;
+  }
+
+  get notifyOnNewEpisode(): boolean {
+    return this.props.notifyOnNewEpisode ?? false;
   }
 
   public static create(id: string, props: FavoriteProps): Favorite {

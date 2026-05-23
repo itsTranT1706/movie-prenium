@@ -8,14 +8,32 @@ import {
   Req,
   ParseIntPipe,
   DefaultValuePipe,
+  Sse,
+  MessageEvent,
 } from '@nestjs/common';
 import { Request } from 'express';
 import { NotificationService } from '../../application/services/notification.service';
 import { TokenPayload } from '@/modules/auth/domain';
+import { Observable } from 'rxjs';
+import { filter, map } from 'rxjs/operators';
 
-@Controller('notifications')
+@Controller('sync')
 export class NotificationController {
   constructor(private readonly notificationService: NotificationService) {}
+
+  @Sse('live')
+  sse(@Req() req: Request & { user: TokenPayload }): Observable<MessageEvent> {
+    const userId = req.user.userId;
+    return this.notificationService.getStream().pipe(
+      filter(
+        (notification) =>
+          notification.userId === userId || notification.userId === 'ALL',
+      ),
+      map((notification) => ({
+        data: notification,
+      } as MessageEvent)),
+    );
+  }
 
   @Get('test-me')
   async testMe(@Req() req: Request & { user: TokenPayload }) {

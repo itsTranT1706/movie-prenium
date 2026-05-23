@@ -1,105 +1,284 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useEffect, useCallback, useRef } from 'react';
 import { notificationService, Notification } from '../api/notification.service';
 import { useAuth } from '@/features/auth/hooks';
+import { toast } from 'sonner';
+import { useQuery, useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 
 export const useNotifications = () => {
-  const { user } = useAuth();
-  const [notifications, setNotifications] = useState<Notification[]>([]);
-  const [unreadCount, setUnreadCount] = useState(0);
-  const [isLoading, setIsLoading] = useState(false);
-  const [page, setPage] = useState(1);
-  const [hasMore, setHasMore] = useState(true);
+  const { user, refreshUser } = useAuth();
+  const queryClient = useQueryClient();
 
-  const fetchUnreadCount = useCallback(async () => {
-    if (!user) return;
-    try {
-      const count = await notificationService.getUnreadCount();
-      setUnreadCount(count);
-    } catch (error) {
-      console.error('Failed to fetch unread count:', error);
-    }
-  }, [user]);
+  const tokenRef = useRef<string | null>(null);
+  const eventSourceRef = useRef<EventSource | null>(null);
 
-  const fetchNotifications = useCallback(async (isNextPage = false) => {
-    if (!user || isLoading) return;
-    
-    setIsLoading(true);
-    const currentPage = isNextPage ? page + 1 : 1;
-    
-    try {
-      const response = await notificationService.getNotifications(currentPage);
-      const items = response?.items || [];
-      const meta = response?.meta || { page: 1, totalPages: 0 };
-      
-      if (isNextPage) {
-        setNotifications((prev) => [...prev, ...items]);
-        setPage(currentPage);
-      } else {
-        setNotifications(items);
-        setPage(1);
+  // Query to fetch unread count
+  const { data: unreadCount = 0 } = useQuery<number>({
+    queryKey: ['notifications', 'unreadCount'],
+    queryFn: () => notificationService.getUnreadCount(),
+    enabled: !!user,
+    staleTime: 30 * 1000,
+  });
+
+  // Infinite Query to fetch paginated notifications
+  const {
+    data,
+    fetchNextPage,
+    hasNextPage,
+    isLoading,
+    isFetchingNextPage,
+  } = useInfiniteQuery<any>({
+    queryKey: ['notifications', 'infinite'],
+    queryFn: ({ pageParam = 1 }) => notificationService.getNotifications(pageParam as number),
+    initialPageParam: 1,
+    getNextPageParam: (lastPage) => {
+      const meta = lastPage?.meta;
+      if (meta && meta.page < meta.totalPages) {
+        return meta.page + 1;
       }
-      
-      setHasMore(meta.page < meta.totalPages);
-    } catch (error) {
-      console.error('Failed to fetch notifications:', error);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [user, page, isLoading]);
+      return undefined;
+    },
+    enabled: !!user,
+    staleTime: 30 * 1000,
+  });
 
-  const markAsRead = async (id: string) => {
-    try {
-      await notificationService.markAsRead(id);
-      setNotifications((prev) =>
-        prev.map((n) => (n.id === id ? { ...n, isRead: true } : n))
-      );
-      setUnreadCount((prev) => Math.max(0, prev - 1));
-    } catch (error) {
-      console.error('Failed to mark as read:', error);
-    }
-  };
+  // Flatten items across all pages
+  const notifications = data?.pages.flatMap((page: any) => page?.items || []) || [];
+  const hasMore = !!hasNextPage;
 
-  const markAllAsRead = async () => {
-    try {
-      await notificationService.markAllAsRead();
-      setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
-      setUnreadCount(0);
-    } catch (error) {
-      console.error('Failed to mark all as read:', error);
-    }
-  };
+  // Mutation: Mark single notification as read
+  const markAsReadMutation = useMutation({
+    mutationFn: (id: string) => notificationService.markAsRead(id),
+    onMutate: async (id) => {
+      await queryClient.cancelQueries({ queryKey: ['notifications', 'infinite'] });
+      await queryClient.cancelQueries({ queryKey: ['notifications', 'unreadCount'] });
 
-  const deleteAll = async () => {
-    try {
-      await notificationService.deleteAll();
-      // Filter out read notifications from the local state
-      setNotifications((prev) => prev.filter((n) => !n.isRead));
-      // Note: We don't set unreadCount to 0 here because unread notifications are not deleted
-    } catch (error) {
-      console.error('Failed to delete all notifications:', error);
-    }
-  };
+      const previousInfinite = queryClient.getQueryData(['notifications', 'infinite']);
+      const previousCount = queryClient.getQueryData<number>(['notifications', 'unreadCount']) || 0;
 
+      queryClient.setQueryData(['notifications', 'infinite'], (prev: any) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          pages: prev.pages.map((page: any) => ({
+            ...page,
+            items: page.items.map((n: any) => (n.id === id ? { ...n, isRead: true } : n)),
+          })),
+        };
+      });
+
+      queryClient.setQueryData(['notifications', 'unreadCount'], Math.max(0, previousCount - 1));
+
+      return { previousInfinite, previousCount };
+    },
+    onError: (err, id, context) => {
+      if (context) {
+        queryClient.setQueryData(['notifications', 'infinite'], context.previousInfinite);
+        queryClient.setQueryData(['notifications', 'unreadCount'], context.previousCount);
+      }
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ['notifications', 'infinite'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications', 'unreadCount'] });
+    },
+  });
+
+  // Mutation: Mark all notifications as read
+  const markAllAsReadMutation = useMutation({
+    mutationFn: () => notificationService.markAllAsRead(),
+    onMutate: async () => {
+      await queryClient.cancelQueries({ queryKey: ['notifications', 'infinite'] });
+      await queryClient.cancelQueries({ queryKey: ['notifications', 'unreadCount'] });
+
+      const previousInfinite = queryClient.getQueryData(['notifications', 'infinite']);
+      const previousCount = queryClient.getQueryData<number>(['notifications', 'unreadCount']) || 0;
+
+      queryClient.setQueryData(['notifications', 'infinite'], (prev: any) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          pages: prev.pages.map((page: any) => ({
+            ...page,
+            items: page.items.map((n: any) => ({ ...n, isRead: true })),
+          })),
+        };
+      });
+
+      queryClient.setQueryData(['notifications', 'unreadCount'], 0);
+
+      return { previousInfinite, previousCount };
+    },
+    onError: (err, _, context) => {
+      if (context) {
+        queryClient.setQueryData(['notifications', 'infinite'], context.previousInfinite);
+        queryClient.setQueryData(['notifications', 'unreadCount'], context.previousCount);
+      }
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ['notifications', 'infinite'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications', 'unreadCount'] });
+    },
+  });
+
+  // Mutation: Delete all notifications
+  const deleteAllMutation = useMutation({
+    mutationFn: () => notificationService.deleteAll(),
+    onMutate: async () => {
+      await queryClient.cancelQueries({ queryKey: ['notifications', 'infinite'] });
+
+      const previousInfinite = queryClient.getQueryData(['notifications', 'infinite']);
+
+      queryClient.setQueryData(['notifications', 'infinite'], (prev: any) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          pages: prev.pages.map((page: any) => ({
+            ...page,
+            items: page.items.filter((n: any) => !n.isRead),
+          })),
+        };
+      });
+
+      return { previousInfinite };
+    },
+    onError: (err, _, context) => {
+      if (context) {
+        queryClient.setQueryData(['notifications', 'infinite'], context.previousInfinite);
+      }
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ['notifications', 'infinite'] });
+    },
+  });
+
+  const refreshUserRef = useRef(refreshUser);
+  useEffect(() => { refreshUserRef.current = refreshUser; }, [refreshUser]);
+
+  // Connect SSE for real-time push events
+  const connectSSE = useCallback(() => {
+    if (eventSourceRef.current) {
+      eventSourceRef.current.close();
+      eventSourceRef.current = null;
+    }
+
+    const currentToken = tokenRef.current;
+    if (!currentToken) return;
+
+    const apiBase = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+    const baseUrl = apiBase.includes('/api/v1') ? apiBase : `${apiBase}/api/v1`;
+    const sseUrl = `${baseUrl}/sync/live?token=${currentToken}`;
+
+    const eventSource = new EventSource(sseUrl);
+    eventSourceRef.current = eventSource;
+
+    eventSource.onmessage = async (event) => {
+      try {
+        const newNotification = JSON.parse(event.data);
+
+        if (
+          newNotification.type === 'SYNC_LAYOUT' ||
+          newNotification.type === 'TIER_UPGRADE' ||
+          newNotification.type === 'TIER_DOWNGRADE'
+        ) {
+          console.log(`🔔 [useNotifications] Sync layout event: ${newNotification.type}. Refreshing user & cache...`);
+          await refreshUserRef.current();
+          queryClient.invalidateQueries();
+        }
+
+        // Dynamically append the new notification into infinite query cache
+        queryClient.setQueryData(['notifications', 'infinite'], (prev: any) => {
+          if (!prev) return prev;
+          const pages = [...prev.pages];
+          if (pages.length > 0) {
+            pages[0] = {
+              ...pages[0],
+              items: [newNotification, ...pages[0].items],
+            };
+          }
+          return {
+            ...prev,
+            pages,
+          };
+        });
+
+        // Increment unread count in cache
+        queryClient.setQueryData(['notifications', 'unreadCount'], (prev: number | undefined) => (prev || 0) + 1);
+
+        toast(newNotification.title || 'Thông báo mới', {
+          description: newNotification.message,
+          duration: 5000,
+          action: newNotification.data?.linkUrl ? {
+            label: 'Xem ngay',
+            onClick: () => {
+              window.location.href = newNotification.data.linkUrl;
+            },
+          } : undefined,
+        });
+      } catch (error) {
+        console.error('Lỗi phân tích dữ liệu SSE:', error);
+      }
+    };
+
+    eventSource.onerror = async (error) => {
+      console.error('Lỗi kết nối EventSource, thử refresh token sau 2 giây:', error);
+      eventSource.close();
+      eventSourceRef.current = null;
+
+      setTimeout(async () => {
+        try {
+          const refreshResult = await notificationService.refresh();
+          if (refreshResult.success && refreshResult.data?.accessToken) {
+            console.log('🔄 [useNotifications] Token refreshed, reconnecting SSE...');
+            tokenRef.current = refreshResult.data.accessToken;
+            connectSSE();
+          } else {
+            console.warn('❌ [useNotifications] Token refresh thất bại, không reconnect SSE.');
+          }
+        } catch (err) {
+          console.error('❌ [useNotifications] Lỗi khi refresh token SSE:', err);
+        }
+      }, 2000);
+    };
+  }, [queryClient]);
+
+  // Main listener for user login/logout to manage connection
   useEffect(() => {
-    if (user) {
-      fetchUnreadCount();
-      fetchNotifications();
-    } else {
-      setNotifications([]);
-      setUnreadCount(0);
+    if (!user) {
+      tokenRef.current = null;
+      if (eventSourceRef.current) {
+        eventSourceRef.current.close();
+        eventSourceRef.current = null;
+      }
+      // Clear cache on logout
+      queryClient.setQueryData(['notifications', 'infinite'], null);
+      queryClient.setQueryData(['notifications', 'unreadCount'], 0);
+      return;
     }
-  }, [user]);
+
+    const currentToken = notificationService.getAccessToken();
+    tokenRef.current = currentToken;
+
+    // Refetch/Initialize cache data on login
+    queryClient.invalidateQueries({ queryKey: ['notifications'] });
+    connectSSE();
+
+    return () => {
+      if (eventSourceRef.current) {
+        eventSourceRef.current.close();
+        eventSourceRef.current = null;
+      }
+    };
+  }, [user, queryClient, connectSSE]);
 
   return {
     notifications,
     unreadCount,
-    isLoading,
+    isLoading: isLoading || isFetchingNextPage,
     hasMore,
-    fetchNotifications,
-    fetchNextPage: () => fetchNotifications(true),
-    markAsRead,
-    markAllAsRead,
-    deleteAll,
-    refreshUnreadCount: fetchUnreadCount,
+    fetchNotifications: () => {}, // Handled by useInfiniteQuery internally
+    fetchNextPage,
+    markAsRead: (id: string) => markAsReadMutation.mutate(id),
+    markAllAsRead: () => markAllAsReadMutation.mutate(),
+    deleteAll: () => deleteAllMutation.mutate(),
+    refreshUnreadCount: () => queryClient.invalidateQueries({ queryKey: ['notifications', 'unreadCount'] }),
   };
 };

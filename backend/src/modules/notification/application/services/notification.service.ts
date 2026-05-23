@@ -1,9 +1,21 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '@/shared/infrastructure/prisma';
+import { Subject, Observable } from 'rxjs';
+import * as crypto from 'crypto';
 
 @Injectable()
 export class NotificationService {
+  private readonly notification$ = new Subject<any>();
+
   constructor(private readonly prisma: PrismaService) {}
+
+  getStream(): Observable<any> {
+    return this.notification$.asObservable();
+  }
+
+  emitLive(notification: any) {
+    this.notification$.next(notification);
+  }
 
   async create(data: {
     userId: string;
@@ -12,7 +24,7 @@ export class NotificationService {
     message: string;
     data?: any;
   }) {
-    return this.prisma.notification.create({
+    const notification = await this.prisma.notification.create({
       data: {
         userId: data.userId,
         type: data.type,
@@ -21,6 +33,8 @@ export class NotificationService {
         data: data.data || {},
       },
     });
+    this.emitLive(notification);
+    return notification;
   }
 
   async findAll(userId: string, page = 1, limit = 20) {
@@ -108,8 +122,23 @@ export class NotificationService {
     }));
 
     // Use createMany for efficiency
-    return this.prisma.notification.createMany({
+    const result = await this.prisma.notification.createMany({
       data: notificationsData,
     });
+
+    // Emit a single broadcast notification for the real-time client stream
+    const broadcastEvent = {
+      id: crypto.randomUUID(),
+      userId: 'ALL',
+      type: data.type,
+      title: data.title,
+      message: data.message,
+      data: data.linkUrl ? { linkUrl: data.linkUrl } : {},
+      isRead: false,
+      createdAt: new Date(),
+    };
+    this.emitLive(broadcastEvent);
+
+    return result;
   }
 }
