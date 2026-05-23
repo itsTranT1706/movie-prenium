@@ -1,0 +1,306 @@
+/**
+ * Server-side API client for React Server Components
+ * Fetches data on the server to reduce client-side API calls
+ */
+import { parseWatchUrlId } from '@/shared/lib/utils/movie-url';
+import { CuratedMovie } from '@/types';
+
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+const API_PREFIX = '/api/v1';
+const BASE_URL = API_BASE_URL + API_PREFIX;
+const SERVER_API_KEY = process.env.SERVER_API_KEY || '';
+
+interface ApiResponse<T> {
+    success: boolean;
+    data?: T;
+    error?: string;
+    pagination?: {
+        total: number;
+        page: number;
+        totalPages: number;
+        limit?: number;
+    };
+}
+
+interface Movie {
+    id: string;
+    externalId?: string;
+    slug?: string;
+    title: string;
+    originalTitle?: string;
+    mediaType?: 'movie' | 'tv';
+    description?: string;
+    posterUrl?: string;
+    backdropUrl?: string;
+    logoUrl?: string;
+    backdrops?: string[];
+    posters?: string[];
+    releaseDate?: string;
+    duration?: number;
+    rating?: number;
+    genres?: string[];
+    quality?: string;
+    episodeCurrent?: string;
+    trailerUrl?: string;
+    lang?: string;
+    provider?: string;
+    subtitle?: string;
+}
+
+interface TopBanner {
+    id: string;
+    externalId?: string;
+    title: string;
+    originalTitle?: string;
+    mediaType?: 'MOVIE' | 'TV';
+    description?: string;
+    posterUrl?: string;
+    backdropUrl?: string;
+    logoUrl?: string;
+    trailerUrl?: string;
+    releaseDate?: string;
+    duration?: number;
+    rating?: number;
+    genres?: string[];
+    order: number;
+    isActive: boolean;
+}
+
+/**
+ * Server-side fetch with error handling
+ */
+async function serverFetch<T>(endpoint: string, options?: { revalidate?: number | false }): Promise<ApiResponse<T>> {
+    try {
+        const url = `${BASE_URL}${endpoint}`;
+        const revalidate = options?.revalidate !== undefined ? options.revalidate : 60;
+
+        const response = await fetch(url, {
+            next: revalidate === false ? undefined : { revalidate },
+            cache: revalidate === false ? 'no-store' : undefined,
+            headers: {
+                'Content-Type': 'application/json',
+                'x-server-api-key': SERVER_API_KEY,
+            },
+        });
+
+        if (!response.ok) {
+            console.error(`[Server API] HTTP ${response.status} for ${endpoint}`);
+            return {
+                success: false,
+                error: `HTTP ${response.status}: ${response.statusText}`,
+            };
+        }
+
+        const data = await response.json();
+        return data;
+    } catch (error) {
+        console.error(`[Server API] Error for ${endpoint}:`, error);
+        return {
+            success: false,
+            error: error instanceof Error ? error.message : 'Unknown error',
+        };
+    }
+}
+
+/**
+ * Server API Client
+ */
+export const serverApi = {
+    /**
+     * Get popular movies
+     */
+    async getPopularMovies(page: number = 1, mediaType: 'movie' | 'tv' = 'movie'): Promise<Movie[]> {
+        const result = await serverFetch<Movie[]>(`/movies/popular?page=${page}&mediaType=${mediaType}`);
+        return result.data || [];
+    },
+
+    /**
+     * Get trending movies
+     */
+    async getTrendingMovies(timeWindow: 'day' | 'week' = 'week'): Promise<Movie[]> {
+        const result = await serverFetch<Movie[]>(`/movies/trending?timeWindow=${timeWindow}`);
+        return result.data || [];
+    },
+
+    /**
+     * Get upcoming movies
+     */
+    async getUpcomingMovies(page: number = 1): Promise<Movie[]> {
+        const result = await serverFetch<Movie[]>(`/movies/upcoming?page=${page}`);
+        return result.data || [];
+    },
+
+    /**
+     * Get top rated movies
+     */
+    async getTopRatedMovies(page: number = 1, mediaType: 'movie' | 'tv' = 'movie'): Promise<Movie[]> {
+        const result = await serverFetch<Movie[]>(`/movies/top-rated?page=${page}&mediaType=${mediaType}`);
+        return result.data || [];
+    },
+
+    /**
+     * Get movies by genre
+     */
+    async getMoviesByGenre(genreSlug: string, page: number = 1): Promise<Movie[]> {
+        const result = await serverFetch<Movie[]>(`/movies/genre/${genreSlug}?page=${page}`);
+        return result.data || [];
+    },
+
+    /**
+     * Get movies by country
+     */
+    async getMoviesByCountry(countrySlug: string, page: number = 1): Promise<Movie[]> {
+        const result = await serverFetch<Movie[]>(`/movies/country/${countrySlug}?page=${page}`);
+        return result.data || [];
+    },
+
+    /**
+     * Get movies by type (phim-bo, phim-le, hoat-hinh, tv-shows)
+     */
+    async getMoviesByType(type: string, page: number = 1, limit?: number): Promise<{ movies: Movie[], totalPages: number, page: number, total: number }> {
+        const queryParams = new URLSearchParams({ page: String(page) });
+        if (limit) queryParams.append('limit', String(limit));
+        
+        const result = await serverFetch<Movie[]>(`/movies/type/${type}?${queryParams.toString()}`);
+        return {
+            movies: result.data || [],
+            totalPages: result.pagination?.totalPages || 1,
+            page: result.pagination?.page || page,
+            total: result.pagination?.total || 0
+        };
+    },
+
+    /**
+     * Get trending Japanese Anime Shows
+     */
+    async getAnimeTrending(page: number = 1): Promise<Movie[]> {
+        const result = await serverFetch<Movie[]>(`/movies/anime/trending?page=${page}`);
+        return result.data || [];
+    },
+
+    /**
+     * Get movie details
+     */
+    async getMovieDetails(movieId: string): Promise<Movie | null> {
+        const slug = parseWatchUrlId(movieId);
+        const result = await serverFetch<Movie>(`/movies/${slug}`);
+        return result.data || null;
+    },
+
+    /**
+     * Search movies
+     */
+    async searchMovies(query: string): Promise<Movie[]> {
+        const result = await serverFetch<Movie[]>(`/movies/search?q=${encodeURIComponent(query)}`);
+        return result.data || [];
+    },
+
+    /**
+     * Filter movies
+     */
+    async filterMovies(filters: Record<string, any>): Promise<{ movies: Movie[], total: number, page: number, totalPages: number }> {
+        const queryParams = new URLSearchParams();
+        Object.entries(filters).forEach(([key, value]) => {
+            if (value !== undefined && value !== null) {
+                queryParams.append(key, String(value));
+            }
+        });
+
+        const result = await serverFetch<any>(`/movies/filter?${queryParams.toString()}`);
+        return {
+            movies: result.data || [],
+            total: result.pagination?.total || 0,
+            page: result.pagination?.page || 1,
+            totalPages: result.pagination?.totalPages || 0
+        };
+    },
+
+    /**
+     * Get top banners for hero section
+     * Note: This endpoint uses /api/top-banners (no /v1 prefix)
+     */
+    async getTopBanners(): Promise<TopBanner[]> {
+        try {
+            const url = `${BASE_URL}/top-banners`;
+            const response = await fetch(url, {
+                next: { revalidate: 300 }, // Cache 5 phút - banners không đổi thường xuyên
+                headers: { 
+                    'Content-Type': 'application/json',
+                    'x-server-api-key': SERVER_API_KEY,
+                },
+            });
+
+            if (!response.ok) {
+                console.error(`[Server API] HTTP ${response.status} for top-banners`);
+                return [];
+            }
+
+            const data = await response.json();
+            return data.data || [];
+        } catch (error) {
+            console.error('[Server API] Error fetching top banners:', error);
+            return [];
+        }
+    },
+
+    /**
+     * Get Watch Together Room
+     */
+    async getRoom(roomId: string): Promise<any> {
+        const result = await serverFetch<any>(`/watch-together/rooms/${roomId}`);
+        // Helper to handle both wrapped and unwrapped and error cases
+        const room = result as any;
+        if (room && room.id) return room;
+        return result.data || null;
+    },
+
+    /**
+     * Get movie cast
+     * @param id - TMDB ID or External ID of the movie
+     */
+    async getMovieCast(id: string): Promise<any[]> {
+        const slug = parseWatchUrlId(id);
+        const result = await serverFetch<any[]>(`/movies/${slug}/cast`);
+        return result.data || [];
+    },
+
+    /**
+     * Get curated movies by listKey (e.g., THEATER)
+     */
+    async getCuratedMovies(listKey: string, activeOnly: boolean = true, limit?: number, page?: number): Promise<{ movies: CuratedMovie[], total: number }> {
+        let url = `/curated-movies?listKey=${listKey}&activeOnly=${activeOnly}`;
+        if (limit) url += `&limit=${limit}`;
+        if (page) url += `&page=${page}`;
+        
+        const result = await serverFetch<CuratedMovie[]>(url);
+        return {
+            movies: result.data || [],
+            total: result.pagination?.total || (result.data?.length || 0)
+        };
+    },
+
+    /**
+     * Get country sections (combined)
+     */
+    async getCountrySections(): Promise<{ korea: CuratedMovie[], china: CuratedMovie[], usuk: CuratedMovie[] }> {
+        const result = await serverFetch<any>('/curated-movies/sections/countries');
+        return result.data || { korea: [], china: [], usuk: [] };
+    },
+
+    /**
+     * Get all active curated lists
+     */
+    async getCuratedLists(): Promise<any[]> {
+        const result = await serverFetch<any[]>('/curated-lists?activeOnly=true');
+        return result.data || [];
+    },
+
+    /**
+     * Generic request for server-side fetching
+     */
+    async request<T>(endpoint: string): Promise<ApiResponse<T>> {
+        return serverFetch<T>(endpoint);
+    }
+};
+
+export default serverApi;

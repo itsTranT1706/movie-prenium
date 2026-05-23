@@ -1,0 +1,468 @@
+import {
+  Controller,
+  Get,
+  Query,
+  Param,
+  HttpException,
+  HttpStatus,
+  UseGuards,
+} from '@nestjs/common';
+import { RolesGuard, JwtAuthGuard, TierGuard } from '@/modules/auth/infrastructure/guards';
+import {
+  SearchMoviesUseCase,
+  GetMovieStreamsUseCase,
+  GetMovieDetailsUseCase,
+  FilterMoviesUseCase,
+  GetMovieCastUseCase,
+  GetActorProfileUseCase,
+  GetMovieCollectionUseCase,
+  GetMoviesByActorUseCase,
+} from '../../application';
+import { KKPhimMovieProvider, TMDBMovieProvider } from '../adapters';
+import { MovieSyncCronService } from '../services/movie-sync.cron';
+
+/**
+ * Movie Controller
+ * 
+ * Refactored to use KKPhim as the sole provider for lists and metadata.
+ * Removed OPhim and multi-source aggregation dependencies.
+ */
+// @UseGuards(TierGuard)
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Controller('movies')
+export class MovieController {
+  constructor(
+    private readonly searchMoviesUseCase: SearchMoviesUseCase,
+    private readonly getMovieStreamsUseCase: GetMovieStreamsUseCase,
+    private readonly getMovieDetailsUseCase: GetMovieDetailsUseCase,
+    private readonly filterMoviesUseCase: FilterMoviesUseCase,
+    private readonly getMovieCastUseCase: GetMovieCastUseCase,
+    private readonly getMovieCollectionUseCase: GetMovieCollectionUseCase,
+    private readonly getActorProfileUseCase: GetActorProfileUseCase,
+    private readonly getMoviesByActorUseCase: GetMoviesByActorUseCase,
+    private readonly kkphimProvider: KKPhimMovieProvider,
+    private readonly tmdbProvider: TMDBMovieProvider,
+    private readonly movieSyncCronService: MovieSyncCronService,
+  ) { }
+
+  @Get('sync/force')
+  async forceSyncMovies() {
+    try {
+      const result = await this.movieSyncCronService.syncLatestMovies();
+      return {
+        success: true,
+        message: 'Sync triggered successfully!',
+        data: result,
+      };
+    } catch (error) {
+      throw new HttpException(
+        `Sync failed: ${error.message}`,
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
+  }
+
+  @Get('sync/logs')
+  async getSyncLogs() {
+    try {
+      const logs = await this.movieSyncCronService.getLogs();
+      return {
+        success: true,
+        data: logs,
+      };
+    } catch (error) {
+      throw new HttpException(
+        `Failed to fetch logs: ${error.message}`,
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
+  }
+
+  @Get('search')
+  async searchMovies(@Query('q') query: string, @Query('page') page = 1) {
+    const result = await this.searchMoviesUseCase.execute({
+      query,
+      page: Number(page),
+    });
+
+    if (result.isFailure) {
+      throw new HttpException(
+        result.error.message,
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
+
+    return {
+      success: true,
+      data: result.value.map((movie) => this.toResponse(movie)),
+    };
+  }
+
+  @Get('filter')
+  async filterMovies(
+    @Query('search') search?: string,
+    @Query('genres') genres?: string,
+    @Query('countries') countries?: string,
+    @Query('yearFrom') yearFrom?: string,
+    @Query('yearTo') yearTo?: string,
+    @Query('languages') languages?: string,
+    @Query('type') type?: string,
+    @Query('page') page = 1,
+    @Query('limit') limit = 18,
+  ) {
+    const filters = {
+      search: search || undefined,
+      genres: genres ? genres.split(',').filter(Boolean) : undefined,
+      countries: countries ? countries.split(',').filter(Boolean) : undefined,
+      yearFrom: yearFrom ? parseInt(yearFrom) : undefined,
+      yearTo: yearTo ? parseInt(yearTo) : undefined,
+      languages: languages ? languages.split(',').filter(Boolean) : undefined,
+      type: type || undefined,
+      page: Number(page),
+      limit: Number(limit),
+    };
+
+    const result = await this.filterMoviesUseCase.execute(filters);
+
+    if (result.isFailure) {
+      throw new HttpException(
+        result.error.message,
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
+
+    const { movies, total, page: currentPage, totalPages } = result.value;
+
+    return {
+      success: true,
+      data: movies.map((movie) => this.toResponse(movie)),
+      pagination: {
+        total,
+        page: currentPage,
+        totalPages,
+        limit: Number(limit),
+      },
+    };
+  }
+
+  @Get('type/:type')
+  async getMoviesByType(@Param('type') type: string, @Query('page') page = 1) {
+    try {
+      const { movies, totalPages, currentPage } =
+        await this.kkphimProvider.getMoviesByType(type, Number(page));
+
+      return {
+        success: true,
+        data: movies.map((movie) => this.toResponse(movie)),
+        pagination: {
+          total: movies.length,
+          page: currentPage,
+          totalPages,
+          limit: 24,
+        },
+      };
+    } catch (error) {
+      throw new HttpException(
+        'Failed to fetch movies by type',
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
+  }
+
+  @Get('genre/:genre')
+  async getMoviesByGenre(@Param('genre') genre: string, @Query('page') page = 1) {
+    try {
+      const { movies, totalPages, currentPage } =
+        await this.kkphimProvider.getMoviesByGenre(genre, Number(page));
+
+      return {
+        success: true,
+        data: movies.map((movie) => this.toResponse(movie)),
+        pagination: {
+          total: movies.length,
+          page: currentPage,
+          totalPages,
+          limit: 24,
+        },
+      };
+    } catch (error) {
+      throw new HttpException(
+        'Failed to fetch movies by genre',
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
+  }
+
+  @Get('country/:country')
+  async getMoviesByCountry(@Param('country') country: string, @Query('page') page = 1) {
+    try {
+      const { movies, totalPages, currentPage } =
+        await this.kkphimProvider.getMoviesByCountry(country, Number(page));
+
+      return {
+        success: true,
+        data: movies.map((movie) => this.toResponse(movie)),
+        pagination: {
+          total: movies.length,
+          page: currentPage,
+          totalPages,
+          limit: 24,
+        },
+      };
+    } catch (error) {
+      throw new HttpException(
+        'Failed to fetch movies by country',
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
+  }
+
+  /**
+   * Helper to extract slug and TMDB ID from a URL identifier.
+   */
+  private parseIdentifier(identifier: string): { slug: string; tmdbId?: string } {
+    const tmdbMatch = identifier.match(/^(.+)\.tmdb\.([0-9a-z]+)$/i);
+    if (tmdbMatch) {
+      const slug = tmdbMatch[1];
+      const numericId = parseInt(tmdbMatch[2], 36);
+      const tmdbId = isNaN(numericId) ? undefined : String(numericId);
+      return { slug, tmdbId };
+    }
+    return { slug: identifier };
+  }
+
+  @Get(':id/streams')
+  async getMovieStreams(@Param('id') id: string) {
+    const { slug, tmdbId } = this.parseIdentifier(id);
+    const lookupId = tmdbId || slug;
+    const result = await this.getMovieStreamsUseCase.execute(lookupId);
+
+    if (result.isFailure) {
+      throw new HttpException('Streaming not available', HttpStatus.NOT_FOUND);
+    }
+
+    return {
+      success: true,
+      data: result.value.map((source) => ({
+        provider: source.provider,
+        serverName: source.serverName,
+        quality: source.quality,
+        language: source.language,
+        episodes: source.episodes.map((ep) => ({
+          episodeNumber: ep.episodeNumber,
+          title: ep.title,
+          slug: ep.slug,
+          streamUrl: ep.streamUrl,
+          embedUrl: ep.embedUrl,
+        })),
+      })),
+    };
+  }
+
+  @Get(':id')
+  async getMovieDetails(
+    @Param('id') id: string,
+    @Query('preview') preview?: string,
+  ) {
+    const isPreview = preview === 'true';
+    const { slug, tmdbId } = this.parseIdentifier(id);
+    
+    const result = await this.getMovieDetailsUseCase.execute(slug, {
+      preview: isPreview,
+      tmdbIdEnrichment: tmdbId,
+    });
+
+    if (result.isFailure) {
+      const errorMessage = result.error.message || 'Movie not found';
+      if (errorMessage.includes('Too many requests')) {
+        throw new HttpException(
+          'Too many requests. Please try again later.',
+          HttpStatus.TOO_MANY_REQUESTS,
+        );
+      }
+      if (errorMessage.includes('not found')) {
+        throw new HttpException('Movie not found', HttpStatus.NOT_FOUND);
+      }
+      throw new HttpException(errorMessage, HttpStatus.INTERNAL_SERVER_ERROR);
+    }
+
+    if (!result.value) {
+      throw new HttpException('Movie not found', HttpStatus.NOT_FOUND);
+    }
+
+    const { movie, sources } = result.value;
+
+    if (isPreview) {
+      return {
+        success: true,
+        data: this.toPreviewResponse(movie),
+      };
+    }
+
+    return {
+      success: true,
+      data: {
+        ...this.toResponse(movie),
+        sources: sources.map((source) => ({
+          provider: source.provider,
+          serverName: source.serverName,
+          quality: source.quality,
+          language: source.language,
+          episodes: source.episodes.map((ep) => ({
+            episodeNumber: ep.episodeNumber,
+            title: ep.title,
+            slug: ep.slug,
+            streamUrl: ep.streamUrl,
+            embedUrl: ep.embedUrl,
+          })),
+        })),
+      },
+    };
+  }
+
+  @Get(':id/collection')
+  async getMovieCollection(@Param('id') id: string) {
+    const { tmdbId } = this.parseIdentifier(id);
+    if (!tmdbId) {
+      throw new HttpException('TMDB ID required for collection', HttpStatus.BAD_REQUEST);
+    }
+
+    const result = await this.getMovieCollectionUseCase.execute(tmdbId);
+
+    if (result.isFailure) {
+      throw new HttpException(
+        result.error.message,
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
+
+    if (!result.value) {
+      return { success: true, data: null };
+    }
+
+    return {
+      success: true,
+      data: {
+        ...result.value,
+        parts: result.value.parts.map((movie) => this.toResponse(movie)),
+      },
+    };
+  }
+
+  @Get(':id/cast')
+  async getMovieCast(@Param('id') id: string) {
+    const { slug, tmdbId } = this.parseIdentifier(id);
+    const lookupId = slug !== id ? slug : (tmdbId ?? slug);
+    const result = await this.getMovieCastUseCase.execute(lookupId);
+
+    if (result.isFailure) {
+      throw new HttpException(
+        result.error.message,
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
+
+    return {
+      success: true,
+      data: result.value,
+    };
+  }
+
+  @Get('actor/:actorId')
+  async getMoviesByActor(@Param('actorId') actorId: string) {
+    const result = await this.getMoviesByActorUseCase.execute(actorId);
+
+    if (result.isFailure) {
+      throw new HttpException(
+        result.error.message,
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
+
+    return {
+      success: true,
+      data: result.value.map((movie) => this.toResponse(movie)),
+    };
+  }
+
+  @Get('actor/:actorId/profile')
+  async getActorProfile(@Param('actorId') actorId: string) {
+    const result = await this.getActorProfileUseCase.execute(actorId);
+
+    if (result.isFailure) {
+      throw new HttpException(
+        result.error.message,
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
+
+    const profile = result.value;
+
+    return {
+      success: true,
+      data: {
+        ...profile,
+        movies: profile.movies.map((movie) => this.toResponse(movie)),
+      },
+    };
+  }
+
+  private toPreviewResponse(movie: any) {
+    const releaseDateObj = movie.releaseDate instanceof Date ? movie.releaseDate : 
+                       (movie.releaseDate ? new Date(movie.releaseDate) : null);
+    
+    return {
+      id: movie.id,
+      externalId: movie.externalId,
+      slug: movie.slug,
+      title: movie.title,
+      originalTitle: movie.originalTitle,
+      description: movie.description,
+      posterUrl: movie.posterUrl,
+      backdropUrl: movie.backdropUrl,
+      logoUrl: movie.logoUrl,
+      trailerUrl: movie.trailerUrl,
+      releaseDate: releaseDateObj ? releaseDateObj.getFullYear().toString() : undefined,
+      year: releaseDateObj ? releaseDateObj.getFullYear() : undefined,
+      duration: movie.duration,
+      rating: movie.rating,
+      genres: movie.genres,
+      quality: movie.quality || '',
+      lang: movie.lang || '',
+      episodeCurrent: movie.episodeCurrent || '',
+    };
+  }
+
+  private toResponse(movie: any) {
+    const releaseDateObj = movie.releaseDate instanceof Date ? movie.releaseDate : 
+                       (movie.releaseDate ? new Date(movie.releaseDate) : null);
+
+    return {
+      id: movie.id,
+      externalId: movie.externalId,
+      slug: movie.slug,
+      title: movie.title,
+      originalTitle: movie.originalTitle,
+      mediaType: movie.mediaType,
+      description: movie.description,
+      posterUrl: movie.posterUrl,
+      backdropUrl: movie.backdropUrl,
+      logoUrl: movie.logoUrl,
+      backdrops: movie.backdrops || [],
+      posters: movie.posters || [],
+      trailerUrl: movie.trailerUrl,
+      releaseDate: releaseDateObj ? releaseDateObj.getFullYear().toString() : undefined,
+      year: releaseDateObj ? releaseDateObj.getFullYear() : undefined,
+      duration: movie.duration,
+      rating: movie.rating,
+      genres: movie.genres,
+      cast: movie.cast,
+      director: movie.director,
+      country: movie.country,
+      quality: movie.quality || '',
+      lang: movie.lang || '',
+      episodeCurrent: movie.episodeCurrent || '',
+      provider: movie.provider,
+    };
+  }
+}

@@ -1,0 +1,544 @@
+'use client';
+
+import { useState, useEffect, useMemo } from 'react';
+import dynamic from 'next/dynamic';
+import { Play, Plus, Check, Star, Clock, Calendar, ArrowLeft, AlertCircle, Loader2, Bell, BellRing } from 'lucide-react';
+import { NavigationLink, LazySection, ExpandableText, MovieMetaBadges, MovieRow, GenreTags } from '@/shared/components/ui';
+import { toast } from 'sonner';
+
+const CommentSection = dynamic(() => import('@/features/comments').then(mod => mod.CommentSection), {
+    ssr: false,
+    loading: () => <div className="animate-pulse bg-white/5 h-40 rounded-lg" />
+});
+import { EpisodeSelector } from '@/features/watch';
+import { CommunityPulse } from './community-pulse';
+import { MovieCastList } from './movie-cast-list';
+import { TopWeeklyMoviesSidebar } from './top-weekly-movies-sidebar';
+import { Gallery3DCarousel } from './gallery-3d-carousel';
+
+import { useAuth, useRequireAuth } from '@/features/auth';
+import { useFavorite } from '@/shared/hooks/use-favorite';
+import { useMediaQuery } from '@/shared/hooks/use-media-query';
+import { apiClient } from '@/shared/lib/api';
+import { getRandomImage } from '@/shared/lib/utils/image-utils';
+import { getYouTubeVideoId } from '@/shared/lib/utils/youtube';
+import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
+
+import { useRef } from 'react';
+import { motion, useScroll, useTransform, AnimatePresence } from 'framer-motion';
+
+interface MovieDetailClientProps {
+    movie: any;
+    seasons: any[];
+    comments: any[];
+    similarMovies: any[];
+    topWeeklyMovies: any[];
+    initialCast?: any[];
+}
+
+
+export function MovieDetailClient({
+    movie,
+    seasons,
+    comments,
+    similarMovies,
+    topWeeklyMovies,
+    initialCast,
+}: MovieDetailClientProps) {
+    const { user, isAuthenticated } = useAuth();
+    const requireAuth = useRequireAuth();
+    const [mounted, setMounted] = useState(false);
+    const isMdOrLarger = useMediaQuery('(min-width: 768px)');
+    const isXlOrLarger = useMediaQuery('(min-width: 1280px)');
+
+    useEffect(() => {
+        setMounted(true);
+    }, []);
+
+    const { 
+        isFavorite, 
+        notifyOnNewEpisode, 
+        isLoadingFavorite, 
+        isLoadingNotify, 
+        toggleFavorite, 
+        toggleNotification 
+    } = useFavorite(movie?.externalId || movie?.id, {
+        movieData: {
+            title: movie?.title,
+            originalTitle: movie?.originalTitle || movie?.subtitle,
+            mediaType: movie?.mediaType,
+            description: movie?.description,
+            posterUrl: movie?.posterUrl,
+            backdropUrl: movie?.backdropUrl,
+            releaseDate: movie?.year ? `${movie?.year}-01-01` : undefined,
+            duration: movie?.duration,
+            rating: movie?.rating,
+            genres: movie?.genres || [],
+        }
+    });
+
+    const [isJustAdded, setIsJustAdded] = useState(false);
+    const [showBellTooltip, setShowBellTooltip] = useState(false);
+
+    useEffect(() => {
+        const isTVSeries = movie.mediaType === 'TV' || movie.mediaType === 'tv' || movie.mediaType === 'series' || (seasons && seasons.length > 0);
+        if (isFavorite && isJustAdded && isTVSeries) {
+            setShowBellTooltip(true);
+            const timer = setTimeout(() => {
+                setShowBellTooltip(false);
+            }, 6000);
+            setIsJustAdded(false); // Reset immediately after triggering
+            return () => clearTimeout(timer);
+        }
+    }, [isFavorite, isJustAdded, seasons]);
+
+    // Poster Scale Logic
+    const { scrollY } = useScroll();
+    const scale = useTransform(scrollY, [0, 500], [1, 1.15]); // Scales from 1 to 1.15 over 500px scroll
+
+    // Randomize images on mount/prop change to avoid hydration mismatch
+    const [displayBackdrop, setDisplayBackdrop] = useState(movie.backdropUrl || movie.posterUrl);
+    const [displayPoster, setDisplayPoster] = useState(movie.posterUrl);
+
+    useEffect(() => {
+        setDisplayBackdrop(getRandomImage(movie.backdrops, movie.backdropUrl || movie.posterUrl));
+        setDisplayPoster(getRandomImage(movie.posters, movie.posterUrl));
+    }, [movie]);
+
+    const handleSubmitComment = (text: string) => {
+        console.log('Submitting comment:', text);
+        toast.success('Bình luận đã được đăng!');
+    };
+
+    return (
+        <div className="min-h-screen bg-[#0a0a0a]">
+            {/* Hero Section with Backdrop */}
+            <div className="relative h-[60vh] md:h-[70vh] lg:h-[80vh]">
+                {/* Backdrop Image */}
+                <div className="absolute inset-0">
+                    <img
+                        src={displayBackdrop}
+                        alt={movie.title}
+                        className="w-full h-full object-cover"
+                    />
+                </div>
+
+                {/* Halftone Dot Shading Layer - Consistent with Hero Banner */}
+                <div
+                    className="absolute inset-y-0 right-0 w-full md:w-full pointer-events-none mix-blend-overlay z-0 opacity-100"
+                    style={{
+                        // Pattern: Fine halftone dots
+                        backgroundImage: `radial-gradient(circle, rgba(0, 0, 0, 0.4) 1px, transparent 1px), radial-gradient(circle, rgba(255, 255, 255, 0.15) 1px, transparent 1px)`,
+                        backgroundSize: '4px 4px, 4px 4px',
+                        backgroundPosition: '0 0, 2px 2px',
+
+                        // Blend
+                        mixBlendMode: 'overlay',
+                        opacity: 0.4,
+
+                        // Mask: Center subject lighter
+                        maskImage: `radial-gradient(circle at 50% 50%, transparent 0%, black 100%)`,
+                        WebkitMaskImage: `radial-gradient(circle at 50% 50%, transparent 0%, black 100%)`,
+                    }}
+                />
+                <div className="absolute inset-0 bg-gradient-to-r from-black/60 via-black/40 to-transparent md:from-black md:via-black/80" />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#0a0a0a] via-transparent to-black/30" />
+
+
+                {/* Mobile Floating Poster */}
+                <motion.div
+                    style={{ scale }}
+                    className="absolute bottom-0 left-1/2 -translate-x-1/2 translate-y-1/3 md:hidden z-20 origin-bottom"
+                >
+                    <img
+                        src={displayPoster}
+                        alt={movie.title}
+                        className="w-28 h-auto rounded-xl shadow-2xl ring-2 ring-black/50"
+                    />
+                </motion.div>
+            </div>
+
+            {/* Content */}
+            <div className="relative pt-16 md:pt-0 md:-mt-32 lg:-mt-40 z-10">
+                <div className="container mx-auto max-w-[1200px] px-4 md:px-6">
+                    <div className="flex flex-col lg:flex-row gap-6">
+                        {/* Poster - Desktop only */}
+                        <div className="hidden lg:block flex-shrink-0 w-[200px]">
+                            <img
+                                src={displayPoster}
+                                alt={movie.title}
+                                className="w-full rounded-lg shadow-2xl"
+                            />
+                        </div>
+
+                        {/* Info */}
+                        <div className="flex-1 min-w-0 text-center md:text-left">
+                            <h1 className="text-2xl md:text-3xl lg:text-4xl font-black text-white mb-2 md:mb-3">
+                                {movie.title}
+                            </h1>
+
+                            {movie.originalTitle && movie.originalTitle !== movie.title && (
+                                <p className="text-base md:text-lg text-zinc-400 mb-2 md:mb-3">{movie.originalTitle}</p>
+                            )}
+
+                            {/* Meta - Horizontal scroll on mobile */}
+                            <MovieMetaBadges
+                                rating={movie.rating}
+                                releaseDate={movie.releaseDate}
+                                duration={movie.duration}
+                                quality={movie.quality}
+                                className="flex-nowrap md:flex-wrap justify-center md:justify-start overflow-x-auto pb-2 md:pb-0 scrollbar-hide mb-4"
+                            />
+
+                            <GenreTags genres={movie.genres} className="flex-nowrap md:flex-wrap justify-center md:justify-start overflow-x-auto pb-2 md:pb-0 scrollbar-hide" />
+
+                            {/* Description */}
+                            {movie.description && (
+                                <ExpandableText
+                                    content={movie.description}
+                                    className="mb-6 max-w-xl mx-auto md:mx-0 text-center md:text-left"
+                                />
+                            )}
+
+                            {/* CTA - Full width on mobile */}
+                            <div className="flex flex-col sm:flex-row gap-3 mb-6">
+                                {seasons && seasons.length > 0 && getWatchUrlId(movie) ? (
+                                    <NavigationLink
+                                        href={`/watch/${getWatchUrlId(movie)}`}
+                                        className="flex items-center justify-center gap-2 px-6 py-3 md:py-2.5 bg-white text-black font-bold text-sm rounded-lg md:rounded hover:bg-gray-200 transition-colors w-full sm:w-auto"
+                                    >
+                                        <Play className="w-5 h-5 fill-black" />
+                                        <span>Xem ngay</span>
+                                    </NavigationLink>
+                                ) : (
+                                    <button
+                                        disabled
+                                        className="flex items-center justify-center gap-2 px-6 py-3 md:py-2.5 bg-white/10 text-white/50 font-bold text-sm rounded-lg md:rounded cursor-not-allowed w-full sm:w-auto border border-white/5"
+                                    >
+                                        <Clock className="w-5 h-5" />
+                                        <span>Sắp chiếu</span>
+                                    </button>
+                                )}
+                                <div className="flex flex-row gap-3 w-full sm:w-auto flex-1">
+                                    <button
+                                    onClick={async () => {
+                                        if (!isFavorite) {
+                                            setIsJustAdded(true);
+                                        } else {
+                                            setIsJustAdded(false);
+                                        }
+                                        await toggleFavorite();
+                                    }}
+                                    disabled={isLoadingFavorite}
+                                    className={`cursor-pointer flex items-center justify-center gap-2 px-5 py-3 md:py-2.5 font-semibold text-sm rounded-lg md:rounded transition-all flex-1 sm:flex-initial sm:w-auto ${isFavorite
+                                        ? 'bg-white/20 text-white hover:bg-white/30 border border-white/30'
+                                        : 'bg-gray-700/50 text-white hover:bg-gray-700'
+                                        } disabled:opacity-50 disabled:cursor-not-allowed`}
+                                >
+                                    {isLoadingFavorite || !mounted ? (
+                                        <>
+                                            <Loader2 className="w-5 h-5 animate-spin" />
+                                            <span>Đang xử lý...</span>
+                                        </>
+                                    ) : isFavorite ? (
+                                        <>
+                                            <Check className="w-5 h-5" />
+                                            <span>Đã thêm</span>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <Plus className="w-5 h-5" />
+                                            <span>Danh sách</span>
+                                        </>
+                                    )}
+                                </button>
+                                
+                                {/* Nút Chuông Premium (Chỉ hiện khi đã thích & là phim bộ) */}
+                                                                 {isFavorite && (movie.mediaType === 'TV' || movie.mediaType === 'tv' || movie.mediaType === 'series' || (seasons && seasons.length > 0)) && (
+                                    <div className="relative w-[52px] h-[52px] md:w-11 md:h-11 shrink-0">
+                                        <AnimatePresence>
+                                            {showBellTooltip && (
+                                                <motion.div
+                                                    initial={{ opacity: 0, y: 8, scale: 0.95 }}
+                                                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                                                    exit={{ opacity: 0, y: 6, scale: 0.95 }}
+                                                    transition={{ type: 'spring', stiffness: 450, damping: 16, delay: 0.5 }}
+                                                    onClick={() => setShowBellTooltip(false)}
+                                                    className="absolute bottom-full mb-3 right-0 md:left-1/2 md:-translate-x-1/2 z-50 whitespace-nowrap bg-[#1a1a1a]/95 backdrop-blur-md text-zinc-200 font-medium text-xs px-3.5 py-2 rounded-lg border border-white/10 shadow-[0_8px_30px_rgba(0,0,0,0.85)] cursor-pointer select-none flex items-center gap-1.5"
+                                                >
+                                                    <span>Bật nhận thông báo tập mới nhé 🔔</span>
+                                                    {/* Triangle pointing down */}
+                                                    <div className="absolute top-full right-[20px] md:left-1/2 md:translate-x-0 md:-translate-x-1/2 border-x-[6px] border-x-transparent border-t-[6px] border-t-[#1a1a1a]/95" />
+                                                </motion.div>
+                                            )}
+                                        </AnimatePresence>
+
+                                        <motion.button
+                                            initial={{ scale: 0.8, opacity: 0 }}
+                                            animate={{ scale: 1, opacity: 1 }}
+                                            transition={{ type: 'spring', stiffness: 450, damping: 16 }}
+                                            onClick={() => {
+                                                toggleNotification();
+                                                setShowBellTooltip(false);
+                                            }}
+                                            disabled={isLoadingNotify || !mounted}
+                                            title={notifyOnNewEpisode ? 'Tắt thông báo tập mới' : 'Bật thông báo tập mới'}
+                                            className={`
+                                                group cursor-pointer relative flex items-center justify-center w-[52px] h-[52px] md:w-11 md:h-11 rounded-lg md:rounded-full shrink-0 transition-colors duration-300
+                                                ${notifyOnNewEpisode 
+                                                    ? 'bg-red-500/10 border border-red-500/30 hover:bg-red-500/20 hover:border-red-500/50 shadow-[0_0_15px_rgba(239,68,68,0.15)]' 
+                                                    : 'bg-white/10 hover:bg-white/20 border border-white/10'
+                                                }
+                                                disabled:opacity-50 disabled:cursor-not-allowed
+                                            `}
+                                        >
+                                            {isLoadingNotify ? (
+                                                <Loader2 className="w-5 h-5 animate-spin text-white" />
+                                            ) : notifyOnNewEpisode ? (
+                                                <>
+                                                    {/* Hiệu ứng pulse tỏa sáng */}
+                                                    <span className="absolute inset-0 rounded-lg md:rounded-full animate-ping opacity-15 bg-red-500"></span>
+                                                    <BellRing className="w-5 h-5 text-red-500 drop-shadow-md group-hover:scale-110 transition-transform" />
+                                                </>
+                                            ) : (
+                                                <Bell className="w-5 h-5 text-white/70 group-hover:text-white group-hover:rotate-12 transition-transform" />
+                                            )}
+                                        </motion.button>
+                                    </div>
+                                )}
+                                </div>
+                            </div>
+
+
+                            {/* Credits */}
+                            {(movie.director || movie.cast) && (
+                                <div className="space-y-2 text-sm max-w-xl mb-6">
+                                    {movie.director && (
+                                        <div className="text-gray-400 flex gap-1">
+                                            <span className="text-gray-500 shrink-0">Đạo diễn:</span>
+                                            <span className="text-white" dangerouslySetInnerHTML={{ __html: movie.director }} />
+                                        </div>
+                                    )}
+                                    {movie.cast && (
+                                        <div className="text-gray-400 flex gap-1">
+                                            <span className="text-gray-500 shrink-0">Diễn viên:</span>
+                                            <span
+                                                className="text-white"
+                                                dangerouslySetInnerHTML={{
+                                                    __html: Array.isArray(movie.cast) ? movie.cast.join(', ') : movie.cast
+                                                }}
+                                            />
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+
+                            {/* Cast List - Compact in Center Column */}
+                            <div className="-ml-1">
+                                <MovieCastList movieId={movie.id} externalId={movie.externalId} initialCast={initialCast} />
+                            </div>
+
+                            {/* Mobile/Tablet: Community Pulse & Gallery (hidden on xl+) */}
+                            <div className="xl:hidden mt-6 space-y-6">
+                                {isMdOrLarger && (
+                                    <CommunityPulse movie={movie} comments={comments} />
+                                )}
+
+                                {/* Gallery for mobile - simplified layout */}
+                                <div className="overflow-hidden rounded-xl">
+                                    <Gallery3DCarousel items={[
+                                        ...(movie.trailerUrl ? [{
+                                            id: 'trailer',
+                                            type: 'video' as const,
+                                            url: movie.trailerUrl,
+                                            title: 'Trailer',
+                                            rating: movie.rating,
+                                            category: movie.genres?.[0],
+                                            duration: '2:30'
+                                        }] : []),
+                                        ...(movie.backdrops?.slice(0, 5).map((url: string, i: number) => ({
+                                            id: `backdrop-${i}`,
+                                            type: 'image' as const,
+                                            url: url,
+                                            title: `Backdrop ${i + 1}`,
+                                            rating: movie.rating,
+                                            category: movie.genres?.[0]
+                                        })) || []),
+                                        ...(!movie.backdrops?.length ? [{
+                                            id: 'poster',
+                                            type: 'image' as const,
+                                            url: movie.posterUrl,
+                                            title: movie.title,
+                                            rating: movie.rating
+                                        }] : [])
+                                    ]} />
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Community Pulse & Trailer - Right Column (Desktop) */}
+                        <div className="hidden xl:flex flex-col gap-4 w-[550px] flex-shrink-0 overflow-visible">
+                            {isXlOrLarger && (
+                                <CommunityPulse movie={movie} comments={comments} />
+                            )}
+
+                            {/* 3D Gallery Carousel */}
+                            <div className="mt-4 overflow-visible">
+                                <Gallery3DCarousel items={[
+                                    // Trailer
+                                    ...(movie.trailerUrl ? [{
+                                        id: 'trailer',
+                                        type: 'video' as const,
+                                        url: movie.trailerUrl,
+                                        title: 'Trailer',
+                                        rating: movie.rating,
+                                        category: movie.genres?.[0],
+                                        duration: '2:30'
+                                    }] : []),
+                                    // Backdrops
+                                    ...(movie.backdrops?.slice(0, 5).map((url: string, i: number) => ({
+                                        id: `backdrop-${i}`,
+                                        type: 'image' as const,
+                                        url: url,
+                                        title: `Backdrop ${i + 1}`,
+                                        rating: movie.rating,
+                                        category: movie.genres?.[0]
+                                    })) || []),
+                                    // Fallback to poster if backdrops are empty
+                                    ...(!movie.backdrops?.length ? [{
+                                        id: 'poster',
+                                        type: 'image' as const,
+                                        url: movie.posterUrl,
+                                        title: movie.title,
+                                        rating: movie.rating
+                                    }] : [])
+                                ]} />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+
+                {/* Main Content Section with 2 Columns */}
+                <div className="container mx-auto max-w-[1200px] px-4 md:px-6 mt-12">
+                    <div className="border-t border-white/10 pt-8">
+                        <div className="flex flex-col lg:flex-row gap-8 lg:gap-0">
+                            {/* Left Column: Episodes + Comments */}
+                            <div className="flex-1 min-w-0 lg:pr-8">
+                                {seasons && seasons.length > 0 ? (
+                                    <EpisodeSelector
+                                        movieId={movie.id}
+                                        externalId={movie.externalId}
+                                        slug={movie.slug}
+                                        provider={movie.provider}
+                                        seasons={seasons}
+                                        currentSeasonId="server1"
+                                        currentEpisodeId="e1"
+                                        showSubtitleToggle={true}
+                                        showAutoPlay={false}
+                                        basePath="movies"
+                                        mediaType={movie?.mediaType}
+                                        movieTitle={movie?.title}
+                                        backdropUrl={displayBackdrop}
+                                    />
+                                ) : (
+                                    <div>
+                                        <div className="flex gap-3 bg-white/5 border border-white/10 rounded-lg p-4 mb-6 backdrop-blur-sm">
+                                            <AlertCircle className="w-5 h-5 text-white/60 shrink-0 mt-0.5" />
+                                            <div className="space-y-1">
+                                                <h4 className="text-sm font-medium text-white">Thông báo</h4>
+                                                <p className="text-sm text-zinc-400 leading-relaxed">
+                                                    Nếu phim bạn cần tìm chưa có, vui lòng sử dụng chức năng tìm kiếm để tìm bản khác phù hợp hơn.
+                                                </p>
+                                            </div>
+                                        </div>
+                                        <h3 className="text-2xl font-bold text-white tracking-tight mb-4">Các bản chiếu</h3>
+                                        <div className="relative overflow-hidden rounded-xl bg-[#1e1e1e] border border-white/10 w-full max-w-[300px]">
+                                            <div className="aspect-[2.2/1] relative">
+                                                {/* Background Image with Overlay */}
+                                                <div className="absolute inset-0 z-0">
+                                                    <img
+                                                        src={displayBackdrop}
+                                                        alt={movie?.title}
+                                                        className="w-full h-full object-cover opacity-50"
+                                                    />
+                                                    <div className="absolute inset-0 bg-gradient-to-r from-[#202020] via-[#202020]/95 to-transparent" />
+                                                </div>
+
+                                                <div className="relative z-10 p-4 h-full flex flex-col justify-center items-start">
+                                                    {/* Badge */}
+                                                    <div className="flex items-center gap-1.5 mb-2 px-2 py-0.5 bg-indigo-500/20 border border-indigo-500/30 rounded text-[10px] font-semibold text-indigo-200">
+                                                        <Clock className="w-3 h-3" />
+                                                        <span>Sắp chiếu</span>
+                                                    </div>
+
+                                                    {/* Title */}
+                                                    <h4 className="text-sm font-bold text-white mb-3 line-clamp-1 pr-8">
+                                                        {movie?.title}
+                                                    </h4>
+
+                                                    {/* Button */}
+                                                    <button disabled className="px-3 py-1.5 bg-white/10 text-white/50 text-[10px] font-bold rounded cursor-not-allowed border border-white/5">
+                                                        Đang cập nhật
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
+
+                                {/* Comments Section */}
+                                {isMdOrLarger && (
+                                    <div className="mt-12 pt-8 border-t border-white/10">
+                                        <CommentSection movieId={movie?.externalId || movie?.id} />
+                                    </div>
+                                )}
+                            </div>
+
+                            {/* Right Column: Community Pulse & Top Movies */}
+                            <div className="hidden lg:block w-full lg:w-80 flex-shrink-0 lg:pl-8 lg:border-l lg:border-white/10 space-y-8">
+                                {/* Community Pulse Section moved to top */}
+
+
+
+
+                                <div>
+                                    <TopWeeklyMoviesSidebar movies={topWeeklyMovies} title="Bảng xếp hạng Top 10" />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    );
+}
+
+function TrailerEmbed({ url, title }: { url: string; title: string }) {
+    if (!url) return null;
+
+    const videoId = getYouTubeVideoId(url);
+    const embedUrl = videoId ? `https://www.youtube.com/embed/${videoId}` : url;
+
+    // Only render if it looks like a valid embeddable URL or we extracted an ID
+    if (!videoId && !url.includes('embed')) return null;
+
+    return (
+        <div>
+            <h3 className="text-2xl font-bold text-white tracking-tight mb-4 flex items-center gap-2">
+                <Play className="w-5 h-5 text-red-600 fill-red-600" />
+                Trailer
+            </h3>
+            <div className="relative aspect-video rounded-xl overflow-hidden border border-white/10 shadow-lg bg-black group cursor-pointer">
+                <iframe
+                    src={embedUrl}
+                    title={`Trailer for ${title}`}
+                    className="absolute inset-0 w-full h-full"
+                    allowFullScreen
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                />
+            </div>
+        </div>
+    );
+}

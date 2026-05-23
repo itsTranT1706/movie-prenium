@@ -1,0 +1,228 @@
+import { Injectable } from '@nestjs/common';
+import { Result } from '@/shared/domain';
+import { Movie, MOVIE_REPOSITORY, MovieRepositoryPort } from '../../domain';
+import { KKPhimMovieProvider } from '../../infrastructure/adapters';
+import { Inject } from '@nestjs/common';
+
+export interface FilterMoviesDto {
+  search?: string;
+  genres?: string[];
+  countries?: string[];
+  yearFrom?: number;
+  yearTo?: number;
+  languages?: string[];
+  type?: string; // phim-bo, phim-le, hoat-hinh, tv-shows
+  page?: number;
+  limit?: number;
+}
+
+@Injectable()
+export class FilterMoviesUseCase {
+  constructor(
+    private readonly kkphimProvider: KKPhimMovieProvider,
+    @Inject(MOVIE_REPOSITORY)
+    private readonly movieRepository: MovieRepositoryPort,
+  ) { }
+
+  async execute(
+    filters: FilterMoviesDto,
+  ): Promise<
+    Result<{ movies: Movie[]; total: number; page: number; totalPages: number }>
+  > {
+    try {
+      const page = filters.page || 1;
+      const limit = filters.limit || 18;
+
+      let movies: Movie[] = [];
+      let apiTotalPages = 1; // Track total pages from API
+
+      // Map language filter to KKPhim sort_lang parameter
+      const sortLang = this.mapLanguageToSortLang(filters.languages);
+
+      // Get year for API (use yearFrom if specified, otherwise undefined)
+      const year = filters.yearFrom;
+
+      // Log filter parameters for debugging
+      console.log('Filter parameters:', {
+        search: filters.search,
+        genres: filters.genres,
+        countries: filters.countries,
+        yearFrom: filters.yearFrom,
+        yearTo: filters.yearTo,
+        sortLang,
+        page,
+        limit,
+      });
+
+      // Priority 1: Use advanced search if we have search query
+      if (filters.search && filters.search.trim()) {
+        const result = await this.kkphimProvider.advancedSearchWithPagination({
+          keyword: filters.search,
+          page,
+          limit,
+          sortField: 'modified.time',
+          sortType: 'desc',
+          sortLang,
+          category: filters.genres?.join(',') || undefined,
+          country: filters.countries?.join(',') || undefined,
+          year,
+        });
+        movies = result.movies;
+
+        // Preserve type context if specified
+        if (filters.type) {
+          if (filters.type === 'phim-bo' || filters.type === 'tv-shows' || filters.type === 'hoat-hinh') {
+            movies = movies.filter(m => m.mediaType === 'tv');
+          } else if (filters.type === 'phim-le') {
+            movies = movies.filter(m => m.mediaType === 'movie');
+          }
+        }
+
+        apiTotalPages = result.totalPages || 1;
+        console.log(
+          `Advanced search returned ${movies.length} movies, ${apiTotalPages} total pages`,
+        );
+      }
+      // Priority 2: Type filter (supports multiple categories and countries natively)
+      else if (filters.type) {
+        const result = await this.kkphimProvider.getMoviesByTypeAdvanced(
+          filters.type,
+          page,
+          {
+            sortField: 'modified.time',
+            sortType: 'desc',
+            sortLang,
+            category: filters.genres?.join(',') || undefined,
+            country: filters.countries?.join(',') || undefined,
+            year,
+            limit,
+          },
+        );
+        movies = result.movies;
+        apiTotalPages = result.totalPages || 1;
+        console.log(`Type filter (${filters.type}) returned ${movies.length} movies, ${apiTotalPages} total pages`);
+      }
+      // Priority 3: Genre filter (no type specified)
+      else if (filters.genres && filters.genres.length >= 1) {
+        const result = await this.kkphimProvider.getMoviesByGenre(
+          filters.genres[0],
+          page,
+          {
+            sortField: 'modified.time',
+            sortType: 'desc',
+            sortLang,
+            category: filters.genres.length > 1 ? filters.genres.slice(1).join(',') : undefined,
+            country: filters.countries?.join(',') || undefined,
+            year,
+            limit,
+          },
+        );
+        movies = result.movies;
+        apiTotalPages = result.totalPages || 1;
+        console.log(`Genre filter (${filters.genres.join(', ')}) returned ${movies.length} movies, ${apiTotalPages} total pages`);
+      }
+      // Priority 4: Country filter (no type, no genre specified)
+      else if (filters.countries && filters.countries.length >= 1) {
+        const result = await this.kkphimProvider.getMoviesByCountry(
+          filters.countries[0],
+          page,
+          {
+            sortField: 'modified.time',
+            sortType: 'desc',
+            sortLang,
+            country: filters.countries.length > 1 ? filters.countries.slice(1).join(',') : undefined,
+            year,
+            limit,
+          },
+        );
+        movies = result.movies;
+        apiTotalPages = result.totalPages || 1;
+        console.log(`Country filter (${filters.countries.join(', ')}) returned ${movies.length} movies, ${apiTotalPages} total pages`);
+      }
+      // Default: Get popular movies
+      else {
+        const result = await this.kkphimProvider.getPopularMoviesWithPagination(page);
+        movies = result.movies;
+        apiTotalPages = result.totalPages;
+        console.log(`Popular movies returned ${movies.length} movies, ${apiTotalPages} total pages`);
+      }
+
+      // Apply MINIMAL client-side filters only for criteria not supported by API
+      let filteredMovies = movies;
+      const initialCount = movies.length;
+
+      // Only filter by year range if yearTo is specified AND different from yearFrom
+      if (filters.yearTo && filters.yearTo !== filters.yearFrom) {
+        filteredMovies = filteredMovies.filter((movie) => {
+          if (!movie.releaseDate) return true; // Keep movies without release date
+          const movieYear = movie.releaseDate.getFullYear();
+          const fromYear = filters.yearFrom || 1900;
+          const toYear = filters.yearTo!;
+          return movieYear >= fromYear && movieYear <= toYear;
+        });
+        console.log(
+          `Year range filter: ${initialCount} → ${filteredMovies.length} movies`,
+        );
+      }
+
+
+      console.log(`Final result: ${filteredMovies.length} movies`);
+
+      // Calculate pagination - use API total pages, not filtered count
+      // This ensures pagination works correctly even with client-side filters
+      const total = filteredMovies.length;
+      const totalPages = apiTotalPages; // Use API total pages instead of calculating from filtered results
+
+      console.log(
+        `Pagination: page ${page}/${totalPages}, showing ${total} movies`,
+      );
+
+      // Save each movie to repository in the background for caching sequentially
+      // This prevents connection pool starvation and allows blazing fast responses
+      (async () => {
+        for (const movie of filteredMovies) {
+          try {
+            await this.movieRepository.save(movie);
+          } catch (err) {
+            console.error(`Failed to cache movie "${movie.title}" in background:`, err.message);
+          }
+        }
+      })();
+
+      return Result.ok({
+        movies: filteredMovies,
+        total: filteredMovies.length,
+        page,
+        totalPages,
+      });
+    } catch (error) {
+      console.error('Filter movies error:', error);
+      return Result.fail(error as Error);
+    }
+  }
+
+  /**
+   * Map frontend language filter to KKPhim sort_lang parameter
+   */
+  private mapLanguageToSortLang(
+    languages?: string[],
+  ): 'vietsub' | 'thuyet-minh' | 'long-tieng' | undefined {
+    if (!languages || languages.length === 0) return undefined;
+
+    // Priority: Vietsub > Thuyết Minh > Lồng Tiếng
+    if (languages.includes('Vietsub')) return 'vietsub';
+    if (languages.includes('Thuyết Minh')) return 'thuyet-minh';
+    if (languages.includes('Lồng Tiếng')) return 'long-tieng';
+
+    return undefined;
+  }
+
+  private normalizeString(str: string): string {
+    return str
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd')
+      .replace(/Đ/g, 'D');
+  }
+}

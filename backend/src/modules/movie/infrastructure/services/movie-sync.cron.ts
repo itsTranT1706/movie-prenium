@@ -1,0 +1,213 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { Cron, CronExpression } from '@nestjs/schedule';
+import { HttpService } from '@nestjs/axios';
+import { ConfigService } from '@nestjs/config';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { PrismaService } from '@/shared/infrastructure/prisma';
+
+@Injectable()
+export class MovieSyncCronService {
+  private readonly logger = new Logger(MovieSyncCronService.name);
+  private readonly baseUrl: string;
+
+  constructor(
+    private readonly httpService: HttpService,
+    private readonly configService: ConfigService,
+    private readonly prisma: PrismaService,
+    private readonly eventEmitter: EventEmitter2,
+  ) {
+    this.baseUrl = this.configService.get<string>('kkphim.baseUrl') || 'https://phimapi.com';
+  }
+
+  // Quét theo lịch trình cấu hình ở .env (Mặc định: 0h sáng và 12h trưa)
+  @Cron(process.env.MOVIE_SYNC_CRON || CronExpression.EVERY_12_HOURS)
+  async syncLatestMovies() {
+    this.logger.log('🤖 [CronJob] Starting movie sync with KKPhim (12-hour batch)...');
+    
+    // Khởi tạo bản ghi giám sát tiến trình
+    let logRecord: any = null;
+    const startTime = Date.now();
+    
+    try {
+      logRecord = await this.prisma.cronJobLog.create({
+        data: {
+          jobName: 'MovieSyncCron',
+          status: 'RUNNING',
+        },
+      });
+    } catch (dbError) {
+      this.logger.error(`❌ [CronJob] Failed to create audit log in DB: ${dbError.message}`);
+    }
+
+    try {
+      // 1. Lấy lastSyncTime từ DB (lấy modifiedTime lớn nhất của các phim đã đồng bộ)
+      const lastState = await this.prisma.movieSyncState.findFirst({
+        orderBy: { modifiedTime: 'desc' },
+      });
+
+      // Giới hạn tối đa để xác định phim "mới" trong trường hợp server bị sập/crash dài ngày.
+      // Cho phép quét bù tối đa 3 ngày (72 tiếng) để không bị sót thông báo nếu server bảo trì.
+      // Nếu server hoạt động bình thường, khoảng cách giữa 2 lần chạy luôn là 12 tiếng.
+      const maxCutoff = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000);
+
+      // Nếu đã có vết quét cũ và vết đó chưa quá 3 ngày, ta dùng chính xác vết quét đó để quét bù.
+      // Nếu chưa có vết hoặc server sập quá 3 ngày, ta chỉ lấy mốc 3 ngày trước làm điểm dừng an toàn.
+      const lastSyncTime = lastState && new Date(lastState.modifiedTime) > maxCutoff
+        ? new Date(lastState.modifiedTime) 
+        : maxCutoff;
+
+      this.logger.log(`🔍 [CronJob] Last sync watermark (12h schedule, 3d max-lookback): ${lastSyncTime.toISOString()}`);
+
+      let page = 1;
+      let shouldContinue = true;
+      let newEpisodesFound = 0;
+      let totalProcessed = 0;
+
+      while (shouldContinue) {
+        const url = `${this.baseUrl}/danh-sach/phim-moi-cap-nhat-v3?page=${page}`;
+        this.logger.log(`[CronJob] Fetching page ${page}: ${url}`);
+
+        const response = await this.httpService.axiosRef.get(url);
+        if (!response.data?.status || !response.data?.items || response.data.items.length === 0) {
+          this.logger.log(`[CronJob] No items found on page ${page}. Stopping pagination.`);
+          break;
+        }
+
+        const items = response.data.items;
+
+        for (const item of items) {
+          totalProcessed++;
+          const modifiedTime = new Date(item.modified?.time || Date.now());
+
+          // So sánh time: Nếu thời gian sửa đổi cũ hơn hoặc bằng lần quét cuối, ta dừng hoàn toàn việc quét phân trang!
+          if (modifiedTime.getTime() <= lastSyncTime.getTime()) {
+            this.logger.log(`🛑 [CronJob] Hit old movie processed at: ${modifiedTime.toISOString()} <= ${lastSyncTime.toISOString()}. Stopping pagination sync.`);
+            shouldContinue = false;
+            break;
+          }
+
+          const movieSlug = item.slug;
+          const latestEpisodeStr = item.episode_current || '';
+
+          // Lấy trạng thái đã lưu trước đó của phim này trong DB bằng movieSlug
+          const existingState = await this.prisma.movieSyncState.findUnique({
+            where: { movieSlug },
+          });
+
+          // Lưu hoặc cập nhật trạng thái đồng bộ bằng movieSlug
+          await this.prisma.movieSyncState.upsert({
+            where: { movieSlug },
+            update: {
+              latestEpisode: latestEpisodeStr,
+              modifiedTime,
+            },
+            create: {
+              movieSlug,
+              latestEpisode: latestEpisodeStr,
+              modifiedTime,
+            },
+          });
+
+          // Chỉ gửi thông báo nếu là phim bộ (TV Series) và số tập thực sự thay đổi!
+          const isTVSeries = ['series', 'hoathinh', 'tvshows'].includes(item.type);
+
+          if (isTVSeries) {
+            const isNewEpisode = !existingState || existingState.latestEpisode !== latestEpisodeStr;
+
+            if (isNewEpisode) {
+              const episodeNumber = this.parseEpisodeNumber(latestEpisodeStr);
+              const isCompleted = /hoàn\s*tất|hoan\s*tat/i.test(latestEpisodeStr);
+
+              // Tìm xem phim này có tồn tại trong hệ thống local của chúng ta không
+              const localMovie = await this.prisma.movie.findFirst({
+                where: { slug: item.slug },
+              });
+
+              if (localMovie) {
+                newEpisodesFound++;
+                this.logger.log(`📢 [CronJob] New episode detected for ${item.name}: ${latestEpisodeStr} (completed: ${isCompleted})`);
+                
+                this.eventEmitter.emit('episode.released', {
+                  movieId: localMovie.id,
+                  movieTitle: item.name,
+                  episodeNumber,
+                  movieSlug: item.slug,
+                  lang: item.lang || 'Vietsub',
+                  isCompleted,
+                });
+              }
+            }
+          }
+        }
+
+        if (shouldContinue) {
+          page++;
+          // Giới hạn an toàn tránh loop vô tận nếu API bên thứ 3 gặp lỗi phản hồi sai phân trang
+          if (page > 10) {
+            this.logger.warn('[CronJob] Pagination safety limit reached (> 10 pages). Stopping sync.');
+            break;
+          }
+        }
+      }
+
+      this.logger.log(`✅ [CronJob] Sync completed. Processed ${totalProcessed} movies. Triggered ${newEpisodesFound} new episode alerts.`);
+      
+      // Cập nhật log thành công
+      if (logRecord) {
+        const durationMs = Date.now() - startTime;
+        await this.prisma.cronJobLog.update({
+          where: { id: logRecord.id },
+          data: {
+            status: 'SUCCESS',
+            completedAt: new Date(),
+            durationMs,
+            processedCount: totalProcessed,
+            alertCount: newEpisodesFound,
+          },
+        }).catch(e => this.logger.error(`❌ Failed to update success log: ${e.message}`));
+      }
+
+      return {
+        success: true,
+        processed: totalProcessed,
+        alerts: newEpisodesFound,
+      };
+    } catch (error) {
+      this.logger.error(`❌ [CronJob] Movie sync failed: ${error.message}`, error.stack);
+      
+      // Cập nhật log thất bại
+      if (logRecord) {
+        const durationMs = Date.now() - startTime;
+        await this.prisma.cronJobLog.update({
+          where: { id: logRecord.id },
+          data: {
+            status: 'FAILED',
+            completedAt: new Date(),
+            durationMs,
+            errorMessage: error.message || String(error),
+          },
+        }).catch(e => this.logger.error(`❌ Failed to update error log: ${e.message}`));
+      }
+
+      throw error;
+    }
+  }
+
+  /**
+   * Lấy lịch sử log của CronJob gần nhất để phục vụ trang Dashboard Admin
+   */
+  async getLogs() {
+    return this.prisma.cronJobLog.findMany({
+      orderBy: { startedAt: 'desc' },
+      take: 50,
+    });
+  }
+
+  /**
+   * Helper to parse episode number from string like "Tập 12" or "12"
+   */
+  private parseEpisodeNumber(epStr: string): number {
+    const match = epStr.match(/(\d+)/);
+    return match ? parseInt(match[1], 10) : 1;
+  }
+}
