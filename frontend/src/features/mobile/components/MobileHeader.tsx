@@ -17,7 +17,7 @@ import { MobileNotification } from './MobileNotification';
  */
 export function MobileHeader() {
     const pathname = usePathname();
-    const { user, isAuthenticated, isPremium } = useAuth();
+    const { user, isAuthenticated, isActivated: isPremium } = useAuth();
     const [isScrolled, setIsScrolled] = useState(false);
 
     // Monitor page scroll to dynamically adjust transparency, blur and borders (Netflix-style)
@@ -65,10 +65,10 @@ export function MobileHeader() {
 
     return (
         <>
-            <header className={`lg:hidden fixed top-0 left-0 right-0 z-40 pt-4 pb-2.5 px-4 safe-area-pt transition-all duration-300 border-b ${
+            <header className={`lg:hidden fixed top-0 left-0 right-0 z-40 pt-4 pb-2.5 px-4 safe-area-pt transition-colors duration-300 border-b ${
                 isScrolled 
-                    ? 'bg-zinc-950/70 backdrop-blur-2xl border-white/10 shadow-[0_4px_30px_rgba(0,0,0,0.5)]' 
-                    : 'bg-transparent backdrop-blur-none border-transparent shadow-none'
+                    ? 'bg-zinc-950/95 border-white/10 shadow-[0_4px_30px_rgba(0,0,0,0.5)]' 
+                    : 'bg-transparent border-transparent shadow-none'
             }`}>
                 {/* Row 1: Brand Logo & Notification Bell */}
                 <div className="flex items-center justify-between mb-3 px-1">

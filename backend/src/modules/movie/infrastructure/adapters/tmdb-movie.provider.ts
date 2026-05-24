@@ -415,7 +415,7 @@ export class TMDBMovieProvider implements MovieProviderPort {
 
     return Movie.create(uuidv4(), {
       externalId: String(tmdbMovie.id),
-      slug: this.slugify(tmdbMovie.title),
+      slug: undefined,
       title: tmdbMovie.title,
       originalTitle: tmdbMovie.original_title || undefined,
       mediaType,
@@ -479,7 +479,7 @@ export class TMDBMovieProvider implements MovieProviderPort {
 
     return Movie.create(uuidv4(), {
       externalId: String(tvShow.id),
-      slug: this.slugify(tvShow.name),
+      slug: undefined,
       title: tvShow.name, // TV shows use 'name' instead of 'title'
       originalTitle: tvShow.original_name || undefined,
       mediaType: 'tv',

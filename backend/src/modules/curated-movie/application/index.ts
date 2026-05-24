@@ -6,3 +6,4 @@ export * from './reorder-curated-movies.use-case';
 export * from './bulk-add-curated-movies.use-case';
 export * from './get-country-sections.use-case';
 export * from './refresh-curated-movie.use-case';
+export * from './bulk-delete-curated-movies.use-case';

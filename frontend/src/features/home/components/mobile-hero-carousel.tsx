@@ -112,7 +112,7 @@ export function MobileHeroCarousel({ movies }: MobileHeroCarouselProps) {
     if (!activeMovie) return null;
 
     return (
-        <div className="relative w-full h-[73vh] overflow-hidden bg-black flex flex-col">
+        <div className="mobile-hero-carousel-container relative w-full h-[73vh] overflow-hidden bg-black flex flex-col">
             {/* Background Blur */}
             <div className="absolute inset-0 z-0">
                 <div
@@ -124,7 +124,7 @@ export function MobileHeroCarousel({ movies }: MobileHeroCarouselProps) {
             </div>
 
             <div
-                className="relative z-10 flex-1 flex items-center justify-center pt-28 pb-0"
+                className="carousel-touch-area relative z-10 flex-1 flex items-center justify-center pt-28 pb-0"
                 onTouchStart={onTouchStart}
                 onTouchMove={onTouchMove}
                 onTouchEnd={onTouchEnd}
@@ -143,13 +143,14 @@ export function MobileHeroCarousel({ movies }: MobileHeroCarouselProps) {
                                         x: `${item.offset * 75}%`,
                                         scale: isCenter ? 1 : isNear ? 0.8 : 0.6,
                                         rotateY: -item.offset * 20,
+                                        opacity: isCenter ? 1 : isNear ? 0.65 : 0.35,
+                                    }}
+                                    style={{
                                         zIndex: isCenter ? 50 : 50 - Math.abs(item.offset),
-                                        opacity: isCenter ? 1 : isNear ? 0.5 : 0.2,
-                                        filter: isCenter ? 'blur(0px)' : 'blur(2px)',
                                     }}
                                     transition={{ type: 'spring', stiffness: 300, damping: 30 }}
                                     className={cn(
-                                        "absolute w-[58%] sm:w-[50%] aspect-[2/3] max-h-[38vh] rounded-2xl overflow-hidden shadow-[0_10px_40px_rgba(0,0,0,0.5)] origin-center will-change-transform bg-black border border-white/10",
+                                        "carousel-poster-item absolute w-[58%] sm:w-[50%] aspect-[2/3] max-h-[38vh] rounded-2xl overflow-hidden shadow-[0_10px_40px_rgba(0,0,0,0.5)] origin-center will-change-transform bg-black border border-white/10",
                                         isCenter ? "ring-1 ring-white/20" : "pointer-events-none"
                                     )}
                                     onClick={() => {
@@ -189,18 +190,18 @@ export function MobileHeroCarousel({ movies }: MobileHeroCarouselProps) {
             </div>
 
             {/* Active Movie Info */}
-            <div className="relative z-20 px-4 pb-8 text-center space-y-3">
+            <div className="carousel-info-area relative z-20 px-4 pb-8 text-center space-y-3">
                 <motion.div
                     key={activeMovie.id}
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.3 }}
                 >
-                    <h1 className="text-2xl font-bold text-white mb-1.5 line-clamp-2 leading-tight drop-shadow-lg">
+                    <h1 className="carousel-title text-2xl font-bold text-white mb-1.5 line-clamp-2 leading-tight drop-shadow-lg">
                         {activeMovie.title}
                     </h1>
 
-                    <div className="flex flex-wrap items-center justify-center gap-2 mb-4 text-xs font-medium text-gray-200">
+                    <div className="carousel-metadata flex flex-wrap items-center justify-center gap-2 mb-4 text-xs font-medium text-gray-200">
                         <span className="px-1.5 py-0.5 bg-[#f3d677] text-black font-extrabold rounded-sm text-[10px]">
                             {activeMovie.quality}
                         </span>
@@ -215,7 +216,7 @@ export function MobileHeroCarousel({ movies }: MobileHeroCarouselProps) {
                     </div>
 
                     {/* Action Buttons */}
-                    <div className="flex items-center justify-center gap-3 w-full max-w-sm mx-auto">
+                    <div className="carousel-buttons flex items-center justify-center gap-3 w-full max-w-sm mx-auto">
                         {getWatchUrlId(activeMovie) ? (
                             <NavigationLink
                                 href={`/watch/${getWatchUrlId(activeMovie)}`}

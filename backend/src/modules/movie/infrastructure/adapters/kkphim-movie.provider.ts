@@ -638,6 +638,35 @@ export class KKPhimMovieProvider implements MovieProviderPort {
   }
 
   /**
+   * Get movie details by TMDB ID
+   * GET /tmdb/{mediaType}/{tmdbId}
+   */
+  async getMovieDetailsByTmdbId(
+    tmdbId: string,
+    mediaType: 'movie' | 'tv',
+  ): Promise<Movie | null> {
+    try {
+      const url = `${this.baseUrl}/tmdb/${mediaType}/${tmdbId}`;
+      this.logger.debug(`Getting details by TMDB ID: ${url}`);
+
+      const response = await this.httpService.axiosRef.get<any>(url);
+
+      if (!response.data?.status || !response.data?.movie) {
+        return null;
+      }
+
+      return this.mapToMovie(
+        response.data.movie,
+        response.data.movie.trailer_url,
+        this.cdnImageUrl,
+      );
+    } catch (error) {
+      this.logger.error(`Get details by TMDB ID failed: ${error.message}`);
+      return null;
+    }
+  }
+
+  /**
    * Map KKPhim movie to domain Movie entity
    */
   private mapToMovie(

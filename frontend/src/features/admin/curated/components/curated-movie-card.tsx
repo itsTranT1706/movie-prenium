@@ -51,6 +51,8 @@ interface CuratedMovieCardProps {
     onDelete: () => void;
     onToggleActive: () => void;
     onRefresh: () => Promise<void>;
+    isSelected?: boolean;
+    onSelectChange?: (selected: boolean) => void;
 }
 
 const CATEGORY_MAP: Record<string, { label: string, color: string }> = {
@@ -59,7 +61,16 @@ const CATEGORY_MAP: Record<string, { label: string, color: string }> = {
     'USUK': { label: 'Âu Mỹ', color: 'bg-amber-500/10 text-amber-400 border-amber-500/20' },
 };
 
-export function CuratedMovieCard({ movie, index, onEdit, onDelete, onToggleActive, onRefresh }: CuratedMovieCardProps) {
+export function CuratedMovieCard({ 
+    movie, 
+    index, 
+    onEdit, 
+    onDelete, 
+    onToggleActive, 
+    onRefresh,
+    isSelected = false,
+    onSelectChange,
+}: CuratedMovieCardProps) {
     const controls = useDragControls();
     const categoryInfo = movie.category ? CATEGORY_MAP[movie.category] : null;
     const [isRefreshing, setIsRefreshing] = useState(false);
@@ -83,12 +94,22 @@ export function CuratedMovieCard({ movie, index, onEdit, onDelete, onToggleActiv
             exit={{ opacity: 0, scale: 0.95 }}
             transition={{ duration: 0.2 }}
             className={cn(
-                "group flex flex-col md:flex-row items-center gap-6 p-4 bg-[#121214] border rounded-2xl transition-all duration-300",
+                "relative group flex flex-col md:flex-row items-center gap-6 p-4 bg-[#121214] border rounded-2xl transition-all duration-300",
                 movie.isActive 
                     ? "border-white/5 hover:border-[#e50914]/30" 
                     : "border-white/5 opacity-60 grayscale-[0.5]"
             )}
         >
+            {/* Selection Checkbox */}
+            <div className="absolute md:relative top-4 left-4 md:top-auto md:left-auto z-10 flex items-center justify-center flex-shrink-0 p-1.5 -m-1.5">
+                <input 
+                    type="checkbox"
+                    checked={isSelected}
+                    onChange={(e) => onSelectChange?.(e.target.checked)}
+                    className="w-5 h-5 rounded border-white/10 bg-white/5 text-[#e50914] focus:ring-0 focus:ring-offset-0 cursor-pointer accent-[#e50914] transition-all hover:border-[#e50914]/50"
+                />
+            </div>
+
             {/* Drag Handle & Index */}
             <div className="hidden md:flex flex-col items-center gap-2 text-zinc-600">
                 <div 

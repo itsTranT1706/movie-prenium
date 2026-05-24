@@ -1,12 +1,10 @@
 'use client';
 
 import React from 'react';
-import {
-  HeroBanner,
-  MobileHeroCarousel,
-  ContinueWatchingWrapper,
-  GenreCardGrid,
-} from '@/features/home';
+import HeroBanner from './hero-banner';
+import { MobileHeroCarousel } from './mobile-hero-carousel';
+import { ContinueWatchingWrapper } from './continue-watching-wrapper';
+import GenreCardGrid from './genre-card-grid';
 import { LazySection } from '@/shared/components/ui';
 
 interface MovieHomeClientProps {

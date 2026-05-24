@@ -1,6 +1,10 @@
 import { serverApi } from '@/shared/lib/api/server';
 import { WatchPageClient } from '@/features/watch';
+<<<<<<< HEAD
 import { SplashIntro } from '@/features/home';
+=======
+import { SplashIntro } from '@/features/home/components/splash-intro';
+>>>>>>> origin/master
 import { notFound } from 'next/navigation';
 import { isNumericId, parseWatchUrlId } from '@/shared/lib/utils/movie-url';
 

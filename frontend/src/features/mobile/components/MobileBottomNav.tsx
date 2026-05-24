@@ -8,48 +8,12 @@ import { NavigationLink } from '@/shared/components/ui';
 import { useAuth } from '@/features/auth';
 import { apiClient } from '@/shared/lib/api';
 import { Movie } from '@/types';
-import { MovieCard } from '@/features/movies';
+import MovieCard from '@/shared/components/ui/movie-card';
 import { useLoading } from '@/shared/contexts';
 import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
 import { toast } from 'sonner';
 
-const containerVariants = {
-    open: {
-        transition: {
-            staggerChildren: 0.04,
-            delayChildren: 0.02,
-        }
-    },
-    closed: {
-        transition: {
-            staggerChildren: 0.02,
-            staggerDirection: -1 as const,
-        }
-    }
-};
 
-const itemVariants = {
-    open: {
-        opacity: 1,
-        y: 0,
-        scale: 1,
-        transition: {
-            type: 'spring' as const,
-            stiffness: 300,
-            damping: 24,
-        }
-    },
-    closed: {
-        opacity: 0,
-        y: 16,
-        scale: 0.96,
-        transition: {
-            type: 'spring' as const,
-            stiffness: 350,
-            damping: 30,
-        }
-    }
-};
 
 /**
  * Premium Mobile Bottom Navigation Bar (Decoupled Module File)
@@ -60,7 +24,7 @@ const itemVariants = {
 export function MobileBottomNav() {
     const pathname = usePathname();
     const router = useRouter();
-    const { user, isPremium } = useAuth();
+    const { user, isActivated: isPremium } = useAuth();
     const { showLoading } = useLoading();
 
     const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -195,169 +159,169 @@ export function MobileBottomNav() {
                     <div className="absolute inset-0 -z-10 bg-gradient-to-r from-red-500/10 via-purple-500/5 to-red-500/10 rounded-full blur-xl opacity-60 pointer-events-none" />
 
                     <motion.div
+                        layout
+                        initial={false}
                         animate={{
-                            backgroundColor: isMenuOpen ? 'rgba(20, 20, 23, 0.94)' : 'rgba(255, 255, 255, 0.05)',
+                            backgroundColor: isMenuOpen ? 'rgba(15, 15, 18, 0.98)' : 'rgba(255, 255, 255, 0.05)',
                             borderColor: isMenuOpen ? 'rgba(255, 255, 255, 0.28)' : 'rgba(255, 255, 255, 0.18)',
                             borderRadius: isMenuOpen ? '32px' : '28px',
                             boxShadow: isMenuOpen 
                                 ? '0 20px 40px -15px rgba(0,0,0,0.8), inset 0 1px 1px rgba(255,255,255,0.05)' 
                                 : '0 8px 32px -8px rgba(0,0,0,0.5), inset 0 1px 1px rgba(255,255,255,0.02)',
                         }}
-                        transition={{ type: 'spring', stiffness: 350, damping: 30 }}
+                        transition={{ type: 'tween', ease: 'easeOut', duration: 0.25 }}
                         style={{
-                            backdropFilter: 'blur(30px)',
-                            WebkitBackdropFilter: 'blur(30px)',
+                            backdropFilter: isMenuOpen ? 'none' : 'blur(20px)',
+                            WebkitBackdropFilter: isMenuOpen ? 'none' : 'blur(20px)',
                             transform: 'translateZ(0)',
                         }}
                         className="relative overflow-hidden border-2"
                     >
-                        {/* ── COLLAPSED CONTAINER ── */}
-                        <motion.div
-                            animate={{ height: isMenuOpen ? 0 : 'auto' }}
-                            transition={{ type: 'spring', stiffness: 350, damping: 30 }}
-                            className="overflow-hidden w-full"
-                        >
-                            <motion.div
-                                animate={{
-                                    opacity: isMenuOpen ? 0 : 1,
-                                    scale: isMenuOpen ? 0.95 : 1,
-                                    y: isMenuOpen ? -12 : 0,
-                                }}
-                                transition={{ duration: 0.25, ease: 'easeInOut' }}
-                                className="min-h-0 overflow-hidden w-full p-[3px] pb-[calc(3px+env(safe-area-inset-bottom))]"
-                            >
-                                <div className="flex items-center w-full h-[50px]">
-                                    {navItems.map((item) => {
-                                        const Icon = item.icon;
-                                        const isActive = item.isActive;
+                        <AnimatePresence initial={false} mode="popLayout">
+                            {!isMenuOpen ? (
+                                <motion.div
+                                    key="collapsed-nav"
+                                    initial={{ opacity: 0 }}
+                                    animate={{ opacity: 1 }}
+                                    exit={{ opacity: 0 }}
+                                    transition={{ duration: 0.15 }}
+                                    className="min-h-0 overflow-hidden w-full p-[3px] pb-[calc(3px+env(safe-area-inset-bottom))]"
+                                >
+                                    <div className="flex items-center w-full h-[50px]">
+                                        {navItems.map((item) => {
+                                            const Icon = item.icon;
+                                            const isActive = item.isActive;
 
-                                        const content = (
-                                            <motion.div
-                                                whileTap={{ scale: 0.88 }}
-                                                className="relative flex items-center justify-center w-full h-full"
-                                            >
-                                                {isActive && (
-                                                    <motion.div
-                                                        layoutId="activeMobileTabPill"
-                                                        transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-                                                        className="absolute inset-0 bg-white/[0.12] border border-white/20 rounded-[25px] -z-10 shadow-[inset_0_1px_1px_rgba(255,255,255,0.15)]"
-                                                    />
-                                                )}
-                                                {item.label === 'Account' && user ? (
-                                                    <img
-                                                        src={user.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user.id}`}
-                                                        alt="Profile"
-                                                        className={`w-7 h-7 rounded-full object-cover border transition-all duration-300 ${isActive ? 'scale-105 border-white' : 'border-gray-500'}`}
-                                                    />
-                                                ) : (
-                                                    <Icon
-                                                        className={`w-5 h-5 transition-colors duration-300 ${isActive ? 'text-white' : 'text-zinc-400'}`}
-                                                        strokeWidth={isActive ? 2.2 : 1.6}
-                                                    />
-                                                )}
-                                            </motion.div>
-                                        );
+                                            const content = (
+                                                <motion.div
+                                                    whileTap={{ scale: 0.88 }}
+                                                    className="relative flex items-center justify-center w-full h-full"
+                                                >
+                                                    {isActive && (
+                                                        <motion.div
+                                                            layoutId="activeMobileTabPill"
+                                                            transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+                                                            className="absolute inset-0 bg-white/[0.12] border border-white/20 rounded-[25px] -z-10 shadow-[inset_0_1px_1px_rgba(255,255,255,0.15)]"
+                                                        />
+                                                    )}
+                                                    {item.label === 'Account' && user ? (
+                                                        <img
+                                                            src={user.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user.id}`}
+                                                            alt="Profile"
+                                                            className={`w-7 h-7 rounded-full object-cover border transition-all duration-300 ${isActive ? 'scale-105 border-white' : 'border-gray-500'}`}
+                                                        />
+                                                    ) : (
+                                                        <Icon
+                                                            className={`w-5 h-5 transition-colors duration-300 ${isActive ? 'text-white' : 'text-zinc-400'}`}
+                                                            strokeWidth={isActive ? 2.2 : 1.6}
+                                                        />
+                                                    )}
+                                                </motion.div>
+                                            );
 
-                                        if (item.onClick) {
+                                            if (item.onClick) {
+                                                return (
+                                                    <button
+                                                        key={item.label}
+                                                        onClick={() => { item.onClick(); setIsMenuOpen(false); }}
+                                                        className="relative group flex items-center justify-center flex-1 h-full rounded-[25px] transition-all duration-300"
+                                                    >
+                                                        {content}
+                                                    </button>
+                                                );
+                                            }
+
                                             return (
-                                                <button
+                                                <NavigationLink
                                                     key={item.label}
-                                                    onClick={() => { item.onClick(); setIsMenuOpen(false); }}
+                                                    href={item.href}
+                                                    onClick={() => setIsMenuOpen(false)}
+                                                    showLoading={false}
                                                     className="relative group flex items-center justify-center flex-1 h-full rounded-[25px] transition-all duration-300"
                                                 >
                                                     {content}
-                                                </button>
+                                                </NavigationLink>
                                             );
-                                        }
+                                        })}
+                                    </div>
+                                </motion.div>
+                            ) : (
+                                <motion.div
+                                    key="expanded-menu"
+                                    initial={{ opacity: 0, y: 10, scale: 0.97 }}
+                                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                                    exit={{ opacity: 0, y: 10, scale: 0.97 }}
+                                    transition={{ type: 'tween', ease: 'easeOut', duration: 0.2 }}
+                                    className="min-h-0 overflow-hidden w-full p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]"
+                                >
+                                    {/* Iridescent blobs */}
+                                    <div className="absolute -top-10 -left-10 w-32 h-32 bg-orange-500/10 rounded-full blur-3xl pointer-events-none" />
+                                    <div className="absolute -bottom-12 -left-6 w-36 h-36 bg-purple-500/15 rounded-full blur-3xl pointer-events-none" />
+                                    <div className="absolute top-2 -right-10 w-32 h-32 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
 
-                                        return (
-                                            <NavigationLink
-                                                key={item.label}
-                                                href={item.href}
-                                                onClick={() => setIsMenuOpen(false)}
-                                                showLoading={false}
-                                                className="relative group flex items-center justify-center flex-1 h-full rounded-[25px] transition-all duration-300"
-                                            >
-                                                {content}
-                                            </NavigationLink>
-                                        );
-                                    })}
-                                </div>
-                            </motion.div>
-                        </motion.div>
+                                    <div className="relative z-10 flex flex-col gap-0.5">
+                                        {detailedMenuItems.map((item) => {
+                                            const Icon = item.icon;
+                                            const isActive = item.isActive;
 
-                        {/* ── EXPANDED CONTAINER ── */}
-                        <motion.div
-                            animate={{ height: isMenuOpen ? 'auto' : 0 }}
-                            transition={{ type: 'spring', stiffness: 300, damping: 28 }}
-                            className="overflow-hidden w-full"
-                        >
-                            <motion.div
-                                initial="closed"
-                                animate={isMenuOpen ? "open" : "closed"}
-                                variants={containerVariants}
-                                className="min-h-0 overflow-hidden w-full p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]"
-                            >
-                                {/* Iridescent blobs */}
-                                <div className="absolute -top-10 -left-10 w-32 h-32 bg-orange-500/10 rounded-full blur-3xl pointer-events-none" />
-                                <div className="absolute -bottom-12 -left-6 w-36 h-36 bg-purple-500/15 rounded-full blur-3xl pointer-events-none" />
-                                <div className="absolute top-2 -right-10 w-32 h-32 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
-
-                                <div className="relative z-10 flex flex-col gap-0.5">
-                                    {detailedMenuItems.map((item) => {
-                                        const Icon = item.icon;
-                                        const isActive = item.isActive;
-
-                                        const itemContent = (
-                                            <div className="relative flex items-center gap-3 px-3 py-3 rounded-2xl transition-colors duration-200">
-                                                {isActive && (
-                                                    <motion.div
-                                                        layoutId="activeDetailedItemBg"
-                                                        className="absolute inset-0 bg-white/10 border border-white/10 rounded-2xl -z-10"
-                                                        transition={{ type: 'spring', stiffness: 350, damping: 25 }}
-                                                    />
-                                                )}
-                                                <div className={`flex items-center justify-center w-8 h-8 rounded-xl ${isActive ? 'text-red-400' : 'text-zinc-400'}`}>
-                                                    <Icon className={`w-[18px] h-[18px] ${isActive ? 'drop-shadow-[0_0_6px_rgba(239,68,68,0.5)]' : ''}`} strokeWidth={isActive ? 2.2 : 1.6} />
+                                            const itemContent = (
+                                                <div className="relative flex items-center gap-3 px-3 py-3 rounded-2xl transition-colors duration-200">
+                                                    {isActive && (
+                                                        <motion.div
+                                                            layoutId="activeDetailedItemBg"
+                                                            className="absolute inset-0 bg-white/10 border border-white/10 rounded-2xl -z-10"
+                                                            transition={{ type: 'spring', stiffness: 350, damping: 25 }}
+                                                        />
+                                                    )}
+                                                    <div className={`flex items-center justify-center w-8 h-8 rounded-xl overflow-hidden`}>
+                                                        {item.label === 'Tài khoản' && user ? (
+                                                            <img
+                                                                src={user.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user.id}`}
+                                                                alt="Avatar"
+                                                                className={`w-6 h-6 rounded-full object-cover border transition-all duration-300 ${isActive ? 'border-red-500 scale-105' : 'border-zinc-500'}`}
+                                                            />
+                                                        ) : (
+                                                            <Icon className={`w-[18px] h-[18px] ${isActive ? 'text-red-400 drop-shadow-[0_0_6px_rgba(239,68,68,0.5)]' : 'text-zinc-400'}`} strokeWidth={isActive ? 2.2 : 1.6} />
+                                                        )}
+                                                    </div>
+                                                    <span className={`text-sm font-semibold tracking-tight ${isActive ? 'text-white' : 'text-zinc-300'}`}>
+                                                        {item.label}
+                                                    </span>
                                                 </div>
-                                                <span className={`text-sm font-semibold tracking-tight ${isActive ? 'text-white' : 'text-zinc-300'}`}>
-                                                    {item.label}
-                                                </span>
-                                            </div>
-                                        );
+                                            );
 
-                                        return (
-                                            <motion.div
-                                                key={item.label}
-                                                variants={itemVariants}
-                                                whileHover={{ backgroundColor: 'rgba(255, 255, 255, 0.05)' }}
-                                                whileTap={{ scale: 0.97 }}
-                                                className="rounded-2xl overflow-hidden"
-                                            >
-                                                {item.onClick ? (
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => { item.onClick(); setIsMenuOpen(false); }}
-                                                        className="w-full text-left focus:outline-none block cursor-pointer"
-                                                    >
-                                                        {itemContent}
-                                                    </button>
-                                                ) : (
-                                                    <NavigationLink
-                                                        href={item.href}
-                                                        onClick={() => setIsMenuOpen(false)}
-                                                        showLoading={false}
-                                                        className="block w-full focus:outline-none cursor-pointer"
-                                                    >
-                                                        {itemContent}
-                                                    </NavigationLink>
-                                                )}
-                                            </motion.div>
-                                        );
-                                    })}
-                                </div>
-                            </motion.div>
-                        </motion.div>
+                                            return (
+                                                <motion.div
+                                                    key={item.label}
+                                                    whileHover={{ backgroundColor: 'rgba(255, 255, 255, 0.05)' }}
+                                                    whileTap={{ scale: 0.97 }}
+                                                    className="rounded-2xl overflow-hidden"
+                                                >
+                                                    {item.onClick ? (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => { item.onClick(); setIsMenuOpen(false); }}
+                                                            className="w-full text-left focus:outline-none block cursor-pointer"
+                                                        >
+                                                            {itemContent}
+                                                        </button>
+                                                    ) : (
+                                                        <NavigationLink
+                                                            href={item.href}
+                                                            onClick={() => setIsMenuOpen(false)}
+                                                            showLoading={false}
+                                                            className="block w-full focus:outline-none cursor-pointer"
+                                                        >
+                                                            {itemContent}
+                                                        </NavigationLink>
+                                                    )}
+                                                </motion.div>
+                                            );
+                                        })}
+                                    </div>
+                                </motion.div>
+                            )}
+                        </AnimatePresence>
                     </motion.div>
                 </div>
 
@@ -373,6 +337,7 @@ export function MobileBottomNav() {
                             }
                         }}
                         whileTap={{ scale: 0.9 }}
+                        initial={false}
                         animate={{
                             backgroundColor: isMenuOpen ? 'rgba(255, 255, 255, 0.08)' : 'rgba(255, 255, 255, 0.03)',
                             borderColor: isMenuOpen ? 'rgba(255, 255, 255, 0.28)' : 'rgba(255, 255, 255, 0.18)',
@@ -380,15 +345,16 @@ export function MobileBottomNav() {
                                 ? '0 12px 24px -6px rgba(0,0,0,0.6), inset 0 1px 1px rgba(255,255,255,0.1)' 
                                 : '0 8px 16px -8px rgba(0,0,0,0.4), inset 0 1px 1px rgba(255,255,255,0.03)',
                         }}
-                        transition={{ type: 'spring', stiffness: 350, damping: 30 }}
+                        transition={{ type: 'tween', ease: 'easeOut', duration: 0.25 }}
                         style={{
-                            backdropFilter: 'blur(30px)',
-                            WebkitBackdropFilter: 'blur(30px)',
+                            backdropFilter: isMenuOpen ? 'none' : 'blur(20px)',
+                            WebkitBackdropFilter: isMenuOpen ? 'none' : 'blur(20px)',
                         }}
                         className="relative group flex items-center justify-center w-14 h-14 rounded-full border-2 text-white cursor-pointer focus:outline-none animate-none"
                         aria-label="Toggle menu"
                     >
                         <motion.div
+                            initial={false}
                             animate={{ rotate: isMenuOpen ? 135 : 0 }}
                             transition={{ type: 'spring', stiffness: 300, damping: 20 }}
                             className="flex items-center justify-center"

@@ -3,7 +3,7 @@
 import { useState, useRef, useEffect, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { getYouTubeVideoId } from '@/shared/lib/utils/youtube';
-import { GenreTags } from '@/shared/components/ui';
+import { GenreTags } from './genre-tags';
 import { NavigationLink } from './navigation-link';
 import { Play, Heart, Info, Volume2, VolumeX, Check, Loader2 } from 'lucide-react';
 import { apiClient } from '@/shared/lib/api';

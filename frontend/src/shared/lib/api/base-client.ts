@@ -13,14 +13,14 @@ interface ApiResponse<T> {
 const ACCESS_TOKEN_KEY = 'access_token';
 const REMEMBER_ME_KEY = 'remember_me';
 
+// Global refresh promise shared across all instance services (movieService, commentService, etc.)
+let globalRefreshPromise: Promise<boolean> | null = null;
+
 class BaseApiClient {
     protected baseUrl: string;
     // Access token lives in memory (primary) + storage (persistent)
     private accessToken: string | null = null;
     private rememberMe: boolean = false;
-
-    // Refresh token request queue — prevents multiple concurrent refresh calls
-    private refreshPromise: Promise<boolean> | null = null;
 
     constructor(baseUrl?: string) {
         const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
@@ -36,18 +36,15 @@ class BaseApiClient {
 
     private getStorage(): Storage {
         if (typeof window === 'undefined') return { getItem: () => null, setItem: () => {}, removeItem: () => {} } as any;
-        return this.rememberMe ? localStorage : sessionStorage;
+        // Dynamically check rememberMe status from localStorage to sync storage type across all service instances
+        const isRememberMe = localStorage.getItem(REMEMBER_ME_KEY) === 'true';
+        return isRememberMe ? localStorage : sessionStorage;
     }
 
     setRememberMe(value: boolean) {
         this.rememberMe = value;
         if (typeof window !== 'undefined') {
             localStorage.setItem(REMEMBER_ME_KEY, String(value));
-            // Migration: if we change storage type, we might want to move the token
-            const token = this.accessToken;
-            if (token) {
-                this.setAccessToken(token);
-            }
         }
     }
 
@@ -55,7 +52,12 @@ class BaseApiClient {
         this.accessToken = token;
         if (typeof window !== 'undefined') {
             if (token) {
-                this.getStorage().setItem(ACCESS_TOKEN_KEY, token);
+                const currentStorage = this.getStorage();
+                const otherStorage = currentStorage === localStorage ? sessionStorage : localStorage;
+                
+                // Clear token from the other storage to prevent duplicate/stale tokens
+                otherStorage.removeItem(ACCESS_TOKEN_KEY);
+                currentStorage.setItem(ACCESS_TOKEN_KEY, token);
             } else {
                 sessionStorage.removeItem(ACCESS_TOKEN_KEY);
                 localStorage.removeItem(ACCESS_TOKEN_KEY);
@@ -68,7 +70,8 @@ class BaseApiClient {
     }
 
     getAccessToken(): string | null {
-        if (!this.accessToken && typeof window !== 'undefined') {
+        if (typeof window !== 'undefined') {
+            // Always read the latest token from storage to keep all service instances synchronized
             this.accessToken = this.getStorage().getItem(ACCESS_TOKEN_KEY);
         }
         return this.accessToken;
@@ -108,11 +111,18 @@ class BaseApiClient {
                 credentials: 'include', // Send cookies (refresh token)
             });
 
-            if (response.status === 401 && retry) {
-                // Try to refresh and retry once
-                const refreshed = await this.performRefresh();
-                if (refreshed) {
-                    return this.request<T>(endpoint, options, false);
+            if (response.status === 401) {
+                if (retry) {
+                    // Try to refresh and retry once
+                    const refreshed = await this.performRefresh();
+                    if (refreshed) {
+                        return this.request<T>(endpoint, options, false);
+                    }
+                }
+
+                // Session expired: dispatch unauthorized event for React AuthProvider
+                if (typeof window !== 'undefined') {
+                    window.dispatchEvent(new CustomEvent('api-unauthorized'));
                 }
                 return { success: false, error: 'Session expired. Please log in again.' };
             }
@@ -137,18 +147,18 @@ class BaseApiClient {
 
     /** Performs token refresh — deduplicates concurrent calls */
     private async performRefresh(): Promise<boolean> {
-        if (this.refreshPromise) {
-            return this.refreshPromise;
+        if (globalRefreshPromise) {
+            return globalRefreshPromise;
         }
 
-        this.refreshPromise = (async () => {
+        globalRefreshPromise = (async () => {
             try {
-                // Before requesting a new one, check if another tab already refreshed it
+                // Before requesting a new one, check if another tab/instance already refreshed it
                 if (typeof window !== 'undefined') {
                     const latestToken = this.getStorage().getItem(ACCESS_TOKEN_KEY);
                     // Only "inherit" the token if it's actually different from what we already tried
                     if (latestToken && latestToken !== this.accessToken) {
-                        console.log('✨ [BaseApiClient] Inherited fresh token from another tab');
+                        console.log('✨ [BaseApiClient] Inherited fresh token from another instance/tab');
                         this.accessToken = latestToken;
                         return true;
                     }
@@ -199,12 +209,11 @@ class BaseApiClient {
                 this.clearAccessToken();
                 return false;
             } finally {
-                this.refreshPromise = null;
+                globalRefreshPromise = null;
             }
         })();
 
-
-        return this.refreshPromise;
+        return globalRefreshPromise;
     }
 
     async refresh() {

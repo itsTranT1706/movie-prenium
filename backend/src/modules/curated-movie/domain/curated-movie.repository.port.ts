@@ -9,6 +9,7 @@ export interface ICuratedMovieRepository {
   findPaginatedByListKey(listKey: string, activeOnly?: boolean, page?: number, limit?: number): Promise<{ items: CuratedMovie[], total: number }>;
   update(id: string, data: UpdateCuratedMovieData): Promise<CuratedMovie>;
   delete(id: string): Promise<void>;
+  deleteMany(ids: string[]): Promise<void>;
   updateOrders(updates: { id: string; order: number }[]): Promise<void>;
   findByExternalId(listKey: string, externalId: string): Promise<CuratedMovie | null>;
   findBySlug(slug: string): Promise<CuratedMovie | null>;

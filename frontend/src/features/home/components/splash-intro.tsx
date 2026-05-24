@@ -6,7 +6,7 @@ import { useState, useEffect } from "react";
 import { useAuth } from "@/features/auth/hooks";
 
 export function SplashIntro({ children }: { children: React.ReactNode }) {
-  const { isPremium } = useAuth();
+  const { isActivated: isPremium } = useAuth();
   const [isVisible, setIsVisible] = useState(true);
 
   useEffect(() => {

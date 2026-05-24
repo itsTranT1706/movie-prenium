@@ -1,6 +1,6 @@
 'use client';
 
-import { NyanLoading } from '@/shared/components/ui';
+import { NyanLoading } from '@/shared/components/ui/nyan-loading';
 
 /**
  * Standard Loading UI - The "Soul" of the project

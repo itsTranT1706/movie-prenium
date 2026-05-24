@@ -6,7 +6,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '@/features/auth';
 
 export function ScrollToTop() {
-    const { isPremium } = useAuth();
+    const { isActivated: isPremium } = useAuth();
     const [isVisible, setIsVisible] = useState(false);
 
     useEffect(() => {

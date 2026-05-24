@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState } from 'react';
-import Image from 'next/image';
 import { Movie } from '@/types';
 import { NavigationLink } from '@/shared/components/ui';
 import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
@@ -93,11 +92,10 @@ export const MovieCard: React.FC<MovieCardProps> = ({
       {/* Image container */}
       <div className="relative w-full overflow-hidden rounded bg-netflix-secondary" style={{ paddingBottom }}>
         {imageUrl && !imageError ? (
-          <Image
+          <img
             src={imageUrl}
             alt={movie.title}
-            fill
-            className="object-cover"
+            className="absolute inset-0 w-full h-full object-cover"
             loading="lazy"
             onError={() => setImageError(true)}
           />
@@ -119,45 +117,43 @@ export const MovieCard: React.FC<MovieCardProps> = ({
           </div>
         )}
 
-        {/* Hover overlay with actions */}
-        {isHovered && (
-          <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/50 to-transparent flex flex-col justify-end p-3 profile-transition-fast">
-            {/* Quick actions */}
-            <div className="flex gap-2 mb-2">
-              {onPlay ? (
-                <NavigationLink
-                  href={`/watch/${movieLink}${metadata?.serverId || metadata?.serverName || metadata?.episode ? '?' : ''}${metadata?.serverId || metadata?.serverName ? `server=${metadata.serverId || metadata.serverName}` : ''}${ (metadata?.serverId || metadata?.serverName) && metadata?.episode ? '&' : ''}${metadata?.episode ? `episode=e${metadata.episode.match(/\d+/)?.[0] || '1'}` : ''}`}
-                  loadingType="fade"
-                  className="w-9 h-9 rounded-full bg-white hover:bg-white/90 flex items-center justify-center profile-transition-fast"
-                  title="Xem phim"
-                >
-                  <Play className="w-4 h-4 text-black fill-black" />
-                </NavigationLink>
-              ) : (
-                <NavigationLink
-                  href={`/movies/${movieLink}`}
-                  loadingType="fade"
-                  className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center profile-transition-fast"
-                  title="Chi tiết"
-                >
-                  <Info className="w-4 h-4 text-white" />
-                </NavigationLink>
-              )}
-              {onRemove && (
-                <button
-                  onClick={(e) => {
-                    e.preventDefault();
-                    onRemove();
-                  }}
-                  className="w-9 h-9 rounded-full bg-white/10 hover:bg-red-600/80 flex items-center justify-center profile-transition-fast ml-auto"
-                  title="Xóa"
-                >
-                  <Trash2 className="w-4 h-4 text-white" />
-                </button>
-              )}
-            </div>
+        {/* Action overlay - Always visible */}
+        <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/25 to-transparent flex flex-col justify-end p-3">
+          {/* Quick actions */}
+          <div className="flex gap-2 mb-2">
+            {onPlay ? (
+              <NavigationLink
+                href={`/watch/${movieLink}${metadata?.serverId || metadata?.serverName || metadata?.episode ? '?' : ''}${metadata?.serverId || metadata?.serverName ? `server=${metadata.serverId || metadata.serverName}` : ''}${ (metadata?.serverId || metadata?.serverName) && metadata?.episode ? '&' : ''}${metadata?.episode ? `episode=e${metadata.episode.match(/\d+/)?.[0] || '1'}` : ''}`}
+                loadingType="fade"
+                className="w-9 h-9 rounded-full bg-white hover:bg-white/90 flex items-center justify-center profile-transition-fast"
+                title="Xem phim"
+              >
+                <Play className="w-4 h-4 text-black fill-black" />
+              </NavigationLink>
+            ) : (
+              <NavigationLink
+                href={`/movies/${movieLink}`}
+                loadingType="fade"
+                className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center profile-transition-fast"
+                title="Chi tiết"
+              >
+                <Info className="w-4 h-4 text-white" />
+              </NavigationLink>
+            )}
+            {onRemove && (
+              <button
+                onClick={(e) => {
+                  e.preventDefault();
+                  onRemove();
+                }}
+                className="w-9 h-9 rounded-full bg-white/10 hover:bg-red-600/80 flex items-center justify-center profile-transition-fast ml-auto"
+                title="Xóa"
+              >
+                <Trash2 className="w-4 h-4 text-white" />
+              </button>
+            )}
           </div>
-        )}
+        </div>
       </div>
 
       {/* Movie info */}

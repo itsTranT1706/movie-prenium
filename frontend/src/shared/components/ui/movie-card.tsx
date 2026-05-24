@@ -3,7 +3,8 @@
 import { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { Play } from 'lucide-react';
-import { HoverPreviewCard, MoviePreviewData, CinematicFallback } from '@/shared/components/ui';
+import { HoverPreviewCard, type MoviePreviewData } from './hover-preview-card';
+import { CinematicFallback } from './cinematic-fallback';
 import { getRandomImage, optimizeImageUrl } from '@/shared/lib/utils/image-utils';
 import { useMediaQuery } from '@/shared/hooks/use-media-query';
 import { getWatchUrlId } from '@/shared/lib/utils/movie-url';

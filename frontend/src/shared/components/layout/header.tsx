@@ -9,7 +9,7 @@ import { toast } from 'sonner';
 import { useAuth } from '@/features/auth';
 import { apiClient } from '@/shared/lib/api';
 import { Movie } from '@/types';
-import { MovieCard } from '@/features/movies';
+import MovieCard from '@/shared/components/ui/movie-card';
 import { NavigationLink } from '@/shared/components/ui';
 import { useLoading } from '@/shared/contexts';
 import { NewBadge } from '@/shared/components/ui/new-badge';
@@ -37,7 +37,7 @@ import { NotificationBell } from '@/features/notification';
 export default function Header() {
     const router = useRouter();
     const pathname = usePathname();
-    const { user, logout, isPremium } = useAuth();
+    const { user, logout, isActivated: isPremium } = useAuth();
     const { showLoading } = useLoading();
 
     // --- All state hooks must be declared before any conditional return ---
