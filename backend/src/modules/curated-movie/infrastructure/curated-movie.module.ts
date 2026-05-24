@@ -12,6 +12,7 @@ import {
     BulkAddCuratedMoviesUseCase,
     GetCountrySectionsUseCase,
     RefreshCuratedMovieUseCase,
+    BulkDeleteCuratedMoviesUseCase,
 } from '../application';
 import { MovieModule } from '@/modules/movie/infrastructure/movie.module';
 
@@ -32,6 +33,7 @@ import { MovieModule } from '@/modules/movie/infrastructure/movie.module';
         BulkAddCuratedMoviesUseCase,
         GetCountrySectionsUseCase,
         RefreshCuratedMovieUseCase,
+        BulkDeleteCuratedMoviesUseCase,
     ],
     exports: [
         GetCuratedMoviesUseCase,

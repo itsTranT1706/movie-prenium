@@ -58,7 +58,19 @@ export class GetMovieDetailsUseCase {
       this.logger.debug(`Fetching movie by slug: ${slug} (preview: ${options.preview})`);
 
       // 1. Get metadata from KKPhim
-      const movie = await this.kkphimProvider.getMovieDetails(slug);
+      let movie = await this.kkphimProvider.getMovieDetails(slug);
+
+      // If NOT found by slug, but we have a tmdbIdEnrichment, try looking up by TMDB ID on KKPhim!
+      if (!movie && options.tmdbIdEnrichment) {
+        this.logger.debug(`Movie not found by slug "${slug}". Trying TMDB ID lookup for "${options.tmdbIdEnrichment}" on KKPhim.`);
+        movie = await this.kkphimProvider.getMovieDetailsByTmdbId(options.tmdbIdEnrichment, 'movie')
+          || await this.kkphimProvider.getMovieDetailsByTmdbId(options.tmdbIdEnrichment, 'tv');
+        
+        if (movie && movie.slug) {
+          this.logger.debug(`Resolved correct KKPhim slug "${movie.slug}" for TMDB ID "${options.tmdbIdEnrichment}"`);
+          slug = movie.slug;
+        }
+      }
 
       if (!movie) {
         return Result.fail(new Error('Movie not found on KKPhim'));
@@ -121,10 +133,19 @@ export class GetMovieDetailsUseCase {
         return this.executeWithSlug(cachedMovie.slug, options);
       }
 
+      // Resolve slug and metadata via KKPhim first!
+      const kkMovie = await this.kkphimProvider.getMovieDetailsByTmdbId(tmdbId, 'movie')
+        || await this.kkphimProvider.getMovieDetailsByTmdbId(tmdbId, 'tv');
+
+      if (kkMovie && kkMovie.slug) {
+        this.logger.debug(`Resolved slug "${kkMovie.slug}" for TMDB ID "${tmdbId}" via KKPhim`);
+        return this.executeWithSlug(kkMovie.slug, options);
+      }
+
       const tmdbData = await this.tmdbProvider.getMovieDetails(tmdbId);
       if (!tmdbData) return Result.fail(new Error('Movie not found on TMDB'));
 
-      const sources = await this.streamingRegistry.getMovieStreams(tmdbData.slug || '', tmdbData.mediaType);
+      const sources = await this.streamingRegistry.getMovieStreams('', tmdbData.mediaType);
 
       return Result.ok({ movie: tmdbData, sources });
     } catch (error) {

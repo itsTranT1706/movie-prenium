@@ -5,7 +5,7 @@ import UpcomingMoviesSection from './upcoming-movies-section';
 import AnimeShowcaseSection from './anime-showcase-section';
 import WideCuratedSection from './wide-curated-section';
 import { CountryMoviesWrapper } from './country-movies-wrapper';
-import { MovieRow } from '@/features/movies';
+import MovieRow from '@/shared/components/ui/movie-row';
 import { Suspense } from 'react';
 import { LazySection } from '@/shared/components/ui';
 import { Top10MoviesSkeleton, WideCuratedSkeleton } from './skeletons';

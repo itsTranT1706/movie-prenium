@@ -14,7 +14,7 @@ interface FooterProps {
  * - All legal and info links point to the public PhePHIM Blog
  */
 export default function Footer({ className }: FooterProps) {
-    const { isPremium } = useAuth();
+    const { isActivated: isPremium } = useAuth();
 
     // If the user is not premium (free/decoy mode), do not render the premium footer
     if (!isPremium) {

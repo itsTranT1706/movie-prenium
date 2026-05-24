@@ -6,31 +6,8 @@ import { AuthProviderWrapper } from "@/features/auth";
 import { LoadingProvider } from "@/shared/contexts";
 import { NavigationLoadingProvider, QueryProvider } from "@/shared/components/providers";
 import { Toaster } from "sonner";
-import ConditionalRender from "@/shared/components/layout/conditional-render";
 import MainLayoutWrapper from "@/shared/components/layout/main-layout-wrapper";
 import PremiumGuard from "@/shared/components/layout/premium-guard";
-import dynamicImport from 'next/dynamic';
-
-const Header = dynamicImport(
-  () => import("@/shared/components/layout").then((mod) => mod.Header)
-);
-
-const Footer = dynamicImport(
-  () => import("@/shared/components/layout").then((mod) => mod.Footer)
-);
-
-const MobileHeader = dynamicImport(
-  () => import("@/features/mobile").then((mod) => mod.MobileHeader)
-);
-
-const MobileBottomNav = dynamicImport(
-  () => import("@/features/mobile").then((mod) => mod.MobileBottomNav)
-);
-
-const ScrollToTop = dynamicImport(
-  () => import("@/shared/components/ui").then((mod) => mod.ScrollToTop)
-);
-
 export const dynamic = 'force-dynamic';
 
 // Cinematic font for movie titles
@@ -96,7 +73,16 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const cookieStore = await cookies();
-  const isPremium = cookieStore.get('is_premium')?.value === 'true';
+  const isActivated = cookieStore.get('is_activated')?.value === 'true';
+
+  let PremiumLayoutLoader: React.ComponentType<{ children: React.ReactNode }> | null = null;
+  if (isActivated) {
+    try {
+      PremiumLayoutLoader = (await import("@/shared/components/layout/premium-layout-loader")).default;
+    } catch (err) {
+      console.error('[Layout Server] Failed to load PremiumLayoutLoader:', err);
+    }
+  }
 
   return (
     <html lang="en" className={`dark ${bebasNeue.variable} ${archivoBlack.variable} overflow-x-hidden w-full`}>
@@ -104,33 +90,19 @@ export default async function RootLayout({
         <LoadingProvider>
           <NavigationLoadingProvider>
             <QueryProvider>
-              <AuthProviderWrapper initialIsPremium={isPremium}>
+              <AuthProviderWrapper initialIsActivated={isActivated}>
                 <PremiumGuard>
-                  {/* Header - hidden on watch-together and admin routes */}
-                  <ConditionalRender hiddenPrefixes={['/watch-together/', '/admin/']}>
-                    <Header />
-                    <MobileHeader />
-                  </ConditionalRender>
-
-                  {/* Main Content - conditional padding for user/admin routes */}
-                  <MainLayoutWrapper>
-                    {children}
-                  </MainLayoutWrapper>
-
-                  {/* Footer */}
-                  <ConditionalRender hiddenRoutes={['/login', '/register']} hiddenPrefixes={['/watch-together/', '/admin/', '/reviews']}>
-                    <Footer />
-                  </ConditionalRender>
-
-                  {/* Mobile Bottom Navigation */}
-                  <ConditionalRender hiddenRoutes={['/login', '/register']} hiddenPrefixes={['/watch-together/', '/admin/']}>
-                    <MobileBottomNav />
-                  </ConditionalRender>
-
-                  {/* Scroll to Top Button */}
-                  <ConditionalRender hiddenPrefixes={['/watch-together/', '/admin/']}>
-                    <ScrollToTop />
-                  </ConditionalRender>
+                  {isActivated && PremiumLayoutLoader ? (
+                    <PremiumLayoutLoader>
+                      <MainLayoutWrapper>
+                        {children}
+                      </MainLayoutWrapper>
+                    </PremiumLayoutLoader>
+                  ) : (
+                    <MainLayoutWrapper>
+                      {children}
+                    </MainLayoutWrapper>
+                  )}
                 </PremiumGuard>
 
               {/* Toast Notifications */}

@@ -38,10 +38,10 @@ export const MobileNotification: React.FC<MobileNotificationProps> = ({
       <div className="absolute inset-0 cursor-default" onClick={onClose} />
 
       {/* Floating Card Modal Container */}
-      <div className="relative w-full max-w-md bg-zinc-950/70 backdrop-blur-2xl border border-white/15 shadow-[0_24px_64px_rgba(0,0,0,0.95),inset_0_1px_1px_rgba(255,255,255,0.15)] ring-1 ring-inset ring-white/5 overflow-hidden flex flex-col max-h-[75vh] rounded-2xl animate-in slide-in-from-bottom-8 duration-300">
+      <div className="relative w-full max-w-md bg-zinc-950 border border-white/15 shadow-[0_24px_64px_rgba(0,0,0,0.95),inset_0_1px_1px_rgba(255,255,255,0.15)] ring-1 ring-inset ring-white/5 overflow-hidden flex flex-col max-h-[75vh] rounded-2xl animate-in slide-in-from-bottom-8 duration-300">
         
         {/* Header */}
-        <div className="px-4 py-4 border-b border-white/10 bg-white/5 flex items-center justify-between sticky top-0 z-10 backdrop-blur-md">
+        <div className="px-4 py-4 border-b border-white/10 bg-zinc-900/95 flex items-center justify-between sticky top-0 z-10">
           <div className="flex items-center gap-2">
             <h3 className="text-xs font-black text-white uppercase tracking-[0.2em] font-bebas">
               Thông báo

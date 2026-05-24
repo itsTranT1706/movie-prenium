@@ -2,7 +2,9 @@
 
 import MovieCard, { Movie } from './movie-card';
 import { ChevronRight } from 'lucide-react';
-import { NavigationLink, CarouselNavigation, ViewAllLink } from '@/shared/components/ui';
+import { NavigationLink } from './navigation-link';
+import { CarouselNavigation } from './carousel-navigation';
+import { ViewAllLink } from './view-all-link';
 import { useId } from 'react';
 
 // Swiper

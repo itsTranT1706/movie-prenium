@@ -119,6 +119,14 @@ export class PrismaCuratedMovieRepository implements ICuratedMovieRepository {
         });
     }
 
+    async deleteMany(ids: string[]): Promise<void> {
+        await this.prisma.curatedMovie.deleteMany({
+            where: {
+                id: { in: ids },
+            },
+        });
+    }
+
     async updateOrders(updates: { id: string; order: number }[]): Promise<void> {
         await this.prisma.$transaction(
             updates.map((update) =>

@@ -3,8 +3,8 @@
 import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/features/auth/hooks';
-import { SplashIntro } from '@/features/home';
-import { apiClient } from '@/shared/lib/api';
+import { SplashIntro } from '@/features/home/components/splash-intro';
+import { authService } from '@/features/auth/api/auth.service';
 
 interface PremiumGuardProps {
     children: React.ReactNode;
@@ -13,7 +13,7 @@ interface PremiumGuardProps {
 export default function PremiumGuard({ children }: PremiumGuardProps) {
     const pathname = usePathname();
     const { user, isLoading: authLoading } = useAuth();
-    const [isPremium, setIsPremium] = useState<boolean | null>(null);
+    const [isActivated, setIsActivated] = useState<boolean | null>(null);
 
     // Admin routes: bypass all premium checks — admin layout handles its own auth
     const isAdminRoute = pathname.startsWith('/admin');
@@ -32,61 +32,61 @@ export default function PremiumGuard({ children }: PremiumGuardProps) {
         pathname.startsWith('/reviews');
 
     useEffect(() => {
-        // Admin routes bypass premium check entirely
+        // Admin routes bypass check entirely
         if (isAdminRoute) {
-            setIsPremium(true);
+            setIsActivated(true);
             return;
         }
 
         if (authLoading) return;
 
         if (!user) {
-            setIsPremium(false);
+            setIsActivated(false);
             return;
         }
 
         // ADMIN role always gets premium access — no need to call API
         if (user.role === 'ADMIN') {
-            setIsPremium(true);
+            setIsActivated(true);
             return;
         }
 
         // Read cookie value first to avoid unnecessary requests
         const currentCookie = typeof document !== 'undefined'
-            ? document.cookie.split('; ').find(row => row.startsWith('is_premium='))?.split('=')[1]
+            ? document.cookie.split('; ').find(row => row.startsWith('is_activated='))?.split('=')[1]
             : null;
         
         if (currentCookie === 'true') {
-            setIsPremium(true);
+            setIsActivated(true);
             return;
         } else if (currentCookie === 'false') {
-            setIsPremium(false);
+            setIsActivated(false);
             return;
         }
 
         // For regular users: call /top-banners to verify premium tier (TierGuard check)
-        apiClient.request<any[]>('/top-banners')
+        authService.request<any[]>('/top-banners')
             .then((res) => {
                 if (res.success && res.data) {
-                    setIsPremium(true);
+                    setIsActivated(true);
                 } else {
-                    setIsPremium(false);
+                    setIsActivated(false);
                 }
             })
             .catch(() => {
-                setIsPremium(false);
+                setIsActivated(false);
             });
     }, [user, authLoading, isAdminRoute, pathname]);
 
     useEffect(() => {
         // Only redirect to home page if they are on a premium route and verified to be non-premium
-        if (isPremium === false && !isPublicRoute) {
+        if (isActivated === false && !isPublicRoute) {
             window.location.href = '/';
         }
-    }, [isPremium, isPublicRoute]);
+    }, [isActivated, isPublicRoute]);
 
     // Show splash intro on premium pages during authentication and premium verification checks
-    if (isPremium === null && !isPublicRoute) {
+    if (isActivated === null && !isPublicRoute) {
         return (
             <SplashIntro>
                 <div className="min-h-screen bg-black" />

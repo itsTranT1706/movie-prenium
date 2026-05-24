@@ -1,4 +1,4 @@
-import { GenreCardGrid } from '@/features/home';
+import GenreCardGrid from '@/features/home/components/genre-card-grid';
 import { StageSpotlight } from '@/shared/components/ui/stage-spotlight';
 
 export const metadata = {

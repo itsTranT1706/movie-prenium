@@ -19,6 +19,7 @@ import {
     BulkAddCuratedMoviesUseCase,
     GetCountrySectionsUseCase,
     RefreshCuratedMovieUseCase,
+    BulkDeleteCuratedMoviesUseCase,
 } from '../../application';
 import { RolesGuard, Roles, TierGuard, JwtAuthGuard } from '@/modules/auth/infrastructure/guards';
 
@@ -35,6 +36,7 @@ export class CuratedMovieController {
         private readonly bulkAddCuratedMoviesUseCase: BulkAddCuratedMoviesUseCase,
         private readonly getCountrySectionsUseCase: GetCountrySectionsUseCase,
         private readonly refreshCuratedMovieUseCase: RefreshCuratedMovieUseCase,
+        private readonly bulkDeleteCuratedMoviesUseCase: BulkDeleteCuratedMoviesUseCase,
     ) { }
 
     // Admin: Bulk add movies to curated list
@@ -52,6 +54,23 @@ export class CuratedMovieController {
             success: true,
             data: result.value,
             message: `${(result.value as any)?.addedCount || 0} movies added to curated list successfully`,
+        };
+    }
+
+    // Admin: Bulk delete movies from curated list
+    @Post('bulk-delete')
+    @UseGuards(RolesGuard)
+    @Roles('ADMIN')
+    async bulkDeleteMovies(@Body() body: { ids: string[] }) {
+        const result = await this.bulkDeleteCuratedMoviesUseCase.execute(body.ids);
+
+        if (result.isFailure) {
+            return { success: false, error: result.error?.message };
+        }
+
+        return {
+            success: true,
+            message: 'Curated movies deleted successfully',
         };
     }
 

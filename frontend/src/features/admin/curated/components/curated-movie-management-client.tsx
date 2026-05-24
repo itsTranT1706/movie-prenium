@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence, Reorder } from 'framer-motion';
-import { Plus, Search, Loader2, RefreshCw, AlertCircle, Film } from 'lucide-react';
+import { Plus, Search, Loader2, RefreshCw, AlertCircle, Film, Trash2 } from 'lucide-react';
 import { apiClient } from '@/shared/lib/api';
 import { CuratedMovieCard, AdminCuratedMovie } from './curated-movie-card';
 import { CuratedMovieFormModal } from './curated-movie-form-modal';
@@ -25,6 +25,7 @@ export function CuratedMovieManagementClient({ listKey, title }: CuratedMovieMan
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [isBatchModalOpen, setIsBatchModalOpen] = useState(false);
     const [editingMovie, setEditingMovie] = useState<AdminCuratedMovie | null>(null);
+    const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
     const fetchMovies = async () => {
         try {
@@ -46,6 +47,7 @@ export function CuratedMovieManagementClient({ listKey, title }: CuratedMovieMan
 
     useEffect(() => {
         fetchMovies();
+        setSelectedIds([]);
     }, [listKey]);
 
     const handleAdd = () => {
@@ -66,11 +68,61 @@ export function CuratedMovieManagementClient({ listKey, title }: CuratedMovieMan
             if (response.success) {
                 toast.success('Xóa thành công');
                 setMovies(prev => prev.filter(m => m.id !== id));
+                setSelectedIds(prev => prev.filter(x => x !== id));
             } else {
                 toast.error('Xóa thất bại: ' + response.error);
             }
         } catch (error) {
             toast.error('Lỗi khi xóa');
+        }
+    };
+
+    const handleSelectChange = (id: string, checked: boolean) => {
+        if (checked) {
+            setSelectedIds(prev => [...prev, id]);
+        } else {
+            setSelectedIds(prev => prev.filter(x => x !== id));
+        }
+    };
+
+    const handleSelectAll = (checked: boolean) => {
+        if (checked) {
+            const visibleIds = filteredMovies.map(m => m.id);
+            setSelectedIds(prev => {
+                const newSelection = [...prev];
+                visibleIds.forEach(id => {
+                    if (!newSelection.includes(id)) {
+                        newSelection.push(id);
+                    }
+                });
+                return newSelection;
+            });
+        } else {
+            const visibleIds = filteredMovies.map(m => m.id);
+            setSelectedIds(prev => prev.filter(id => !visibleIds.includes(id)));
+        }
+    };
+
+    const handleBulkDelete = async () => {
+        if (selectedIds.length === 0) return;
+        if (!confirm(`Bạn có chắc chắn muốn xóa ${selectedIds.length} phim đã chọn khỏi danh sách này?`)) return;
+
+        const toastId = toast.loading(`Đang xóa ${selectedIds.length} phim...`);
+        try {
+            const response = await apiClient.request('/curated-movies/bulk-delete', {
+                method: 'POST',
+                body: JSON.stringify({ ids: selectedIds })
+            });
+
+            if (response.success) {
+                toast.success('Xóa hàng loạt thành công', { id: toastId });
+                setMovies(prev => prev.filter(m => !selectedIds.includes(m.id)));
+                setSelectedIds([]);
+            } else {
+                toast.error('Xóa hàng loạt thất bại: ' + response.error, { id: toastId });
+            }
+        } catch (error) {
+            toast.error('Lỗi khi xóa hàng loạt', { id: toastId });
         }
     };
 
@@ -221,6 +273,46 @@ export function CuratedMovieManagementClient({ listKey, title }: CuratedMovieMan
                 ))}
             </div>
 
+            {/* Bulk Selection Bar */}
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between p-4 bg-[#121214]/50 border border-white/5 rounded-2xl gap-4">
+                <div className="flex items-center gap-3">
+                    <input 
+                        type="checkbox"
+                        checked={filteredMovies.length > 0 && filteredMovies.every(m => selectedIds.includes(m.id))}
+                        onChange={(e) => handleSelectAll(e.target.checked)}
+                        disabled={filteredMovies.length === 0}
+                        className="w-5 h-5 rounded border-white/10 bg-white/5 text-[#e50914] focus:ring-0 focus:ring-offset-0 cursor-pointer accent-[#e50914] disabled:opacity-40 disabled:cursor-not-allowed"
+                        id="select-all-header"
+                    />
+                    <label htmlFor="select-all-header" className="text-sm text-zinc-400 font-medium cursor-pointer select-none disabled:opacity-40">
+                        Chọn tất cả ({filteredMovies.length} phim)
+                    </label>
+                </div>
+
+                {selectedIds.length > 0 && (
+                    <div className="flex items-center gap-4 animate-in fade-in slide-in-from-right-2 duration-200 w-full sm:w-auto justify-between sm:justify-end">
+                        <span className="text-sm text-zinc-300">
+                            Đã chọn <strong className="text-white font-bold">{selectedIds.length}</strong> phim
+                        </span>
+                        <div className="flex items-center gap-3">
+                            <button
+                                onClick={() => setSelectedIds([])}
+                                className="px-3 py-1.5 text-xs text-zinc-400 hover:text-white font-bold uppercase transition-colors"
+                            >
+                                Hủy chọn
+                            </button>
+                            <button
+                                onClick={handleBulkDelete}
+                                className="flex items-center gap-2 px-4 py-2 bg-red-600 hover:bg-red-700 text-white font-bold text-xs rounded-xl transition-all shadow-lg active:scale-[0.98]"
+                            >
+                                <Trash2 className="w-4 h-4" />
+                                <span>Xóa đã chọn ({selectedIds.length})</span>
+                            </button>
+                        </div>
+                    </div>
+                )}
+            </div>
+
             {isLoading && movies.length === 0 ? (
                 <div className="py-24 flex flex-col items-center justify-center gap-4 text-zinc-500">
                     <Loader2 className="w-10 h-10 animate-spin text-[#e50914]" />
@@ -242,6 +334,8 @@ export function CuratedMovieManagementClient({ listKey, title }: CuratedMovieMan
                         {filteredMovies.map((movie, index) => (
                             <CuratedMovieCard 
                                 key={movie.id} movie={movie} index={index}
+                                isSelected={selectedIds.includes(movie.id)}
+                                onSelectChange={(checked) => handleSelectChange(movie.id, checked)}
                                 onEdit={() => handleEdit(movie)}
                                 onDelete={() => handleDelete(movie.id)}
                                 onToggleActive={() => handleToggleActive(movie)}

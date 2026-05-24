@@ -1,41 +1,43 @@
 import React from 'react';
 import { cookies } from 'next/headers';
 import { serverApi } from '@/shared/lib/api/server';
-import DynamicCuratedSections from '@/features/home/components/dynamic-curated-sections';
 import DecoyBlogShell from '@/blog/components/decoy-blog-shell';
-import nextDynamic from 'next/dynamic';
-import { SplashIntro } from '@/features/home';
-
-const MovieHomeClient = nextDynamic(
-  () => import('@/features/home/components/movie-home-client'),
-  { ssr: true }
-);
+import DynamicCuratedSections from '@/features/home/components/dynamic-curated-sections';
+import { SplashIntro } from '@/features/home/components/splash-intro';
 
 export const dynamic = 'force-dynamic';
 
 export default async function HomePage() {
   const cookieStore = await cookies();
-  const isPremium = cookieStore.get('is_premium')?.value === 'true';
+  const isActivated = cookieStore.get('is_activated')?.value === 'true';
 
-  if (isPremium) {
+  if (isActivated) {
     try {
+      // Server-side dynamic import only evaluated when isActivated is true
+      const PremiumHomeLoader = (await import('@/features/home/components/premium-home-loader')).default;
       const topBanners = await serverApi.getTopBanners();
       return (
         <SplashIntro>
-          <MovieHomeClient topBanners={topBanners}>
+          <PremiumHomeLoader topBanners={topBanners}>
             <DynamicCuratedSections />
-          </MovieHomeClient>
+          </PremiumHomeLoader>
         </SplashIntro>
       );
     } catch (error) {
       console.error('[Home Server] Failed to load top banners:', error);
-      return (
-        <SplashIntro>
-          <MovieHomeClient topBanners={[]}>
-            <DynamicCuratedSections />
-          </MovieHomeClient>
-        </SplashIntro>
-      );
+      try {
+        const PremiumHomeLoader = (await import('@/features/home/components/premium-home-loader')).default;
+        return (
+          <SplashIntro>
+            <PremiumHomeLoader topBanners={[]}>
+              <DynamicCuratedSections />
+            </PremiumHomeLoader>
+          </SplashIntro>
+        );
+      } catch (innerError) {
+        console.error('[Home Server] Failed to load PremiumHomeLoader:', innerError);
+        return <div className="min-h-screen bg-[#0a0a0a]" />;
+      }
     }
   }
 
