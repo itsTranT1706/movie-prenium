@@ -74,7 +74,7 @@ export function MobileWatchContent({
             const timer = setTimeout(() => {
                 const activeEl = document.getElementById("active-episode-item");
                 if (activeEl) {
-                    activeEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    activeEl.scrollIntoView({ behavior: 'auto', block: 'center' });
                 }
             }, 150);
             return () => clearTimeout(timer);
@@ -92,11 +92,28 @@ export function MobileWatchContent({
     // Filter episodes based on user search query
     const filteredEpisodes = useMemo(() => {
         if (!searchQuery.trim()) return [];
-        const query = searchQuery.toLowerCase().trim();
-        return allEpisodes.filter((ep: any) => 
-            String(ep.number).includes(query) || 
-            (ep.title && ep.title.toLowerCase().includes(query))
-        );
+        return allEpisodes.filter((ep: any) => {
+            const cleanQuery = searchQuery.toLowerCase().trim();
+            const numMatch = cleanQuery.match(/(\d+)$/);
+            
+            if (numMatch) {
+                const searchNum = parseInt(numMatch[1], 10);
+                const epNum = parseInt(String(ep.number), 10);
+                const titleNumbers = ((ep.title || '').match(/\d+/g) || []).map((n: string) => parseInt(n, 10));
+                const hasExactNum = epNum === searchNum || titleNumbers.includes(searchNum);
+                
+                const textBeforeNum = cleanQuery.replace(/\d+$/, '').trim();
+                if (textBeforeNum) {
+                    const titleLower = (ep.title || '').toLowerCase();
+                    const hasText = titleLower.includes(textBeforeNum) || 'tập'.includes(textBeforeNum);
+                    return hasText && hasExactNum;
+                }
+                return hasExactNum;
+            }
+            
+            const titleLower = (ep.title || '').toLowerCase();
+            return String(ep.number).includes(cleanQuery) || titleLower.includes(cleanQuery);
+        });
     }, [allEpisodes, searchQuery]);
 
     const currentChunk = chunks[selectedChunkIndex] || chunks[0] || [];
@@ -158,21 +175,21 @@ export function MobileWatchContent({
         <div className="bg-[#0a0a0a] px-4 py-2">
             {/* Server and Episode List Grid */}
             <div className="mb-8">
-                <div className="flex items-center justify-between mb-5 border-b border-white/10 pb-3">
+                <div className="flex items-center justify-between gap-3 mb-5 border-b border-white/10 pb-3">
                     <button 
                         onClick={() => {
                             setIsCollapsed(!isCollapsed);
                             if (isCollapsed) setSearchQuery(''); // Clear search query when collapsing/expanding
                         }}
-                        className="flex items-center gap-2 group text-left outline-none"
+                        className="flex items-center gap-2 group text-left outline-none shrink-0"
                     >
-                        <h2 className="text-white text-[11px] font-black uppercase tracking-[0.25em] text-zinc-400 group-hover:text-white transition-colors">
+                        <h2 className="text-white text-[11px] font-black uppercase tracking-[0.15em] text-zinc-400 group-hover:text-white transition-colors whitespace-nowrap">
                             Danh sách tập {allEpisodes.length > 0 && `(${allEpisodes.length})`}
                         </h2>
                         {isCollapsed ? (
-                            <ChevronDown className="w-3.5 h-3.5 text-zinc-500 group-hover:text-white transition-colors" />
+                            <ChevronDown className="w-3.5 h-3.5 text-zinc-500 group-hover:text-white transition-colors shrink-0" />
                         ) : (
-                            <ChevronUp className="w-3.5 h-3.5 text-zinc-500 group-hover:text-white transition-colors" />
+                            <ChevronUp className="w-3.5 h-3.5 text-zinc-500 group-hover:text-white transition-colors shrink-0" />
                         )}
                     </button>
                     

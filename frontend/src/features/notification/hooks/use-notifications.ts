@@ -1,15 +1,142 @@
-import { useEffect, useCallback, useRef } from 'react';
-import { notificationService, Notification } from '../api/notification.service';
+import { useEffect, useRef } from 'react';
+import { notificationService } from '../api/notification.service';
 import { useAuth } from '@/features/auth/hooks';
 import { toast } from 'sonner';
 import { useQuery, useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+
+// Shared global SSE connection state (Singleton pattern)
+let sharedEventSource: EventSource | null = null;
+let sharedToken: string | null = null;
+let activeHookCount = 0;
+let globalRefreshUser: (() => Promise<void>) | null = null;
+let globalQueryClient: any = null;
+
+function connectSharedSSE(token: string, queryClient: any) {
+  // If connection already exists for this token, do nothing
+  if (sharedEventSource && sharedToken === token) {
+    return;
+  }
+
+  // Close old connection if token changed
+  if (sharedEventSource) {
+    console.log('🔄 [useNotifications] Closing old EventSource connection');
+    sharedEventSource.close();
+    sharedEventSource = null;
+  }
+
+  sharedToken = token;
+  const apiBase = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+  const baseUrl = apiBase.includes('/api/v1') ? apiBase : `${apiBase}/api/v1`;
+  const sseUrl = `${baseUrl}/sync/live?token=${token}`;
+
+  console.log('📡 [useNotifications] Creating new single EventSource connection');
+  const eventSource = new EventSource(sseUrl);
+  sharedEventSource = eventSource;
+
+  eventSource.onmessage = async (event) => {
+    try {
+      const newNotification = JSON.parse(event.data);
+      console.log('🔔 [useNotifications] Received real-time notification:', newNotification.id);
+
+      if (
+        newNotification.type === 'SYNC_LAYOUT' ||
+        newNotification.type === 'TIER_UPGRADE' ||
+        newNotification.type === 'TIER_DOWNGRADE'
+      ) {
+        console.log(`🔔 [useNotifications] Sync layout event: ${newNotification.type}`);
+        if (globalRefreshUser) {
+          await globalRefreshUser();
+        }
+        if (globalQueryClient) {
+          globalQueryClient.invalidateQueries();
+        }
+      }
+
+      if (globalQueryClient) {
+        // Dynamically append the new notification into infinite query cache
+        globalQueryClient.setQueryData(['notifications', 'infinite'], (prev: any) => {
+          if (!prev) return prev;
+          const pages = [...prev.pages];
+          if (pages.length > 0) {
+            // Prevent duplicate items in cache
+            const exists = pages.some(page => page.items?.some((n: any) => n.id === newNotification.id));
+            if (exists) return prev;
+
+            pages[0] = {
+              ...pages[0],
+              items: [newNotification, ...pages[0].items],
+            };
+          }
+          return {
+            ...prev,
+            pages,
+          };
+        });
+
+        // Increment unread count in cache
+        globalQueryClient.setQueryData(['notifications', 'unreadCount'], (prev: number | undefined) => (prev || 0) + 1);
+      }
+
+      toast(newNotification.title || 'Thông báo mới', {
+        description: newNotification.message,
+        duration: 5000,
+        action: newNotification.data?.linkUrl ? {
+          label: 'Xem ngay',
+          onClick: () => {
+            window.location.href = newNotification.data.linkUrl;
+          },
+        } : undefined,
+      });
+    } catch (error) {
+      console.error('Lỗi phân tích dữ liệu SSE:', error);
+    }
+  };
+
+  eventSource.onerror = async (error) => {
+    console.error('Lỗi kết nối EventSource, thử reconnect sau 2 giây:', error);
+    eventSource.close();
+    
+    // Only clean up if it's the current active instance
+    if (sharedEventSource === eventSource) {
+      sharedEventSource = null;
+      sharedToken = null;
+    }
+
+    setTimeout(async () => {
+      // Only attempt to reconnect if the token is still active (user is logged in)
+      if (token === sharedToken) {
+        try {
+          const refreshResult = await notificationService.refresh();
+          if (refreshResult.success && refreshResult.data?.accessToken) {
+            console.log('🔄 [useNotifications] Token refreshed, reconnecting SSE...');
+            connectSharedSSE(refreshResult.data.accessToken, queryClient);
+          }
+        } catch (err) {
+          console.error('❌ [useNotifications] Lỗi khi refresh token SSE:', err);
+        }
+      }
+    }, 2000);
+  };
+}
+
+function disconnectSharedSSE() {
+  if (sharedEventSource) {
+    console.log('🔌 [useNotifications] Closing shared EventSource connection');
+    sharedEventSource.close();
+    sharedEventSource = null;
+    sharedToken = null;
+  }
+}
 
 export const useNotifications = () => {
   const { user, refreshUser } = useAuth();
   const queryClient = useQueryClient();
 
-  const tokenRef = useRef<string | null>(null);
-  const eventSourceRef = useRef<EventSource | null>(null);
+  // Keep global references updated with the latest hook instances
+  useEffect(() => {
+    globalRefreshUser = refreshUser;
+    globalQueryClient = queryClient;
+  });
 
   // Query to fetch unread count
   const { data: unreadCount = 0 } = useQuery<number>({
@@ -150,124 +277,35 @@ export const useNotifications = () => {
     },
   });
 
-  const refreshUserRef = useRef(refreshUser);
-  useEffect(() => { refreshUserRef.current = refreshUser; }, [refreshUser]);
-
-  // Connect SSE for real-time push events
-  const connectSSE = useCallback(() => {
-    if (eventSourceRef.current) {
-      eventSourceRef.current.close();
-      eventSourceRef.current = null;
-    }
-
-    const currentToken = tokenRef.current;
-    if (!currentToken) return;
-
-    const apiBase = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
-    const baseUrl = apiBase.includes('/api/v1') ? apiBase : `${apiBase}/api/v1`;
-    const sseUrl = `${baseUrl}/sync/live?token=${currentToken}`;
-
-    const eventSource = new EventSource(sseUrl);
-    eventSourceRef.current = eventSource;
-
-    eventSource.onmessage = async (event) => {
-      try {
-        const newNotification = JSON.parse(event.data);
-
-        if (
-          newNotification.type === 'SYNC_LAYOUT' ||
-          newNotification.type === 'TIER_UPGRADE' ||
-          newNotification.type === 'TIER_DOWNGRADE'
-        ) {
-          console.log(`🔔 [useNotifications] Sync layout event: ${newNotification.type}. Refreshing user & cache...`);
-          await refreshUserRef.current();
-          queryClient.invalidateQueries();
-        }
-
-        // Dynamically append the new notification into infinite query cache
-        queryClient.setQueryData(['notifications', 'infinite'], (prev: any) => {
-          if (!prev) return prev;
-          const pages = [...prev.pages];
-          if (pages.length > 0) {
-            pages[0] = {
-              ...pages[0],
-              items: [newNotification, ...pages[0].items],
-            };
-          }
-          return {
-            ...prev,
-            pages,
-          };
-        });
-
-        // Increment unread count in cache
-        queryClient.setQueryData(['notifications', 'unreadCount'], (prev: number | undefined) => (prev || 0) + 1);
-
-        toast(newNotification.title || 'Thông báo mới', {
-          description: newNotification.message,
-          duration: 5000,
-          action: newNotification.data?.linkUrl ? {
-            label: 'Xem ngay',
-            onClick: () => {
-              window.location.href = newNotification.data.linkUrl;
-            },
-          } : undefined,
-        });
-      } catch (error) {
-        console.error('Lỗi phân tích dữ liệu SSE:', error);
-      }
-    };
-
-    eventSource.onerror = async (error) => {
-      console.error('Lỗi kết nối EventSource, thử refresh token sau 2 giây:', error);
-      eventSource.close();
-      eventSourceRef.current = null;
-
-      setTimeout(async () => {
-        try {
-          const refreshResult = await notificationService.refresh();
-          if (refreshResult.success && refreshResult.data?.accessToken) {
-            console.log('🔄 [useNotifications] Token refreshed, reconnecting SSE...');
-            tokenRef.current = refreshResult.data.accessToken;
-            connectSSE();
-          } else {
-            console.warn('❌ [useNotifications] Token refresh thất bại, không reconnect SSE.');
-          }
-        } catch (err) {
-          console.error('❌ [useNotifications] Lỗi khi refresh token SSE:', err);
-        }
-      }, 2000);
-    };
-  }, [queryClient]);
-
-  // Main listener for user login/logout to manage connection
+  // Connect / disconnect SSE connection managed by hook lifecycles
   useEffect(() => {
     if (!user) {
-      tokenRef.current = null;
-      if (eventSourceRef.current) {
-        eventSourceRef.current.close();
-        eventSourceRef.current = null;
-      }
+      disconnectSharedSSE();
       // Clear cache on logout
       queryClient.setQueryData(['notifications', 'infinite'], null);
       queryClient.setQueryData(['notifications', 'unreadCount'], 0);
       return;
     }
 
+    activeHookCount++;
     const currentToken = notificationService.getAccessToken();
-    tokenRef.current = currentToken;
+    if (currentToken) {
+      connectSharedSSE(currentToken, queryClient);
+    }
 
-    // Refetch/Initialize cache data on login
+    // Refetch/Initialize cache data when logged in
     queryClient.invalidateQueries({ queryKey: ['notifications'] });
-    connectSSE();
 
     return () => {
-      if (eventSourceRef.current) {
-        eventSourceRef.current.close();
-        eventSourceRef.current = null;
-      }
+      activeHookCount--;
+      // Wait a short moment before closing connection to handle route changes / component transitions
+      setTimeout(() => {
+        if (activeHookCount <= 0) {
+          disconnectSharedSSE();
+        }
+      }, 100);
     };
-  }, [user, queryClient, connectSSE]);
+  }, [user, queryClient]);
 
   return {
     notifications,

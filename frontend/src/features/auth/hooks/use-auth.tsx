@@ -13,7 +13,7 @@ interface AuthContextType {
     logout: () => Promise<void>;
     refreshUser: () => Promise<void>;
     isActivated: boolean;
-    checkActivationStatus: () => Promise<boolean>;
+    checkActivationStatus: (role?: string) => Promise<boolean>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -28,6 +28,19 @@ export function AuthProvider({ children, initialIsActivated = false }: { childre
     const checkActivationStatus = async (role?: string): Promise<boolean> => {
         try {
             const res = await authService.request<any[]>('/top-banners');
+
+            // Handle network drops and offline states: keep current status to avoid false downgrades
+            const isOffline = typeof navigator !== 'undefined' && !navigator.onLine;
+            const isNetworkError = !res.success && (res.error === 'Network error' || res.error?.includes('Failed to fetch'));
+
+            if (isOffline || isNetworkError) {
+                console.warn('📡 [AuthProvider] Network drop detected. Retaining current activation cookie status.');
+                const currentCookie = typeof document !== 'undefined'
+                    ? document.cookie.split('; ').find(row => row.startsWith('is_activated='))?.split('=')[1]
+                    : null;
+                return currentCookie === 'true';
+            }
+
             let isOk = !!(res.success && res.data);
             if (role === 'ADMIN') {
                 isOk = true;
@@ -48,7 +61,15 @@ export function AuthProvider({ children, initialIsActivated = false }: { childre
             }
 
             return isOk;
-        } catch {
+        } catch (error) {
+            console.error('❌ Error checking activation status:', error);
+            if (typeof navigator !== 'undefined' && !navigator.onLine) {
+                const currentCookie = typeof document !== 'undefined'
+                    ? document.cookie.split('; ').find(row => row.startsWith('is_activated='))?.split('=')[1]
+                    : null;
+                return currentCookie === 'true';
+            }
+
             let isOk = false;
             if (role === 'ADMIN') {
                 isOk = true;
@@ -103,6 +124,8 @@ export function AuthProvider({ children, initialIsActivated = false }: { childre
                     await checkActivationStatus(currentUser.role);
                 } else {
                     setIsActivated(currentCookie === 'true');
+                    // Background call to verify premium status and handle eventual consistency / tier changes
+                    checkActivationStatus(currentUser.role);
                 }
             } else {
                 setIsActivated(false);
@@ -178,6 +201,7 @@ export function AuthProvider({ children, initialIsActivated = false }: { childre
         try {
             const response = await authService.register(email, password, name);
             if (response.success && response.data) {
+                authService.setRememberMe(true);
                 authService.setAccessToken(response.data.accessToken);
                 setUser(response.data.user);
                 setIsActivated(false); // New registered users are always free

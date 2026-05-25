@@ -69,10 +69,27 @@ export function EpisodeTabs({
     // Filter episodes based on user's desktop search query input
     const filteredEpisodes = useMemo(() => {
         if (!searchQuery.trim()) return episodes;
-        const query = searchQuery.trim().toLowerCase();
         return episodes.filter((ep) => {
-            const epNumStr = String(ep.number);
-            return epNumStr.includes(query) || (ep.title && ep.title.toLowerCase().includes(query));
+            const cleanQuery = searchQuery.toLowerCase().trim();
+            const numMatch = cleanQuery.match(/(\d+)$/);
+            
+            if (numMatch) {
+                const searchNum = parseInt(numMatch[1], 10);
+                const epNum = parseInt(String(ep.number), 10);
+                const titleNumbers = ((ep.title || '').match(/\d+/g) || []).map((n: string) => parseInt(n, 10));
+                const hasExactNum = epNum === searchNum || titleNumbers.includes(searchNum);
+                
+                const textBeforeNum = cleanQuery.replace(/\d+$/, '').trim();
+                if (textBeforeNum) {
+                    const titleLower = (ep.title || '').toLowerCase();
+                    const hasText = titleLower.includes(textBeforeNum) || 'tập'.includes(textBeforeNum);
+                    return hasText && hasExactNum;
+                }
+                return hasExactNum;
+            }
+            
+            const titleLower = (ep.title || '').toLowerCase();
+            return String(ep.number).includes(cleanQuery) || titleLower.includes(cleanQuery);
         });
     }, [episodes, searchQuery]);
 

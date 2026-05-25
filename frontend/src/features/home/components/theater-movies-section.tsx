@@ -8,6 +8,11 @@ import { cn } from '@/shared/lib/utils';
 import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
 import { CarouselNavigation, ViewAllLink } from '@/shared/components/ui';
 
+// Swiper
+import { Swiper, SwiperSlide } from 'swiper/react';
+import type { Swiper as SwiperType } from 'swiper';
+import 'swiper/css';
+
 export interface TheaterMovie {
     id: string;
     externalId?: string;
@@ -42,9 +47,152 @@ function isYouTubeUrl(url: string): boolean {
 }
 
 /**
+ * Theater Movie Media Slide Component
+ * Handles the actual HTML5 video element or YouTube iframe.
+ * Toggles play/pause and mute/unmute state based on isActive.
+ */
+interface TheaterMovieMediaProps {
+    movie: TheaterMovie;
+    isActive: boolean;
+    isNear: boolean;
+    isMuted: boolean;
+    onEnded: () => void;
+}
+
+function TheaterMovieMedia({
+    movie,
+    isActive,
+    isNear,
+    isMuted,
+    onEnded,
+}: TheaterMovieMediaProps) {
+    const videoRef = useRef<HTMLVideoElement>(null);
+    const iframeRef = useRef<HTMLIFrameElement>(null);
+
+    const hasTrailer = !!movie.trailerUrl;
+    const isYouTube = hasTrailer && movie.trailerUrl ? isYouTubeUrl(movie.trailerUrl) : false;
+    const youtubeVideoId = isYouTube && movie.trailerUrl ? getYouTubeVideoId(movie.trailerUrl) : null;
+
+    // Handle regular video play/pause
+    useEffect(() => {
+        if (!videoRef.current) return;
+        if (isActive) {
+            videoRef.current.play().catch(() => {});
+        } else {
+            videoRef.current.pause();
+        }
+    }, [isActive]);
+
+    // Handle regular video mute (Forced mute when inactive to prevent audio overlap)
+    useEffect(() => {
+        if (!videoRef.current) return;
+        videoRef.current.muted = isActive ? isMuted : true;
+    }, [isMuted, isActive]);
+
+    // Handle YouTube play/pause/mute synchronization
+    useEffect(() => {
+        if (!iframeRef.current || !iframeRef.current.contentWindow) return;
+
+        const controlVideo = () => {
+            if (isActive) {
+                iframeRef.current?.contentWindow?.postMessage(
+                    JSON.stringify({ event: 'command', func: 'playVideo', args: [] }),
+                    '*'
+                );
+                iframeRef.current?.contentWindow?.postMessage(
+                    JSON.stringify({
+                        event: 'command',
+                        func: isMuted ? 'mute' : 'unMute',
+                        args: [],
+                    }),
+                    '*'
+                );
+            } else {
+                iframeRef.current?.contentWindow?.postMessage(
+                    JSON.stringify({ event: 'command', func: 'pauseVideo', args: [] }),
+                    '*'
+                );
+                iframeRef.current?.contentWindow?.postMessage(
+                    JSON.stringify({
+                        event: 'command',
+                        func: 'mute',
+                        args: [],
+                    }),
+                    '*'
+                );
+            }
+        };
+
+        controlVideo();
+
+        // Multi-trigger synchronization to catch the player whenever it is loaded
+        const t1 = setTimeout(controlVideo, 500);
+        const t2 = setTimeout(controlVideo, 1500);
+        const t3 = setTimeout(controlVideo, 3000);
+
+        return () => {
+            clearTimeout(t1);
+            clearTimeout(t2);
+            clearTimeout(t3);
+        };
+    }, [isActive, isMuted]);
+
+    if (!isNear) return null;
+
+    return (
+        <div className={cn(
+            "absolute inset-0 w-full h-full transition-opacity duration-500 bg-[#1a1a2e]",
+            isActive ? "opacity-100 z-10" : "opacity-0 z-0 pointer-events-none"
+        )}>
+            {hasTrailer ? (
+                <>
+                    {isYouTube && youtubeVideoId ? (
+                        <div className="absolute inset-0 overflow-hidden">
+                            <iframe
+                                ref={iframeRef}
+                                src={`https://www.youtube.com/embed/${youtubeVideoId}?autoplay=${isActive ? 1 : 0}&mute=1&controls=0&showinfo=0&rel=0&modestbranding=1&loop=1&playlist=${youtubeVideoId}&playsinline=1&vq=hd1080&hd=1&enablejsapi=1`}
+                                className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[180%] h-[180%] pointer-events-none"
+                                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                allowFullScreen
+                                style={{ border: 'none' }}
+                            />
+                        </div>
+                    ) : (
+                        <video
+                            ref={videoRef}
+                            src={movie.trailerUrl}
+                            className="absolute inset-0 w-full h-full object-cover"
+                            preload="auto"
+                            muted={isActive ? isMuted : true}
+                            playsInline
+                            onEnded={onEnded}
+                        />
+                    )}
+                </>
+            ) : (
+                movie.backdropUrl ? (
+                    <img
+                        src={movie.backdropUrl}
+                        alt={movie.title}
+                        className="absolute inset-0 w-full h-full object-cover"
+                    />
+                ) : (
+                    <img
+                        src={movie.posterUrl}
+                        alt={movie.title}
+                        className="absolute inset-0 w-full h-full object-cover blur-xl scale-110"
+                    />
+                )
+            )}
+        </div>
+    );
+}
+
+/**
  * Theater Movies Section Component (Client)
  * Backdrop/Trailer with poster overlay design
- * Auto-advances every 5s or when trailer ends
+ * Uses Swiper for smooth horizontal slide transitions.
+ * Auto-advances every 4s or when trailer ends
  */
 export default function TheaterMoviesSection({
     title,
@@ -55,40 +203,32 @@ export default function TheaterMoviesSection({
     const [activeIndex, setActiveIndex] = useState(0);
     const [isMuted, setIsMuted] = useState(true);
     const [isPaused, setIsPaused] = useState(false);
-    const [isTransitioning, setIsTransitioning] = useState(false);
-    const videoRef = useRef<HTMLVideoElement>(null);
-    const iframeRef = useRef<HTMLIFrameElement>(null);
+    const swiperRef = useRef<SwiperType | null>(null);
     const timerRef = useRef<NodeJS.Timeout | null>(null);
 
     const activeMovie = movies.length > 0 ? movies[activeIndex] : null;
     // Prioritize trailer over backdrop if available
     const hasTrailer = activeMovie && !!activeMovie.trailerUrl;
-    const isYouTube = hasTrailer && activeMovie?.trailerUrl && isYouTubeUrl(activeMovie.trailerUrl);
-    const youtubeVideoId = isYouTube && activeMovie?.trailerUrl ? getYouTubeVideoId(activeMovie.trailerUrl) : null;
-
-    // Smooth transition helper
-    const transitionTo = useCallback((newIndex: number) => {
-        if (isTransitioning) return;
-        setIsTransitioning(true);
-        setTimeout(() => {
-            setActiveIndex(newIndex);
-            setTimeout(() => setIsTransitioning(false), 50);
-        }, 300);
-    }, [isTransitioning]);
 
     // Go to next movie
     const goToNext = useCallback(() => {
-        if (movies.length === 0) return;
-        const newIndex = activeIndex === movies.length - 1 ? 0 : activeIndex + 1;
-        transitionTo(newIndex);
-    }, [activeIndex, movies.length, transitionTo]);
+        if (!swiperRef.current || movies.length === 0) return;
+        if (swiperRef.current.activeIndex === movies.length - 1) {
+            swiperRef.current.slideTo(0);
+        } else {
+            swiperRef.current.slideNext();
+        }
+    }, [movies.length]);
 
     // Go to previous movie
     const goToPrev = useCallback(() => {
-        if (movies.length === 0) return;
-        const newIndex = activeIndex === 0 ? movies.length - 1 : activeIndex - 1;
-        transitionTo(newIndex);
-    }, [activeIndex, movies.length, transitionTo]);
+        if (!swiperRef.current || movies.length === 0) return;
+        if (swiperRef.current.activeIndex === 0) {
+            swiperRef.current.slideTo(movies.length - 1);
+        } else {
+            swiperRef.current.slidePrev();
+        }
+    }, [movies.length]);
 
     // Handle trailer end
     const handleTrailerEnd = useCallback(() => {
@@ -97,24 +237,7 @@ export default function TheaterMoviesSection({
 
     // Toggle mute
     const toggleMute = useCallback(() => {
-        setIsMuted((prev) => {
-            const nextMuted = !prev;
-            if (videoRef.current) {
-                videoRef.current.muted = nextMuted;
-            }
-            // Send postMessage to YouTube iframe to toggle mute smoothly
-            if (iframeRef.current && iframeRef.current.contentWindow) {
-                iframeRef.current.contentWindow.postMessage(
-                    JSON.stringify({
-                        event: 'command',
-                        func: nextMuted ? 'mute' : 'unMute',
-                        args: [],
-                    }),
-                    '*'
-                );
-            }
-            return nextMuted;
-        });
+        setIsMuted((prev) => !prev);
     }, []);
 
     // Pause on hover
@@ -144,50 +267,6 @@ export default function TheaterMoviesSection({
             }
         };
     }, [activeIndex, isPaused, hasTrailer, autoPlayInterval, goToNext, movies.length]);
-
-    // Volume Synchronization Effect
-    // Synchronize the player volume state whenever the movie changes or transition ends
-    useEffect(() => {
-        if (isTransitioning || !activeMovie) return;
-
-        const syncVolume = () => {
-            // For regular video elements
-            if (videoRef.current) {
-                videoRef.current.muted = isMuted;
-                if (!isMuted) videoRef.current.play().catch(() => { });
-            }
-
-            // For YouTube iframes
-            if (iframeRef.current && iframeRef.current.contentWindow) {
-                iframeRef.current.contentWindow.postMessage(
-                    JSON.stringify({
-                        event: 'command',
-                        func: isMuted ? 'mute' : 'unMute',
-                        args: [],
-                    }),
-                    '*'
-                );
-                // Also ensure play state if unmuted (browser autoplay hack)
-                if (!isMuted) {
-                    iframeRef.current.contentWindow.postMessage(
-                        JSON.stringify({ event: 'command', func: 'playVideo', args: [] }),
-                        '*'
-                    );
-                }
-            }
-        };
-
-        // Multi-trigger synchronization to catch the player whenever it's ready
-        const t1 = setTimeout(syncVolume, 500);
-        const t2 = setTimeout(syncVolume, 1500);
-        const t3 = setTimeout(syncVolume, 3000);
-
-        return () => {
-            clearTimeout(t1);
-            clearTimeout(t2);
-            clearTimeout(t3);
-        };
-    }, [activeIndex, isMuted, isTransitioning, activeMovie]);
 
     // Show empty state if no movies
     if (movies.length === 0) {
@@ -242,195 +321,177 @@ export default function TheaterMoviesSection({
                     <div className="flex items-center gap-2 md:gap-3 lg:gap-4 relative">
 
                         {/* Card Content */}
-                        <div className={`flex-1 relative bg-[#1a1a2e] rounded-xl md:rounded-2xl overflow-hidden transition-all duration-300 ${isTransitioning ? 'opacity-0 scale-[0.98]' : 'opacity-100 scale-100'}`}>
-                            {/* Backdrop Image or Video Trailer */}
-                            <div className="relative aspect-[16/9] md:aspect-[21/9] lg:aspect-[21/8]">
-                                {hasTrailer ? (
-                                    <>
-                                        {isYouTube && youtubeVideoId ? (
-                                            // YouTube Embed - scaled to cover container
-                                            <div className="absolute inset-0 overflow-hidden bg-[#1a1a2e]">
-                                                <iframe
-                                                    ref={iframeRef}
-                                                    src={`https://www.youtube.com/embed/${youtubeVideoId}?autoplay=1&mute=1&controls=0&showinfo=0&rel=0&modestbranding=1&loop=1&playlist=${youtubeVideoId}&playsinline=1&vq=hd1080&hd=1&enablejsapi=1`}
-                                                    className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[180%] h-[180%] pointer-events-none"
-                                                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                                                    allowFullScreen
-                                                    style={{ border: 'none' }}
-                                                />
-                                            </div>
-                                        ) : (
-                                            // Regular video file
-                                            <video
-                                                ref={videoRef}
-                                                src={activeMovie.trailerUrl}
-                                                className="absolute inset-0 w-full h-full object-cover"
-                                                autoPlay
-                                                muted={isMuted}
-                                                playsInline
-                                                onEnded={handleTrailerEnd}
-                                            />
-                                        )}
-                                        {/* Maturity Rating & Volume Overlay - Matching Series style */}
-                                        <div className="absolute bottom-[20%] right-0 flex items-center gap-4 z-40 pointer-events-none transition-all duration-700">
-                                            <button
-                                                onClick={toggleMute}
-                                                className={cn(
-                                                    "p-2.5 bg-black/40 hover:bg-black/60 text-white rounded-full border border-white/10 backdrop-blur-md transition-all active:scale-95 group pointer-events-auto",
-                                                    !isTransitioning ? "opacity-100 scale-100" : "opacity-0 scale-50 pointer-events-none"
-                                                )}
-                                                title={isMuted ? 'Bật âm thanh' : 'Tắt âm thanh'}
-                                            >
-                                                {isMuted ? (
-                                                    <VolumeX className="w-5 h-5 text-white/80" />
-                                                ) : (
-                                                    <Volume2 className="w-5 h-5 text-white group-hover:scale-110 transition-transform" />
-                                                )}
-                                            </button>
-
-                                            <div className="py-1.5 pl-4 pr-10 md:pr-16 bg-black/30 border-l-[3px] border-zinc-400/80 text-white font-bold backdrop-blur-md text-sm md:text-base min-w-[80px]">
-                                                {activeMovie.ageRating || 'T16'}
-                                            </div>
-                                        </div>
-                                    </>
-                                ) : (
-                                    // Fallback to backdrop if no trailer
-                                    activeMovie.backdropUrl ? (
-                                        <img
-                                            src={activeMovie.backdropUrl}
-                                            alt={activeMovie.title}
-                                            className="absolute inset-0 w-full h-full object-cover"
-                                        />
-                                    ) : (
-                                        // Fallback to poster if no backdrop
-                                        <img
-                                            src={activeMovie.posterUrl}
-                                            alt={activeMovie.title}
-                                            className="absolute inset-0 w-full h-full object-cover blur-xl scale-110"
-                                        />
-                                    )
-                                )}
-                                {/* Gradient overlay */}
-                                <div className="absolute inset-0 bg-gradient-to-t from-[#1a1a2e] via-transparent to-transparent" />
-                                <div className="absolute inset-0 bg-gradient-to-r from-[#1a1a2e]/60 to-transparent" />
-
-                                {/* Progress bar for auto-advance */}
-                                {!hasTrailer && !isPaused && (
-                                    <div className="absolute bottom-0 left-0 right-0 h-1 bg-white/10">
-                                        <div
-                                            className="h-full bg-white/50 animate-progress"
-                                            style={{
-                                                animation: `progress ${autoPlayInterval}ms linear`,
-                                            }}
-                                        />
-                                    </div>
-                                )}
+                        <div className="flex-1 relative bg-[#1a1a2e] rounded-xl md:rounded-2xl overflow-hidden">
+                            {/* Dots indicator - Absolute top center */}
+                            <div className="absolute top-3 left-1/2 -translate-x-1/2 z-35 flex items-center justify-center gap-1.5 md:gap-2">
+                                {movies.map((_, index) => (
+                                    <button
+                                        key={index}
+                                        onClick={() => swiperRef.current?.slideTo(index)}
+                                        className={`h-1.5 md:h-2 rounded-full transition-all ${index === activeIndex
+                                            ? 'bg-white w-8 md:w-6'
+                                            : 'bg-white/30 hover:bg-white/50 w-1.5 md:w-2'
+                                            }`}
+                                        aria-label={`Go to movie ${index + 1}`}
+                                    />
+                                ))}
                             </div>
 
-                            {/* Content Overlay - Poster + Info */}
-                            <div className="absolute bottom-0 left-0 right-0 p-3 md:p-4 lg:p-6">
-
-                                <div className="flex gap-3 md:gap-4 lg:gap-6 items-end">
-                                    {/* Poster - Smaller on mobile */}
-                                    <Link
-                                        href={`/movies/${getWatchUrlId(activeMovie) || activeMovie.slug || activeMovie.id}`}
-                                        className="flex-shrink-0 w-16 md:w-24 lg:w-32 aspect-[2/3] rounded-md md:rounded-lg overflow-hidden shadow-2xl transition-transform"
-                                    >
-                                        <img
-                                            src={activeMovie.posterUrl}
-                                            alt={activeMovie.title}
-                                            className="w-full h-full object-cover"
-                                        />
-                                    </Link>
-
-                                    {/* Movie Info */}
-                                    <div key={activeMovie.id} className="flex-1 min-w-0 pb-1 animate-slide-in-right">
-
-                                        {/* Logo — above genres row */}
-                                        {activeMovie.logoUrl && (
-                                            <Link
-                                                href={`/movies/${getWatchUrlId(activeMovie) || activeMovie.slug || activeMovie.id}`}
-                                                className="block mb-2"
-                                            >
-                                                <img
-                                                    src={activeMovie.logoUrl}
-                                                    alt={activeMovie.title}
-                                                    className="max-h-10 md:max-h-14 lg:max-h-16 w-auto max-w-[180px] md:max-w-[260px] object-contain object-left drop-shadow-[0_2px_12px_rgba(0,0,0,0.9)] hover:brightness-110 transition-all duration-200"
+                            <Swiper
+                                onSwiper={(swiper) => { swiperRef.current = swiper; }}
+                                onSlideChange={(swiper) => setActiveIndex(swiper.activeIndex)}
+                                slidesPerView={1}
+                                speed={600}
+                                grabCursor
+                                className="w-full h-full aspect-[16/9] md:aspect-[21/9] lg:aspect-[21/8]"
+                            >
+                                {movies.map((movie, index) => {
+                                    const isActive = index === activeIndex;
+                                    const isNear = Math.abs(index - activeIndex) <= 1 ||
+                                                   (activeIndex === 0 && index === movies.length - 1) ||
+                                                   (activeIndex === movies.length - 1 && index === 0);
+                                    
+                                    return (
+                                        <SwiperSlide key={movie.id}>
+                                            <div className="relative w-full h-full aspect-[16/9] md:aspect-[21/9] lg:aspect-[21/8]">
+                                                {/* Backdrop Image or Video Trailer */}
+                                                <TheaterMovieMedia
+                                                    movie={movie}
+                                                    isActive={isActive}
+                                                    isNear={isNear}
+                                                    isMuted={isMuted}
+                                                    onEnded={handleTrailerEnd}
                                                 />
-                                            </Link>
-                                        )}
 
-                                        {/* Title — only shown if logo is missing to avoid redundancy */}
-                                        {!activeMovie.logoUrl && (
-                                            <Link href={`/movies/${getWatchUrlId(activeMovie) || activeMovie.slug || activeMovie.id}`}>
-                                                <h3 className="text-sm md:text-lg lg:text-xl font-bold text-white hover:text-gray-200 transition-colors line-clamp-1">
-                                                    {activeMovie.title}
-                                                </h3>
-                                            </Link>
-                                        )}
+                                                {/* Gradient overlay inside each slide to slide with it */}
+                                                <div className="absolute inset-0 bg-gradient-to-t from-[#1a1a2e] via-transparent to-transparent z-20 pointer-events-none" />
+                                                <div className="absolute inset-0 bg-gradient-to-r from-[#1a1a2e]/60 to-transparent z-20 pointer-events-none" />
 
-                                        {/* Subtitle / Original Title - Above metadata */}
-                                        {activeMovie.subtitle && activeMovie.subtitle !== activeMovie.title && (
-                                            <p className="text-xs md:text-sm text-gray-500 font-medium tracking-wide mb-2 uppercase opacity-80">
-                                                {activeMovie.subtitle}
-                                            </p>
-                                        )}
+                                                {/* Content Overlay - Poster + Info inside each slide */}
+                                                <div className="absolute bottom-0 left-0 right-0 p-2.5 sm:p-4 lg:p-6 z-25">
+                                                    <div className="flex gap-2.5 sm:gap-4 lg:gap-6 items-end">
+                                                        {/* Poster - Smaller on mobile */}
+                                                        <Link
+                                                            href={`/movies/${getWatchUrlId(movie) || movie.slug || movie.id}`}
+                                                            className="flex-shrink-0 w-14 sm:w-16 md:w-24 lg:w-32 aspect-[2/3] rounded-md md:rounded-lg overflow-hidden shadow-2xl transition-transform hover:scale-105"
+                                                        >
+                                                            <img
+                                                                src={movie.posterUrl}
+                                                                alt={movie.title}
+                                                                className="w-full h-full object-cover"
+                                                            />
+                                                        </Link>
 
-                                        {/* Metadata Row: IMDb • Year • Duration */}
-                                        <div className="flex items-center gap-3 text-sm font-medium mb-3">
-                                            {activeMovie.rating && (
-                                                <span className="px-2 py-0.5 bg-[#e5b52a] text-black text-[11px] font-black rounded-sm shadow-sm">
-                                                    IMDb {activeMovie.rating.toFixed(1)}
-                                                </span>
-                                            )}
+                                                        {/* Movie Info */}
+                                                        <div className="flex-1 min-w-0 pb-1">
+                                                            {/* Logo — above genres row */}
+                                                            {movie.logoUrl && (
+                                                                <Link
+                                                                    href={`/movies/${getWatchUrlId(movie) || movie.slug || movie.id}`}
+                                                                    className="block mb-1.5 md:mb-2"
+                                                                >
+                                                                    <img
+                                                                        src={movie.logoUrl}
+                                                                        alt={movie.title}
+                                                                        className="max-h-8 sm:max-h-10 md:max-h-14 lg:max-h-16 w-auto max-w-[140px] sm:max-w-[180px] md:max-w-[260px] object-contain object-left drop-shadow-[0_2px_12px_rgba(0,0,0,0.9)] hover:brightness-110 transition-all duration-200"
+                                                                    />
+                                                                </Link>
+                                                            )}
 
-                                            <span className="text-white/90">{activeMovie.year}</span>
+                                                            {/* Title — only shown if logo is missing to avoid redundancy */}
+                                                            {!movie.logoUrl && (
+                                                                <Link href={`/movies/${getWatchUrlId(movie) || movie.slug || movie.id}`}>
+                                                                    <h3 className="text-xs sm:text-sm md:text-lg lg:text-xl font-bold text-white hover:text-gray-200 transition-colors line-clamp-1">
+                                                                        {movie.title}
+                                                                    </h3>
+                                                                </Link>
+                                                            )}
 
-                                            {activeMovie.duration && (
-                                                <>
-                                                    <span className="w-1 h-1 rounded-full bg-white/30" />
-                                                    <span className="text-white/90">{activeMovie.duration}</span>
-                                                </>
-                                            )}
-                                        </div>
+                                                            {/* Subtitle / Original Title - Above metadata */}
+                                                            {movie.subtitle && movie.subtitle !== movie.title && (
+                                                                <p className="text-[10px] sm:text-xs md:text-sm text-gray-500 font-medium tracking-wide mb-1 md:mb-2 uppercase opacity-80">
+                                                                    {movie.subtitle}
+                                                                </p>
+                                                            )}
 
-                                        {/* Genres Row: Minimalist style with dots */}
-                                        {activeMovie.genres && activeMovie.genres.length > 0 && (
-                                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs md:text-sm font-medium text-gray-400">
-                                                {activeMovie.genres.map((genre, idx) => (
-                                                    <div key={idx} className="flex items-center gap-2">
-                                                        <span className="hover:text-white transition-colors cursor-default">{genre}</span>
-                                                        {idx < activeMovie.genres!.length - 1 && (
-                                                            <span className="w-1 h-1 rounded-full bg-gray-600 mx-1" />
-                                                        )}
+                                                            {/* Metadata Row: IMDb • Year • Duration */}
+                                                            <div className="flex items-center gap-2.5 text-[10px] sm:text-xs md:text-sm font-medium mb-1.5 md:mb-3">
+                                                                {movie.rating && (
+                                                                    <span className="px-1.5 py-0.5 bg-[#e5b52a] text-black text-[9px] sm:text-[11px] font-black rounded-sm shadow-sm">
+                                                                        IMDb {movie.rating.toFixed(1)}
+                                                                    </span>
+                                                                )}
+
+                                                                <span className="text-white/90">{movie.year}</span>
+
+                                                                {movie.duration && (
+                                                                    <>
+                                                                        <span className="w-1 h-1 rounded-full bg-white/30" />
+                                                                        <span className="text-white/90">{movie.duration}</span>
+                                                                    </>
+                                                                )}
+                                                            </div>
+
+                                                            {/* Genres Row: Minimalist style with dots */}
+                                                            {movie.genres && movie.genres.length > 0 && (
+                                                                <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10px] sm:text-xs md:text-sm font-medium text-gray-400">
+                                                                    {movie.genres.map((genre, idx) => (
+                                                                        <div key={idx} className="flex items-center gap-1.5">
+                                                                            <span className="hover:text-white transition-colors cursor-default">{genre}</span>
+                                                                            {idx < movie.genres!.length - 1 && (
+                                                                                <span className="w-0.5 h-0.5 sm:w-1 sm:h-1 rounded-full bg-gray-600 mx-0.5" />
+                                                                            )}
+                                                                        </div>
+                                                                    ))}
+                                                                </div>
+                                                            )}
+                                                        </div>
                                                     </div>
-                                                ))}
+                                                </div>
                                             </div>
-                                        )}
+                                        </SwiperSlide>
+                                    );
+                                })}
+                            </Swiper>
 
-                                        {/* Description removed per user request */}
+                            {/* Maturity Rating & Volume Overlay - Stationary Top Right */}
+                            {hasTrailer && (
+                                <div className="absolute top-3 right-3 flex items-center gap-1.5 z-40">
+                                    <button
+                                        onClick={toggleMute}
+                                        className="p-1.5 md:p-2.5 bg-black/40 hover:bg-black/60 text-white rounded-full border border-white/10 backdrop-blur-md transition-all active:scale-95 group pointer-events-auto"
+                                        title={isMuted ? 'Bật âm thanh' : 'Tắt âm thanh'}
+                                    >
+                                        {isMuted ? (
+                                            <VolumeX className="w-3.5 h-3.5 md:w-5 md:h-5 text-white/80" />
+                                        ) : (
+                                            <Volume2 className="w-3.5 h-3.5 md:w-5 md:h-5 text-white group-hover:scale-110 transition-transform" />
+                                        )}
+                                    </button>
+
+                                    <div className="py-0.5 px-1.5 md:py-1.5 md:pl-4 md:pr-10 bg-black/40 border border-white/10 md:border-none md:border-l-[3px] md:border-[#9f9f9f]/80 text-white font-bold backdrop-blur-md rounded md:rounded-none text-[10px] md:text-base min-w-[32px] md:min-w-[80px] text-center">
+                                        {activeMovie.ageRating || 'T16'}
                                     </div>
                                 </div>
-                            </div>
+                            )}
+
+                            {/* Progress bar for auto-advance - Stationary */}
+                            {!hasTrailer && !isPaused && (
+                                <div className="absolute bottom-0 left-0 right-0 h-1 bg-white/10 z-30">
+                                    <div
+                                        className="h-full bg-white/50 animate-progress"
+                                        style={{
+                                            animation: `progress ${autoPlayInterval}ms linear`,
+                                        }}
+                                    />
+                                </div>
+                            )}
                         </div>
 
                     </div>
                 </div>
 
-                {/* Dots indicator - Larger on mobile */}
-                <div className="flex items-center justify-center gap-1.5 md:gap-2 mt-3 md:mt-4 relative z-10">
-                    {movies.map((_, index) => (
-                        <button
-                            key={index}
-                            onClick={() => setActiveIndex(index)}
-                            className={`h-1.5 md:h-2 rounded-full transition-all ${index === activeIndex
-                                ? 'bg-white w-8 md:w-6'
-                                : 'bg-white/30 hover:bg-white/50 w-1.5 md:w-2'
-                                }`}
-                            aria-label={`Go to movie ${index + 1}`}
-                        />
-                    ))}
-                </div>
+
 
                 {/* Bottom Curve & Spotlight - VISIBLE OVERFLOW, INVERTED CURVE (CONCAVE) */}
                 {/* SVG Mask to hide background corners and create concave shape */}
@@ -465,13 +526,6 @@ export default function TheaterMoviesSection({
                 @keyframes progress {
                     from { width: 0%; }
                     to { width: 100%; }
-                }
-                @keyframes slide-in-right {
-                    from { opacity: 0; transform: translateX(-20px); }
-                    to { opacity: 1; transform: translateX(0); }
-                }
-                .animate-slide-in-right {
-                    animation: slide-in-right 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
                 }
             `}</style>
         </section>

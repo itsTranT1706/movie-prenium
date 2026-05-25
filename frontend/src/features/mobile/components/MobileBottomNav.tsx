@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { Home, Search, User, X, Loader2, Users, Plus } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -33,10 +33,40 @@ export function MobileBottomNav() {
     const [isSearching, setIsSearching] = useState(false);
     const [isMenuOpen, setIsMenuOpen] = useState(false);
 
+    const [isVisible, setIsVisible] = useState(true);
+    const lastScrollY = useRef(0);
+
+    // Hide/show bottom bar on scroll
+    useEffect(() => {
+        const handleScroll = () => {
+            if (isMenuOpen) {
+                setIsVisible(true);
+                return;
+            }
+
+            const currentScrollY = window.scrollY;
+
+            // Show bottom bar when scrolling up or near the top
+            if (currentScrollY < lastScrollY.current || currentScrollY < 50) {
+                setIsVisible(true);
+            } 
+            // Hide bottom bar when scrolling down and not near the top
+            else if (currentScrollY > lastScrollY.current && currentScrollY > 100) {
+                setIsVisible(false);
+            }
+
+            lastScrollY.current = currentScrollY;
+        };
+
+        window.addEventListener('scroll', handleScroll, { passive: true });
+        return () => window.removeEventListener('scroll', handleScroll);
+    }, [isMenuOpen]);
+
     // Close search and menu on navigation
     useEffect(() => {
         setIsSearchOpen(false);
         setIsMenuOpen(false);
+        setIsVisible(true); // Always show bottom bar on page navigation
     }, [pathname]);
 
     // Hide on certain pages
@@ -50,13 +80,13 @@ export function MobileBottomNav() {
             href: '/',
             icon: Home,
             label: 'Home',
-            isActive: pathname === '/'
+            isActive: pathname === '/' && !isSearchOpen
         },
         {
             href: '#search',
             icon: Search,
             label: 'Search',
-            isActive: isSearchOpen,
+            isActive: isSearchOpen || pathname === '/search',
             onClick: () => {
                 setIsSearchOpen(true);
                 setIsMenuOpen(false);
@@ -66,13 +96,13 @@ export function MobileBottomNav() {
             href: '/watch-together',
             icon: Users,
             label: 'Xem chung',
-            isActive: pathname === '/watch-together'
+            isActive: pathname === '/watch-together' && !isSearchOpen
         },
         {
             href: user ? '/profile' : `/login?redirect=${encodeURIComponent(pathname)}`,
             icon: User,
             label: 'Account',
-            isActive: pathname === '/profile'
+            isActive: pathname === '/profile' && !isSearchOpen
         },
     ];
 
@@ -81,13 +111,13 @@ export function MobileBottomNav() {
             href: '/',
             icon: Home,
             label: 'Trang chủ',
-            isActive: pathname === '/'
+            isActive: pathname === '/' && !isSearchOpen
         },
         {
             href: '#search',
             icon: Search,
             label: 'Tìm kiếm',
-            isActive: isSearchOpen,
+            isActive: isSearchOpen || pathname === '/search',
             onClick: () => {
                 setIsSearchOpen(true);
                 setIsMenuOpen(false);
@@ -97,13 +127,13 @@ export function MobileBottomNav() {
             href: '/watch-together',
             icon: Users,
             label: 'Phòng xem chung',
-            isActive: pathname === '/watch-together'
+            isActive: pathname === '/watch-together' && !isSearchOpen
         },
         {
             href: user ? '/profile' : `/login?redirect=${encodeURIComponent(pathname)}`,
             icon: User,
             label: 'Tài khoản',
-            isActive: pathname === '/profile'
+            isActive: pathname === '/profile' && !isSearchOpen
         }
     ];
 
@@ -150,7 +180,15 @@ export function MobileBottomNav() {
     return (
         <>
             {/* Bottom Navigation Bar */}
-            <div className="lg:hidden fixed bottom-6 left-4 right-4 z-[100005] flex items-end gap-2.5">
+            <motion.div
+                animate={{ 
+                    y: isVisible ? 0 : 120,
+                    opacity: isVisible ? 1 : 0,
+                    pointerEvents: isVisible ? 'auto' : 'none'
+                }}
+                transition={{ type: 'spring', stiffness: 260, damping: 26 }}
+                className="lg:hidden fixed bottom-6 left-4 right-4 z-[100005] flex items-end gap-2.5 mobile-bottom-nav-container"
+            >
 
                 {/* Left side: Single morphing nav container */}
                 <div className="relative flex-1">
@@ -363,7 +401,7 @@ export function MobileBottomNav() {
                         </motion.div>
                     </motion.button>
                 </div>
-            </div>
+            </motion.div>
 
             {/* Mobile Search Modal */}
             {isSearchOpen && (
@@ -462,7 +500,7 @@ export function MobileBottomNav() {
             )}
 
             {/* Spacer for bottom nav */}
-            <div className="lg:hidden h-24" />
+            <div className="lg:hidden h-24 mobile-bottom-nav-spacer" />
         </>
     );
 }

@@ -57,6 +57,9 @@ export function MobileWatchLayout({
                 title={movie.title}
                 posterUrl={movie.backdropUrl || movie.posterUrl}
                 movieId={getWatchUrlId(movie) || movie.slug || movie.id}
+                seasons={seasons}
+                currentServerId={currentServerId}
+                currentEpisodeId={currentEpisodeId}
             />
 
             {/* Episode List & Server Selectors at the VERY TOP (Right below player) */}
@@ -70,8 +73,15 @@ export function MobileWatchLayout({
             </div>
 
             {/* Info Section (Title & Metadata) */}
-            <div className="px-4 py-6">
-                <h1 className="text-2xl font-black text-white mb-4 leading-tight">{movie.title}</h1>
+            <div className="px-4  pb-6">
+                <div className="flex justify-start">
+                    <img 
+                        src="/logo-phephim-remake.png" 
+                        alt="PhePhim Logo" 
+                        className="h-20 w-auto object-contain -ml-5 filter drop-shadow-[0_2px_8px_rgba(0,0,0,0.5)]"
+                    />
+                </div>
+                <h1 className="text-2xl font-black text-white mb-4 leading-tight -mt-4 relative z-10">{movie.title}</h1>
 
                 {/* Dynamic Mobile Action Buttons Row */}
                 <div className="flex items-center gap-5 mb-6 px-1">

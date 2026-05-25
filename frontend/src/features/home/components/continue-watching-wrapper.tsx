@@ -4,11 +4,44 @@ import { useState, useEffect } from 'react';
 import { Play, ChevronRight, Trash2 } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
-import Image from 'next/image';
-import { NavigationLink, ViewAllLink } from '@/shared/components/ui';
+import { NavigationLink, ViewAllLink, CinematicFallback } from '@/shared/components/ui';
 import { useAuth } from '@/features/auth';
 import { apiClient } from '@/shared/lib/api';
 import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
+
+interface ContinueWatchingImageProps {
+    src?: string;
+    alt: string;
+}
+
+function ContinueWatchingImage({ src, alt }: ContinueWatchingImageProps) {
+    const [loaded, setLoaded] = useState(false);
+    const [error, setError] = useState(false);
+
+    if (!src || error) {
+        return <CinematicFallback title={alt} showTitle={false} />;
+    }
+
+    return (
+        <>
+            {!loaded && (
+                <div className="absolute inset-0 bg-gradient-to-br from-gray-700 via-gray-800 to-gray-700 animate-pulse">
+                    <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/5 to-transparent" />
+                </div>
+            )}
+            <img
+                src={src}
+                alt={alt}
+                className={`absolute inset-0 w-full h-full object-cover transition-all duration-300 group-hover:scale-105 ${
+                    loaded ? 'opacity-100' : 'opacity-0'
+                }`}
+                loading="lazy"
+                onLoad={() => setLoaded(true)}
+                onError={() => setError(true)}
+            />
+        </>
+    );
+}
 
 /**
  * Format server name to friendly Vietnamese label
@@ -167,28 +200,11 @@ export function ContinueWatchingWrapper() {
                                 >
                                     <NavigationLink href={`/watch/${movieLink}${item.serverName ? `?server=${item.serverName}` : ''}${item.episodeNumber ? `${item.serverName ? '&' : '?'}episode=e${item.episodeNumber}` : ''}`}>
                                         {/* Thumbnail */}
-                                        <div className="relative aspect-video overflow-hidden rounded-md bg-gray-800 ring-1 ring-white/5">
-                                            {/* Fallback background - always present */}
-                                            <div className="absolute inset-0 bg-gradient-to-br from-gray-700 to-gray-800 flex items-center justify-center">
-                                                <Play className="w-10 h-10 text-white/30" />
-                                            </div>
-                                            {/* Image overlay */}
-                                            {(movie.backdropUrl || movie.posterUrl) && (
-                                                <Image
-                                                    src={movie.backdropUrl || movie.posterUrl}
-                                                    alt={movie.title}
-                                                    fill
-                                                    sizes="(max-width: 640px) 180px, (max-width: 1024px) 220px, 260px"
-                                                    className="object-cover transition-transform duration-200"
-                                                    loading="lazy"
-                                                    onError={(e) => {
-                                                        // Hide broken image to show fallback
-                                                        (e.target as HTMLImageElement).style.display = 'none';
-                                                    }}
-                                                />
-                                            )}
-
-
+                                        <div className="relative aspect-video overflow-hidden rounded-md bg-zinc-950 ring-1 ring-white/5">
+                                            <ContinueWatchingImage 
+                                                src={movie.backdropUrl || movie.posterUrl}
+                                                alt={movie.title}
+                                            />
                                         </div>
                                     </NavigationLink>
 

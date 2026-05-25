@@ -52,7 +52,7 @@ export function EpisodeListPanel({
             // Wait for mounting and opening animations to complete (150ms)
             const timer = setTimeout(() => {
                 activeEpisodeRef.current?.scrollIntoView({
-                    behavior: 'smooth',
+                    behavior: 'auto',
                     block: 'nearest',
                 });
             }, 150);
