@@ -1740,6 +1740,7 @@ body {
     }
 }
 
+
 /* Hide mobile bottom navigation bar, its spacer, and scroll-to-top button when player is in fullscreen */
 html[data-player-fullscreen="true"] .mobile-bottom-nav-container,
 body.player-fullscreen .mobile-bottom-nav-container,
@@ -1749,6 +1750,7 @@ html[data-player-fullscreen="true"] .scroll-to-top-btn,
 body.player-fullscreen .scroll-to-top-btn {
     display: none !important;
 }
+
 
 
 
