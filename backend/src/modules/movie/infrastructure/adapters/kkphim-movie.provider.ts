@@ -297,7 +297,7 @@ export class KKPhimMovieProvider implements MovieProviderPort {
     filters?: {
       sortField?: 'modified.time' | '_id' | 'year';
       sortType?: 'desc' | 'asc';
-      sortLang?: 'vietsub' | 'thuyet-minh' | 'long-tieng';
+      sortLang?: string;
       category?: string;
       country?: string;
       year?: number;
@@ -316,7 +316,8 @@ export class KKPhimMovieProvider implements MovieProviderPort {
       if (filters?.country) params.append('country', filters.country);
       if (filters?.year) params.append('year', filters.year.toString());
 
-      const url = `${this.baseUrl}/v1/api/the-loai/${encodeURIComponent(genre)}?${params.toString()}`;
+      const queryString = params.toString().replace(/%2C/gi, ',');
+      const url = `${this.baseUrl}/v1/api/the-loai/${encodeURIComponent(genre)}?${queryString}`;
       this.logger.debug(`Getting by genre: ${url}`);
 
       const response =
@@ -350,7 +351,7 @@ export class KKPhimMovieProvider implements MovieProviderPort {
     filters?: {
       sortField?: 'modified.time' | '_id' | 'year';
       sortType?: 'desc' | 'asc';
-      sortLang?: 'vietsub' | 'thuyet-minh' | 'long-tieng';
+      sortLang?: string;
       category?: string;
       country?: string;
       year?: number;
@@ -369,7 +370,8 @@ export class KKPhimMovieProvider implements MovieProviderPort {
       if (filters?.country) params.append('country', filters.country);
       if (filters?.year) params.append('year', filters.year.toString());
 
-      const url = `${this.baseUrl}/v1/api/quoc-gia/${encodeURIComponent(country)}?${params.toString()}`;
+      const queryString = params.toString().replace(/%2C/gi, ',');
+      const url = `${this.baseUrl}/v1/api/quoc-gia/${encodeURIComponent(country)}?${queryString}`;
       this.logger.debug(`Getting by country: ${url}`);
 
       const response =
@@ -402,7 +404,7 @@ export class KKPhimMovieProvider implements MovieProviderPort {
     page?: number;
     sortField?: 'modified.time' | '_id' | 'year';
     sortType?: 'desc' | 'asc';
-    sortLang?: 'vietsub' | 'thuyet-minh' | 'long-tieng';
+    sortLang?: string;
     category?: string;
     country?: string;
     year?: number;
@@ -422,7 +424,8 @@ export class KKPhimMovieProvider implements MovieProviderPort {
       if (filters.country) params.append('country', filters.country);
       if (filters.year) params.append('year', filters.year.toString());
 
-      const url = `${this.baseUrl}/v1/api/tim-kiem?${params.toString()}`;
+      const queryString = params.toString().replace(/%2C/gi, ',');
+      const url = `${this.baseUrl}/v1/api/tim-kiem?${queryString}`;
       this.logger.debug(`Advanced search with pagination: ${url}`);
 
       const response =
@@ -463,7 +466,7 @@ export class KKPhimMovieProvider implements MovieProviderPort {
     page?: number;
     sortField?: 'modified.time' | '_id' | 'year';
     sortType?: 'desc' | 'asc';
-    sortLang?: 'vietsub' | 'thuyet-minh' | 'long-tieng';
+    sortLang?: string;
     category?: string;
     country?: string;
     year?: number;
@@ -483,7 +486,8 @@ export class KKPhimMovieProvider implements MovieProviderPort {
       if (filters.country) params.append('country', filters.country);
       if (filters.year) params.append('year', filters.year.toString());
 
-      const url = `${this.baseUrl}/v1/api/tim-kiem?${params.toString()}`;
+      const queryString = params.toString().replace(/%2C/gi, ',');
+      const url = `${this.baseUrl}/v1/api/tim-kiem?${queryString}`;
       this.logger.debug(`Advanced search: ${url}`);
 
       const response =
@@ -514,7 +518,7 @@ export class KKPhimMovieProvider implements MovieProviderPort {
     filters?: {
       sortField?: 'modified.time' | '_id' | 'year';
       sortType?: 'desc' | 'asc';
-      sortLang?: 'vietsub' | 'thuyet-minh' | 'long-tieng';
+      sortLang?: string;
       category?: string;
       country?: string;
       year?: number;
@@ -533,7 +537,8 @@ export class KKPhimMovieProvider implements MovieProviderPort {
       if (filters?.country) params.append('country', filters.country);
       if (filters?.year) params.append('year', filters.year.toString());
 
-      const url = `${this.baseUrl}/v1/api/danh-sach/${type}?${params.toString()}`;
+      const queryString = params.toString().replace(/%2C/gi, ',');
+      const url = `${this.baseUrl}/v1/api/danh-sach/${type}?${queryString}`;
       this.logger.debug(`Getting by type (advanced): ${url}`);
 
       const response =

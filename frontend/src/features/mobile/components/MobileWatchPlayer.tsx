@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { motion, useScroll, useTransform, AnimatePresence } from 'framer-motion';
 import { ChevronLeft, MoreVertical, Maximize2, Minimize2, X, List, Search, SkipBack, SkipForward } from 'lucide-react';
 import { NavigationLink } from '@/shared/components/ui/navigation-link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useParams } from 'next/navigation';
 
 interface MobileWatchPlayerProps {
     videoUrl: string;
@@ -42,9 +42,13 @@ export function MobileWatchPlayer({
         }
     }, [currentServerId]);
 
+    const params = useParams();
+    const urlId = params?.id as string;
+    const watchId = urlId || movieId;
+
     // Handle episode selection (shallow navigation)
     const handleEpisodeClick = (seasonId: string, epId: string) => {
-        router.push(`/watch/${movieId}?server=${seasonId}&episode=${epId}`, { scroll: false });
+        router.push(`/watch/${watchId}?server=${seasonId}&episode=${epId}`, { scroll: false });
     };
 
     const activeSeason = seasons?.find((s) => s.id === currentServerId) || seasons?.[0];
@@ -157,7 +161,29 @@ export function MobileWatchPlayer({
         return () => clearTimeout(timer);
     }, [showControls]);
 
-    const toggleFullscreen = async () => {
+    // Detect taps inside the cross-origin iframe via window blur event
+    useEffect(() => {
+        const handleBlur = () => {
+            // Wait slightly for document.activeElement to update
+            setTimeout(() => {
+                if (document.activeElement && document.activeElement.tagName === 'IFRAME') {
+                    setShowControls((prev) => !prev);
+                    // Instantly refocus parent window to allow consecutive click detections
+                    window.focus();
+                }
+            }, 150);
+        };
+
+        window.addEventListener('blur', handleBlur);
+        return () => {
+            window.removeEventListener('blur', handleBlur);
+        };
+    }, []);
+
+    const toggleFullscreen = async (e?: any) => {
+        if (e && typeof e.stopPropagation === 'function') {
+            e.stopPropagation();
+        }
         const wrapper = document.getElementById('mobile-video-wrapper');
         if (!wrapper) return;
 
@@ -235,18 +261,15 @@ export function MobileWatchPlayer({
                             title={title}
                         />
                     ) : (
-                        <div className="w-full h-full bg-black" />
+                        <div 
+                            onClick={() => setShowControls((prev) => !prev)}
+                            className="w-full h-full bg-black cursor-pointer" 
+                        />
                     )}
 
-                    {/* Interaction Overlay for capturing clicks when controls are hidden */}
+                    {/* Interaction Overlay - pointer-events-none to let clicks pass through to iframe */}
                     <div 
-                        className={`absolute inset-0 z-30 transition-all ${
-                            showControls ? 'pointer-events-none' : 'pointer-events-auto cursor-pointer'
-                        }`}
-                        onClick={(e) => {
-                            e.stopPropagation();
-                            setShowControls(true);
-                        }}
+                        className="absolute inset-0 z-30 pointer-events-none"
                     />
 
                     {/* Gradient Overlay for controls visibility */}
@@ -260,9 +283,12 @@ export function MobileWatchPlayer({
 
                     {/* Previous Episode Button */}
                     {activeEpisodes.length > 0 && currentEpisodeIndex > 0 && (
-                        <div className={`absolute left-20 top-1/2 -translate-y-1/2 z-50 transition-opacity duration-300 ${
-                            showControls ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
-                        }`}>
+                        <div 
+                            onClick={(e) => e.stopPropagation()}
+                            className={`absolute left-20 top-1/2 -translate-y-1/2 z-50 transition-opacity duration-300 ${
+                                showControls ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+                            }`}
+                        >
                             <button
                                 onClick={(e) => {
                                     e.stopPropagation();
@@ -280,9 +306,12 @@ export function MobileWatchPlayer({
 
                     {/* Next Episode Button */}
                     {activeEpisodes.length > 0 && currentEpisodeIndex !== -1 && currentEpisodeIndex < activeEpisodes.length - 1 && (
-                        <div className={`absolute right-20 top-1/2 -translate-y-1/2 z-50 transition-opacity duration-300 ${
-                            showControls ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
-                        }`}>
+                        <div 
+                            onClick={(e) => e.stopPropagation()}
+                            className={`absolute right-20 top-1/2 -translate-y-1/2 z-50 transition-opacity duration-300 ${
+                                showControls ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+                            }`}
+                        >
                             <button
                                 onClick={(e) => {
                                     e.stopPropagation();
@@ -299,9 +328,12 @@ export function MobileWatchPlayer({
                     )}
 
                     {/* Controls */}
-                    <div className={`absolute top-2 left-2 z-50 transition-opacity duration-300 ${
-                        showControls ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
-                    }`}>
+                    <div 
+                        onClick={(e) => e.stopPropagation()}
+                        className={`absolute top-2 left-2 z-50 transition-opacity duration-300 ${
+                            showControls ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+                        }`}
+                    >
                         <NavigationLink
                             href={`/movies/${movieId}`}
                             className="p-2 text-white/90 hover:text-white drop-shadow-md bg-black/20 rounded-full backdrop-blur-sm flex items-center justify-center"
@@ -312,9 +344,12 @@ export function MobileWatchPlayer({
 
                     {/* Top Right Controls (Select Episode) */}
                     {activeFullscreen && seasons && seasons.length > 0 && (
-                        <div className={`absolute top-2 right-2 z-50 transition-opacity duration-300 ${
-                            showControls ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
-                        }`}>
+                        <div 
+                            onClick={(e) => e.stopPropagation()}
+                            className={`absolute top-2 right-2 z-50 transition-opacity duration-300 ${
+                                showControls ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+                            }`}
+                        >
                             <button
                                 onClick={(e) => {
                                     e.stopPropagation();
@@ -330,9 +365,12 @@ export function MobileWatchPlayer({
                     )}
 
                     {/* Fullscreen Toggle Button (Bottom Right) */}
-                    <div className={`absolute bottom-2 right-2 z-50 transition-opacity duration-300 ${
-                        showControls ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
-                    }`}>
+                    <div 
+                        onClick={(e) => e.stopPropagation()}
+                        className={`absolute bottom-2 right-2 z-50 transition-opacity duration-300 ${
+                            showControls ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+                        }`}
+                    >
                         <button
                             onClick={toggleFullscreen}
                             type="button"

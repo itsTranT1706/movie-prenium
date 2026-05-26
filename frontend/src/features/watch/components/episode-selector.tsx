@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef, useMemo } from 'react';
 import Link from 'next/link';
+import { useParams } from 'next/navigation';
 import { NavigationLink } from '@/shared/components/ui/navigation-link';
 import { Play, AudioLines, ChevronDown, Server, Search, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -121,9 +122,11 @@ export function EpisodeSelector({
             return String(ep.number).includes(cleanQuery) || titleLower.includes(cleanQuery);
         });
     }, [episodes, searchQuery]);
+    const params = useParams();
+    const urlId = params?.id as string;
     // Guard: if externalId is a raw TMDB numeric ID it would cause a 404.
     const safeExternalId = externalId && /^\d+$/.test(externalId) ? undefined : externalId;
-    const watchId = getWatchUrlId({ slug, externalId, provider, id: movieId }) || slug || safeExternalId || movieId;
+    const watchId = urlId || getWatchUrlId({ slug, externalId, provider, id: movieId }) || slug || safeExternalId || movieId;
 
     // Close dropdown when clicking outside
     useEffect(() => {
@@ -318,7 +321,7 @@ export function EpisodeSelector({
                 ) : (
                     <div className="grid grid-cols-2 sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-5 xl:grid-cols-7 2xl:grid-cols-8 gap-2">
                         {filteredEpisodes.map((episode) => {
-                            const isActive = episode.id === currentEpisodeId;
+                            const isActive = selectedSeasonId === currentSeasonId && episode.id === currentEpisodeId;
                             const href = `/watch/${watchId}?server=${selectedSeasonId}&episode=${episode.id}`;
 
                             return (
@@ -372,7 +375,7 @@ export function EpisodeSelector({
                     {/* Episode Grid */}
                     <div className="grid grid-cols-2 sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-5 xl:grid-cols-7 2xl:grid-cols-8 gap-2">
                         {(chunks[selectedChunkIndex] || episodes).map((episode) => {
-                            const isActive = episode.id === currentEpisodeId;
+                            const isActive = selectedSeasonId === currentSeasonId && episode.id === currentEpisodeId;
                             const href = `/watch/${watchId}?server=${selectedSeasonId}&episode=${episode.id}`;
 
                             return (

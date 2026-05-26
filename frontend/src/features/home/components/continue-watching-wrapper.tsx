@@ -198,7 +198,7 @@ export function ContinueWatchingWrapper() {
                                     key={item.id || movie.id}
                                     className="group relative flex-shrink-0 w-[180px] sm:w-[220px] lg:w-[260px] 2xl:w-[320px]"
                                 >
-                                    <NavigationLink href={`/watch/${movieLink}${item.serverName ? `?server=${item.serverName}` : ''}${item.episodeNumber ? `${item.serverName ? '&' : '?'}episode=e${item.episodeNumber}` : ''}`}>
+                                    <NavigationLink href={`/watch/${movieLink}${item.serverName ? `?server=${encodeURIComponent(item.serverName || '')}` : ''}${item.episodeNumber ? `${item.serverName ? '&' : '?'}episode=e${item.episodeNumber}` : ''}`}>
                                         {/* Thumbnail */}
                                         <div className="relative aspect-video overflow-hidden rounded-md bg-zinc-950 ring-1 ring-white/5">
                                             <ContinueWatchingImage 

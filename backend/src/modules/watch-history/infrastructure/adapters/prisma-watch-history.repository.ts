@@ -297,6 +297,8 @@ export class PrismaWatchHistoryRepository implements WatchHistoryRepository {
             posterUrl: true,
             backdropUrl: true,
             mediaType: true,
+            slug: true,
+            provider: true,
           },
         },
       },

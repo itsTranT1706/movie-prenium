@@ -4,8 +4,16 @@ import React from 'react';
 import BlogHeader from '@/blog/components/blog-header';
 import BlogFooter from '@/blog/components/blog-footer';
 import { motion } from 'framer-motion';
+import { useAuth } from '@/features/auth/hooks';
+import TermsPagePremium from './page.premium';
 
 export default function TermsPage() {
+  const { isActivated } = useAuth();
+
+  if (isActivated) {
+    return <TermsPagePremium />;
+  }
+
   return (
     <div className="min-h-screen bg-[#07070a] text-slate-100 font-sans antialiased flex flex-col justify-between w-full">
       <BlogHeader />

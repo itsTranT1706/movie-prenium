@@ -64,18 +64,14 @@ export default function PremiumGuard({ children }: PremiumGuardProps) {
             return;
         }
 
-        // For regular users: call /top-banners to verify premium tier (TierGuard check)
-        authService.request<any[]>('/top-banners')
-            .then((res) => {
-                if (res.success && res.data) {
-                    setIsActivated(true);
-                } else {
-                    setIsActivated(false);
-                }
-            })
-            .catch(() => {
-                setIsActivated(false);
-            });
+        // For regular users: check if user.isActivated is true, or user.tier is PRO
+        const isUserActivated = !!(user.isActivated || user.tier === 'PRO');
+        setIsActivated(isUserActivated);
+        
+        // Write the cookie if not set
+        if (typeof document !== 'undefined') {
+            document.cookie = `is_activated=${isUserActivated}; path=/; max-age=31536000`;
+        }
     }, [user, authLoading, isAdminRoute, pathname]);
 
     useEffect(() => {

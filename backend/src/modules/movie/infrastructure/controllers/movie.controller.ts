@@ -105,17 +105,19 @@ export class MovieController {
     @Query('countries') countries?: string,
     @Query('yearFrom') yearFrom?: string,
     @Query('yearTo') yearTo?: string,
+    @Query('year') year?: string,
     @Query('languages') languages?: string,
     @Query('type') type?: string,
     @Query('page') page = 1,
     @Query('limit') limit = 18,
   ) {
+    const effectiveYearFrom = year || yearFrom;
     const filters = {
       search: search || undefined,
       genres: genres ? genres.split(',').filter(Boolean) : undefined,
       countries: countries ? countries.split(',').filter(Boolean) : undefined,
-      yearFrom: yearFrom ? parseInt(yearFrom) : undefined,
-      yearTo: yearTo ? parseInt(yearTo) : undefined,
+      yearFrom: effectiveYearFrom ? parseInt(effectiveYearFrom) : undefined,
+      yearTo: yearTo ? parseInt(yearTo) : (year ? parseInt(year) : undefined),
       languages: languages ? languages.split(',').filter(Boolean) : undefined,
       type: type || undefined,
       page: Number(page),
