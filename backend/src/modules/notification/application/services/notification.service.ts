@@ -95,6 +95,7 @@ export class NotificationService {
     type: string;
     targetUserId?: string;
     linkUrl?: string;
+    iconUrl?: string;
   }) {
     // If targetUserId is provided, send to a specific user
     if (data.targetUserId && data.targetUserId !== 'ALL') {
@@ -103,7 +104,10 @@ export class NotificationService {
         type: data.type,
         title: data.title,
         message: data.message,
-        data: { linkUrl: data.linkUrl },
+        data: { 
+          linkUrl: data.linkUrl, 
+          iconUrl: data.iconUrl 
+        },
       });
     }
 
@@ -117,7 +121,10 @@ export class NotificationService {
       type: data.type,
       title: data.title,
       message: data.message,
-      data: data.linkUrl ? { linkUrl: data.linkUrl } : {},
+      data: {
+        ...(data.linkUrl ? { linkUrl: data.linkUrl } : {}),
+        ...(data.iconUrl ? { iconUrl: data.iconUrl } : {}),
+      },
       isRead: false,
     }));
 
@@ -133,7 +140,10 @@ export class NotificationService {
       type: data.type,
       title: data.title,
       message: data.message,
-      data: data.linkUrl ? { linkUrl: data.linkUrl } : {},
+      data: {
+        ...(data.linkUrl ? { linkUrl: data.linkUrl } : {}),
+        ...(data.iconUrl ? { iconUrl: data.iconUrl } : {}),
+      },
       isRead: false,
       createdAt: new Date(),
     };

@@ -11,6 +11,19 @@ let activeHookCount = 0;
 let globalRefreshUser: (() => Promise<void>) | null = null;
 let globalQueryClient: any = null;
 
+function isTokenExpired(token: string): boolean {
+  try {
+    const parts = token.split('.');
+    if (parts.length !== 3) return true;
+    const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+    const exp = payload.exp;
+    if (!exp) return false;
+    return (Date.now() / 1000) >= (exp - 10);
+  } catch (e) {
+    return true;
+  }
+}
+
 function connectSharedSSE(token: string, queryClient: any) {
   // If connection already exists for this token, do nothing
   if (sharedEventSource && sharedToken === token) {
@@ -38,6 +51,11 @@ function connectSharedSSE(token: string, queryClient: any) {
       const newNotification = JSON.parse(event.data);
       console.log('🔔 [useNotifications] Received real-time notification:', newNotification.id);
 
+      // Invalidate queries to fetch fresh notification list & unread count with correct DB IDs
+      if (globalQueryClient) {
+        globalQueryClient.invalidateQueries({ queryKey: ['notifications'] });
+      }
+
       if (
         newNotification.type === 'SYNC_LAYOUT' ||
         newNotification.type === 'TIER_UPGRADE' ||
@@ -50,31 +68,6 @@ function connectSharedSSE(token: string, queryClient: any) {
         if (globalQueryClient) {
           globalQueryClient.invalidateQueries();
         }
-      }
-
-      if (globalQueryClient) {
-        // Dynamically append the new notification into infinite query cache
-        globalQueryClient.setQueryData(['notifications', 'infinite'], (prev: any) => {
-          if (!prev) return prev;
-          const pages = [...prev.pages];
-          if (pages.length > 0) {
-            // Prevent duplicate items in cache
-            const exists = pages.some(page => page.items?.some((n: any) => n.id === newNotification.id));
-            if (exists) return prev;
-
-            pages[0] = {
-              ...pages[0],
-              items: [newNotification, ...pages[0].items],
-            };
-          }
-          return {
-            ...prev,
-            pages,
-          };
-        });
-
-        // Increment unread count in cache
-        globalQueryClient.setQueryData(['notifications', 'unreadCount'], (prev: number | undefined) => (prev || 0) + 1);
       }
 
       toast(newNotification.title || 'Thông báo mới', {
@@ -93,27 +86,36 @@ function connectSharedSSE(token: string, queryClient: any) {
   };
 
   eventSource.onerror = async (error) => {
-    console.error('Lỗi kết nối EventSource, thử reconnect sau 2 giây:', error);
+    console.warn('⚠️ [useNotifications] EventSource connection error. Reconnecting in 2s...', error);
     eventSource.close();
     
     // Only clean up if it's the current active instance
     if (sharedEventSource === eventSource) {
       sharedEventSource = null;
-      sharedToken = null;
     }
 
     setTimeout(async () => {
-      // Only attempt to reconnect if the token is still active (user is logged in)
-      if (token === sharedToken) {
-        try {
+      if (activeHookCount <= 0) return;
+
+      let currentToken = notificationService.getAccessToken();
+      if (!currentToken) return;
+
+      try {
+        if (isTokenExpired(currentToken)) {
+          console.log('🔄 [useNotifications] Token expired, refreshing before reconnect...');
           const refreshResult = await notificationService.refresh();
           if (refreshResult.success && refreshResult.data?.accessToken) {
-            console.log('🔄 [useNotifications] Token refreshed, reconnecting SSE...');
-            connectSharedSSE(refreshResult.data.accessToken, queryClient);
+            currentToken = refreshResult.data.accessToken;
+          } else {
+            console.warn('❌ [useNotifications] Failed to refresh token for SSE reconnection');
+            return;
           }
-        } catch (err) {
-          console.error('❌ [useNotifications] Lỗi khi refresh token SSE:', err);
         }
+
+        console.log('🔄 [useNotifications] Reconnecting SSE...');
+        connectSharedSSE(currentToken, queryClient);
+      } catch (err) {
+        console.error('❌ [useNotifications] Reconnect error:', err);
       }
     }, 2000);
   };
@@ -126,6 +128,21 @@ function disconnectSharedSSE() {
     sharedEventSource = null;
     sharedToken = null;
   }
+}
+
+// Global token changed listener to automatically reconnect / disconnect SSE
+if (typeof window !== 'undefined') {
+  window.addEventListener('auth-token-changed', (event: any) => {
+    const newToken = event.detail;
+    console.log('🔑 [useNotifications] Auth token changed event received');
+    if (newToken) {
+      if (activeHookCount > 0 && globalQueryClient) {
+        connectSharedSSE(newToken, globalQueryClient);
+      }
+    } else {
+      disconnectSharedSSE();
+    }
+  });
 }
 
 export const useNotifications = () => {

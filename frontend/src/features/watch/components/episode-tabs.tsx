@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect, useMemo } from 'react';
 import Link from 'next/link';
+import { useParams } from 'next/navigation';
 import { NavigationLink } from '@/shared/components/ui/navigation-link';
 import { Play, ChevronLeft, ChevronRight, ChevronDown, Server, Loader2, Search, X, Locate } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -97,8 +98,10 @@ export function EpisodeTabs({
     // for TMDB movies. Fallback to slug-only if available; never use bare numeric IDs.
     // Guard: if externalId is a raw TMDB numeric ID it would be blocked by isNumericId() guard
     // in /watch/[id]/page.tsx — skip it and fall through to internal movieId (UUID).
+    const params = useParams();
+    const urlId = params?.id as string;
     const safeExternalId = externalId && /^\d+$/.test(externalId) ? undefined : externalId;
-    const watchId = getWatchUrlId({ slug, externalId, provider, id: movieId }) || slug || safeExternalId || movieId;
+    const watchId = urlId || getWatchUrlId({ slug, externalId, provider, id: movieId }) || slug || safeExternalId || movieId;
 
     // Check scroll position
     const checkScroll = () => {
@@ -337,7 +340,7 @@ export function EpisodeTabs({
                                     style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
                                 >
                                     {filteredEpisodes.map((episode) => {
-                                        const isActive = episode.id === currentEpisodeId;
+                                        const isActive = selectedSeasonId === currentSeasonId && episode.id === currentEpisodeId;
                                         const isLoading = loadingEpisodeId === episode.id;
                                         const href = `/watch/${watchId}?server=${selectedSeasonId}&episode=${episode.id}`;
 

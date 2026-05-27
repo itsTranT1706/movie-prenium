@@ -1,28 +1,32 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import { Bell, Send, User as UserIcon, Users, Info, AlertTriangle, Megaphone, Link as LinkIcon, Loader2, Search, X, Check } from 'lucide-react';
+import { Bell, Send, User as UserIcon, Users, Info, AlertTriangle, Megaphone, Link as LinkIcon, Loader2, Search, X, Check, Image as ImageIcon, Upload } from 'lucide-react';
 import { notificationService } from '@/features/notification/api/notification.service';
 import { userService } from '@/features/profile/api/user.service';
+import { apiClient } from '@/shared/lib/api/client';
 import { User } from '@/types';
 import { toast } from 'sonner';
 
 export default function AdminNotificationsPage() {
     const [isLoading, setIsLoading] = useState(false);
     const [isFetchingUsers, setIsFetchingUsers] = useState(false);
+    const [isUploading, setIsUploading] = useState(false);
     const [targetType, setTargetType] = useState<'ALL' | 'SPECIFIC'>('ALL');
     const [users, setUsers] = useState<User[]>([]);
     const [userSearch, setUserSearch] = useState('');
     const [isUserDropdownOpen, setIsUserDropdownOpen] = useState(false);
     const [selectedUser, setSelectedUser] = useState<User | null>(null);
     const dropdownRef = useRef<HTMLDivElement>(null);
+    const fileInputRef = useRef<HTMLInputElement>(null);
 
     const [formData, setFormData] = useState({
         title: '',
         message: '',
         type: 'SYSTEM',
         targetUserId: '',
-        linkUrl: ''
+        linkUrl: '',
+        iconUrl: '',
     });
 
     useEffect(() => {
@@ -65,6 +69,31 @@ export default function AdminNotificationsPage() {
         return nameMatch || emailMatch;
     });
 
+    const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+
+        setIsUploading(true);
+        const uploadToast = toast.loading('Đang tải ảnh lên...');
+        try {
+            const response = await apiClient.uploadImage(file);
+            if (response.success && response.data?.url) {
+                setFormData(prev => ({ ...prev, iconUrl: response.data.url }));
+                toast.success('Tải ảnh lên thành công!', { id: uploadToast });
+            } else {
+                toast.error('Tải ảnh thất bại', { id: uploadToast });
+            }
+        } catch (error) {
+            console.error('Failed to upload image:', error);
+            toast.error('Lỗi khi tải ảnh lên', { id: uploadToast });
+        } finally {
+            setIsUploading(false);
+            if (fileInputRef.current) {
+                fileInputRef.current.value = ''; // Reset file input
+            }
+        }
+    };
+
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!formData.title || !formData.message) {
@@ -90,7 +119,8 @@ export default function AdminNotificationsPage() {
                 message: '',
                 type: 'SYSTEM',
                 targetUserId: '',
-                linkUrl: ''
+                linkUrl: '',
+                iconUrl: ''
             });
             setSelectedUser(null);
             setUserSearch('');
@@ -306,6 +336,66 @@ export default function AdminNotificationsPage() {
                             className="w-full bg-[#09090b] border border-white/5 rounded-xl px-4 py-3 text-white placeholder:text-zinc-600 focus:outline-none focus:border-[#e50914]/50 transition-colors"
                         />
                         <p className="text-[11px] text-zinc-500 italic">Khi người dùng bấm vào thông báo sẽ được dẫn tới trang này.</p>
+                    </div>
+
+                    {/* Image URL / Upload */}
+                    <div className="space-y-2">
+                        <label className="text-sm font-semibold text-zinc-300 flex items-center gap-2">
+                            <ImageIcon className="w-4 h-4 text-zinc-500" />
+                            Ảnh đại diện thông báo (Icon URL) - Tùy chọn
+                        </label>
+                        <div className="flex gap-3">
+                            <div className="relative flex-1">
+                                <input
+                                    type="text"
+                                    value={formData.iconUrl}
+                                    onChange={(e) => setFormData({ ...formData, iconUrl: e.target.value })}
+                                    placeholder="Đường dẫn ảnh trực tiếp hoặc tải ảnh lên..."
+                                    className="w-full bg-[#09090b] border border-white/5 rounded-xl px-4 py-3 text-white placeholder:text-zinc-600 focus:outline-none focus:border-[#e50914]/50 transition-colors"
+                                />
+                                {formData.iconUrl && (
+                                    <button 
+                                        type="button" 
+                                        onClick={() => setFormData({ ...formData, iconUrl: '' })} 
+                                        className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-white"
+                                    >
+                                        <X className="w-4 h-4" />
+                                    </button>
+                                )}
+                            </div>
+                            <input
+                                type="file"
+                                ref={fileInputRef}
+                                onChange={handleImageUpload}
+                                className="hidden"
+                                accept="image/*"
+                            />
+                            <button
+                                type="button"
+                                disabled={isUploading}
+                                onClick={() => fileInputRef.current?.click()}
+                                className="flex items-center gap-2 px-5 py-3 bg-zinc-900 border border-white/5 hover:bg-zinc-800 disabled:bg-zinc-950 text-white rounded-xl transition-all cursor-pointer whitespace-nowrap text-sm font-semibold"
+                            >
+                                {isUploading ? (
+                                    <Loader2 className="w-4 h-4 animate-spin" />
+                                ) : (
+                                    <Upload className="w-4 h-4" />
+                                )}
+                                <span>Tải ảnh lên</span>
+                            </button>
+                        </div>
+                        {formData.iconUrl && (
+                            <div className="mt-2 flex items-center gap-3 bg-[#0a0a0b] border border-white/5 p-3 rounded-xl w-fit">
+                                <div className="w-12 h-12 rounded-lg overflow-hidden border border-white/10 bg-zinc-900 flex items-center justify-center">
+                                    <img src={formData.iconUrl} alt="Preview" className="w-full h-full object-cover" />
+                                </div>
+                                <div className="text-xs">
+                                    <p className="text-zinc-300 font-medium">Xem trước ảnh</p>
+                                    <p className="text-zinc-500 font-mono truncate max-w-xs">{formData.iconUrl}</p>
+                                </div>
+                            </div>
+                        )}
+                        <p className="text-[11px] text-zinc-500 italic">Ảnh này sẽ xuất hiện tại vị trí icon của thông báo khi hiển thị cho người dùng.</p>
                     </div>
                 </div>
 

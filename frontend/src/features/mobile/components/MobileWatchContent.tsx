@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
+import { useParams } from 'next/navigation';
 import { Play, ChevronDown, ChevronUp, Search, X } from 'lucide-react';
 import { SeasonSelector } from '@/features/watch/components/season-selector';
 import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
@@ -81,7 +82,9 @@ export function MobileWatchContent({
         }
     }, [isCollapsed, currentEpisodeId, selectedChunkIndex]);
 
-    const watchId = getWatchUrlId({
+    const params = useParams();
+    const urlId = params?.id as string;
+    const watchId = urlId || getWatchUrlId({
         slug: movie.slug,
         externalId: movie.externalId,
         provider: movie.provider,
@@ -120,7 +123,7 @@ export function MobileWatchContent({
 
     // Modular reusable renderer for episode cards
     const renderEpisodeCard = (episode: any) => {
-        const isActive = episode.id === currentEpisodeId;
+        const isActive = selectedSeasonId === currentSeasonId && episode.id === currentEpisodeId;
         const href = `/watch/${watchId}?server=${selectedSeasonId}&episode=${episode.id}`;
         const formattedNumber = String(episode.number).padStart(2, '0');
 

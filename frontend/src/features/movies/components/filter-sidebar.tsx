@@ -231,10 +231,10 @@ export function FilterSidebar({ filters, onFilterChange, onApply, className }: F
                     <div className="flex flex-col gap-0.5">
                         {LANGUAGES.map((language) => (
                             <FilterOptionItem
-                                key={language}
-                                label={language}
-                                isActive={localFilters.languages.includes(language)}
-                                onClick={() => toggleArrayFilter('languages', language)}
+                                key={language.slug}
+                                label={language.name}
+                                isActive={localFilters.languages.includes(language.slug)}
+                                onClick={() => toggleArrayFilter('languages', language.slug)}
                             />
                         ))}
                     </div>

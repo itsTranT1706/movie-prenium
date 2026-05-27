@@ -11,28 +11,23 @@ export interface FilterState {
 }
 
 export const MOVIE_TYPES = [
-    { name: 'Phim lẻ', slug: 'single' },
-    { name: 'Phim bộ', slug: 'series' },
-    { name: 'Phim mới', slug: 'news' },
-    { name: 'Phim chiếu rạp', slug: 'theater' },
+    { name: 'Phim lẻ', slug: 'phim-le' },
+    { name: 'Phim bộ', slug: 'phim-bo' },
+    { name: 'Tv shows', slug: 'tv-shows' },
+    { name: 'Vietsub', slug: 'phim-vietsub' },
+    { name: 'Thuyết minh', slug: 'phim-thuyet-minh' },
+    { name: 'Lồng tiếng', slug: 'phim-long-tieng' },
     { name: 'Hoạt hình', slug: 'hoat-hinh' },
 ];
 
-export const RATINGS = [
-    { name: 'P (Mọi lứa tuổi)', slug: 'P' },
-    { name: 'K (Dưới 13 tuổi)', slug: 'K' },
-    { name: 'T13 (13 tuổi trở lên)', slug: 'T13' },
-    { name: 'T16 (16 tuổi trở lên)', slug: 'T16' },
-    { name: 'T18 (18 tuổi trở lên)', slug: 'T18' },
-];
+export const LANGUAGES = [
+    { name: 'Vietsub', slug: 'vietsub' },
+    { name: 'Thuyết Minh', slug: 'thuyet-minh' },
+    { name: 'Lồng Tiếng', slug: 'long-tieng' },  
+]
 
-export const SORT_OPTIONS = [
-    { name: 'Mới nhất', slug: 'newest' },
-    { name: 'Điểm IMDb', slug: 'imdb' },
-    { name: 'Lượt xem', slug: 'views' },
-];
-
-export const YEARS = Array.from({ length: 17 }, (_, i) => 2026 - i); // 2026 to 2010
+const CURRENT_YEAR = new Date().getFullYear();
+export const YEARS = Array.from({ length: CURRENT_YEAR - 2000 + 1 }, (_, i) => CURRENT_YEAR - i);
 
 export const GENRES = [
     { name: 'Hành Động', slug: 'hanh-dong' },
@@ -56,6 +51,7 @@ export const GENRES = [
     { name: 'Thần Thoại', slug: 'than-thoai' },
     { name: 'Chính Kịch', slug: 'chinh-kich' },
     { name: 'Kinh Điển', slug: 'kinh-dien' },
+    { name: 'Phim ngắn', slug: 'phim-ngan' },
 ];
 
 export const COUNTRIES = [
@@ -87,7 +83,6 @@ export const COUNTRIES = [
     { name: 'Việt Nam', slug: 'viet-nam' },
 ];
 
-export const LANGUAGES = ['Vietsub', 'Thuyết Minh', 'Lồng Tiếng', 'Engsub', 'Raw'];
 
 export const FILTER_DEFAULTS = {
     YEAR_FROM: 1990,

@@ -97,7 +97,22 @@ export const NotificationItem: React.FC<NotificationItemProps> = ({
     >
       <div className="flex gap-4 items-start">
         {/* Sleek, Premium Icon Box or Movie Poster */}
-        {notification.data?.posterUrl ? (
+        {notification.data?.iconUrl || notification.data?.imageUrl ? (
+          <div className="flex-shrink-0 w-11 h-11 relative overflow-hidden rounded bg-zinc-900 border border-white/5 shadow-md flex items-center justify-center">
+            {/* Soft accent glow bar behind icon for unread items */}
+            {!notification.isRead && (
+              <div className={`absolute inset-y-0 left-0 w-1 z-10 ${iconConfig.accentColor}`} />
+            )}
+            <img
+              src={optimizeImageUrl(notification.data.iconUrl || notification.data.imageUrl)}
+              alt={notification.title}
+              className="w-full h-full object-cover"
+              onError={(e) => {
+                (e.target as HTMLImageElement).style.display = 'none';
+              }}
+            />
+          </div>
+        ) : notification.data?.posterUrl ? (
           <div className="flex-shrink-0 w-11 h-[60px] relative overflow-hidden rounded bg-zinc-900 border border-white/5 shadow-md flex items-center justify-center">
             {/* Soft accent glow bar behind poster for unread items */}
             {!notification.isRead && (

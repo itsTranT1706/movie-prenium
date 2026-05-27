@@ -23,7 +23,12 @@ class BaseApiClient {
     private rememberMe: boolean = false;
 
     constructor(baseUrl?: string) {
-        const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+        // Server-side: must use absolute URL (internal backend URL)
+        // Client-side: use empty string to make it a relative URL, routing through Next.js Rewrite
+        const isServer = typeof window === 'undefined';
+        const API_BASE_URL = isServer 
+            ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001')
+            : '';
         const BASE_URL = API_BASE_URL.includes('/api/v1') ? API_BASE_URL : `${API_BASE_URL}/api/v1`;
         this.baseUrl = baseUrl || BASE_URL;
 
@@ -62,6 +67,8 @@ class BaseApiClient {
                 sessionStorage.removeItem(ACCESS_TOKEN_KEY);
                 localStorage.removeItem(ACCESS_TOKEN_KEY);
             }
+            // Notify other components/tabs that the token has been updated
+            window.dispatchEvent(new CustomEvent('auth-token-changed', { detail: token }));
         }
     }
 

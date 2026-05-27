@@ -27,7 +27,7 @@ export function AuthProvider({ children, initialIsActivated = false }: { childre
 
     const checkActivationStatus = async (role?: string): Promise<boolean> => {
         try {
-            const res = await authService.request<any[]>('/top-banners');
+            const res = await authService.request<User>('/auth/me');
 
             // Handle network drops and offline states: keep current status to avoid false downgrades
             const isOffline = typeof navigator !== 'undefined' && !navigator.onLine;
@@ -41,8 +41,11 @@ export function AuthProvider({ children, initialIsActivated = false }: { childre
                 return currentCookie === 'true';
             }
 
-            let isOk = !!(res.success && res.data);
-            if (role === 'ADMIN') {
+            let isOk = false;
+            if (res.success && res.data) {
+                setUser(res.data);
+                isOk = !!(res.data.isActivated || res.data.tier === 'PRO' || res.data.role === 'ADMIN');
+            } else if (role === 'ADMIN') {
                 isOk = true;
             }
             setIsActivated(isOk);
@@ -71,8 +74,10 @@ export function AuthProvider({ children, initialIsActivated = false }: { childre
             }
 
             let isOk = false;
-            if (role === 'ADMIN') {
+            if (role === 'ADMIN' || (user && user.role === 'ADMIN')) {
                 isOk = true;
+            } else if (user) {
+                isOk = !!(user.isActivated || user.tier === 'PRO');
             }
             setIsActivated(isOk);
 
@@ -120,12 +125,15 @@ export function AuthProvider({ children, initialIsActivated = false }: { childre
                     ? document.cookie.split('; ').find(row => row.startsWith('is_activated='))?.split('=')[1]
                     : null;
                 
-                if (currentCookie === null) {
-                    await checkActivationStatus(currentUser.role);
-                } else {
-                    setIsActivated(currentCookie === 'true');
-                    // Background call to verify premium status and handle eventual consistency / tier changes
-                    checkActivationStatus(currentUser.role);
+                const activeState = !!(currentUser.isActivated || currentUser.tier === 'PRO' || currentUser.role === 'ADMIN');
+                setIsActivated(activeState);
+                
+                const activeStr = String(activeState);
+                if (currentCookie !== activeStr) {
+                    document.cookie = `is_activated=${activeStr}; path=/; max-age=31536000`;
+                    if (typeof window !== 'undefined' && window.location.pathname === '/') {
+                        window.location.reload();
+                    }
                 }
             } else {
                 setIsActivated(false);

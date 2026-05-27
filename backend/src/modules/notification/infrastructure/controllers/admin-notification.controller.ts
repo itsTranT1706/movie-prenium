@@ -16,6 +16,7 @@ interface SendNotificationDto {
   type: string;
   targetUserId?: string;
   linkUrl?: string;
+  iconUrl?: string;
 }
 
 @Controller('admin/notifications')

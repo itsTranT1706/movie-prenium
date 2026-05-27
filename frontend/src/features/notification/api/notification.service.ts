@@ -56,6 +56,7 @@ export class NotificationService extends BaseApiClient {
     type: string;
     targetUserId?: string;
     linkUrl?: string;
+    iconUrl?: string;
   }) {
     const response = await this.request('/admin/notifications', {
       method: 'POST',

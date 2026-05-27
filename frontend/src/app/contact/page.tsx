@@ -5,8 +5,11 @@ import BlogHeader from '@/blog/components/blog-header';
 import BlogFooter from '@/blog/components/blog-footer';
 import { motion } from 'framer-motion';
 import { toast } from 'sonner';
+import { useAuth } from '@/features/auth/hooks';
+import ContactPagePremium from './page.premium';
 
 export default function ContactPage() {
+  const { isActivated } = useAuth();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [message, setMessage] = useState('');
@@ -23,6 +26,10 @@ export default function ContactPage() {
       setMessage('');
     }, 1500);
   };
+
+  if (isActivated) {
+    return <ContactPagePremium />;
+  }
 
   return (
     <div className="min-h-screen bg-[#07070a] text-slate-100 font-sans antialiased flex flex-col justify-between w-full">

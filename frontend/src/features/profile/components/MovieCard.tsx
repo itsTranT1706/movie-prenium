@@ -123,7 +123,7 @@ export const MovieCard: React.FC<MovieCardProps> = ({
           <div className="flex gap-2 mb-2">
             {onPlay ? (
               <NavigationLink
-                href={`/watch/${movieLink}${metadata?.serverId || metadata?.serverName || metadata?.episode ? '?' : ''}${metadata?.serverId || metadata?.serverName ? `server=${metadata.serverId || metadata.serverName}` : ''}${ (metadata?.serverId || metadata?.serverName) && metadata?.episode ? '&' : ''}${metadata?.episode ? `episode=e${metadata.episode.match(/\d+/)?.[0] || '1'}` : ''}`}
+                href={`/watch/${movieLink}${metadata?.serverId || metadata?.serverName || metadata?.episode ? '?' : ''}${metadata?.serverId || metadata?.serverName ? `server=${encodeURIComponent(metadata.serverId || metadata.serverName || '')}` : ''}${ (metadata?.serverId || metadata?.serverName) && metadata?.episode ? '&' : ''}${metadata?.episode ? `episode=e${metadata.episode.match(/\d+/)?.[0] || '1'}` : ''}`}
                 loadingType="fade"
                 className="w-9 h-9 rounded-full bg-white hover:bg-white/90 flex items-center justify-center profile-transition-fast"
                 title="Xem phim"

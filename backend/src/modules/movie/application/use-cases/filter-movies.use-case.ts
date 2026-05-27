@@ -206,15 +206,22 @@ export class FilterMoviesUseCase {
    */
   private mapLanguageToSortLang(
     languages?: string[],
-  ): 'vietsub' | 'thuyet-minh' | 'long-tieng' | undefined {
+  ): string | undefined {
     if (!languages || languages.length === 0) return undefined;
 
-    // Priority: Vietsub > Thuyết Minh > Lồng Tiếng
-    if (languages.includes('Vietsub')) return 'vietsub';
-    if (languages.includes('Thuyết Minh')) return 'thuyet-minh';
-    if (languages.includes('Lồng Tiếng')) return 'long-tieng';
+    const result: string[] = [];
+    for (const lang of languages) {
+      const lower = lang.toLowerCase();
+      if (lower === 'vietsub' && !result.includes('vietsub')) {
+        result.push('vietsub');
+      } else if ((lower === 'thuyet-minh' || lower === 'thuyết minh') && !result.includes('thuyet-minh')) {
+        result.push('thuyet-minh');
+      } else if ((lower === 'long-tieng' || lower === 'lồng tiếng') && !result.includes('long-tieng')) {
+        result.push('long-tieng');
+      }
+    }
 
-    return undefined;
+    return result.length > 0 ? result.join(',') : undefined;
   }
 
   private normalizeString(str: string): string {

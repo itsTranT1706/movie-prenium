@@ -11,6 +11,7 @@ export interface User {
     role: 'USER' | 'ADMIN';
     createdAt?: string;
     tier?: UserTier;
+    isActivated?: boolean;
 }
 
 export interface AuthResponse {
