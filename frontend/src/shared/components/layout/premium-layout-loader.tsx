@@ -52,7 +52,7 @@ export default function PremiumLayoutLoader({ children }: PremiumLayoutLoaderPro
 
     return (
         <>
-            <ConditionalRender hiddenPrefixes={['/watch-together/', '/admin/']}>
+            <ConditionalRender hiddenPrefixes={['/watch-together/', '/admin/', '/reviews']}>
                 <Header />
                 <MobileHeader />
             </ConditionalRender>
@@ -63,11 +63,11 @@ export default function PremiumLayoutLoader({ children }: PremiumLayoutLoaderPro
                 <Footer />
             </ConditionalRender>
 
-            <ConditionalRender hiddenRoutes={['/login', '/register']} hiddenPrefixes={['/watch-together/', '/admin/']}>
+            <ConditionalRender hiddenRoutes={['/login', '/register']} hiddenPrefixes={['/watch-together/', '/admin/', '/reviews']}>
                 <MobileBottomNav />
             </ConditionalRender>
 
-            <ConditionalRender hiddenPrefixes={['/watch-together/', '/admin/']}>
+            <ConditionalRender hiddenPrefixes={['/watch-together/', '/admin/', '/reviews']}>
                 <ScrollToTop />
             </ConditionalRender>
         </>

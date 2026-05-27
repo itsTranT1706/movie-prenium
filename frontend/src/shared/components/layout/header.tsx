@@ -261,7 +261,7 @@ export default function Header() {
 
                             {/* PheReviews Experience Entry */}
                             <Link
-                                href="/"
+                                href="/reviews"
                                 className="hidden xl:flex items-center gap-1 px-6 py-2 border-x border-white/10 hover:bg-white/[0.03] transition-all group"
                             >
                                 <div className="w-12 h-12 overflow-hidden flex items-center justify-center group-hover:scale-110 transition-all">

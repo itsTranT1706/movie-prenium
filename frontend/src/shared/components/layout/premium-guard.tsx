@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useAuth } from '@/features/auth/hooks';
 import { SplashIntro } from '@/features/home/components/splash-intro';
 import { authService } from '@/features/auth/api/auth.service';
+import { Loader2 } from 'lucide-react';
 
 interface PremiumGuardProps {
     children: React.ReactNode;
@@ -28,8 +29,7 @@ export default function PremiumGuard({ children }: PremiumGuardProps) {
         pathname === '/contact' || 
         pathname === '/dmca' || 
         pathname === '/privacy' || 
-        pathname === '/terms' || 
-        pathname.startsWith('/reviews');
+        pathname === '/terms';
 
     useEffect(() => {
         // Admin routes bypass check entirely
@@ -87,6 +87,15 @@ export default function PremiumGuard({ children }: PremiumGuardProps) {
             <SplashIntro>
                 <div className="min-h-screen bg-black" />
             </SplashIntro>
+        );
+    }
+
+    // Prevent rendering children while redirecting to avoid flashing premium content
+    if (isActivated === false && !isPublicRoute) {
+        return (
+            <div className="min-h-screen bg-black flex items-center justify-center">
+                <Loader2 className="w-8 h-8 text-zinc-500 animate-spin" />
+            </div>
         );
     }
 
