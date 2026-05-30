@@ -67,14 +67,14 @@ export const DialogContent: React.FC<{ children: React.ReactNode; className?: st
     return (
         <AnimatePresence>
             {context.open && (
-                <div className="fixed inset-0 z-[10001] flex items-center justify-center">
+                <div className="fixed inset-0 z-[10001] flex items-center justify-center p-4">
                     {/* Backdrop */}
                     <motion.div
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
                         exit={{ opacity: 0 }}
                         transition={{ duration: 0.2 }}
-                        className="fixed inset-0 z-[1000] bg-black/80 backdrop-blur-sm"
+                        className="fixed inset-0 z-[10000] bg-black/80 backdrop-blur-sm"
                         onClick={() => context.onOpenChange(false)}
                     />
 
@@ -84,17 +84,17 @@ export const DialogContent: React.FC<{ children: React.ReactNode; className?: st
                         exit={{ opacity: 0, y: 10 }}
                         transition={{ duration: 0.2, ease: "easeOut" }}
                         className={cn(
-                            "relative z-[1001] grid w-full max-w-lg gap-0 bg-[#141414] shadow-2xl rounded-none border border-white/10 overflow-hidden",
+                            "relative z-[10001] flex flex-col w-full max-w-lg bg-[#121212] shadow-2xl rounded-xl border border-white/10 overflow-hidden shadow-[0_24px_50px_rgba(0,0,0,0.9)] p-6 space-y-4",
                             className
                         )}
                         onClick={(e) => e.stopPropagation()}
                     >
-                        <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-white/20 to-transparent" />
+                        <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-white/10 to-transparent" />
                         {children}
                         {!hideCloseButton && (
                             <button
                                 onClick={() => context.onOpenChange(false)}
-                                className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none"
+                                className="absolute right-4 top-4 rounded-full p-1 text-zinc-400 hover:text-white hover:bg-white/5 transition-all opacity-70 hover:opacity-100 focus:outline-none focus:ring-1 focus:ring-white disabled:pointer-events-none"
                             >
                                 <X className="h-4 w-4" />
                                 <span className="sr-only">Close</span>

@@ -5,10 +5,11 @@ import {
   Play, 
   Heart, 
   Clock, 
-  Settings 
+  Settings,
+  ListVideo
 } from 'lucide-react';
 
-export type ProfileTab = 'continue-watching' | 'favorites' | 'history' | 'settings';
+export type ProfileTab = 'continue-watching' | 'favorites' | 'history' | 'settings' | 'watchlists';
 
 interface NavigationItem {
   id: ProfileTab;
@@ -26,6 +27,11 @@ const navigationItems: NavigationItem[] = [
     id: 'favorites',
     label: 'Yêu thích',
     icon: <Heart className="w-4 h-4" />,
+  },
+  {
+    id: 'watchlists',
+    label: 'Danh sách phim',
+    icon: <ListVideo className="w-4 h-4" />,
   },
   {
     id: 'history',

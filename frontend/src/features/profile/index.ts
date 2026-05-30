@@ -18,6 +18,8 @@ export { ProfileLayout } from './components/ProfileLayout';
 export { ProfileSidebar } from './components/ProfileSidebar';
 export { ProfileTabs } from './components/ProfileTabs';
 export type { ProfileTab } from './components/ProfileTabs';
+export { WatchlistSection } from './components/WatchlistSection';
+
 
 export { ResponsiveMovieGrid } from './components/ResponsiveMovieGrid';
 

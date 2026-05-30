@@ -40,6 +40,7 @@ export class PrismaFavoriteRepository implements FavoriteRepositoryPort {
     if (!fav) return null;
     return this.toDomain(fav);
   }
+
   async save(entity: Favorite): Promise<Favorite> {
     const fav = await this.prisma.favorite.upsert({
       where: { id: entity.id },
@@ -47,12 +48,16 @@ export class PrismaFavoriteRepository implements FavoriteRepositoryPort {
         userId: entity.userId, 
         movieId: entity.movieId,
         notifyOnNewEpisode: entity.notifyOnNewEpisode,
+        notifyWhenAvailable: entity.notifyWhenAvailable,
+        availabilityStatus: entity.availabilityStatus,
       },
       create: {
         id: entity.id,
         userId: entity.userId,
         movieId: entity.movieId,
         notifyOnNewEpisode: entity.notifyOnNewEpisode,
+        notifyWhenAvailable: entity.notifyWhenAvailable,
+        availabilityStatus: entity.availabilityStatus,
       },
     });
     return this.toDomain(fav);
@@ -68,16 +73,30 @@ export class PrismaFavoriteRepository implements FavoriteRepositoryPort {
     });
   }
 
+  async findPendingAvailabilityByMovieId(movieId: string): Promise<Favorite[]> {
+    const favs = await this.prisma.favorite.findMany({
+      where: {
+        movieId,
+        notifyWhenAvailable: true,
+        availabilityStatus: 'PENDING',
+      },
+    });
+    return favs.map((fav) => this.toDomain(fav));
+  }
+
   async exists(id: string): Promise<boolean> {
     const count = await this.prisma.favorite.count({ where: { id } });
     return count > 0;
   }
+
   private toDomain(raw: any): Favorite {
     return Favorite.create(raw.id, {
       userId: raw.userId,
       movieId: raw.movieId,
       createdAt: raw.createdAt,
       notifyOnNewEpisode: raw.notifyOnNewEpisode,
+      notifyWhenAvailable: raw.notifyWhenAvailable,
+      availabilityStatus: raw.availabilityStatus,
     });
   }
 }

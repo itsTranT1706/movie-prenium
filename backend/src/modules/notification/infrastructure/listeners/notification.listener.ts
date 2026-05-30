@@ -316,5 +316,69 @@ export class NotificationListener {
       this.logger.error(`❌ Failed to send EPISODE_RELEASE notification: ${error.message}`);
     }
   }
+
+  @OnEvent('movie.available', { async: true })
+  async handleMovieAvailable(payload: {
+    movieId: string;
+    tmdbId: string;
+    kkSlug: string;
+    movieTitle: string;
+    lang: string;
+  }) {
+    try {
+      this.logger.log(`🎬 Movie available event received for movie: ${payload.movieId}`);
+
+      // 1. Tìm tất cả người đăng ký nhận thông báo (chưa được notify)
+      const subscribers = await this.prisma.favorite.findMany({
+        where: {
+          movieId: payload.movieId,
+          notifyWhenAvailable: true,
+          availabilityStatus: 'PENDING',
+        },
+        select: { userId: true, id: true },
+      });
+
+      if (subscribers.length === 0) {
+        this.logger.log(`   └─ No active availability subscribers for movie ${payload.movieId}`);
+        return;
+      }
+
+      // 2. Lấy movie info để dựng URL
+      const movie = await this.prisma.movie.findUnique({
+        where: { id: payload.movieId },
+        select: { slug: true, externalId: true, posterUrl: true },
+      });
+
+      const slug = movie?.slug || payload.kkSlug;
+      const linkUrl = `/movies/${slug}`;
+
+      // 3. Bulk insert notifications
+      const notifications = subscribers.map(sub => ({
+        id: crypto.randomUUID(),
+        userId: sub.userId,
+        type: 'MOVIE_AVAILABLE',
+        title: '🎬 Phim bạn chờ đã có!',
+        message: `"${payload.movieTitle}" đã xuất hiện trên hệ thống ${payload.lang}. Xem ngay thôi! 🍿`,
+        data: { movieId: payload.movieId, kkSlug: payload.kkSlug, linkUrl, posterUrl: movie?.posterUrl },
+        isRead: false,
+      }));
+
+      await this.prisma.notification.createMany({ data: notifications });
+
+      // 4. Đánh dấu đã notify (tránh gửi lại)
+      await this.prisma.favorite.updateMany({
+        where: { movieId: payload.movieId, notifyWhenAvailable: true, availabilityStatus: 'PENDING' },
+        data: { availabilityStatus: 'NOTIFIED' },
+      });
+
+      // 5. Phát SSE real-time
+      notifications.forEach(n => this.notificationService.emitLive({ ...n, createdAt: new Date() }));
+
+      this.logger.log(`✅ Sent ${notifications.length} MOVIE_AVAILABLE notifications for "${payload.movieTitle}"`);
+    } catch (error) {
+      this.logger.error(`❌ Failed to send MOVIE_AVAILABLE notification: ${error.message}`);
+    }
+  }
 }
+
 

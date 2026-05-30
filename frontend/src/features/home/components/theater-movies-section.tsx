@@ -2,11 +2,12 @@
 
 import { useState, useRef, useEffect, useCallback } from 'react';
 import Link from 'next/link';
-import { ChevronRight, Volume2, VolumeX } from 'lucide-react';
+import { ChevronRight, Volume2, VolumeX, Heart, Loader2, Play } from 'lucide-react';
 import { getYouTubeVideoId } from '@/shared/lib/utils/youtube';
 import { cn } from '@/shared/lib/utils';
 import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
 import { CarouselNavigation, ViewAllLink } from '@/shared/components/ui';
+import { useFavorite } from '@/shared/hooks/use-favorite';
 
 // Swiper
 import { Swiper, SwiperSlide } from 'swiper/react';
@@ -184,6 +185,26 @@ function TheaterMovieMedia({
                     />
                 )
             )}
+        </div>
+    );
+}
+
+/**
+ * SlideActionButtons Component (Prime Video style)
+ */
+function SlideActionButtons({ movie }: { movie: TheaterMovie }) {
+    const watchUrl = `/watch/${getWatchUrlId(movie as any) || movie.slug || movie.id}`;
+
+    return (
+        <div className="flex items-center gap-3 sm:gap-4 relative pointer-events-auto shrink-0 self-end mb-2">
+            {/* Netflix style play button: solid white, black icon */}
+            <Link
+                href={watchUrl}
+                className="w-12 h-12 sm:w-14 sm:h-14 md:w-16 md:h-16 rounded-full bg-white hover:bg-white/90 text-black flex items-center justify-center transition-all duration-300 hover:scale-105 active:scale-95 group shadow-[0_8px_30px_rgb(0,0,0,0.5)]"
+                title="Xem ngay"
+            >
+                <Play className="w-5 h-5 sm:w-6 sm:h-6 md:w-7 md:h-7 fill-black text-black ml-0.5 transition-transform duration-300 group-hover:scale-110" />
+            </Link>
         </div>
     );
 }
@@ -446,6 +467,9 @@ export default function TheaterMoviesSection({
                                                                 </div>
                                                             )}
                                                         </div>
+
+                                                        {/* Action Buttons (Watch Now & Favorite) */}
+                                                        <SlideActionButtons movie={movie} />
                                                     </div>
                                                 </div>
                                             </div>

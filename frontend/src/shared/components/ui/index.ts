@@ -40,3 +40,5 @@ export { default as MovieCard } from './movie-card';
 export type { Movie } from './movie-card';
 export { default as MovieRow } from './movie-row';
 export { CinematicFallback } from './cinematic-fallback';
+export { AddToWatchlistButton } from './add-to-watchlist-button';
+

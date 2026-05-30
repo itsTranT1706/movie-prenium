@@ -17,6 +17,7 @@ export interface AddFavoriteInput {
   movieId: string; // Can be internal UUID or externalId
   externalId?: string; // Optional externalId if movieId is not UUID
   movieData?: any; // Optional movie data to create if not exists
+  notifyWhenAvailable?: boolean;
 }
 
 @Injectable()
@@ -155,6 +156,7 @@ export class AddFavoriteUseCase {
       userId: input.userId,
       movieId: movie.id, // Always use internal movie.id
       createdAt: new Date(),
+      notifyWhenAvailable: input.notifyWhenAvailable ?? false,
     });
 
     await this.favoriteRepository.save(favorite);

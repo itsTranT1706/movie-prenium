@@ -8,6 +8,7 @@ export interface FavoriteRepositoryPort extends RepositoryPort<
   findByUserId(userId: string): Promise<Favorite[]>;
   findByUserAndMovie(userId: string, movieId: string): Promise<Favorite | null>;
   deleteByUserAndMovie(userId: string, movieId: string): Promise<void>;
+  findPendingAvailabilityByMovieId(movieId: string): Promise<Favorite[]>;
 }
 
 export const FAVORITE_REPOSITORY = Symbol('FAVORITE_REPOSITORY');

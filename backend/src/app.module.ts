@@ -30,6 +30,7 @@ import { CuratedListModule } from './modules/curated-list/infrastructure/curated
 import { ImageModule } from './modules/image/image.module';
 import { ReviewsModule } from './modules/reviews/infrastructure/reviews.module';
 import { NotificationModule } from './modules/notification/infrastructure/notification.module';
+import { WatchlistModule } from './modules/watchlist/infrastructure/watchlist.module';
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -58,6 +59,7 @@ import { NotificationModule } from './modules/notification/infrastructure/notifi
     ImageModule,
     ReviewsModule,
     NotificationModule,
+    WatchlistModule,
   ],
   controllers: [],
   providers: [],

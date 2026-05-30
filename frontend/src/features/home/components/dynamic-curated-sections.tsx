@@ -21,11 +21,12 @@ async function CuratedSection({ list }: { list: any }) {
             return <CountryMoviesWrapper />;
         }
 
-        // Fetch only 10 movies for the homepage optimization
-        const { movies: moviesData, total } = await serverApi.getCuratedMovies(list.key, true, 10);
+        // Fetch only 10 movies (5 for BACKDROP_ROW / Theater) for the homepage optimization
+        const limit = list.layoutType === 'BACKDROP_ROW' ? 5 : 10;
+        const { movies: moviesData, total } = await serverApi.getCuratedMovies(list.key, true, limit);
         
         if (!moviesData || moviesData.length === 0) return null;
-
+ 
         // Map to expected UI format
         const mappedMovies = moviesData.map((movie: any, index: number) => ({
             id: movie.id,
@@ -50,10 +51,10 @@ async function CuratedSection({ list }: { list: any }) {
             episodeCurrent: movie.episodeCurrent,
             quality: movie.quality || 'HD',
         }));
-
+ 
         // Render based on layout type
         const displayTitle = list.title || `Danh sách ${list.key}`;
-        const viewAllHref = total > 10 ? `/movies/curated/${list.key}` : undefined;
+        const viewAllHref = total > limit ? `/movies/curated/${list.key}` : undefined;
 
         switch (list.layoutType) {
             case 'BACKDROP_ROW':

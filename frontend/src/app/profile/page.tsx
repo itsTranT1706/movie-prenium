@@ -13,6 +13,7 @@ import {
   ProfileTabs,
   ContinueWatchingSection,
   FavoritesSection,
+  WatchlistSection,
   WatchHistorySection,
   AccountSettingsSection,
   type ProfileTab,
@@ -56,7 +57,7 @@ export default function ProfilePage() {
 
   useEffect(() => {
     const tabParam = searchParams.get('tab');
-    if (tabParam && ['favorites', 'continue-watching', 'history', 'settings'].includes(tabParam)) {
+    if (tabParam && ['favorites', 'continue-watching', 'history', 'settings', 'watchlists'].includes(tabParam)) {
       setActiveTab(tabParam as ProfileTab);
     }
   }, [searchParams]);
@@ -296,6 +297,10 @@ export default function ProfilePage() {
               onRemove={handleRemoveFavorite}
               isLoading={loadingFavorites}
             />
+          )}
+
+          {activeTab === 'watchlists' && (
+            <WatchlistSection />
           )}
 
           {activeTab === 'history' && (

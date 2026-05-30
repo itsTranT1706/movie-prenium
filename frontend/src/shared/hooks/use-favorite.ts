@@ -37,6 +37,8 @@ export function useFavorite(movieId: string | undefined, options?: UseFavoriteOp
 
     const isFavorite = !!favRecord;
     const notifyOnNewEpisode = favRecord?.notifyOnNewEpisode ?? false;
+    const notifyWhenAvailable = favRecord?.notifyWhenAvailable ?? false;
+    const availabilityStatus = favRecord?.availabilityStatus ?? 'PENDING';
 
     // Mutation to add/remove favorite
     const favoriteMutation = useMutation({
@@ -78,7 +80,7 @@ export function useFavorite(movieId: string | undefined, options?: UseFavoriteOp
     const notificationMutation = useMutation({
         mutationFn: async () => {
             if (!movieId) return;
-            const res = await apiClient.toggleEpisodeNotification(movieId);
+            const res = await apiClient.toggleEpisodeNotification(movieId, options?.movieData);
             return (res as any)?.notifyOnNewEpisode ?? false;
         },
         onSuccess: (isNotifyOn) => {
@@ -95,6 +97,27 @@ export function useFavorite(movieId: string | undefined, options?: UseFavoriteOp
         }
     });
 
+    // Mutation to toggle availability notification
+    const availabilityNotificationMutation = useMutation({
+        mutationFn: async () => {
+            if (!movieId) return;
+            const res = await apiClient.toggleAvailabilityNotification(movieId, options?.movieData);
+            return (res as any)?.notifyWhenAvailable ?? false;
+        },
+        onSuccess: (isNotifyOn) => {
+            if (isNotifyOn) {
+                toast.success('🔔 Đã bật nhận thông báo khi phim ra mắt!');
+            } else {
+                toast.success('🔕 Đã tắt nhận thông báo khi phim ra mắt.');
+            }
+            queryClient.invalidateQueries({ queryKey: ['favorites'] });
+        },
+        onError: (error) => {
+            console.error('Toggle availability notification error:', error);
+            toast.error('Không thể cập nhật trạng thái thông báo, vui lòng thử lại');
+        }
+    });
+
     const toggleFavorite = () => {
         requireAuth(() => {
             favoriteMutation.mutate();
@@ -104,6 +127,12 @@ export function useFavorite(movieId: string | undefined, options?: UseFavoriteOp
     const toggleNotification = () => {
         requireAuth(() => {
             notificationMutation.mutate();
+        }, 'Vui lòng đăng nhập để bật thông báo');
+    };
+
+    const toggleAvailabilityNotification = () => {
+        requireAuth(() => {
+            availabilityNotificationMutation.mutate();
         }, 'Vui lòng đăng nhập để bật thông báo');
     };
 
@@ -123,10 +152,13 @@ export function useFavorite(movieId: string | undefined, options?: UseFavoriteOp
     return {
         isFavorite,
         notifyOnNewEpisode,
+        notifyWhenAvailable,
+        availabilityStatus,
         isLoadingFavorite: favoriteMutation.isPending,
-        isLoadingNotify: notificationMutation.isPending,
+        isLoadingNotify: notificationMutation.isPending || availabilityNotificationMutation.isPending,
         toggleFavorite,
         toggleNotification,
+        toggleAvailabilityNotification,
         setIsFavorite
     };
 }

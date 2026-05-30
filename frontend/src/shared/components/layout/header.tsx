@@ -4,7 +4,7 @@ import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter, usePathname } from 'next/navigation';
-import { Search, ChevronDown, User, Heart, Play, LogOut, Menu, X, Loader2, Bell, Layers } from 'lucide-react';
+import { Search, ChevronDown, User, Heart, Play, LogOut, Menu, X, Loader2, Bell, Layers, History } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/features/auth';
 import { apiClient } from '@/shared/lib/api';
@@ -51,6 +51,7 @@ export default function Header() {
     // Search state
     const [searchQuery, setSearchQuery] = useState('');
     const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
+    const [searchHistory, setSearchHistory] = useState<string[]>([]);
     const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
 
     const MAX_VISIBLE_RESULTS = 4;
@@ -63,6 +64,26 @@ export default function Header() {
         };
         window.addEventListener('scroll', handleScroll);
         return () => window.removeEventListener('scroll', handleScroll);
+    }, []);
+
+    // Load search history from localStorage on mount
+    useEffect(() => {
+        if (typeof window !== 'undefined') {
+            const history = JSON.parse(localStorage.getItem('phephim_search_history') || '[]');
+            setSearchHistory(history);
+        }
+    }, []);
+
+    // Save search query helper
+    const saveSearchQuery = useCallback((query: string) => {
+        const trimmed = query.trim();
+        if (!trimmed) return;
+        setSearchHistory((prev) => {
+            const filtered = prev.filter((q) => q !== trimmed);
+            const newHistory = [trimmed, ...filtered].slice(0, 8);
+            localStorage.setItem('phephim_search_history', JSON.stringify(newHistory));
+            return newHistory;
+        });
     }, []);
 
     // Debounce search query input

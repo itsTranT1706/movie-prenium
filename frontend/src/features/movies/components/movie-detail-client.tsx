@@ -2,8 +2,8 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import dynamic from 'next/dynamic';
-import { Play, Plus, Check, Star, Clock, Calendar, ArrowLeft, AlertCircle, Loader2, Bell, BellRing } from 'lucide-react';
-import { NavigationLink, LazySection, ExpandableText, MovieMetaBadges, MovieRow, GenreTags } from '@/shared/components/ui';
+import { Play, Plus, Check, Star, Clock, Calendar, ArrowLeft, AlertCircle, Loader2, Bell, BellRing, Heart } from 'lucide-react';
+import { NavigationLink, LazySection, ExpandableText, MovieMetaBadges, MovieRow, GenreTags, AddToWatchlistButton } from '@/shared/components/ui';
 import { toast } from 'sonner';
 
 const CommentSection = dynamic(() => import('@/features/comments').then(mod => mod.CommentSection), {
@@ -23,6 +23,7 @@ import { apiClient } from '@/shared/lib/api';
 import { getRandomImage } from '@/shared/lib/utils/image-utils';
 import { getYouTubeVideoId } from '@/shared/lib/utils/youtube';
 import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
+import { cn } from '@/shared/lib/utils';
 
 import { useRef } from 'react';
 import { motion, useScroll, useTransform, AnimatePresence } from 'framer-motion';
@@ -55,13 +56,17 @@ export function MovieDetailClient({
         setMounted(true);
     }, []);
 
+    const isUpcoming = useMemo(() => !(seasons && seasons.length > 0 && getWatchUrlId(movie)), [movie, seasons]);
+
     const { 
         isFavorite, 
         notifyOnNewEpisode, 
+        notifyWhenAvailable,
         isLoadingFavorite, 
         isLoadingNotify, 
         toggleFavorite, 
-        toggleNotification 
+        toggleNotification,
+        toggleAvailabilityNotification
     } = useFavorite(movie?.externalId || movie?.id, {
         movieData: {
             title: movie?.title,
@@ -79,10 +84,27 @@ export function MovieDetailClient({
 
     const [isJustAdded, setIsJustAdded] = useState(false);
     const [showBellTooltip, setShowBellTooltip] = useState(false);
+    const [particles, setParticles] = useState<{ id: number; angle: number; distance: number; size: number; delay: number; color: string }[]>([]);
+
+    const triggerExplosion = () => {
+        const colors = ['bg-rose-500', 'bg-amber-400', 'bg-red-500', 'bg-pink-500', 'bg-yellow-300', 'bg-rose-400'];
+        const newParticles = Array.from({ length: 12 }).map((_, idx) => ({
+            id: Date.now() + idx + Math.random(),
+            angle: (idx * 30) + Math.random() * 15,
+            distance: 30 + Math.random() * 30,
+            size: 4 + Math.random() * 3,
+            delay: Math.random() * 0.05,
+            color: colors[Math.floor(Math.random() * colors.length)]
+        }));
+
+        setParticles(newParticles);
+        setTimeout(() => setParticles([]), 850);
+    };
 
     useEffect(() => {
         const isTVSeries = movie.mediaType === 'TV' || movie.mediaType === 'tv' || movie.mediaType === 'series' || (seasons && seasons.length > 0);
-        if (isFavorite && isJustAdded && isTVSeries) {
+        const shouldShowBell = isTVSeries || isUpcoming;
+        if (isFavorite && isJustAdded && shouldShowBell) {
             setShowBellTooltip(true);
             const timer = setTimeout(() => {
                 setShowBellTooltip(false);
@@ -90,7 +112,7 @@ export function MovieDetailClient({
             setIsJustAdded(false); // Reset immediately after triggering
             return () => clearTimeout(timer);
         }
-    }, [isFavorite, isJustAdded, seasons]);
+    }, [isFavorite, isJustAdded, seasons, isUpcoming, movie.mediaType]);
 
     // Poster Scale Logic
     const { scrollY } = useScroll();
@@ -219,42 +241,60 @@ export function MovieDetailClient({
                                         <span>Sắp chiếu</span>
                                     </button>
                                 )}
-                                <div className="flex flex-row gap-3 w-full sm:w-auto flex-1">
-                                    <button
-                                    onClick={async () => {
-                                        if (!isFavorite) {
-                                            setIsJustAdded(true);
-                                        } else {
-                                            setIsJustAdded(false);
-                                        }
-                                        await toggleFavorite();
-                                    }}
-                                    disabled={isLoadingFavorite}
-                                    className={`cursor-pointer flex items-center justify-center gap-2 px-5 py-3 md:py-2.5 font-semibold text-sm rounded-lg md:rounded transition-all flex-1 sm:flex-initial sm:w-auto ${isFavorite
-                                        ? 'bg-white/20 text-white hover:bg-white/30 border border-white/30'
-                                        : 'bg-gray-700/50 text-white hover:bg-gray-700'
-                                        } disabled:opacity-50 disabled:cursor-not-allowed`}
-                                >
-                                    {isLoadingFavorite || !mounted ? (
-                                        <>
-                                            <Loader2 className="w-5 h-5 animate-spin" />
-                                            <span>Đang xử lý...</span>
-                                        </>
-                                    ) : isFavorite ? (
-                                        <>
-                                            <Check className="w-5 h-5" />
-                                            <span>Đã thêm</span>
-                                        </>
-                                    ) : (
-                                        <>
-                                            <Plus className="w-5 h-5" />
-                                            <span>Danh sách</span>
-                                        </>
-                                    )}
-                                </button>
-                                
-                                {/* Nút Chuông Premium (Chỉ hiện khi đã thích & là phim bộ) */}
-                                                                 {isFavorite && (movie.mediaType === 'TV' || movie.mediaType === 'tv' || movie.mediaType === 'series' || (seasons && seasons.length > 0)) && (
+                                <div className="flex flex-row gap-3 items-center">
+                                     <button
+                                     onClick={async () => {
+                                         if (!isFavorite) {
+                                             setIsJustAdded(true);
+                                             triggerExplosion();
+                                         } else {
+                                             setIsJustAdded(false);
+                                         }
+                                         await toggleFavorite();
+                                     }}
+                                     disabled={isLoadingFavorite}
+                                     title={isFavorite ? "Đã thích" : "Yêu thích"}
+                                     className={`cursor-pointer flex items-center justify-center w-[52px] h-[52px] md:w-11 md:h-11 rounded-full transition-all shrink-0 border relative ${isFavorite
+                                          ? 'bg-black/40 text-white border-white hover:bg-white/10'
+                                          : 'bg-black/40 text-white hover:bg-white/10 border-white/20 hover:border-white/50'
+                                          } disabled:opacity-50 disabled:cursor-not-allowed`}
+                                  >
+                                      {isLoadingFavorite || !mounted ? (
+                                          <Loader2 className="w-5 h-5 animate-spin" />
+                                      ) : isFavorite ? (
+                                          <Check className="w-5 h-5" />
+                                      ) : (
+                                          <Heart className="w-5 h-5" />
+                                      )}
+
+                                     {/* Particle Explosion */}
+                                     {particles.map((p) => {
+                                         const rad = (p.angle * Math.PI) / 180;
+                                         const x = Math.cos(rad) * p.distance;
+                                         const y = Math.sin(rad) * p.distance;
+                                         return (
+                                             <span
+                                                 key={p.id}
+                                                 className={cn("absolute rounded-full pointer-events-none animate-particle-pop z-[1000]", p.color)}
+                                                 style={{
+                                                     left: '50%',
+                                                     top: '50%',
+                                                     width: `${p.size}px`,
+                                                     height: `${p.size}px`,
+                                                     marginLeft: `${-p.size/2}px`,
+                                                     marginTop: `${-p.size/2}px`,
+                                                     '--pop-x': `${x}px`,
+                                                     '--pop-y': `${y}px`,
+                                                     animationDelay: `${p.delay}s`,
+                                                 } as React.CSSProperties}
+                                             />
+                                         );
+                                     })}
+                                 </button>
+                                 
+                                 <AddToWatchlistButton movie={movie} variant="circle" />
+                                            {/* Nút Chuông Premium (Chỉ hiện khi đã thích & là phim bộ hoặc phim sắp chiếu) */}
+                                 {isFavorite && (movie.mediaType === 'TV' || movie.mediaType === 'tv' || movie.mediaType === 'series' || (seasons && seasons.length > 0) || isUpcoming) && (
                                     <div className="relative w-[52px] h-[52px] md:w-11 md:h-11 shrink-0">
                                         <AnimatePresence>
                                             {showBellTooltip && (
@@ -264,11 +304,11 @@ export function MovieDetailClient({
                                                     exit={{ opacity: 0, y: 6, scale: 0.95 }}
                                                     transition={{ type: 'spring', stiffness: 450, damping: 16, delay: 0.5 }}
                                                     onClick={() => setShowBellTooltip(false)}
-                                                    className="absolute bottom-full mb-3 right-0 md:left-1/2 md:-translate-x-1/2 z-50 whitespace-nowrap bg-[#1a1a1a]/95 backdrop-blur-md text-zinc-200 font-medium text-xs px-3.5 py-2 rounded-lg border border-white/10 shadow-[0_8px_30px_rgba(0,0,0,0.85)] cursor-pointer select-none flex items-center gap-1.5"
+                                                    className="absolute bottom-full mb-3 left-0 md:left-1/2 md:-translate-x-1/2 z-50 w-max whitespace-nowrap bg-[#1a1a1a]/95 backdrop-blur-md text-zinc-200 font-medium text-xs px-3.5 py-2 rounded-lg border border-white/10 shadow-[0_8px_30px_rgba(0,0,0,0.85)] cursor-pointer select-none flex items-center gap-1.5"
                                                 >
-                                                    <span>Bật nhận thông báo tập mới nhé 🔔</span>
+                                                    <span>{isUpcoming ? 'Bật nhận thông báo khi phim ra mắt nhé 🔔' : 'Bật nhận thông báo tập mới nhé 🔔'}</span>
                                                     {/* Triangle pointing down */}
-                                                    <div className="absolute top-full right-[20px] md:left-1/2 md:translate-x-0 md:-translate-x-1/2 border-x-[6px] border-x-transparent border-t-[6px] border-t-[#1a1a1a]/95" />
+                                                    <div className="absolute top-full left-[20px] md:left-1/2 md:-translate-x-1/2 border-x-[6px] border-x-transparent border-t-[6px] border-t-[#1a1a1a]/95" />
                                                 </motion.div>
                                             )}
                                         </AnimatePresence>
@@ -278,14 +318,21 @@ export function MovieDetailClient({
                                             animate={{ scale: 1, opacity: 1 }}
                                             transition={{ type: 'spring', stiffness: 450, damping: 16 }}
                                             onClick={() => {
-                                                toggleNotification();
+                                                if (isUpcoming) {
+                                                    toggleAvailabilityNotification();
+                                                } else {
+                                                    toggleNotification();
+                                                }
                                                 setShowBellTooltip(false);
                                             }}
                                             disabled={isLoadingNotify || !mounted}
-                                            title={notifyOnNewEpisode ? 'Tắt thông báo tập mới' : 'Bật thông báo tập mới'}
+                                            title={isUpcoming 
+                                                ? (notifyWhenAvailable ? 'Tắt thông báo khi phim ra mắt' : 'Bật thông báo khi phim ra mắt')
+                                                : (notifyOnNewEpisode ? 'Tắt thông báo tập mới' : 'Bật thông báo tập mới')
+                                            }
                                             className={`
                                                 group cursor-pointer relative flex items-center justify-center w-[52px] h-[52px] md:w-11 md:h-11 rounded-lg md:rounded-full shrink-0 transition-colors duration-300
-                                                ${notifyOnNewEpisode 
+                                                ${(isUpcoming ? notifyWhenAvailable : notifyOnNewEpisode) 
                                                     ? 'bg-red-500/10 border border-red-500/30 hover:bg-red-500/20 hover:border-red-500/50 shadow-[0_0_15px_rgba(239,68,68,0.15)]' 
                                                     : 'bg-white/10 hover:bg-white/20 border border-white/10'
                                                 }
@@ -294,7 +341,7 @@ export function MovieDetailClient({
                                         >
                                             {isLoadingNotify ? (
                                                 <Loader2 className="w-5 h-5 animate-spin text-white" />
-                                            ) : notifyOnNewEpisode ? (
+                                            ) : (isUpcoming ? notifyWhenAvailable : notifyOnNewEpisode) ? (
                                                 <>
                                                     {/* Hiệu ứng pulse tỏa sáng */}
                                                     <span className="absolute inset-0 rounded-lg md:rounded-full animate-ping opacity-15 bg-red-500"></span>
@@ -308,7 +355,6 @@ export function MovieDetailClient({
                                 )}
                                 </div>
                             </div>
-
 
                             {/* Credits */}
                             {(movie.director || movie.cast) && (

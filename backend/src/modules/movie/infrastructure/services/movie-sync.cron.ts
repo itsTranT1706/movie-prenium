@@ -58,6 +58,39 @@ export class MovieSyncCronService {
 
       this.logger.log(`🔍 [CronJob] Last sync watermark (12h schedule, 3d max-lookback): ${lastSyncTime.toISOString()}`);
 
+      // BEFORE loop: batch load all pending TMDB IDs into Map (1 query)
+      const pendingFavorites = await this.prisma.favorite.findMany({
+        where: {
+          notifyWhenAvailable: true,
+          availabilityStatus: 'PENDING',
+        },
+        include: {
+          movie: true,
+        },
+      });
+
+      const watchedTmdbIds = new Map<string, string>(); // externalId -> movieId
+      for (const fav of pendingFavorites) {
+        // Nếu phim đã có slug sẵn trong hệ thống (đã ra mắt)
+        if (fav.movie.slug) {
+          this.logger.log(`📢 [CronJob] Pending movie already has slug: ${fav.movie.title} (Slug: ${fav.movie.slug}). Triggering notification immediately.`);
+          this.eventEmitter.emit('movie.available', {
+            movieId: fav.movieId,
+            tmdbId: fav.movie.externalId,
+            kkSlug: fav.movie.slug,
+            movieTitle: fav.movie.title,
+            lang: 'Vietsub',
+          });
+          continue;
+        }
+
+        if (fav.movie.externalId) {
+          watchedTmdbIds.set(fav.movie.externalId, fav.movieId);
+        }
+      }
+
+      this.logger.log(`🔍 [CronJob] Found ${watchedTmdbIds.size} pending movies waiting to be released`);
+
       let page = 1;
       let shouldContinue = true;
       let newEpisodesFound = 0;
@@ -85,14 +118,46 @@ export class MovieSyncCronService {
             shouldContinue = false;
             break;
           }
-
           const movieSlug = item.slug;
-          const latestEpisodeStr = item.episode_current || '';
 
           // Lấy trạng thái đã lưu trước đó của phim này trong DB bằng movieSlug
           const existingState = await this.prisma.movieSyncState.findUnique({
             where: { movieSlug },
           });
+
+          // --- CƠ CHẾ MỚI: Phim sắp chiếu vừa xuất hiện trên KKPhim ---
+          const kkTmdbId = item.tmdb?.id ? String(item.tmdb.id) : null;
+          if (kkTmdbId && watchedTmdbIds.has(kkTmdbId)) {
+            const movieId = watchedTmdbIds.get(kkTmdbId)!;
+
+            // 1. Cập nhật slug thực cho Movie placeholder
+            await this.prisma.movie.update({
+              where: { id: movieId },
+              data: { slug: item.slug, updatedAt: new Date() },
+            });
+
+            // 2. Cập nhật slug cho CuratedMovie (nếu có)
+            await this.prisma.curatedMovie.updateMany({
+              where: { externalId: kkTmdbId, slug: null },
+              data: { slug: item.slug },
+            });
+
+            // 3. Emit event 'movie.available'
+            this.eventEmitter.emit('movie.available', {
+              movieId,
+              tmdbId: kkTmdbId,
+              kkSlug: item.slug,
+              movieTitle: item.name,
+              lang: item.lang || 'Vietsub',
+            });
+
+            this.logger.log(`🎬 [CronJob] Movie available: ${item.name} (TMDB: ${kkTmdbId} → slug: ${item.slug})`);
+
+            // Xóa khỏi Map để không xử lý trùng lặp trong trang tiếp theo
+            watchedTmdbIds.delete(kkTmdbId);
+          }
+
+          const latestEpisodeStr = item.episode_current || '';
 
           // Lưu hoặc cập nhật trạng thái đồng bộ bằng movieSlug
           await this.prisma.movieSyncState.upsert({
@@ -100,11 +165,13 @@ export class MovieSyncCronService {
             update: {
               latestEpisode: latestEpisodeStr,
               modifiedTime,
+              tmdbId: kkTmdbId,
             },
             create: {
               movieSlug,
               latestEpisode: latestEpisodeStr,
               modifiedTime,
+              tmdbId: kkTmdbId,
             },
           });
 

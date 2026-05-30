@@ -1,10 +1,14 @@
 import { BaseEntity } from '@/shared/domain';
 
+export type AvailabilityStatus = 'PENDING' | 'NOTIFIED' | 'DISMISSED';
+
 export interface FavoriteProps {
   userId: string;
   movieId: string;
   createdAt: Date;
   notifyOnNewEpisode?: boolean;
+  notifyWhenAvailable?: boolean;
+  availabilityStatus?: AvailabilityStatus;
 }
 
 export class Favorite extends BaseEntity<string> {
@@ -31,7 +35,16 @@ export class Favorite extends BaseEntity<string> {
     return this.props.notifyOnNewEpisode ?? false;
   }
 
+  get notifyWhenAvailable(): boolean {
+    return this.props.notifyWhenAvailable ?? false;
+  }
+
+  get availabilityStatus(): AvailabilityStatus {
+    return this.props.availabilityStatus ?? 'PENDING';
+  }
+
   public static create(id: string, props: FavoriteProps): Favorite {
     return new Favorite(id, props);
   }
 }
+

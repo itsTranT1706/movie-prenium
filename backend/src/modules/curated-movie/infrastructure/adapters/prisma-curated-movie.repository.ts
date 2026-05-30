@@ -50,7 +50,7 @@ export class PrismaCuratedMovieRepository implements ICuratedMovieRepository {
                 },
                 ...(activeOnly && { isActive: true }),
             },
-            orderBy: { order: 'asc' },
+            orderBy: { createdAt: 'desc' },
         });
         return movies.map(this.mapToEntity);
     }
@@ -66,7 +66,7 @@ export class PrismaCuratedMovieRepository implements ICuratedMovieRepository {
 
         const args: any = {
             where,
-            orderBy: { order: 'asc' },
+            orderBy: { createdAt: 'desc' },
         };
 
         if (limit) {

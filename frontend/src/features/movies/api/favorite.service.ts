@@ -34,9 +34,25 @@ class FavoriteService extends BaseApiClient {
         return response;
     }
 
-    async toggleEpisodeNotification(movieId: string) {
+    async toggleEpisodeNotification(movieId: string, movieData?: any) {
+        const body = movieData ? { movieData } : undefined;
         const response = await this.request<{ success: boolean; notifyOnNewEpisode: boolean; message: string; error?: string }>(`/favorites/${movieId}/toggle-notify`, {
-            method: 'PATCH'
+            method: 'PATCH',
+            body: body ? JSON.stringify(body) : undefined,
+        });
+
+        if (!response.success && response.error) {
+            throw new Error(response.error);
+        }
+
+        return response;
+    }
+
+    async toggleAvailabilityNotification(movieId: string, movieData?: any) {
+        const body = movieData ? { movieData } : undefined;
+        const response = await this.request<{ success: boolean; notifyWhenAvailable: boolean; message: string; error?: string }>(`/favorites/${movieId}/toggle-availability-notify`, {
+            method: 'PATCH',
+            body: body ? JSON.stringify(body) : undefined,
         });
 
         if (!response.success && response.error) {

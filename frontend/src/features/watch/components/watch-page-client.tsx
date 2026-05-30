@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Heart, Plus, Star, Calendar, Clock, Users, Loader2, Check } from 'lucide-react';
-import { NavigationLink, ExpandableText, MovieMetaBadges, GenreTags } from '@/shared/components/ui';
+import { NavigationLink, ExpandableText, MovieMetaBadges, GenreTags, AddToWatchlistButton } from '@/shared/components/ui';
 import { toast } from 'sonner';
 import { RoomCreationModal } from '@/features/watch-together/components/room-creation-modal';
 import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
@@ -372,9 +372,7 @@ export function WatchPageClient({
                                                     : <Heart className="w-5 h-5" />
                                             }
                                         </button>
-                                        <button onClick={handleAddToList} className="w-10 h-10 flex items-center justify-center border-2 border-gray-500 hover:border-white bg-white/10 hover:bg-white/20 text-white rounded-full transition-all" title="Thêm vào danh sách">
-                                            <Plus className="w-5 h-5" />
-                                        </button>
+                                        <AddToWatchlistButton movie={movie} variant="watch-page" />
                                     </div>
 
                                     {/* Reaction Selector */}

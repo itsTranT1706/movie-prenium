@@ -1,6 +1,6 @@
 // Import all services from features
 import { AuthService, authService } from '@/features/auth';
-import { MovieService, movieService, FavoriteService, favoriteService, WatchHistoryService, watchHistoryService } from '@/features/movies/api';
+import { MovieService, movieService, FavoriteService, favoriteService, WatchHistoryService, watchHistoryService, WatchlistService, watchlistService } from '@/features/movies/api';
 import { UserService, userService } from '@/features/profile/api';
 import { CommentService, commentService } from '@/features/comments/api';
 import { StreamingService, streamingService } from '@/features/watch/api';
@@ -15,6 +15,7 @@ const setAccessToken = (token: string | null) => {
     authService.setAccessToken(token);
     movieService.setAccessToken(token);
     favoriteService.setAccessToken(token);
+    watchlistService.setAccessToken(token);
     recommendationService.setAccessToken(token);
     streamingService.setAccessToken(token);
     userService.setAccessToken(token);
@@ -74,6 +75,7 @@ export const apiClient = {
     addFavorite: favoriteService.addFavorite.bind(favoriteService),
     removeFavorite: favoriteService.removeFavorite.bind(favoriteService),
     toggleEpisodeNotification: favoriteService.toggleEpisodeNotification.bind(favoriteService),
+    toggleAvailabilityNotification: favoriteService.toggleAvailabilityNotification.bind(favoriteService),
 
     // Recommendations
     getRecommendations: recommendationService.getRecommendations.bind(recommendationService),
@@ -129,6 +131,17 @@ export const apiClient = {
     getNotificationUnreadCount: notificationService.getUnreadCount.bind(notificationService),
     markNotificationAsRead: notificationService.markAsRead.bind(notificationService),
     markAllNotificationsAsRead: notificationService.markAllAsRead.bind(notificationService),
+
+    // Watchlists
+    getWatchlists: watchlistService.getWatchlists.bind(watchlistService),
+    createWatchlist: watchlistService.createWatchlist.bind(watchlistService),
+    updateWatchlist: watchlistService.updateWatchlist.bind(watchlistService),
+    deleteWatchlist: watchlistService.deleteWatchlist.bind(watchlistService),
+    getWatchlistDetails: watchlistService.getWatchlistDetails.bind(watchlistService),
+    getPublicWatchlist: watchlistService.getPublicWatchlist.bind(watchlistService),
+    getWatchlistsContainingMovie: watchlistService.getWatchlistsContainingMovie.bind(watchlistService),
+    addMovieToWatchlist: watchlistService.addMovieToWatchlist.bind(watchlistService),
+    removeMovieFromWatchlist: watchlistService.removeMovieFromWatchlist.bind(watchlistService),
 };
 
 // Export as default for convenience
@@ -144,4 +157,5 @@ export {
     UserService,
     CommentService,
     NotificationService,
+    WatchlistService,
 };

@@ -71,6 +71,9 @@ export interface Episode {
 export interface Favorite {
     id: string;
     movieId: string;
+    notifyOnNewEpisode?: boolean;
+    notifyWhenAvailable?: boolean;
+    availabilityStatus?: 'PENDING' | 'NOTIFIED' | 'DISMISSED';
     createdAt: string;
 }
 
