@@ -4,7 +4,6 @@ import { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { Play, ChevronDown, ChevronUp, Search, X } from 'lucide-react';
-import { SeasonSelector } from '@/features/watch/components/season-selector';
 import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
 
 interface MobileWatchContentProps {
@@ -195,12 +194,6 @@ export function MobileWatchContent({
                             <ChevronUp className="w-3.5 h-3.5 text-zinc-500 group-hover:text-white transition-colors shrink-0" />
                         )}
                     </button>
-                    
-                    <SeasonSelector
-                        seasons={seasons}
-                        selectedSeasonId={selectedSeasonId}
-                        onSelect={setSelectedSeasonId}
-                    />
                 </div>
 
                 {!isCollapsed && (

@@ -583,13 +583,13 @@ const RoomGridCard = ({
                             onDelete(room.id);
                         }}
                         disabled={isDeleting}
-                        className="absolute top-2 right-2 z-30 p-1.5 bg-black/60 hover:bg-[#e50914] text-white rounded-full border border-white/10 shadow-lg transition-all duration-300 opacity-0 scale-50 group-hover:opacity-100 group-hover:scale-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                        className="absolute top-2.5 right-2.5 z-30 w-7 h-7 bg-white hover:bg-neutral-100 text-black rounded-md flex items-center justify-center shadow-md transition-all hover:scale-105 active:scale-90 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                         title="Giải tán phòng"
                     >
                         {isDeleting ? (
-                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            <Loader2 className="w-3.5 h-3.5 animate-spin text-black" />
                         ) : (
-                            <X className="w-3.5 h-3.5" />
+                            <X className="w-3.5 h-3.5" strokeWidth={3} />
                         )}
                     </button>
                 )}

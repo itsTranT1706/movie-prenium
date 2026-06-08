@@ -114,7 +114,7 @@ function WideMovieCard({ movie }: { movie: WideMovie }) {
                                 onError={() => setBackdropError(true)}
                             />
                         ) : (
-                            <CinematicFallback title={movie.title} showTitle={false} />
+                            <CinematicFallback title={movie.title} variant="backdrop" />
                         )}
 
                         {/* Skeleton Shimmer */}
@@ -154,7 +154,7 @@ function WideMovieCard({ movie }: { movie: WideMovie }) {
                                         onError={() => setPosterError(true)}
                                     />
                                 ) : (
-                                    <CinematicFallback logoClassName="w-full h-auto" />
+                                    <CinematicFallback variant="poster" />
                                 )}
                             </div>
                         </div>

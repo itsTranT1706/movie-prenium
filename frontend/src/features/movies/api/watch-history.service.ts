@@ -26,6 +26,24 @@ class WatchHistoryService extends BaseApiClient {
     }
 
     /**
+     * Update watch progress (cached in Redis, flushed to Postgres)
+     */
+    async updateProgress(payload: {
+        movieId: string;
+        episodeNumber?: number;
+        watchedTime: number;
+        duration: number;
+        serverName?: string;
+        serverDisplayName?: string;
+        flush?: boolean;
+    }) {
+        return this.request<{ success: boolean }>('/watch-history/progress', {
+            method: 'POST',
+            body: JSON.stringify(payload),
+        });
+    }
+
+    /**
      * Mark as completed
      */
     async markCompleted(movieId: string, episodeNumber?: number) {

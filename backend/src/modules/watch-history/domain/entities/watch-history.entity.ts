@@ -9,6 +9,8 @@ export interface WatchHistoryProps {
   firstWatchedAt: Date;
   lastWatchedAt: Date;
   completed: boolean;
+  watchedTime: number;
+  duration: number;
 }
 
 export class WatchHistory extends BaseEntity<string> {
@@ -49,6 +51,14 @@ export class WatchHistory extends BaseEntity<string> {
 
   get completed(): boolean {
     return this.props.completed;
+  }
+
+  get watchedTime(): number {
+    return this.props.watchedTime;
+  }
+
+  get duration(): number {
+    return this.props.duration;
   }
 
   public static create(id: string, props: WatchHistoryProps): WatchHistory {

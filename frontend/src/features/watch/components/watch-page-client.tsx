@@ -1,8 +1,10 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
+import { useRouter } from 'next/navigation';
 import { Heart, Plus, Star, Calendar, Clock, Users, Loader2, Check } from 'lucide-react';
-import { NavigationLink, ExpandableText, MovieMetaBadges, GenreTags, AddToWatchlistButton } from '@/shared/components/ui';
+import { NavigationLink, ExpandableText, MovieMetaBadges, GenreTags, AddToWatchlistButton, PhePhimTooltip } from '@/shared/components/ui';
+import { WatchTogetherIcon } from '@/shared/components/icons';
 import { toast } from 'sonner';
 import { RoomCreationModal } from '@/features/watch-together/components/room-creation-modal';
 import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
@@ -11,6 +13,7 @@ import { EpisodeSelector } from './episode-selector';
 import { CurvedVideoPlayer } from './curved-video-player';
 import { EpisodeTabs } from './episode-tabs';
 import { MovieReactionSelector } from '@/features/movies/components/movie-reaction-selector';
+import { watchHistoryService } from '@/features/movies/api/watch-history.service';
 import { TopWeeklyMoviesSidebar } from '@/features/movies/components/top-weekly-movies-sidebar';
 import { useAuth, useRequireAuth } from '@/features/auth';
 import { useFavorite } from '@/shared/hooks/use-favorite';
@@ -53,6 +56,7 @@ export function WatchPageClient({
 
         return name;
     };
+    const router = useRouter();
     const { user, isAuthenticated } = useAuth();
     const requireAuth = useRequireAuth();
     const playerRef = useRef<HTMLDivElement>(null);
@@ -79,13 +83,28 @@ export function WatchPageClient({
         }
     });
 
+    const [activeServerId, setActiveServerId] = useState(currentServerId);
+    const [activeEpisodeId, setActiveEpisodeId] = useState(currentEpisodeId);
+    const activeEpisodeIdRef = useRef(activeEpisodeId);
+    
+    useEffect(() => {
+        setActiveServerId(currentServerId);
+        setActiveEpisodeId(currentEpisodeId);
+        activeEpisodeIdRef.current = activeEpisodeId;
+    }, [currentServerId, currentEpisodeId]);
+
     // Find the current server and episode
-    const currentServer = seasons.find(s => s.id === currentServerId) || seasons[0];
-    const currentEpisode = currentServer?.episodes.find((ep: any) => ep.id === currentEpisodeId);
+    const currentServer = seasons.find(s => s.id === activeServerId) || seasons[0];
+    const currentEpisode = currentServer?.episodes.find((ep: any) => ep.id === activeEpisodeId);
     const episodeNumber = currentEpisode ? currentEpisode.number : 1;
+    const episodeName = currentEpisode
+        ? (currentEpisode.name && currentEpisode.name !== `Tập ${currentEpisode.number}`
+            ? `Tập ${currentEpisode.number} - ${currentEpisode.name}`
+            : `Tập ${currentEpisode.number}`)
+        : undefined;
 
     // Get the server index (server1 -> 0, server2 -> 1, etc.)
-    const serverIndex = seasons.findIndex(s => s.id === currentServerId);
+    const serverIndex = seasons.findIndex(s => s.id === activeServerId);
     const sourceIndex = serverIndex >= 0 ? serverIndex : 0;
 
     // Get video URL for the current episode from the selected server
@@ -99,10 +118,39 @@ export function WatchPageClient({
             'Available:', selectedSource.episodes.map((e: any) => e.episodeNumber)
         );
     }
-    const videoUrl = episodeData?.embedUrl ||
-        movie.sources?.[0]?.episodes?.[0]?.embedUrl ||
+    const m3u8Url = episodeData?.streamUrl || movie.sources?.[sourceIndex]?.episodes?.[0]?.streamUrl || '';
+    const embedUrl = episodeData?.embedUrl || movie.sources?.[sourceIndex]?.episodes?.[0]?.embedUrl || 
         'https://media.giphy.com/media/v1.Y2lkPTc5MGI3NjExcGhidWR2ODF5bzl5M2VrMHZxZ2NseXZtcGRjYzA1NXFlcGtsOGJnMiZlcD12MV9naWZzX3NlYXJjaCZjdD1n/WmtTa52BN4zTdDdyV7/giphy.gif';
+    const videoUrl = embedUrl;
 
+    const activeEpisodes = currentServer?.episodes || [];
+    const currentEpisodeIndex = activeEpisodes.findIndex((ep: any) => ep.id === activeEpisodeId);
+    const hasPrevEpisode = currentEpisodeIndex > 0;
+    const hasNextEpisode = currentEpisodeIndex !== -1 && currentEpisodeIndex < activeEpisodes.length - 1;
+
+    const handlePrevEpisode = () => {
+        if (hasPrevEpisode) {
+            const prevEp = activeEpisodes[currentEpisodeIndex - 1];
+            setActiveEpisodeId(prevEp.id);
+            const newUrl = `/watch/${getWatchUrlId(movie) || movie.slug || movie.id}?server=${activeServerId}&episode=${prevEp.id}`;
+            window.history.pushState({ ...window.history.state, as: newUrl, url: newUrl }, '', newUrl);
+        }
+    };
+
+    const handleNextEpisode = () => {
+        if (hasNextEpisode) {
+            const nextEp = activeEpisodes[currentEpisodeIndex + 1];
+            setActiveEpisodeId(nextEp.id);
+            const newUrl = `/watch/${getWatchUrlId(movie) || movie.slug || movie.id}?server=${activeServerId}&episode=${nextEp.id}`;
+            window.history.pushState({ ...window.history.state, as: newUrl, url: newUrl }, '', newUrl);
+        }
+    };
+
+    const handleEpisodeSelect = (epId: string) => {
+        setActiveEpisodeId(epId);
+        const newUrl = `/watch/${getWatchUrlId(movie) || movie.slug || movie.id}?server=${activeServerId}&episode=${epId}`;
+        window.history.pushState({ ...window.history.state, as: newUrl, url: newUrl }, '', newUrl);
+    };
 
     // Auto-scroll to player on mount with robust handling
     useEffect(() => {
@@ -183,11 +231,11 @@ export function WatchPageClient({
                     };
 
                     await apiClient.addWatchHistory(
-                        getWatchUrlId(movie) || movie.slug || movie.id,
+                        movie.id, // Use consistent database UUID instead of slug-based URL ID
                         episodeNumber,
                         movieData,
-                        currentServerId, // Pass server ID to ensure correct URL generation for Continue Watching
-                        formatServerName(currentServer?.name) // Pass friendly display name
+                        currentServerId, // Technical ID for serverName
+                        formatServerName(currentServer?.name) // Friendly name for serverDisplayName
                     );
                 } catch (err) {
                     console.error('❌ Failed to track watch history:', err);
@@ -226,9 +274,11 @@ export function WatchPageClient({
                     <MobileWatchLayout
                         movie={movie}
                         seasons={seasons}
-                        currentServerId={currentServerId}
-                        currentEpisodeId={currentEpisodeId}
+                        currentServerId={activeServerId}
+                        currentEpisodeId={activeEpisodeId}
                         videoUrl={videoUrl}
+                        m3u8Url={m3u8Url}
+                        embedUrl={embedUrl}
                     />
                 </div>
             )}
@@ -252,9 +302,52 @@ export function WatchPageClient({
                         <div className="w-full">
                             {/* Curved Video Player */}
                             <CurvedVideoPlayer
-                                videoUrl={isDesktop ? videoUrl : ''}
+                                m3u8Url={isDesktop ? m3u8Url : ''}
+                                embedUrl={isDesktop ? embedUrl : ''}
                                 title={movie.title}
+                                episodeName={episodeName}
+                                episodes={activeEpisodes}
+                                moviePosterUrl={movie.posterUrl}
+                                onEpisodeSelect={handleEpisodeSelect}
                                 posterUrl={movie.backdropUrl || movie.posterUrl}
+                                movieId={movie.id}
+                                episodeId={activeEpisodeId}
+                                hasPrevEpisode={hasPrevEpisode}
+                                hasNextEpisode={hasNextEpisode}
+                                onPrevEpisode={handlePrevEpisode}
+                                onNextEpisode={handleNextEpisode}
+                                logoUrl={movie.logoUrl}
+                                genres={movie.genres}
+                                  originalTitle={movie.originalTitle}
+                                   serverName={activeServerId}
+                                   serverDisplayName={formatServerName(currentServer?.name)}
+                                   servers={seasons.map((s: any) => ({ id: s.id, name: s.name }))}
+onServerSelect={(sId) => {
+                                    const currentEpisode = activeEpisodes.find((ep: any) => ep.id === activeEpisodeIdRef.current);
+                                    const currentEpNum = currentEpisode?.number;
+
+                                    setActiveServerId(sId);
+                                    const newSeason = seasons.find((s: any) => s.id === sId);
+                                    
+                                    // Try to match the same episode number on the new server
+                                    const matchingEp = newSeason?.episodes?.find((ep: any) => ep.number === currentEpNum);
+                                    const firstEpId = newSeason?.episodes?.[0]?.id || '';
+                                    const targetEpId = matchingEp?.id || firstEpId;
+                                    
+                                    const srvId = newSeason?.id || sId;
+                                    if (targetEpId) {
+                                        setActiveEpisodeId(targetEpId);
+                                        activeEpisodeIdRef.current = targetEpId;
+// Save watch history for the new server
+                                         const srvName = newSeason?.name || '';
+                                         watchHistoryService.addWatchHistory(movie.id, currentEpNum, movie, srvId, formatServerName(srvName))
+                                             .catch(err => console.warn('[WatchPageClient] Failed to save watch history:', err));
+                                    } else {
+                                        console.warn('[WatchPageClient] No episodes found for server:', sId);
+                                    }
+                                    const newUrl = `/watch/${getWatchUrlId(movie)}?server=${srvId}${targetEpId ? `&episode=${targetEpId}` : ''}`;
+                                    window.history.pushState({ ...window.history.state, as: newUrl, url: newUrl }, '', newUrl);
+                                }}
                             />
 
                             {/* Episode Tabs - Overlapping the video */}
@@ -264,8 +357,20 @@ export function WatchPageClient({
                                 slug={movie.slug}
                                 provider={movie.provider}
                                 seasons={seasons}
-                                currentSeasonId={currentServerId}
-                                currentEpisodeId={currentEpisodeId}
+                                currentSeasonId={activeServerId}
+                                currentEpisodeId={activeEpisodeId}
+                                onEpisodeSelect={handleEpisodeSelect}
+                                onSeasonSelect={(sId) => {
+                                    const newSeason = seasons.find(s => s.id === sId);
+                                    const srvId = newSeason?.id || sId;
+                                    setActiveServerId(srvId);
+                                    const firstEpId = newSeason?.episodes?.[0]?.id || '';
+                                    if (firstEpId) {
+                                        setActiveEpisodeId(firstEpId);
+                                    }
+                                    const newUrl = `/watch/${getWatchUrlId(movie)}?server=${srvId}${firstEpId ? `&episode=${firstEpId}` : ''}`;
+                                    window.history.pushState({ ...window.history.state, as: newUrl, url: newUrl }, '', newUrl);
+                                }}
                             />
                         </div>
                     </div>
@@ -332,47 +437,52 @@ export function WatchPageClient({
                                             </div>
                                         )}
 
-                                        {user ? (
-                                            <RoomCreationModal
-                                                movieId={getWatchUrlId(movie) || movie.slug || movie.id}
-                                                movieTitle={movie.title}
-                                                posterUrl={movie.posterUrl}
-                                                duration={movie.duration}
-                                                episodeNumber={episodeNumber}
-                                                serverIndex={sourceIndex}
-                                                trigger={
-                                                    <button className="w-10 h-10 flex items-center justify-center border-2 border-gray-500 hover:border-white bg-white/10 hover:bg-white/20 text-white rounded-full transition-all" title="Xem cùng nhau">
-                                                        <Users className="w-5 h-5" />
-                                                    </button>
-                                                }
-                                            />
-                                        ) : (
-                                            <button
-                                                onClick={() => toast.error('Vui lòng đăng nhập để tạo phòng xem chung')}
-                                                className="w-10 h-10 flex items-center justify-center border-2 border-gray-500 hover:border-white bg-white/10 hover:bg-white/20 text-white rounded-full transition-all"
-                                                title="Xem cùng nhau"
-                                            >
-                                                <Users className="w-5 h-5" />
-                                            </button>
-                                        )}
+                                        <PhePhimTooltip text="Xem chung cùng bạn bè" widthClass="w-max whitespace-nowrap">
+                                            {user ? (
+                                                <RoomCreationModal
+                                                    movieId={getWatchUrlId(movie) || movie.slug || movie.id}
+                                                    movieTitle={movie.title}
+                                                    posterUrl={movie.posterUrl}
+                                                    duration={movie.duration}
+                                                    episodeNumber={episodeNumber}
+                                                    serverIndex={sourceIndex}
+                                                    trigger={
+                                                        <button className="w-10 h-10 flex items-center justify-center border-2 border-gray-500 hover:border-white bg-white/10 hover:bg-white/20 text-white rounded-full transition-all">
+                                                            <WatchTogetherIcon size={24} />
+                                                        </button>
+                                                    }
+                                                />
+                                            ) : (
+                                                <button
+                                                    onClick={() => toast.error('Vui lòng đăng nhập để tạo phòng xem chung')}
+                                                    className="w-10 h-10 flex items-center justify-center border-2 border-gray-500 hover:border-white bg-white/10 hover:bg-white/20 text-white rounded-full transition-all"
+                                                >
+                                                    <WatchTogetherIcon size={24} />
+                                                </button>
+                                            )}
+                                        </PhePhimTooltip>
 
-                                        <button
-                                            onClick={handleToggleFavorite}
-                                            disabled={isLoadingFavorite}
-                                            className={`w-10 h-10 flex items-center justify-center rounded-full border-2 transition-all ${isFavorite
-                                                ? 'border-white bg-white/10 text-white hover:bg-white/20'
-                                                : 'border-gray-500 hover:border-white bg-white/10 hover:bg-white/20 text-white'
-                                                }`}
-                                            title={isFavorite ? "Bỏ yêu thích" : "Thêm vào yêu thích"}
-                                        >
-                                            {isLoadingFavorite
-                                                ? <Loader2 className="w-5 h-5 animate-spin" />
-                                                : isFavorite
-                                                    ? <Check className="w-5 h-5" />
-                                                    : <Heart className="w-5 h-5" />
-                                            }
-                                        </button>
-                                        <AddToWatchlistButton movie={movie} variant="watch-page" />
+                                        <PhePhimTooltip text={isFavorite ? "Bỏ yêu thích" : "Yêu thích"} widthClass="w-max whitespace-nowrap">
+                                            <button
+                                                onClick={handleToggleFavorite}
+                                                disabled={isLoadingFavorite}
+                                                className={`w-10 h-10 flex items-center justify-center rounded-full border-2 transition-all ${isFavorite
+                                                    ? 'border-white bg-white/10 text-white hover:bg-white/20'
+                                                    : 'border-gray-500 hover:border-white bg-white/10 hover:bg-white/20 text-white'
+                                                    }`}
+                                            >
+                                                {isLoadingFavorite
+                                                    ? <Loader2 className="w-5 h-5 animate-spin" />
+                                                    : isFavorite
+                                                        ? <Check className="w-5 h-5" />
+                                                        : <Heart className="w-5 h-5" />
+                                                }
+                                            </button>
+                                        </PhePhimTooltip>
+
+                                        <PhePhimTooltip text="Thêm vào danh sách xem" widthClass="w-max whitespace-nowrap">
+                                            <AddToWatchlistButton movie={movie} variant="watch-page" />
+                                        </PhePhimTooltip>
                                     </div>
 
                                     {/* Reaction Selector */}

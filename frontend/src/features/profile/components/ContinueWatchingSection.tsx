@@ -21,6 +21,8 @@ export interface WatchingItem {
   serverDisplayName?: string;
   serverId?: string;
   remainingTime?: string;
+  watchedTime?: number;
+  duration?: number;
 }
 
 export interface ContinueWatchingSectionProps {
@@ -85,9 +87,11 @@ export const ContinueWatchingSection: React.FC<ContinueWatchingSectionProps> = (
               onPlay={onPlay ? () => onPlay(item.movie.id) : undefined}
               metadata={{
                 episode: item.currentEpisode,
-                serverName: item.serverDisplayName || item.serverName,
-                serverId: item.serverName,
+                serverName: item.serverName,
+                serverDisplayName: item.serverDisplayName,
                 remainingTime: item.remainingTime,
+                watchedTime: item.watchedTime,
+                duration: item.duration,
               }}
             />
           </div>

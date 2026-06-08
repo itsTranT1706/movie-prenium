@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { Movie } from '@/types';
 import { NavigationLink } from '@/shared/components/ui';
 import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
-import { Play, Trash2, Info } from 'lucide-react';
+import { Play, Trash2, Info, X } from 'lucide-react';
 
 /**
  * MovieCard Component
@@ -44,12 +44,31 @@ function formatServerName(serverName?: string): string | undefined {
   return serverName.charAt(0).toUpperCase() + serverName.slice(1);
 }
 
+/**
+ * Format seconds into friendly hours/minutes string
+ * Example: 3960s -> 66m -> "1h 06m"
+ * Example: 1150s -> 19m -> "19m"
+ */
+function formatTime(seconds?: number): string {
+  if (seconds === undefined || seconds === null) return '0m';
+  const totalMinutes = Math.round(seconds / 60);
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+
+  if (hours > 0) {
+    return `${hours}h ${minutes.toString().padStart(2, '0')}m`;
+  }
+  return `${minutes}m`;
+}
+
 export interface MovieCardMetadata {
   episode?: string;
   serverName?: string;
-  serverId?: string;
+  serverDisplayName?: string;
   watchedAt?: Date;
   remainingTime?: string;
+  watchedTime?: number;
+  duration?: number;
 }
 
 export interface MovieCardProps {
@@ -107,23 +126,13 @@ export const MovieCard: React.FC<MovieCardProps> = ({
           </div>
         )}
 
-        {/* Progress bar */}
-        {showProgress && progress > 0 && (
-          <div className="absolute bottom-0 left-0 right-0 progress-bar">
-            <div
-              className="progress-bar-fill"
-              style={{ width: `${Math.min(progress, 100)}%` }}
-            />
-          </div>
-        )}
-
         {/* Action overlay - Always visible */}
         <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/25 to-transparent flex flex-col justify-end p-3">
           {/* Quick actions */}
           <div className="flex gap-2 mb-2">
             {onPlay ? (
               <NavigationLink
-                href={`/watch/${movieLink}${metadata?.serverId || metadata?.serverName || metadata?.episode ? '?' : ''}${metadata?.serverId || metadata?.serverName ? `server=${encodeURIComponent(metadata.serverId || metadata.serverName || '')}` : ''}${ (metadata?.serverId || metadata?.serverName) && metadata?.episode ? '&' : ''}${metadata?.episode ? `episode=e${metadata.episode.match(/\d+/)?.[0] || '1'}` : ''}`}
+                href={`/watch/${movieLink}${metadata?.serverName || metadata?.episode ? '?' : ''}${metadata?.serverName ? `server=${encodeURIComponent(metadata.serverName || '')}` : ''}${metadata?.serverName && metadata?.episode ? '&' : ''}${metadata?.episode ? `episode=e${metadata.episode.match(/\d+/)?.[0] || '1'}` : ''}${metadata?.serverName || metadata?.episode ? '&' : '?'}resume=true`}
                 loadingType="fade"
                 className="w-9 h-9 rounded-full bg-white hover:bg-white/90 flex items-center justify-center profile-transition-fast"
                 title="Xem phim"
@@ -140,39 +149,60 @@ export const MovieCard: React.FC<MovieCardProps> = ({
                 <Info className="w-4 h-4 text-white" />
               </NavigationLink>
             )}
-            {onRemove && (
-              <button
-                onClick={(e) => {
-                  e.preventDefault();
-                  onRemove();
-                }}
-                className="w-9 h-9 rounded-full bg-white/10 hover:bg-red-600/80 flex items-center justify-center profile-transition-fast ml-auto"
-                title="Xóa"
-              >
-                <Trash2 className="w-4 h-4 text-white" />
-              </button>
-            )}
           </div>
         </div>
+
+        {/* Remove button */}
+        {onRemove && (
+          <button
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              onRemove();
+            }}
+            className="absolute top-2.5 right-2.5 z-30 w-7 h-7 bg-white hover:bg-neutral-100 text-black rounded-md flex items-center justify-center shadow-md transition-all hover:scale-105 active:scale-90 cursor-pointer"
+            title="Xóa khỏi danh sách"
+          >
+            <X className="w-3.5 h-3.5" strokeWidth={3} />
+          </button>
+        )}
       </div>
+
+      {/* Progress bar - Separated from the card image */}
+      {showProgress && (
+        <div className="mt-2.5 w-full h-[4px] bg-zinc-700/50 rounded-full overflow-hidden">
+          <div
+            className="h-full bg-zinc-400 rounded-full transition-all duration-300"
+            style={{ width: `${(metadata?.duration ?? 0) > 0 ? Math.min(progress, 100) : 0}%` }}
+          />
+        </div>
+      )}
 
       {/* Movie info */}
       <div className="mt-2 px-1">
-        <h3 className="text-sm font-semibold text-white line-clamp-2 leading-tight">
-          {movie.title}
-        </h3>
-
-        {/* Metadata */}
+        {/* Metadata - Order: Progress bar -> Metadata -> Movie Title */}
         {metadata && (
-          <div className="mt-1 flex flex-col gap-0.5">
-            {/* Episode and server name combined */}
-            {(metadata.episode || metadata.serverName) && (
-              <p className="text-xs text-text-secondary flex items-center gap-1.5">
-                {metadata.episode && <span>{metadata.episode}</span>}
-                {metadata.episode && metadata.serverName && <span>•</span>}
-                {metadata.serverName && <span>{formatServerName(metadata.serverName)}</span>}
-              </p>
-            )}
+          <div className="mb-1 flex flex-col gap-0.5">
+            {/* Episode, watch time progress, and server name combined */}
+            <p className="text-xs text-zinc-400 flex items-center gap-1.5 font-medium">
+              {metadata.episode && <span>{metadata.episode}</span>}
+              
+              {(metadata.duration ?? 0) > 0 && (
+                <>
+                  {metadata.episode && <span>•</span>}
+                  <span>
+                    {formatTime(metadata.watchedTime || 0)} / {formatTime(metadata.duration)}
+                  </span>
+                </>
+              )}
+
+              {(metadata.serverDisplayName || metadata.serverName) && (
+                <>
+                  {(metadata.episode || (metadata.duration ?? 0) > 0) && <span>•</span>}
+                  <span>{formatServerName(metadata.serverDisplayName || metadata.serverName)}</span>
+                </>
+              )}
+            </p>
             {metadata.remainingTime && (
               <p className="text-xs text-text-tertiary">
                 Còn {metadata.remainingTime}
@@ -185,6 +215,10 @@ export const MovieCard: React.FC<MovieCardProps> = ({
             )}
           </div>
         )}
+
+        <h3 className="text-sm font-semibold text-white line-clamp-2 leading-tight">
+          {movie.title}
+        </h3>
 
         {/* Genres (if no metadata) */}
         {!metadata && movie.genres && movie.genres.length > 0 && (

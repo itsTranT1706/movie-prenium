@@ -44,7 +44,10 @@ const MinimalWavePattern = ({ gradient }: { gradient: string }) => (
 
 const SoftBlobPattern = ({ gradient }: { gradient: string }) => (
     <div className="absolute inset-0 overflow-hidden">
-        <div className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-40 h-40 bg-gradient-to-br ${gradient} rounded-full blur-3xl opacity-20 animate-blob`} />
+        {/* Only animate on desktop to save mobile resources */}
+        <div className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-40 h-40 bg-gradient-to-br ${gradient} rounded-full blur-3xl opacity-20 hidden md:block animate-blob`} />
+        {/* Static version for mobile */}
+        <div className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-40 h-40 bg-gradient-to-br ${gradient} rounded-full blur-2xl opacity-15 md:hidden`} />
     </div>
 );
 

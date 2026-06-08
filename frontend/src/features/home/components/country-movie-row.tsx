@@ -67,7 +67,7 @@ function BackdropImage({ src, alt, priority = false }: { src: string; alt: strin
                     onError={() => setError(true)}
                 />
             ) : (
-                <CinematicFallback title={alt} showTitle={false} />
+                <CinematicFallback title={alt} variant="backdrop" />
             )}
         </>
     );

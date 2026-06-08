@@ -77,6 +77,11 @@ export const NotificationItem: React.FC<NotificationItemProps> = ({
           icon: <AlertTriangle className="w-5 h-5 text-red-500" strokeWidth={1.5} />,
           accentColor: 'bg-red-600',
         };
+      case 'WATCH_REMINDER':
+        return {
+          icon: <Play className="w-5 h-5 text-amber-400" strokeWidth={2} fill="currentColor" />,
+          accentColor: 'bg-amber-500',
+        };
       default:
         return {
           icon: <Bell className="w-5 h-5 text-[#e50914]" strokeWidth={1.5} />,
@@ -221,7 +226,11 @@ export const NotificationItem: React.FC<NotificationItemProps> = ({
                   {/* Category Category Header */}
                   <div className="flex items-center justify-between mb-4">
                     <span className="text-[#e50914] text-[10px] font-black tracking-[0.3em] uppercase">
-                      {notification.type === 'EPISODE_RELEASE' ? 'TẬP MỚI PHÁT HÀNH' : 'THÔNG BÁO HỆ THỐNG'}
+                      {notification.type === 'EPISODE_RELEASE'
+                        ? 'TẬP MỚI PHÁT HÀNH'
+                        : notification.type === 'WATCH_REMINDER'
+                        ? 'NHẮC NHỞ XEM PHIM'
+                        : 'THÔNG BÁO HỆ THỐNG'}
                     </span>
                     <button
                       onClick={() => setIsModalOpen(false)}

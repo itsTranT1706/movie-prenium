@@ -1768,13 +1768,30 @@ body.player-fullscreen .scroll-to-top-btn {
   animation: particle-pop 0.82s cubic-bezier(0.1, 0.8, 0.3, 1) forwards;
 }
 
+/* ============================================
+   PhePhim Custom Icons Design System
+   Unified Hover & Glow Effects (Cinematic White Glow)
+   ============================================ */
+.phephim-icon {
+    transition: color 0.25s cubic-bezier(0.4, 0, 0.2, 1), 
+                filter 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
 
+/* Unify hover states: transition color to white when hovering directly or via parent */
+.phephim-icon:hover {
+    color: #ffffff !important;
+}
 
-
-
-
-
-
-
-
+/* Forced landscape rotation content wrapper for mobile players when screen.orientation.lock fails */
+@media (orientation: portrait) {
+    .forced-landscape-content {
+        position: absolute !important;
+        top: 50% !important;
+        left: 50% !important;
+        width: 100vh !important;
+        height: 100vw !important;
+        transform: translate(-50%, -50%) rotate(90deg) !important;
+        transform-origin: center center !important;
+    }
+}
 

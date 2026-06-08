@@ -80,7 +80,7 @@ export function WatchlistDetailModal({ watchlistId, onClose }: WatchlistDetailMo
         <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/85 backdrop-blur-md p-4 animate-in fade-in duration-200">
             <div className="bg-[#0e0e0e] border border-white/10 rounded-2xl max-w-3xl w-full max-h-[90vh] overflow-hidden shadow-2xl flex flex-col animate-in scale-in duration-350">
                    {/* Header/Cover block */}
-                <div className="relative p-4 sm:p-6 border-b border-white/5 bg-gradient-to-r from-zinc-950/20 to-black/40 flex items-start justify-between gap-4">
+                <div className="relative p-4 sm:p-6 border-b border-white/5 bg-gradient-to-r from-zinc-950/20 to-black/40 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                     {isLoading ? (
                         <div className="flex items-center gap-3 py-4">
                             <Loader2 className="w-5 h-5 animate-spin text-white" />
@@ -88,45 +88,46 @@ export function WatchlistDetailModal({ watchlistId, onClose }: WatchlistDetailMo
                         </div>
                     ) : (
                         <>
-                            <div className="space-y-1.5 flex-1 pr-2 sm:pr-0">
+                            <div className="space-y-1 flex-1 w-full">
                                 <div className="flex items-center gap-2 text-zinc-400">
-                                    <h3 className="text-base sm:text-xl font-extrabold text-white tracking-tight leading-tight">
+                                    <h3 className="text-base sm:text-xl font-extrabold text-white tracking-tight leading-tight truncate">
                                         {watchlist?.name}
                                     </h3>
                                     <div className="flex-shrink-0">
                                          {watchlist?.isPublic ? (
-                                              <span title="Công khai"><Globe className="w-4 h-4 text-emerald-500" /></span>
+                                              <span title="Công khai"><Globe className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-500" /></span>
                                          ) : (
-                                              <span title="Riêng tư"><Lock className="w-4 h-4 text-zinc-500" /></span>
+                                              <span title="Riêng tư"><Lock className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-zinc-500" /></span>
                                          )}
                                      </div>
                                 </div>
-                                <p className="text-xs text-zinc-400 line-clamp-2">
+                                <p className="text-[11px] sm:text-xs text-zinc-400 line-clamp-2">
                                     {watchlist?.description || 'Không có mô tả.'}
                                 </p>
                             </div>
                             
-                            <div className="flex items-center gap-2 flex-shrink-0">
+                            <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
                                 {!isLoading && movies.length > 0 && (
                                     <button
                                         onClick={handleDownload}
                                         disabled={isDownloading}
-                                        className="flex items-center gap-1.5 bg-white hover:bg-[#e6e6e6] disabled:bg-white/50 active:scale-95 text-black font-bold text-xs px-4 py-2 rounded transition-all duration-200"
+                                        className="flex items-center gap-1.5 bg-white hover:bg-[#e6e6e6] disabled:bg-white/50 active:scale-95 text-black font-bold text-[10px] sm:text-xs px-3 sm:px-4 py-2 rounded transition-all duration-200"
                                     >
                                         {isDownloading ? (
-                                            <Loader2 className="w-3.5 h-3.5 animate-spin text-black" />
+                                            <Loader2 className="w-3 h-3 sm:w-3.5 sm:h-3.5 animate-spin text-black" />
                                         ) : (
-                                            <Download className="w-3.5 h-3.5 text-black" />
+                                            <Download className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-black" />
                                         )}
                                         <span className="hidden sm:inline">Tải xuống</span>
+                                        <span className="sm:hidden">Lưu ảnh</span>
                                     </button>
                                 )}
                                 {watchlist?.isPublic && (
                                     <button
                                         onClick={copyShareLink}
-                                        className="flex items-center gap-1.5 bg-white/5 hover:bg-white/10 text-white font-semibold text-xs px-3 py-2 rounded-lg transition-colors border border-white/15"
+                                        className="flex items-center gap-1.5 bg-white/5 hover:bg-white/10 text-white font-semibold text-[10px] sm:text-xs px-2.5 sm:px-3 py-2 rounded-lg transition-colors border border-white/15"
                                     >
-                                        <Share2 className="w-3.5 h-3.5" />
+                                        <Share2 className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
                                         <span className="hidden sm:inline">Chia sẻ</span>
                                     </button>
                                 )}
@@ -188,8 +189,8 @@ export function WatchlistDetailModal({ watchlistId, onClose }: WatchlistDetailMo
                             Danh sách này hiện chưa có bộ phim nào.
                         </div>
                     ) : layoutMode === 'square' ? (
-                        /* SQUARE LAYOUT (6 columns) */
-                        <div className="grid grid-cols-6 gap-2 md:gap-3 pt-8 max-w-xl mx-auto px-2">
+                        /* SQUARE LAYOUT (Responsive columns) */
+                        <div className="grid grid-cols-4 sm:grid-cols-5 md:grid-cols-6 gap-2 md:gap-3 pt-8 max-w-2xl mx-auto px-2">
                             {filledSlots.map((item: any, index: number) => {
                                 const isFirst = index === 0;
                                 const formattedNum = String(index + 1).padStart(2, '0');
@@ -201,22 +202,22 @@ export function WatchlistDetailModal({ watchlistId, onClose }: WatchlistDetailMo
                                             key={item.id}
                                             className={`group relative flex flex-col ${
                                                 isFirst
-                                                    ? 'col-span-3 row-span-3 pt-6 md:pt-8'
+                                                    ? 'col-span-2 sm:col-span-3 row-span-2 sm:row-span-3 pt-6 md:pt-8'
                                                     : 'col-span-1 pt-6 md:pt-8'
                                             }`}
                                         >
                                             {/* Large Bold Number Badge (At the top, behind card's top edge) */}
                                             <div className={`absolute left-0 z-10 font-black text-white/20 select-none pointer-events-none tracking-tighter leading-none ${
                                                 isFirst 
-                                                    ? '-top-6 md:-top-8 text-[60px] md:text-[75px]' 
-                                                    : '-top-1 md:-top-2 text-[32px] md:text-[42px]'
+                                                    ? '-top-6 md:-top-8 text-[48px] sm:text-[60px] md:text-[75px]' 
+                                                    : '-top-1 md:-top-2 text-[24px] sm:text-[32px] md:text-[42px]'
                                             }`}>
                                                 {formattedNum}
                                             </div>
 
                                             {/* Empty Dotted Card (Flat, overlaps only bottom of the number) */}
                                             <div className="relative z-20 flex-1 aspect-[2/3] bg-white/[0.02] border border-dashed border-white/10 rounded flex items-center justify-center -mt-1 md:-mt-2">
-                                                <span className="text-[9px] md:text-[10px] text-zinc-700 font-medium tracking-wide">Trống</span>
+                                                <span className="text-[8px] md:text-[10px] text-zinc-700 font-medium tracking-wide">Trống</span>
                                             </div>
                                         </div>
                                     );
@@ -230,15 +231,15 @@ export function WatchlistDetailModal({ watchlistId, onClose }: WatchlistDetailMo
                                         key={item.id}
                                         className={`group relative flex flex-col ${
                                             isFirst
-                                                ? 'col-span-3 row-span-3 pt-6 md:pt-8'
+                                                ? 'col-span-2 sm:col-span-3 row-span-2 sm:row-span-3 pt-6 md:pt-8'
                                                 : 'col-span-1 pt-6 md:pt-8'
                                         }`}
                                     >
                                         {/* Large Bold Number Badge (At the top, behind card's top edge) */}
                                         <div className={`absolute left-0 z-10 font-black text-white select-none pointer-events-none tracking-tighter leading-none ${
                                             isFirst 
-                                                ? '-top-6 md:-top-8 text-[60px] md:text-[75px]' 
-                                                : '-top-1 md:-top-2 text-[32px] md:text-[42px]'
+                                                ? '-top-6 md:-top-8 text-[48px] sm:text-[60px] md:text-[75px]' 
+                                                : '-top-1 md:-top-2 text-[24px] sm:text-[32px] md:text-[42px]'
                                         }`}>
                                             {formattedNum}
                                         </div>

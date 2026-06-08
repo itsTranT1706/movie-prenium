@@ -98,7 +98,7 @@ class WatchlistService extends BaseApiClient {
     }
 
     async getWatchlistsContainingMovie(movieId: string) {
-        return this.request<{ success: boolean; data: string[] }>(`/watchlists/containing-movie/${movieId}`);
+        return this.request<string[]>(`/watchlists/containing-movie/${movieId}`);
     }
 
     async addMovieToWatchlist(watchlistId: string, movieId: string, movieData?: any, note?: string) {

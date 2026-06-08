@@ -18,10 +18,12 @@ export default function PremiumGuard({ children }: PremiumGuardProps) {
 
     // Admin routes: bypass all premium checks — admin layout handles its own auth
     const isAdminRoute = pathname.startsWith('/admin');
+    const isDevRoute = pathname.startsWith('/dev');
 
     // List of public/auth routes that do NOT require premium guard redirection
     const isPublicRoute = 
         isAdminRoute ||
+        isDevRoute ||
         pathname === '/' || 
         pathname === '/login' || 
         pathname === '/register' || 

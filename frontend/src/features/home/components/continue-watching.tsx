@@ -16,7 +16,7 @@ function ContinueWatchingImage({ src, alt }: ContinueWatchingImageProps) {
     const [error, setError] = useState(false);
 
     if (!src || error) {
-        return <CinematicFallback title={alt} showTitle={false} />;
+        return <CinematicFallback title={alt} variant="backdrop" />;
     }
 
     return (

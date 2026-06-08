@@ -60,7 +60,9 @@ export default function PremiumLayoutLoader({ children }: PremiumLayoutLoaderPro
             {children}
 
             <ConditionalRender hiddenRoutes={['/login', '/register']} hiddenPrefixes={['/watch-together/', '/admin/', '/reviews']}>
-                <Footer />
+                <div className="hidden md:block w-full">
+                    <Footer />
+                </div>
             </ConditionalRender>
 
             <ConditionalRender hiddenRoutes={['/login', '/register']} hiddenPrefixes={['/watch-together/', '/admin/']}>

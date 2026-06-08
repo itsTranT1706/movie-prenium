@@ -12,7 +12,7 @@ import { cn } from '@/shared/lib/utils';
 interface AddToWatchlistButtonProps {
     movie: any;
     className?: string;
-    variant?: 'default' | 'watch-page' | 'circle';
+    variant?: 'default' | 'watch-page' | 'circle' | 'netflix-tab';
 }
 
 export function AddToWatchlistButton({ movie, className = '', variant = 'default' }: AddToWatchlistButtonProps) {
@@ -26,6 +26,8 @@ export function AddToWatchlistButton({ movie, className = '', variant = 'default
     const [particles, setParticles] = useState<{ id: number; angle: number; distance: number; size: number; delay: number; color: string }[]>([]);
     const [activeExplosionListId, setActiveExplosionListId] = useState<string | null>(null);
     const dropdownRef = useRef<HTMLDivElement>(null);
+
+    const movieId = movie.externalId || movie.slug || movie.id;
 
     // Close on outside click
     useEffect(() => {
@@ -53,12 +55,12 @@ export function AddToWatchlistButton({ movie, className = '', variant = 'default
 
     // Fetch watchlists containing this movie
     const { data: containingData, isLoading: isLoadingContaining } = useQuery({
-        queryKey: ['watchlists-containing', movie.id],
-        queryFn: () => apiClient.getWatchlistsContainingMovie(movie.id),
+        queryKey: ['watchlists-containing', movieId],
+        queryFn: () => apiClient.getWatchlistsContainingMovie(movieId),
         enabled: isAuthenticated && isOpen,
     });
 
-    const containingListIds = containingData?.data?.data || [];
+    const containingListIds = containingData?.data || [];
 
     // Create watchlist mutation
     const createListMutation = useMutation({
@@ -83,10 +85,11 @@ export function AddToWatchlistButton({ movie, className = '', variant = 'default
         mutationFn: async ({ watchlistId, isAdded }: { watchlistId: string; isAdded: boolean }) => {
             if (isAdded) {
                 // Currently added, remove it
-                return apiClient.removeMovieFromWatchlist(watchlistId, movie.id);
+                return apiClient.removeMovieFromWatchlist(watchlistId, movieId);
             } else {
                 // Map the movie props to match backend expectations (avoid provider issue)
                 const movieData = {
+                    externalId: movie.externalId || (/^\d+$/.test(String(movie.id)) ? String(movie.id) : undefined),
                     title: movie.title || movie.name,
                     originalTitle: movie.originalTitle || movie.title || movie.name,
                     mediaType: movie.mediaType || 'movie',
@@ -101,30 +104,27 @@ export function AddToWatchlistButton({ movie, className = '', variant = 'default
                     provider: movie.provider || 'tmdb',
                     slug: movie.slug,
                 };
-                return apiClient.addMovieToWatchlist(watchlistId, movie.id, movieData);
+                return apiClient.addMovieToWatchlist(watchlistId, movieId, movieData);
             }
         },
         onMutate: async ({ watchlistId, isAdded }) => {
             // Cancel outgoing refetches
-            await queryClient.cancelQueries({ queryKey: ['watchlists-containing', movie.id] });
+            await queryClient.cancelQueries({ queryKey: ['watchlists-containing', movieId] });
             await queryClient.cancelQueries({ queryKey: ['watchlists'] });
 
             // Snapshot previous query data
-            const previousContaining = queryClient.getQueryData(['watchlists-containing', movie.id]);
+            const previousContaining = queryClient.getQueryData(['watchlists-containing', movieId]);
             const previousWatchlists = queryClient.getQueryData(['watchlists']);
 
             // Optimistically update watchlists-containing
-            queryClient.setQueryData(['watchlists-containing', movie.id], (old: any) => {
-                const currentIds = old?.data?.data || [];
+            queryClient.setQueryData(['watchlists-containing', movieId], (old: any) => {
+                const currentIds = old?.data || [];
                 const nextIds = isAdded 
                     ? currentIds.filter((id: string) => id !== watchlistId)
                     : [...currentIds, watchlistId];
                 return {
                     ...old,
-                    data: {
-                        ...(old?.data || {}),
-                        data: nextIds
-                    }
+                    data: nextIds
                 };
             });
 
@@ -140,6 +140,7 @@ export function AddToWatchlistButton({ movie, className = '', variant = 'default
                     }
                     return list;
                 });
+
                 return {
                     ...old,
                     data: {
@@ -154,7 +155,7 @@ export function AddToWatchlistButton({ movie, className = '', variant = 'default
         onError: (err: any, variables, context: any) => {
             // Rollback on error
             if (context?.previousContaining) {
-                queryClient.setQueryData(['watchlists-containing', movie.id], context.previousContaining);
+                queryClient.setQueryData(['watchlists-containing', movieId], context.previousContaining);
             }
             if (context?.previousWatchlists) {
                 queryClient.setQueryData(['watchlists'], context.previousWatchlists);
@@ -167,13 +168,13 @@ export function AddToWatchlistButton({ movie, className = '', variant = 'default
             } else {
                 toast.error(res.error || 'Lỗi khi cập nhật danh sách.');
                 // Rollback on API failure
-                queryClient.invalidateQueries({ queryKey: ['watchlists-containing', movie.id] });
+                queryClient.invalidateQueries({ queryKey: ['watchlists-containing', movieId] });
                 queryClient.invalidateQueries({ queryKey: ['watchlists'] });
             }
         },
         onSettled: () => {
             // Sync with server
-            queryClient.invalidateQueries({ queryKey: ['watchlists-containing', movie.id] });
+            queryClient.invalidateQueries({ queryKey: ['watchlists-containing', movieId] });
             queryClient.invalidateQueries({ queryKey: ['watchlists'] });
         },
     });
@@ -229,6 +230,78 @@ const triggerExplosion = () => {
 
     const isMovieInAnyList = containingListIds.length > 0;
 
+    if (variant === 'netflix-tab') {
+        return (
+            <div className="relative" ref={dropdownRef}>
+                <button
+                    onClick={handleButtonClick}
+                    className={cn(
+                        "flex flex-col items-center justify-center gap-1.5 px-4 py-2 transition-colors",
+                        isMovieInAnyList ? "text-white" : "text-gray-400 hover:text-white",
+                        className
+                    )}
+                >
+                    <div className="relative">
+                        {isMovieInAnyList ? <Check className="w-6 h-6" /> : <Plus className="w-6 h-6" />}
+                        
+                        {/* Particle Explosion */}
+                        {particles.map((p) => {
+                            const rad = (p.angle * Math.PI) / 180;
+                            const x = Math.cos(rad) * p.distance;
+                            const y = Math.sin(rad) * p.distance;
+                            return (
+                                <span
+                                    key={p.id}
+                                    className={cn("absolute rounded-full pointer-events-none animate-particle-pop z-[1000]", p.color)}
+                                    style={{
+                                        left: '50%',
+                                        top: '50%',
+                                        width: `${p.size}px`,
+                                        height: `${p.size}px`,
+                                        marginLeft: `${-p.size/2}px`,
+                                        marginTop: `${-p.size/2}px`,
+                                        '--pop-x': `${x}px`,
+                                        '--pop-y': `${y}px`,
+                                        animationDelay: `${p.delay}s`,
+                                    } as React.CSSProperties}
+                                />
+                            );
+                        })}
+                    </div>
+                    <span className="text-[10px] font-medium whitespace-nowrap">Danh sách</span>
+                </button>
+
+                {/* Dropdown menu */}
+                {isOpen && (
+                    <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-4 z-[999] w-72 rounded-xl border border-white/10 bg-[#121212]/95 backdrop-blur-md p-4 shadow-2xl animate-in fade-in slide-in-from-bottom-2 duration-200">
+                        <div className="flex items-center justify-between border-b border-white/5 pb-2 mb-3">
+                            <span className="text-sm font-semibold text-white">Thêm vào Danh sách</span>
+                            <button onClick={() => setIsOpen(false)} className="text-gray-400 hover:text-white transition-colors">
+                                <X className="w-4 h-4" />
+                            </button>
+                        </div>
+                        <DropdownContent
+                            isLoading={isLoadingLists || isLoadingContaining}
+                            watchlists={watchlists}
+                            containingListIds={containingListIds}
+                            isCreatingNew={isCreatingNew}
+                            setIsCreatingNew={setIsCreatingNew}
+                            newListName={newListName}
+                            setNewListName={setNewListName}
+                            newListPublic={newListPublic}
+                            setNewListPublic={setNewListPublic}
+                            handleCreateList={handleCreateList}
+                            handleToggleList={handleToggleList}
+                            isMutating={toggleMovieMutation.isPending || createListMutation.isPending}
+                            particles={particles}
+                            activeExplosionListId={activeExplosionListId}
+                        />
+                    </div>
+                )}
+            </div>
+        );
+    }
+
     if (variant === 'watch-page' || variant === 'circle') {
         const isWatchPage = variant === 'watch-page';
         return (
@@ -236,11 +309,23 @@ const triggerExplosion = () => {
                 <button
                     onClick={handleButtonClick}
                     title="Thêm vào danh sách xem"
-                    className={`cursor-pointer w-[52px] h-[52px] md:w-11 md:h-11 rounded-full flex items-center justify-center transition-all shrink-0 border backdrop-blur-md relative ${
-                        isMovieInAnyList
-                            ? 'bg-black/40 text-white border-white hover:bg-white/10'
-                            : 'bg-black/40 text-white hover:bg-white/10 border-white/20 hover:border-white/50'
-                    } ${className}`}
+                    className={cn(
+                        "cursor-pointer rounded-full flex items-center justify-center transition-all shrink-0 relative",
+                        isWatchPage 
+                            ? cn(
+                                "w-10 h-10 border-2",
+                                isMovieInAnyList
+                                    ? "border-white bg-white/10 text-white hover:bg-white/20"
+                                    : "border-gray-500 hover:border-white bg-white/10 hover:bg-white/20 text-white"
+                              )
+                            : cn(
+                                "w-[52px] h-[52px] md:w-11 md:h-11 border backdrop-blur-md",
+                                isMovieInAnyList
+                                    ? "bg-black/40 text-white border-white hover:bg-white/10"
+                                    : "bg-black/40 text-white hover:bg-white/10 border-white/20 hover:border-white/50"
+                              ),
+                        className
+                    )}
                 >
                     {isMovieInAnyList ? <Check className="w-5 h-5" /> : <Plus className="w-5 h-5" />}
 

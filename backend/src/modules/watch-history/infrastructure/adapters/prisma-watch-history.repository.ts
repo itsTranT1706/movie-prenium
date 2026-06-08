@@ -26,12 +26,27 @@ export class PrismaWatchHistoryRepository implements WatchHistoryRepository {
     });
 
     try {
-      // Check if movie exists
-      let movieExists = await this.prisma.movie.findUnique({
-        where: { id: movieId },
+      let cleanSlug = movieId;
+      if (movieId.includes('.tmdb.')) {
+        cleanSlug = movieId.split('.tmdb.')[0];
+      } else if (movieId.includes('.')) {
+        cleanSlug = movieId.split('.')[0];
+      }
+
+      // Check if movie exists (resilient lookup to prevent duplicates)
+      let movieExists = await this.prisma.movie.findFirst({
+        where: {
+          OR: [
+            { id: movieId },
+            { slug: movieId },
+            { externalId: movieId },
+            { slug: cleanSlug },
+            { externalId: cleanSlug },
+          ],
+        },
       });
 
-      let actualMovieId = movieId; // Track the actual movie ID to use
+      let actualMovieId = movieExists ? movieExists.id : movieId; // Track the actual movie ID to use
 
       // If movie doesn't exist and we have movieData, create it
       if (!movieExists && movieData) {
@@ -129,57 +144,19 @@ export class PrismaWatchHistoryRepository implements WatchHistoryRepository {
 
       console.log('✅ [Repository] Using movie id:', actualMovieId);
 
-      // ===== EPISODE DEDUPLICATION LOGIC =====
-      // Find all existing watch history for this user + movie (any episode)
-      const existingRecords = await this.prisma.watchHistory.findMany({
+      // Mark all other episodes of the same movie as completed for this user
+      // This ensures that "Continue Watching" only shows the MOST RECENTLY opened episode
+      await this.prisma.watchHistory.updateMany({
         where: {
           userId,
           movieId: actualMovieId,
+          episodeNumber: { not: episodeNum as any },
           completed: false,
         },
-        orderBy: {
-          episodeNumber: 'desc',
+        data: {
+          completed: true,
         },
       });
-
-      if (existingRecords.length > 0) {
-        const highestExistingEpisode = existingRecords[0].episodeNumber || 0;
-        const newEpisode = episodeNum || 0;
-
-        console.log('📊 [Repository] Episode comparison:', {
-          highestExistingEpisode,
-          newEpisode,
-        });
-
-        // If new episode is lower than or equal to existing highest, just update timestamp
-        if (newEpisode < highestExistingEpisode) {
-          console.log(
-            '⏭️ [Repository] Skipping - new episode is lower than existing highest',
-          );
-          // Return the existing highest record (updated timestamp)
-          const updated = await this.prisma.watchHistory.update({
-            where: { id: existingRecords[0].id },
-            data: { lastWatchedAt: new Date() },
-            include: { movie: true },
-          });
-          return this.toDomain(updated);
-        }
-
-        // New episode is higher - delete all existing records for this movie
-        if (newEpisode > highestExistingEpisode) {
-          console.log(
-            '🗑️ [Repository] Deleting older episodes, keeping only new higher episode',
-          );
-          await this.prisma.watchHistory.deleteMany({
-            where: {
-              userId,
-              movieId: actualMovieId,
-              completed: false,
-            },
-          });
-        }
-      }
-      // ===== END EPISODE DEDUPLICATION LOGIC =====
 
       try {
         const data = await this.prisma.watchHistory.upsert({
@@ -195,6 +172,8 @@ export class PrismaWatchHistoryRepository implements WatchHistoryRepository {
             completed: false,
             serverName: serverName || undefined,
             serverDisplayName: serverDisplayName || undefined,
+            // DO NOT reset watchedTime and duration to 0 here
+            // They should only be updated via the /progress API
           },
           create: {
             userId,
@@ -230,11 +209,12 @@ export class PrismaWatchHistoryRepository implements WatchHistoryRepository {
               },
             },
             data: {
-              lastWatchedAt: new Date(),
-              completed: false,
-              serverName: serverName || undefined,
-              serverDisplayName: serverDisplayName || undefined,
-            },
+            lastWatchedAt: new Date(),
+            completed: false,
+            serverName: serverName || undefined,
+            serverDisplayName: serverDisplayName || undefined,
+            // DO NOT reset watchedTime and duration to 0 here
+          },
             include: {
               movie: true,
             },
@@ -289,6 +269,8 @@ export class PrismaWatchHistoryRepository implements WatchHistoryRepository {
         serverName: true,
         serverDisplayName: true,
         lastWatchedAt: true,
+        watchedTime: true,
+        duration: true,
         movie: {
           select: {
             id: true,
@@ -305,11 +287,19 @@ export class PrismaWatchHistoryRepository implements WatchHistoryRepository {
       orderBy: {
         lastWatchedAt: 'desc',
       },
-      take: limit,
+      take: 100, // Fetch more to allow in-memory deduplication by movieId
     });
 
-    // Return raw data with movie included
-    return data;
+    // Deduplicate by movieId to show only the latest episode for each show
+    const uniqueMovies = new Map<string, any>();
+    for (const item of data) {
+      if (!uniqueMovies.has(item.movie.id)) {
+        uniqueMovies.set(item.movie.id, item);
+      }
+      if (uniqueMovies.size >= limit) break;
+    }
+
+    return Array.from(uniqueMovies.values());
   }
 
   async getHistory(userId: string, limit = 20, offset = 0): Promise<any[]> {
@@ -368,6 +358,8 @@ export class PrismaWatchHistoryRepository implements WatchHistoryRepository {
       firstWatchedAt: data.firstWatchedAt,
       lastWatchedAt: data.lastWatchedAt,
       completed: data.completed,
+      watchedTime: data.watchedTime ?? 0,
+      duration: data.duration ?? 0,
     });
   }
 }

@@ -41,4 +41,5 @@ export type { Movie } from './movie-card';
 export { default as MovieRow } from './movie-row';
 export { CinematicFallback } from './cinematic-fallback';
 export { AddToWatchlistButton } from './add-to-watchlist-button';
+export { PhePhimTooltip } from './phephim-tooltip';
 

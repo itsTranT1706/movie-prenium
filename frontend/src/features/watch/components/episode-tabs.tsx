@@ -29,6 +29,8 @@ interface EpisodeTabsProps {
     seasons: Season[];
     currentSeasonId?: string;
     currentEpisodeId?: string;
+    onEpisodeSelect?: (episodeId: string) => void;
+    onSeasonSelect?: (seasonId: string) => void;
 }
 
 export function EpisodeTabs({
@@ -39,10 +41,19 @@ export function EpisodeTabs({
     seasons,
     currentSeasonId,
     currentEpisodeId,
+    onEpisodeSelect,
+    onSeasonSelect,
 }: EpisodeTabsProps) {
     const [selectedSeasonId, setSelectedSeasonId] = useState(
         currentSeasonId || seasons[0]?.id
     );
+
+    // Sync selectedSeasonId when prop changes
+    useEffect(() => {
+        if (currentSeasonId) {
+            setSelectedSeasonId(currentSeasonId);
+        }
+    }, [currentSeasonId]);
     const [isDropdownOpen, setIsDropdownOpen] = useState(false);
     const [canScrollLeft, setCanScrollLeft] = useState(false);
     const [canScrollRight, setCanScrollRight] = useState(false);
@@ -230,6 +241,9 @@ export function EpisodeTabs({
                                                             onClick={() => {
                                                                 setSelectedSeasonId(season.id);
                                                                 setIsDropdownOpen(false);
+                                                                if (onSeasonSelect) {
+                                                                    onSeasonSelect(season.id);
+                                                                }
                                                             }}
                                                             className={`
                                                                 w-full text-left px-4 py-3 text-xs font-bold uppercase tracking-wider transition-all
@@ -349,7 +363,14 @@ export function EpisodeTabs({
                                                 key={episode.id}
                                                 href={href}
                                                 showLoading={false}
-                                                onClick={() => setLoadingEpisodeId(episode.id)}
+                                                onClick={(e) => {
+                                                    if (onEpisodeSelect) {
+                                                        e.preventDefault();
+                                                        onEpisodeSelect(episode.id);
+                                                    } else {
+                                                        setLoadingEpisodeId(episode.id);
+                                                    }
+                                                }}
                                                 className={`
                                                     flex-shrink-0 flex items-center justify-center gap-2 px-4 py-2.5 rounded text-[10px] font-bold uppercase tracking-widest transition-all
                                                     ${isActive

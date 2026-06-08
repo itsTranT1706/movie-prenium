@@ -15,7 +15,7 @@ export function useFavorite(movieId: string | undefined, options?: UseFavoriteOp
 
     // Query to fetch all favorites
     const { data: favorites = [] } = useQuery<any[]>({
-        queryKey: ['favorites'],
+        queryKey: ['favorites', 'list'],
         queryFn: async () => {
             const response = await apiClient.getFavorites();
             const data = (response as any)?.data || response;
@@ -138,7 +138,7 @@ export function useFavorite(movieId: string | undefined, options?: UseFavoriteOp
 
     const setIsFavorite = (val: boolean) => {
         // Optimistically update favorites cache query if manual override is called
-        queryClient.setQueryData(['favorites'], (prev: any[] | undefined) => {
+        queryClient.setQueryData(['favorites', 'list'], (prev: any[] | undefined) => {
             if (!prev) return [];
             if (val) {
                 if (prev.some(f => f.movieId === movieId)) return prev;

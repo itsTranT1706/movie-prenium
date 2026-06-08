@@ -136,6 +136,8 @@ model WatchHistory {
   movieId           String
   completed         Boolean  @default(false)
   episodeNumber     Int?
+  watchedTime       Float    @default(0)
+  duration          Float    @default(0)
   firstWatchedAt    DateTime @default(now())
   lastWatchedAt     DateTime @default(now())
   serverName        String?

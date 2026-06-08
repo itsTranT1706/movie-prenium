@@ -161,9 +161,8 @@ function Top10Card({ movie, index }: { movie: Top10Movie, index: number }) {
                                 ) : (
                                     <CinematicFallback
                                         title={movie.title}
-                                        showTitle={true}
+                                        variant="poster"
                                         style={{ clipPath: `url(#${maskId})` }}
-                                        logoClassName="w-2/3 max-w-[100px] mb-2"
                                     />
                                 )}
 

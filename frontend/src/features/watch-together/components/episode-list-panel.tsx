@@ -139,7 +139,7 @@ export function EpisodeListPanel({
 
                         <div className="flex-1 overflow-y-auto custom-scrollbar p-3">
                             {hasMultipleServers && (
-                                <div className="mb-4">
+                                            <div className="mb-4">
                                     <p className="text-[11px] text-white/40 mb-2 uppercase tracking-wider font-semibold flex items-center gap-1.5 px-1">
                                         <Server className="w-3.5 h-3.5" />
                                         Máy chủ
@@ -147,6 +147,19 @@ export function EpisodeListPanel({
                                     <div className="grid grid-cols-2 gap-2 px-1">
                                         {sources.map((srv, idx) => {
                                             const isSelected = idx === currentServerIndex;
+                                            const serverDisplayName = formatServerName(srv.serverName || srv.name) || `Server ${idx + 1}`;
+                                            
+                                            // Debug log
+                                            if (process.env.NODE_ENV === 'development') {
+                                                console.log('Server data:', {
+                                                    idx,
+                                                    serverName: srv.serverName,
+                                                    name: srv.name,
+                                                    formatted: serverDisplayName,
+                                                    rawServer: srv
+                                                });
+                                            }
+                                            
                                             return (
                                                 <button
                                                     key={idx}
@@ -166,7 +179,7 @@ export function EpisodeListPanel({
                                                                 : "bg-white/5 text-white/20 border-transparent cursor-not-allowed"
                                                     )}
                                                 >
-                                                    {formatServerName(srv.serverName || srv.name) || `Server ${idx + 1}`}
+                                                    {serverDisplayName}
                                                 </button>
                                             );
                                         })}

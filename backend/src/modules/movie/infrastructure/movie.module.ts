@@ -27,11 +27,13 @@ import {
   PrismaReactionRepository,
 } from './adapters';
 import { MovieSyncCronService } from './services/movie-sync.cron';
+import { MovieCatalogJob } from './services/movie-catalog.job';
 import { MovieController, MovieReactionController } from './controllers';
+import { MovieCatalogJobController } from './controllers/movie-catalog-job.controller';
 
 @Module({
   imports: [HttpModule],
-  controllers: [MovieController, MovieReactionController],
+  controllers: [MovieController, MovieReactionController, MovieCatalogJobController],
 
   providers: [
     PrismaService,
@@ -77,6 +79,9 @@ import { MovieController, MovieReactionController } from './controllers';
 
     // Cron Services
     MovieSyncCronService,
+
+    // Background Catalog Sync Job
+    MovieCatalogJob,
   ],
   exports: [
     MOVIE_REPOSITORY,
@@ -86,6 +91,7 @@ import { MovieController, MovieReactionController } from './controllers';
     StreamingProviderRegistry,
     REACTION_REPOSITORY,
     MovieSyncCronService,
+    MovieCatalogJob,
   ],
 })
 export class MovieModule {}

@@ -137,10 +137,10 @@ export function WatchlistSection() {
 
     return (
         <div className="space-y-6">
-            <div className="flex items-center justify-between">
-                <div>
-                    <h2 className="text-xl font-bold text-white">Danh sách xem phim của tôi</h2>
-                    <p className="text-xs text-zinc-400 mt-1">Quản lý và chia sẻ các danh sách phim của bạn (Tối đa 10 danh sách)</p>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="space-y-1">
+                    <h2 className="text-xl md:text-2xl font-bold text-white tracking-tight">Danh sách xem phim của tôi</h2>
+                    <p className="text-xs text-zinc-400">Quản lý và chia sẻ các danh sách phim của bạn (Tối đa 10 danh sách)</p>
                 </div>
                 <button
                     onClick={() => {
@@ -148,7 +148,7 @@ export function WatchlistSection() {
                         setIsCreateOpen(true);
                     }}
                     disabled={totalCount >= 10}
-                    className="flex items-center gap-2 bg-white hover:bg-zinc-200 disabled:opacity-50 disabled:cursor-not-allowed text-black font-semibold text-xs px-4 py-2.5 rounded-lg transition-colors"
+                    className="flex items-center justify-center gap-2 bg-white hover:bg-zinc-200 disabled:opacity-50 disabled:cursor-not-allowed text-black font-bold text-xs px-5 py-3 rounded-xl transition-all active:scale-95 shrink-0"
                 >
                     <Plus className="w-4 h-4" />
                     <span>Tạo danh sách ({totalCount}/10)</span>
@@ -173,7 +173,7 @@ export function WatchlistSection() {
                                 key={list.id}
                                 className="group relative bg-[#121212] hover:bg-[#181818] border border-white/5 hover:border-white/10 rounded-xl overflow-hidden shadow-lg transition-all duration-300 flex flex-col justify-between"
                             >
-                                <div className="p-5 space-y-3">
+                                <div className="p-4 sm:p-5 space-y-3">
                                     <div className="flex items-center justify-between">
                                         <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest">
                                             {list.movieCount || 0} phim
@@ -194,22 +194,23 @@ export function WatchlistSection() {
                                     </div>
 
                                     <div>
-                                        <h3 className="text-base font-bold text-white group-hover:text-zinc-300 transition-colors truncate">
+                                        <h3 className="text-sm sm:text-base font-bold text-white group-hover:text-zinc-300 transition-colors truncate">
                                             {list.name}
                                         </h3>
-                                        <p className="text-xs text-zinc-400 mt-1 line-clamp-2 min-h-[2rem]">
+                                        <p className="text-[11px] sm:text-xs text-zinc-400 mt-1 line-clamp-2 min-h-[2.5rem] sm:min-h-[2rem]">
                                             {list.description || 'Không có mô tả.'}
                                         </p>
                                     </div>
                                 </div>
 
-                                <div className="border-t border-white/5 px-5 py-3 bg-black/20 flex items-center justify-between text-xs">
+                                <div className="border-t border-white/5 px-4 sm:px-5 py-3 bg-black/20 flex items-center justify-between text-xs">
                                     <button
                                         onClick={() => setSelectedListId(list.id)}
                                         className="flex items-center gap-1.5 text-zinc-300 hover:text-white transition-colors"
                                     >
                                         <Eye className="w-4 h-4" />
-                                        <span>Xem chi tiết</span>
+                                        <span className="hidden sm:inline">Xem chi tiết</span>
+                                        <span className="sm:hidden text-[11px]">Chi tiết</span>
                                     </button>
 
                                     <div className="flex items-center gap-3">

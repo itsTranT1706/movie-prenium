@@ -10,6 +10,7 @@ import {
   RemoveWatchHistoryUseCase,
 } from '../application';
 import { WatchHistoryController } from './controllers/watch-history.controller';
+import { WatchProgressFlushCron } from './crons/watch-progress-flush.cron';
 
 @Module({
   imports: [PrismaModule],
@@ -24,6 +25,7 @@ import { WatchHistoryController } from './controllers/watch-history.controller';
     GetContinueWatchingUseCase,
     GetUserHistoryUseCase,
     RemoveWatchHistoryUseCase,
+    WatchProgressFlushCron,
   ],
   exports: [
     AddWatchHistoryUseCase,

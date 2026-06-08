@@ -8,6 +8,7 @@ import { MobileWatchPlayer } from './MobileWatchPlayer';
 import { MobileWatchContent } from './MobileWatchContent';
 import { NavigationLink, ExpandableText } from '@/shared/components/ui';
 import { useFavorite } from '@/shared/hooks/use-favorite';
+import { motion } from 'framer-motion';
 
 interface MobileWatchLayoutProps {
     movie: any;
@@ -15,6 +16,8 @@ interface MobileWatchLayoutProps {
     currentServerId?: string;
     currentEpisodeId?: string;
     videoUrl: string;
+    m3u8Url?: string;
+    embedUrl?: string;
 }
 
 export function MobileWatchLayout({
@@ -23,6 +26,8 @@ export function MobileWatchLayout({
     currentServerId,
     currentEpisodeId,
     videoUrl,
+    m3u8Url,
+    embedUrl,
 }: MobileWatchLayoutProps) {
     // Standard useFavorite hook integration to control Favorites and Notification Bell
     const {
@@ -54,6 +59,8 @@ export function MobileWatchLayout({
             {/* Player Section */}
             <MobileWatchPlayer
                 videoUrl={videoUrl}
+                m3u8Url={m3u8Url}
+                embedUrl={embedUrl}
                 title={movie.title}
                 posterUrl={movie.backdropUrl || movie.posterUrl}
                 movieId={getWatchUrlId(movie) || movie.slug || movie.id}
@@ -62,8 +69,8 @@ export function MobileWatchLayout({
                 currentEpisodeId={currentEpisodeId}
             />
 
-            {/* Episode List & Server Selectors at the VERY TOP (Right below player) */}
-            <div className="border-b border-white/5 pb-2">
+            {/* Episode List & Server Selectors - Now at the top below player */}
+            <div className="pb-2">
                 <MobileWatchContent
                     movie={movie}
                     seasons={seasons}
@@ -72,8 +79,72 @@ export function MobileWatchLayout({
                 />
             </div>
 
-            {/* Info Section (Title & Metadata) */}
-            <div className="px-4  pb-6">
+            {/* Action Tabs & Movie Info Section */}
+            <div className="px-4 pt-4 pb-2">
+                {/* Netflix-style Action Tabs Row - Positioned between Episode List and Logo/Title */}
+                <div className="flex items-center border-b border-white/5 mb-6">
+                    {/* Favorite (Yêu thích) Tab */}
+                    <button
+                        onClick={toggleFavorite}
+                        className={`flex-1 flex flex-col items-center gap-1.5 py-3 transition-all outline-none relative ${
+                            isFavorite ? 'text-white' : 'text-zinc-500'
+                        }`}
+                        disabled={isLoadingFavorite}
+                    >
+                        {isLoadingFavorite ? (
+                            <Loader2 className="w-5 h-5 animate-spin" />
+                        ) : (
+                            <Heart className={`w-5 h-5 ${isFavorite ? 'fill-current' : ''}`} />
+                        )}
+                        <span className="text-[10px] font-black uppercase tracking-wider">
+                            Yêu thích
+                        </span>
+                        {isFavorite && (
+                            <motion.div 
+                                layoutId="activeTab"
+                                className="absolute bottom-0 left-0 right-0 h-0.5 bg-red-600"
+                            />
+                        )}
+                    </button>
+
+                    {/* Notification Bell Tab */}
+                    {isTVSeries && (
+                        <button
+                            onClick={toggleNotification}
+                            className={`flex-1 flex flex-col items-center gap-1.5 py-3 transition-all outline-none relative ${
+                                notifyOnNewEpisode ? 'text-white' : 'text-zinc-500'
+                            }`}
+                            disabled={isLoadingNotify}
+                        >
+                            {isLoadingNotify ? (
+                                <Loader2 className="w-5 h-5 animate-spin" />
+                            ) : (
+                                <Bell className={`w-5 h-5 ${notifyOnNewEpisode ? 'fill-current' : ''}`} />
+                            )}
+                            <span className="text-[10px] font-black uppercase tracking-wider">
+                                Nhận tin
+                            </span>
+                            {notifyOnNewEpisode && (
+                                <motion.div 
+                                    layoutId="activeTab"
+                                    className="absolute bottom-0 left-0 right-0 h-0.5 bg-red-600"
+                                />
+                            )}
+                        </button>
+                    )}
+
+                    {/* Watch Together Tab */}
+                    <NavigationLink
+                        href="/watch-together"
+                        className="flex-1 flex flex-col items-center gap-1.5 py-3 text-zinc-500 hover:text-white transition-all outline-none relative"
+                    >
+                        <Users className="w-5 h-5" />
+                        <span className="text-[10px] font-black uppercase tracking-wider">
+                            Xem chung
+                        </span>
+                    </NavigationLink>
+                </div>
+
                 <div className="flex justify-start">
                     <img 
                         src="/logo-phephim-remake.png" 
@@ -82,74 +153,10 @@ export function MobileWatchLayout({
                     />
                 </div>
                 <h1 className="text-2xl font-black text-white mb-4 leading-tight -mt-4 relative z-10">{movie.title}</h1>
+            </div>
 
-                {/* Dynamic Mobile Action Buttons Row */}
-                <div className="flex items-center gap-5 mb-6 px-1">
-                    
-                    {/* Favorite (Yêu thích) Heart Button */}
-                    <button
-                        onClick={toggleFavorite}
-                        className="flex flex-col items-center gap-1.5 min-w-[52px] text-zinc-400 hover:text-white transition-all group outline-none"
-                        disabled={isLoadingFavorite}
-                    >
-                        <div className={`
-                            w-11 h-11 rounded-full flex items-center justify-center transition-all duration-300 group-active:scale-90
-                            ${isFavorite 
-                                ? 'bg-zinc-950 border border-white text-white shadow-[0_0_10px_rgba(255,255,255,0.15)]' 
-                                : 'bg-zinc-950 border border-white/5 text-zinc-400'
-                            }
-                        `}>
-                            {isLoadingFavorite ? (
-                                <Loader2 className="w-5 h-5 animate-spin" />
-                            ) : (
-                                <Heart className={`w-5 h-5 ${isFavorite ? 'fill-current text-white' : ''}`} />
-                            )}
-                        </div>
-                        <span className={`text-[10px] font-black uppercase tracking-wider transition-colors duration-300 ${isFavorite ? 'text-white' : 'text-zinc-500'}`}>
-                            Yêu thích
-                        </span>
-                    </button>
-
-                    {/* Notification Bell (Nhận thông báo tập mới) - Renders for Series */}
-                    {isTVSeries && (
-                        <button
-                            onClick={toggleNotification}
-                            className="flex flex-col items-center gap-1.5 min-w-[52px] text-zinc-400 hover:text-white transition-all group outline-none"
-                            disabled={isLoadingNotify}
-                        >
-                            <div className={`
-                                w-11 h-11 rounded-full flex items-center justify-center transition-all duration-300 group-active:scale-90
-                                ${notifyOnNewEpisode 
-                                    ? 'bg-zinc-950 border border-white text-white shadow-[0_0_10px_rgba(255,255,255,0.15)]' 
-                                    : 'bg-zinc-950 border border-white/5 text-zinc-400'
-                                }
-                            `}>
-                                {isLoadingNotify ? (
-                                    <Loader2 className="w-5 h-5 animate-spin" />
-                                ) : (
-                                    <Bell className={`w-5 h-5 ${notifyOnNewEpisode ? 'fill-current text-white' : ''}`} />
-                                )}
-                            </div>
-                            <span className={`text-[10px] font-black uppercase tracking-wider transition-colors duration-300 ${notifyOnNewEpisode ? 'text-white' : 'text-zinc-500'}`}>
-                                Nhận tin
-                            </span>
-                        </button>
-                    )}
-
-                    {/* Xem chung - Watch Together (Create or join rooms on mobile) */}
-                    <NavigationLink
-                        href="/watch-together"
-                        className="flex flex-col items-center gap-1.5 min-w-[52px] text-zinc-400 hover:text-white transition-all group"
-                    >
-                        <div className="w-11 h-11 rounded-full bg-zinc-950 border border-white/5 flex items-center justify-center group-active:scale-90 transition-all group-hover:border-white/10">
-                            <Users className="w-5 h-5 text-zinc-400 group-hover:text-white transition-colors" />
-                        </div>
-                        <span className="text-[10px] font-black uppercase tracking-wider text-zinc-500 group-hover:text-zinc-300 transition-colors">
-                            Xem chung
-                        </span>
-                    </NavigationLink>
-                </div>
-
+            {/* Additional Metadata Section */}
+            <div className="px-4 pb-6">
                 {/* Metadata Badges Hierarchy */}
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-zinc-400 mb-4 px-1">
                     {movie.rating && (

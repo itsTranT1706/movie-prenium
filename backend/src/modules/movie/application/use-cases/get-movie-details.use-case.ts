@@ -114,9 +114,9 @@ export class GetMovieDetailsUseCase {
       const sources = await this.streamingRegistry.getMovieStreams(slug, movie.mediaType);
 
       // 4. Save/Cache
-      await this.movieRepository.save(enrichedMovie);
+      const savedMovie = await this.movieRepository.save(enrichedMovie);
 
-      return Result.ok({ movie: enrichedMovie, sources });
+      return Result.ok({ movie: savedMovie, sources });
     } catch (error) {
       this.logger.error(`Failed to fetch movie by slug ${slug}: ${error.message}`);
       return Result.fail(error as Error);

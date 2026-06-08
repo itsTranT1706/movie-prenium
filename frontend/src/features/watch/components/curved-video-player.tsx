@@ -1,16 +1,63 @@
 'use client';
 
-import { useRef } from 'react';
+import { useRef, useState, useEffect } from 'react';
+import { HlsVideoPlayer } from './hls-video-player';
 
 interface CurvedVideoPlayerProps {
-    videoUrl: string;
+    m3u8Url?: string;
+    embedUrl?: string;
     title: string;
+    episodeName?: string;
+    episodes?: { id: string; number: number; name?: string }[];
+    moviePosterUrl?: string;
+    onEpisodeSelect?: (episodeId: string) => void;
     posterUrl?: string; // For ambient glow effect
+    movieId: string;
+    episodeId: string;
+    hasPrevEpisode?: boolean;
+    hasNextEpisode?: boolean;
+    onPrevEpisode?: () => void;
+    onNextEpisode?: () => void;
+    logoUrl?: string;
+    genres?: string[];
+    originalTitle?: string;
+    serverName?: string;
+    serverDisplayName?: string;
+    servers?: { id: string; name: string }[];
+    onServerSelect?: (serverId: string) => void;
 }
 
-export function CurvedVideoPlayer({ videoUrl, title, posterUrl }: CurvedVideoPlayerProps) {
+export function CurvedVideoPlayer({
+    m3u8Url,
+    embedUrl,
+    title,
+    episodeName,
+    episodes = [],
+    moviePosterUrl,
+    onEpisodeSelect,
+    posterUrl,
+    movieId,
+    episodeId,
+    hasPrevEpisode = false,
+    hasNextEpisode = false,
+    onPrevEpisode,
+    onNextEpisode,
+    logoUrl,
+    genres = [],
+    originalTitle,
+    serverName,
+    serverDisplayName,
+    servers = [],
+    onServerSelect
+}: CurvedVideoPlayerProps) {
     const containerRef = useRef<HTMLDivElement>(null);
     const iframeRef = useRef<HTMLIFrameElement>(null);
+    const [useEmbed, setUseEmbed] = useState(false);
+
+    // Reset fallback when stream changes
+    useEffect(() => {
+        setUseEmbed(false);
+    }, [m3u8Url]);
 
     return (
         <div ref={containerRef} className="relative w-full group flex justify-center">
@@ -71,15 +118,45 @@ export function CurvedVideoPlayer({ videoUrl, title, posterUrl }: CurvedVideoPla
                 >
                     {/* Video zone — top 87%. Ends ABOVE the clipPath curve (Y=0.88) */}
                     <div className="absolute inset-0 bg-black" style={{ bottom: '13%' }}>
-                        {videoUrl && (
+                        {!useEmbed && m3u8Url ? (
+                            <HlsVideoPlayer
+                                m3u8Url={m3u8Url}
+                                fallbackEmbedUrl={embedUrl}
+                                title={title}
+                                episodeName={episodeName}
+                                episodes={episodes}
+                                moviePosterUrl={moviePosterUrl || posterUrl}
+                                onEpisodeSelect={onEpisodeSelect}
+                                posterUrl={posterUrl}
+                                movieId={movieId}
+                                episodeId={episodeId}
+                                hasPrevEpisode={hasPrevEpisode}
+                                  hasNextEpisode={hasNextEpisode}
+                                  onPrevEpisode={onPrevEpisode}
+                                  onNextEpisode={onNextEpisode}
+                                  onSwitchToEmbed={() => setUseEmbed(true)}
+                                  isMobile={false}
+                                  logoUrl={logoUrl}
+                                  genres={genres}
+                                  originalTitle={originalTitle}
+                                  serverName={serverName}
+                                  serverDisplayName={serverDisplayName}
+                                  servers={servers}
+                                  onServerSelect={onServerSelect}
+                            />
+                        ) : embedUrl ? (
                             <iframe
                                 ref={iframeRef}
-                                src={videoUrl}
+                                src={embedUrl}
                                 className="absolute inset-0 w-full h-full"
                                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                                 allowFullScreen
                                 title={title}
                             />
+                        ) : (
+                            <div className="flex items-center justify-center h-full text-zinc-500 text-xs">
+                                Không có nguồn video khả dụng
+                            </div>
                         )}
                     </div>
 

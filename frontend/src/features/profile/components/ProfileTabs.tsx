@@ -9,14 +9,14 @@ import {
   ListVideo
 } from 'lucide-react';
 
-export type ProfileTab = 'continue-watching' | 'favorites' | 'history' | 'settings' | 'watchlists';
-
+export type ProfileTab = 'continue-watching' | 'favorites' | 'settings' | 'watchlists';
+ 
 interface NavigationItem {
   id: ProfileTab;
   label: string;
   icon: React.ReactNode;
 }
-
+ 
 const navigationItems: NavigationItem[] = [
   {
     id: 'continue-watching',
@@ -32,11 +32,6 @@ const navigationItems: NavigationItem[] = [
     id: 'watchlists',
     label: 'Danh sách phim',
     icon: <ListVideo className="w-4 h-4" />,
-  },
-  {
-    id: 'history',
-    label: 'Lịch sử',
-    icon: <Clock className="w-4 h-4" />,
   },
   {
     id: 'settings',
@@ -55,7 +50,7 @@ export const ProfileTabs: React.FC<ProfileTabsProps> = ({
   onTabChange,
 }) => {
   return (
-    <div className="flex items-center gap-8 px-2 border-b border-white/5">
+    <div className="flex items-center gap-4 md:gap-8 px-2 border-b border-white/5 overflow-x-auto scrollbar-hide whitespace-nowrap">
       {navigationItems.map((item) => {
         const isActive = activeTab === item.id;
         return (

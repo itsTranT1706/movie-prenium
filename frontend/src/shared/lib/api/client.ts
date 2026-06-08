@@ -93,6 +93,15 @@ export const apiClient = {
     // Watch History
     addWatchHistory: (movieId: string, episodeNumber?: number, movieData?: any, serverName?: string, serverDisplayName?: string) =>
         watchHistoryService.addWatchHistory(movieId, episodeNumber, movieData, serverName, serverDisplayName),
+    updateProgress: (payload: {
+        movieId: string;
+        episodeNumber?: number;
+        watchedTime: number;
+        duration: number;
+        serverName?: string;
+        serverDisplayName?: string;
+        flush?: boolean;
+    }) => watchHistoryService.updateProgress(payload),
     markCompleted: watchHistoryService.markCompleted.bind(watchHistoryService),
     getContinueWatching: watchHistoryService.getContinueWatching.bind(watchHistoryService),
     getWatchHistory: watchHistoryService.getHistory.bind(watchHistoryService),

@@ -1,0 +1,62 @@
+'use client';
+
+import React, { useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+
+export interface PhePhimTooltipProps {
+  text: string;
+  children: React.ReactNode;
+  className?: string;
+  widthClass?: string;
+  position?: 'top' | 'bottom';
+  disabled?: boolean;
+}
+
+export function PhePhimTooltip({ 
+  text, 
+  children, 
+  className = '', 
+  widthClass = 'w-56',
+  position = 'top',
+  disabled = false
+}: PhePhimTooltipProps) {
+  const [show, setShow] = useState(false);
+
+  const isTop = position === 'top';
+
+  return (
+    <div
+      className={`relative flex items-center justify-center ${className}`}
+      onMouseEnter={() => !disabled && setShow(true)}
+      onMouseLeave={() => !disabled && setShow(false)}
+    >
+      <AnimatePresence>
+        {!disabled && show && (
+          <motion.div
+            initial={{ opacity: 0, y: isTop ? 8 : -8, scale: 0.95 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: isTop ? 8 : -8, scale: 0.95 }}
+            transition={{ duration: 0.15, ease: 'easeOut' }}
+            className={`absolute z-50 px-4 py-2.5 rounded-lg bg-gray-100/95 text-zinc-900 border border-white/20 shadow-2xl backdrop-blur-sm pointer-events-none select-none text-center ${widthClass} ${
+              isTop ? 'bottom-full mb-3' : 'top-full mt-3'
+            }`}
+            style={{
+              boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.5), 0 0 1px rgba(255, 255, 255, 0.2)'
+            }}
+          >
+            <p className="text-[11px] font-bold leading-normal tracking-wide whitespace-pre-line">
+              {text}
+            </p>
+            {/* Arrow pointing at the target element */}
+            <div className={`absolute left-1/2 -translate-x-1/2 w-0 h-0 border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent ${
+              isTop 
+                ? 'top-full border-t-[6px] border-t-gray-100/95' 
+                : 'bottom-full border-b-[6px] border-b-gray-100/95'
+            }`} />
+          </motion.div>
+        )}
+      </AnimatePresence>
+      {children}
+    </div>
+  );
+}

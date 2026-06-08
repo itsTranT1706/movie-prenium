@@ -14,12 +14,10 @@ import {
   ContinueWatchingSection,
   FavoritesSection,
   WatchlistSection,
-  WatchHistorySection,
   AccountSettingsSection,
   type ProfileTab,
   type ViewingStats,
   type WatchingItem,
-  type HistoryItem,
   type ProfileUpdate,
   type PasswordChange,
 } from '@/features/profile';
@@ -57,14 +55,14 @@ export default function ProfilePage() {
 
   useEffect(() => {
     const tabParam = searchParams.get('tab');
-    if (tabParam && ['favorites', 'continue-watching', 'history', 'settings', 'watchlists'].includes(tabParam)) {
+    if (tabParam && ['favorites', 'continue-watching', 'settings', 'watchlists'].includes(tabParam)) {
       setActiveTab(tabParam as ProfileTab);
     }
   }, [searchParams]);
 
   // Favorites Query
   const { data: favoriteMovies = [], isLoading: loadingFavorites } = useQuery({
-    queryKey: ['favorites'],
+    queryKey: ['favorites', 'profile'],
     queryFn: async () => {
       const response = await apiClient.getFavorites();
 
@@ -107,42 +105,20 @@ export default function ProfilePage() {
 
       const items: WatchingItem[] = data.map((item: any) => ({
         movie: item.movie,
-        progress: 0,
+        progress: item.duration > 0 ? Math.min(100, Math.max(0, (item.watchedTime / item.duration) * 100)) : 0,
         lastWatchedAt: new Date(item.lastWatchedAt),
         currentEpisode: item.episodeNumber ? `Tập ${item.episodeNumber}` : undefined,
         serverName: item.serverName,
         serverId: item.serverName,
         serverDisplayName: item.serverDisplayName || formatServerName(item.serverName),
         remainingTime: undefined,
+        watchedTime: item.watchedTime,
+        duration: item.duration,
       }));
       return items;
     },
     enabled: isAuthenticated,
   });
-
-  // Watch History Query
-  const { data: watchHistoryItems = [], isLoading: loadingHistory } = useQuery({
-    queryKey: ['watch-history', 50, 0],
-    queryFn: async () => {
-      const data = await apiClient.getWatchHistory(50, 0);
-
-      const items: HistoryItem[] = data.map((item: any) => ({
-        movie: item.movie,
-        watchedAt: new Date(item.lastWatchedAt),
-        completed: item.completed,
-      }));
-      return items;
-    },
-    enabled: isAuthenticated,
-  });
-
-  const viewingStats: ViewingStats = {
-    moviesWatched: watchHistoryItems.length,
-    totalHours: 0,
-    favoriteGenres: [],
-  };
-
-  const recentMovies: Movie[] = watchHistoryItems.slice(0, 4).map(item => item.movie).filter(Boolean);
 
   // Mutations
   const removeContinueWatchingMutation = useMutation({
@@ -303,12 +279,7 @@ export default function ProfilePage() {
             <WatchlistSection />
           )}
 
-          {activeTab === 'history' && (
-            <WatchHistorySection
-              items={watchHistoryItems}
-              isLoading={loadingHistory}
-            />
-          )}
+
 
           {activeTab === 'settings' && (
             <AccountSettingsSection

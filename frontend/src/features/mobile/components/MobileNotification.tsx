@@ -33,12 +33,12 @@ export const MobileNotification: React.FC<MobileNotificationProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/90 animate-in fade-in duration-200">
       {/* Tap outside area to close */}
       <div className="absolute inset-0 cursor-default" onClick={onClose} />
 
-      {/* Floating Card Modal Container */}
-      <div className="relative w-full max-w-md bg-zinc-950 border border-white/15 shadow-[0_24px_64px_rgba(0,0,0,0.95),inset_0_1px_1px_rgba(255,255,255,0.15)] ring-1 ring-inset ring-white/5 overflow-hidden flex flex-col max-h-[75vh] rounded-2xl animate-in slide-in-from-bottom-8 duration-300">
+      {/* Floating Card Modal Container - Reduced complex effects for mobile smoothness */}
+      <div className="relative w-full max-w-md bg-zinc-950 border border-white/15 shadow-[0_24px_64px_rgba(0,0,0,0.95)] overflow-hidden flex flex-col max-h-[75vh] rounded-2xl animate-in slide-in-from-bottom-4 duration-300">
         
         {/* Header */}
         <div className="px-4 py-4 border-b border-white/10 bg-zinc-900/95 flex items-center justify-between sticky top-0 z-10">

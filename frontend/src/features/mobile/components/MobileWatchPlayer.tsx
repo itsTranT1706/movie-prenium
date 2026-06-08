@@ -6,8 +6,13 @@ import { ChevronLeft, MoreVertical, Maximize2, Minimize2, X, List, Search, SkipB
 import { NavigationLink } from '@/shared/components/ui/navigation-link';
 import { useRouter, useParams } from 'next/navigation';
 
+import { HlsVideoPlayer } from '@/features/watch/components/hls-video-player';
+import { formatServerName } from '@/shared/lib/utils';
+
 interface MobileWatchPlayerProps {
     videoUrl: string;
+    m3u8Url?: string;
+    embedUrl?: string;
     title: string;
     posterUrl?: string;
     movieId: string;
@@ -18,6 +23,8 @@ interface MobileWatchPlayerProps {
 
 export function MobileWatchPlayer({ 
     videoUrl, 
+    m3u8Url,
+    embedUrl,
     title, 
     posterUrl, 
     movieId,
@@ -33,7 +40,13 @@ export function MobileWatchPlayer({
     const [isFullscreen, setIsFullscreen] = useState(false);
     const [isFakeFullscreen, setIsFakeFullscreen] = useState(false);
     const [showControls, setShowControls] = useState(true);
+    const [useEmbed, setUseEmbed] = useState(false);
     const activeFullscreen = isFullscreen || isFakeFullscreen;
+
+    // Reset embed fallback state when m3u8Url changes
+    useEffect(() => {
+        setUseEmbed(false);
+    }, [m3u8Url]);
 
     // Sync selectedSeasonId with currentServerId
     useEffect(() => {
@@ -94,7 +107,7 @@ export function MobileWatchPlayer({
                 const screenObj = window.screen as any;
                 if (screenObj && screenObj.orientation && typeof screenObj.orientation.lock === 'function') {
                     screenObj.orientation.lock('landscape').catch((err: any) => {
-                        console.warn('[MobileWatchPlayer] Orientation lock failed:', err);
+                        console.debug('[MobileWatchPlayer] Orientation lock failed (expected on some devices):', err.message);
                     });
                 }
             } else {
@@ -253,7 +266,41 @@ export function MobileWatchPlayer({
                 onTouchStart={() => setShowControls(true)}
             >
                 <div className="video-content-holder relative w-full aspect-video overflow-hidden shadow-2xl origin-top">
-                    {videoUrl ? (
+                    {!useEmbed && m3u8Url ? (
+                        <HlsVideoPlayer
+                            m3u8Url={m3u8Url}
+                            fallbackEmbedUrl={embedUrl}
+                            title={title}
+                            posterUrl={posterUrl}
+                            movieId={movieId}
+                            episodeId={currentEpisodeId}
+                            hasPrevEpisode={currentEpisodeIndex > 0}
+                            hasNextEpisode={currentEpisodeIndex !== -1 && currentEpisodeIndex < activeEpisodes.length - 1}
+                            onPrevEpisode={() => {
+                                const prevEp = activeEpisodes[currentEpisodeIndex - 1];
+                                handleEpisodeClick(currentServerId, prevEp.id);
+                            }}
+                            onNextEpisode={() => {
+                                const nextEp = activeEpisodes[currentEpisodeIndex + 1];
+                                handleEpisodeClick(currentServerId, nextEp.id);
+                            }}
+                            onSwitchToEmbed={() => setUseEmbed(true)}
+                            isMobile={true}
+                            episodes={activeEpisodes}
+                            moviePosterUrl={posterUrl}
+                            onEpisodeSelect={(epId) => handleEpisodeClick(currentServerId, epId)}
+                            serverName={currentServerId}
+                            serverDisplayName={formatServerName(seasons.find(s => s.id === currentServerId)?.name)}
+                            servers={seasons.map((s: any) => ({ id: s.id, name: s.name }))}
+                            onServerSelect={(sId) => {
+                                const currentEpisode = seasons.find((s: any) => s.id === currentServerId)?.episodes?.find((ep: any) => ep.id === currentEpisodeId);
+                                const currentEpNum = currentEpisode?.number;
+                                const newSeason = seasons.find((s: any) => s.id === sId);
+                                const matchingEp = newSeason?.episodes?.find((ep: any) => ep.number === currentEpNum);
+                                handleEpisodeClick(sId, matchingEp?.id || newSeason?.episodes?.[0]?.id || '');
+                            }}
+                        />
+                    ) : videoUrl ? (
                         <iframe
                             src={videoUrl}
                             className="w-full h-full object-cover"
@@ -273,16 +320,20 @@ export function MobileWatchPlayer({
                     />
 
                     {/* Gradient Overlay for controls visibility */}
-                    <div className={`absolute top-0 w-full h-16 bg-gradient-to-b from-black/80 to-transparent pointer-events-none transition-opacity duration-300 z-40 ${
-                        showControls ? 'opacity-100' : 'opacity-0'
-                    }`} />
+                    {(useEmbed || !m3u8Url) && (
+                        <div className={`absolute top-0 w-full h-16 bg-gradient-to-b from-black/80 to-transparent pointer-events-none transition-opacity duration-300 z-40 ${
+                            showControls ? 'opacity-100' : 'opacity-0'
+                        }`} />
+                    )}
                     
-                    <div className={`absolute bottom-0 w-full h-16 bg-gradient-to-t from-black/80 to-transparent pointer-events-none transition-opacity duration-300 z-40 ${
-                        showControls ? 'opacity-100' : 'opacity-0'
-                    }`} />
+                    {(useEmbed || !m3u8Url) && (
+                        <div className={`absolute bottom-0 w-full h-16 bg-gradient-to-t from-black/80 to-transparent pointer-events-none transition-opacity duration-300 z-40 ${
+                            showControls ? 'opacity-100' : 'opacity-0'
+                        }`} />
+                    )}
 
-                    {/* Previous Episode Button */}
-                    {activeEpisodes.length > 0 && currentEpisodeIndex > 0 && (
+                    {/* Previous Episode Button - Only for Embed fallback */}
+                    {(useEmbed || !m3u8Url) && activeEpisodes.length > 0 && currentEpisodeIndex > 0 && (
                         <div 
                             onClick={(e) => e.stopPropagation()}
                             className={`absolute left-20 top-1/2 -translate-y-1/2 z-50 transition-opacity duration-300 ${
@@ -304,8 +355,8 @@ export function MobileWatchPlayer({
                         </div>
                     )}
 
-                    {/* Next Episode Button */}
-                    {activeEpisodes.length > 0 && currentEpisodeIndex !== -1 && currentEpisodeIndex < activeEpisodes.length - 1 && (
+                    {/* Next Episode Button - Only for Embed fallback */}
+                    {(useEmbed || !m3u8Url) && activeEpisodes.length > 0 && currentEpisodeIndex !== -1 && currentEpisodeIndex < activeEpisodes.length - 1 && (
                         <div 
                             onClick={(e) => e.stopPropagation()}
                             className={`absolute right-20 top-1/2 -translate-y-1/2 z-50 transition-opacity duration-300 ${
@@ -327,22 +378,24 @@ export function MobileWatchPlayer({
                         </div>
                     )}
 
-                    {/* Controls */}
-                    <div 
-                        onClick={(e) => e.stopPropagation()}
-                        className={`absolute top-2 left-2 z-50 transition-opacity duration-300 ${
-                            showControls ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
-                        }`}
-                    >
-                        <NavigationLink
-                            href={`/movies/${movieId}`}
-                            className="p-2 text-white/90 hover:text-white drop-shadow-md bg-black/20 rounded-full backdrop-blur-sm flex items-center justify-center"
+                    {/* Back Button / ChevronLeft (Needed in both cases, positioned absolute) */}
+                    {(useEmbed || !m3u8Url) && (
+                        <div 
+                            onClick={(e) => e.stopPropagation()}
+                            className={`absolute top-2 left-2 z-50 transition-opacity duration-300 ${
+                                showControls ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+                            }`}
                         >
-                            <ChevronLeft className="w-6 h-6" />
-                        </NavigationLink>
-                    </div>
+                            <NavigationLink
+                                href={`/movies/${movieId}`}
+                                className="p-2 text-white/90 hover:text-white drop-shadow-md bg-black/20 rounded-full backdrop-blur-sm flex items-center justify-center"
+                            >
+                                <ChevronLeft className="w-6 h-6" />
+                            </NavigationLink>
+                        </div>
+                    )}
 
-                    {/* Top Right Controls (Select Episode) */}
+                    {/* Top Right Controls (Select Episode - ONLY show in full screen to keep minimized player clean) */}
                     {activeFullscreen && seasons && seasons.length > 0 && (
                         <div 
                             onClick={(e) => e.stopPropagation()}
@@ -364,26 +417,28 @@ export function MobileWatchPlayer({
                         </div>
                     )}
 
-                    {/* Fullscreen Toggle Button (Bottom Right) */}
-                    <div 
-                        onClick={(e) => e.stopPropagation()}
-                        className={`absolute bottom-2 right-2 z-50 transition-opacity duration-300 ${
-                            showControls ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
-                        }`}
-                    >
-                        <button
-                            onClick={toggleFullscreen}
-                            type="button"
-                            className="p-2 text-white/90 hover:text-white drop-shadow-md bg-black/40 hover:bg-black/60 active:scale-95 rounded-full backdrop-blur-sm flex items-center justify-center transition-all cursor-pointer"
-                            aria-label="Toggle Fullscreen"
+                    {/* Fullscreen Toggle Button - Only for Embed fallback */}
+                    {(useEmbed || !m3u8Url) && (
+                        <div 
+                            onClick={(e) => e.stopPropagation()}
+                            className={`absolute bottom-2 right-2 z-50 transition-opacity duration-300 ${
+                                showControls ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+                            }`}
                         >
-                            {activeFullscreen ? (
-                                <Minimize2 className="w-5 h-5" />
-                            ) : (
-                                <Maximize2 className="w-5 h-5" />
-                            )}
-                        </button>
-                    </div>
+                            <button
+                                onClick={toggleFullscreen}
+                                type="button"
+                                className="p-2 text-white/90 hover:text-white drop-shadow-md bg-black/40 hover:bg-black/60 active:scale-95 rounded-full backdrop-blur-sm flex items-center justify-center transition-all cursor-pointer"
+                                aria-label="Toggle Fullscreen"
+                            >
+                                {activeFullscreen ? (
+                                    <Minimize2 className="w-5 h-5" />
+                                ) : (
+                                    <Maximize2 className="w-5 h-5" />
+                                )}
+                            </button>
+                        </div>
+                    )}
 
                     {/* Fullscreen Episode Selection Drawer */}
                     <AnimatePresence>

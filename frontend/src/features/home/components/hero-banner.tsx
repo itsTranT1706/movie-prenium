@@ -101,24 +101,23 @@ export default function HeroBanner({ movies, isLoading }: HeroBannerProps) {
                         {/* === SLIDE CONTENT: Backdrop + Overlays + Content as ONE unit === */}
                         <div className="relative w-full h-full">
 
-                            {/* Backdrop Image */}
+                            {/* Backdrop Image - Optimized for performance */}
                             <img
                                 src={movie.displayBackdrop}
                                 alt={movie.title}
-                                className="absolute inset-0 w-full h-full object-cover"
+                                className="absolute inset-0 w-full h-full object-cover md:scale-100 scale-110"
                                 loading={index === 0 ? 'eager' : 'lazy'}
                                 draggable={false}
                             />
 
-                            {/* Gradient Overlays */}
+                            {/* Gradient Overlays - Optimized: No heavy filters on mobile */}
                             <div className="absolute inset-0 hidden md:block bg-gradient-to-r from-black/90 via-black/40 to-transparent" />
-                            <div className="absolute inset-0 bg-gradient-to-t from-[#0a0a0a] via-[#0a0a0a]/20 to-transparent" />
-                            <div className="absolute inset-0 bg-gradient-to-b from-black/20 to-transparent" />
+                            <div className="absolute inset-0 bg-gradient-to-t from-[#0a0a0a] via-[#0a0a0a]/40 to-transparent" />
+                            <div className="absolute inset-0 bg-gradient-to-b from-black/60 to-transparent" />
 
-                            {/* Halftone Dot Shading Layer */}
+                            {/* Halftone Dot Shading Layer - Hidden on mobile to save GPU */}
                             <div
-                                // className="absolute inset-0 pointer-events-none z-0"
-                                className="absolute inset-y-0 right-0 w-full md:w-full pointer-events-none mix-blend-overlay z-0 opacity-100"
+                                className="hidden md:block absolute inset-y-0 right-0 w-full md:w-full pointer-events-none mix-blend-overlay z-0 opacity-100"
                                 style={{
                                     backgroundImage: `radial-gradient(circle, rgba(0, 0, 0, 0.4) 1px, transparent 1px), radial-gradient(circle, rgba(255, 255, 255, 0.15) 1px, transparent 1px)`,
                                     backgroundSize: '4px 4px, 4px 4px',

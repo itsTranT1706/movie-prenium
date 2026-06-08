@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Play, ChevronRight, Trash2 } from 'lucide-react';
+import { Play, ChevronRight, Trash2, X } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { NavigationLink, ViewAllLink, CinematicFallback } from '@/shared/components/ui';
@@ -19,7 +19,7 @@ function ContinueWatchingImage({ src, alt }: ContinueWatchingImageProps) {
     const [error, setError] = useState(false);
 
     if (!src || error) {
-        return <CinematicFallback title={alt} showTitle={false} />;
+        return <CinematicFallback title={alt} variant="backdrop" />;
     }
 
     return (
@@ -72,6 +72,23 @@ function formatServerName(serverName?: string): string | undefined {
 
     // Return original with first letter capitalized
     return serverName.charAt(0).toUpperCase() + serverName.slice(1);
+}
+
+/**
+ * Format seconds into friendly hours/minutes string
+ * Example: 3960s -> 66m -> "1h 06m"
+ * Example: 1150s -> 19m -> "19m"
+ */
+function formatTime(seconds?: number): string {
+    if (seconds === undefined || seconds === null) return '0m';
+    const totalMinutes = Math.round(seconds / 60);
+    const hours = Math.floor(totalMinutes / 60);
+    const minutes = totalMinutes % 60;
+
+    if (hours > 0) {
+        return `${hours}h ${minutes.toString().padStart(2, '0')}m`;
+    }
+    return `${minutes}m`;
 }
 
 /**
@@ -198,7 +215,7 @@ export function ContinueWatchingWrapper() {
                                     key={item.id || movie.id}
                                     className="group relative flex-shrink-0 w-[180px] sm:w-[220px] lg:w-[260px] 2xl:w-[320px]"
                                 >
-                                    <NavigationLink href={`/watch/${movieLink}${item.serverName ? `?server=${encodeURIComponent(item.serverName || '')}` : ''}${item.episodeNumber ? `${item.serverName ? '&' : '?'}episode=e${item.episodeNumber}` : ''}`}>
+                                    <NavigationLink href={`/watch/${movieLink}${item.serverName ? `?server=${encodeURIComponent(item.serverName || '')}` : ''}${item.episodeNumber ? `${item.serverName ? '&' : '?'}episode=e${item.episodeNumber}` : ''}${item.serverName || item.episodeNumber ? '&' : '?'}resume=true`}>
                                         {/* Thumbnail */}
                                         <div className="relative aspect-video overflow-hidden rounded-md bg-zinc-950 ring-1 ring-white/5">
                                             <ContinueWatchingImage 
@@ -212,24 +229,43 @@ export function ContinueWatchingWrapper() {
                                     <button
                                         onClick={(e) => {
                                             e.preventDefault();
+                                            e.stopPropagation();
                                             handleRemove(movie.id);
                                         }}
-                                        className="absolute top-2 right-2 w-7 h-7 rounded-full bg-black/60 hover:bg-red-600/80 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity z-10"
-                                        title="Xóa"
+                                        className="absolute top-2.5 right-2.5 z-30 w-7 h-7 bg-white hover:bg-neutral-100 text-black rounded-md flex items-center justify-center shadow-md transition-all hover:scale-105 active:scale-90 cursor-pointer"
+                                        title="Xóa khỏi danh sách"
                                     >
-                                        <Trash2 className="w-3.5 h-3.5 text-white" />
+                                        <X className="w-3.5 h-3.5" strokeWidth={3} />
                                     </button>
 
+                                    {/* Progress Bar - Separated */}
+                                    <div className="mt-2.5 w-full h-[4px] bg-zinc-700/50 rounded-full overflow-hidden">
+                                        <div 
+                                            className="h-full bg-zinc-400 rounded-full transition-all duration-300" 
+                                            style={{ width: `${(item.duration ?? 0) > 0 ? Math.min(100, Math.max(0, ((item.watchedTime || 0) / item.duration) * 100)) : 0}%` }}
+                                        />
+                                    </div>
+
                                     {/* Info */}
-                                    <div className="mt-1.5">
-                                        <h3 className="text-xs font-medium text-gray-300 truncate group-hover:text-white transition-colors">
+                                    <div className="mt-2 px-0.5">
+                                        <div className="flex items-center gap-1.5 text-[10px] text-zinc-400 font-medium mb-0.5">
+                                            {episodeInfo && <span>{episodeInfo}</span>}
+                                            {(item.duration ?? 0) > 0 && (
+                                                <>
+                                                    {episodeInfo && <span>•</span>}
+                                                    <span>{formatTime(item.watchedTime || 0)} / {formatTime(item.duration)}</span>
+                                                </>
+                                            )}
+                                            {showServerName && (
+                                                <>
+                                                    {(episodeInfo || (item.duration > 0)) && <span>•</span>}
+                                                    <span>{friendlyServerName}</span>
+                                                </>
+                                            )}
+                                        </div>
+                                        <h3 className="text-xs font-semibold text-white truncate group-hover:text-white transition-colors">
                                             {movie.title}
                                         </h3>
-                                        <div className="flex items-center gap-1.5 text-[10px] text-gray-500">
-                                            {episodeInfo && <span>{episodeInfo}</span>}
-                                            {episodeInfo && showServerName && <span>•</span>}
-                                            {showServerName && <span>{friendlyServerName}</span>}
-                                        </div>
                                     </div>
                                 </div>
                             );

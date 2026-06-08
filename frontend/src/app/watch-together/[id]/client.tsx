@@ -101,8 +101,12 @@ export const WatchTogetherClient = ({ roomId, publicCode, initialRoom, movie }: 
     useEffect(() => {
         if (!socket) return;
         const handleEpisodeChanged = (data: { currentEpisode: number; serverIndex?: number }) => {
+            console.log('[Client] Episode changed event received:', data);
             setCurrentEpisode(data.currentEpisode);
-            if (data.serverIndex !== undefined) setServerIdx(data.serverIndex);
+            if (data.serverIndex !== undefined) {
+                setServerIdx(data.serverIndex);
+                console.log('[Client] Server index updated to:', data.serverIndex);
+            }
             toast.info(`Đang chuyển sang Tập ${data.currentEpisode}...`);
         };
         socket.on('episodeChanged', handleEpisodeChanged);
@@ -110,13 +114,26 @@ export const WatchTogetherClient = ({ roomId, publicCode, initialRoom, movie }: 
     }, [socket]);
 
     const handleSelectMedia = (epNum: number, srvIdx: number) => {
+        console.log('[Client] handleSelectMedia called:', { 
+            epNum, 
+            srvIdx, 
+            isOwnerOrModerator,
+            socket: !!socket,
+            userId: user?.id,
+            roomId 
+        });
+        
         if (socket && isOwnerOrModerator) {
+            console.log('[Client] Emitting changeEpisode event...');
             socket.emit('changeEpisode', {
                 roomId,
                 userId: user?.id,
                 currentEpisode: epNum,
                 serverIndex: srvIdx
             });
+        } else {
+            if (!socket) console.error('[Client] Socket not available');
+            if (!isOwnerOrModerator) console.error('[Client] User is not owner/moderator');
         }
     };
 

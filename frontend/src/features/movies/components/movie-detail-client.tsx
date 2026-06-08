@@ -3,7 +3,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import dynamic from 'next/dynamic';
 import { Play, Plus, Check, Star, Clock, Calendar, ArrowLeft, AlertCircle, Loader2, Bell, BellRing, Heart } from 'lucide-react';
-import { NavigationLink, LazySection, ExpandableText, MovieMetaBadges, MovieRow, GenreTags, AddToWatchlistButton } from '@/shared/components/ui';
+import { NavigationLink, LazySection, ExpandableText, MovieMetaBadges, MovieRow, GenreTags, AddToWatchlistButton, PhePhimTooltip } from '@/shared/components/ui';
 import { toast } from 'sonner';
 
 const CommentSection = dynamic(() => import('@/features/comments').then(mod => mod.CommentSection), {
@@ -27,6 +27,7 @@ import { cn } from '@/shared/lib/utils';
 
 import { useRef } from 'react';
 import { motion, useScroll, useTransform, AnimatePresence } from 'framer-motion';
+import { watchHistoryService, WatchHistoryItem } from '@/features/movies';
 
 interface MovieDetailClientProps {
     movie: any;
@@ -51,12 +52,112 @@ export function MovieDetailClient({
     const [mounted, setMounted] = useState(false);
     const isMdOrLarger = useMediaQuery('(min-width: 768px)');
     const isXlOrLarger = useMediaQuery('(min-width: 1280px)');
+    const [watchProgress, setWatchProgress] = useState<WatchHistoryItem | null>(null);
 
     useEffect(() => {
         setMounted(true);
     }, []);
 
+    // Fetch watch progress for this specific movie
+    useEffect(() => {
+        if (!isAuthenticated || !movie) return;
+        watchHistoryService.getContinueWatching(50).then((list: WatchHistoryItem[]) => {
+            const found = list.find((item: WatchHistoryItem) => {
+                const m = (item as any).movie;
+                if (!m) return false;
+                return (
+                    m.id === movie.id ||
+                    m.externalId === movie.externalId ||
+                    m.slug === movie.slug ||
+                    m.id === movie.externalId
+                );
+            });
+            if (found) {
+                console.log('[ContinueWatch] watchProgress:', {
+                    serverName: (found as any).serverName,
+                    serverDisplayName: (found as any).serverDisplayName,
+                    episodeNumber: found.episodeNumber,
+                    watchedTime: (found as any).watchedTime,
+                    duration: (found as any).duration,
+                });
+                console.log('[ContinueWatch] available seasons:', seasons.map((s: any) => ({ id: s.id, name: s.name })));
+            }
+            setWatchProgress(found || null);
+        }).catch(() => setWatchProgress(null));
+    }, [isAuthenticated, movie]);
+
     const isUpcoming = useMemo(() => !(seasons && seasons.length > 0 && getWatchUrlId(movie)), [movie, seasons]);
+
+    // Helper: format seconds to mm:ss or hh:mm:ss
+    const formatTime = (secs: number) => {
+        const h = Math.floor(secs / 3600);
+        const m = Math.floor((secs % 3600) / 60);
+        const s = Math.floor(secs % 60);
+        if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+        return `${m}:${String(s).padStart(2, '0')}`;
+    };
+
+    // Compute progress percent and episode label
+    const progressPercent = (() => {
+        if (!watchProgress) return 0;
+        const wt = (watchProgress as any).watchedTime ?? 0;
+        const dur = (watchProgress as any).duration ?? 0;
+        if (!dur) return 0;
+        return Math.min(100, Math.round((wt / dur) * 100));
+    })();
+
+    // Build the correct /watch URL preserving server & episode
+    const continueWatchUrl = (() => {
+        const base = `/watch/${getWatchUrlId(movie)}`;
+        if (!watchProgress) return base;
+
+        const epNum = watchProgress.episodeNumber;
+        const srvName = (watchProgress as any).serverName as string | undefined;
+
+        // Map serverName → serverId using the seasons prop (already built from movie.sources)
+        let serverId: string | undefined;
+        if (srvName && seasons?.length) {
+            // First check if srvName is actually the server ID (e.g., "server2")
+            let matched = seasons.find((s: any) => s.id === srvName);
+            
+            // Try exact name match
+            if (!matched) {
+                matched = seasons.find((s: any) => s.name === srvName);
+            }
+            // Fallback: case-insensitive partial match
+            if (!matched) {
+                matched = seasons.find((s: any) =>
+                    s.name?.toLowerCase().includes(srvName.toLowerCase()) ||
+                    srvName.toLowerCase().includes(s.name?.toLowerCase())
+                );
+            }
+            if (matched) serverId = matched.id;
+        }
+
+        // Fallback for old progress records where serverName wasn't saved
+        if (!serverId && seasons?.length > 0) {
+            serverId = seasons[0].id;
+        }
+
+        const params = new URLSearchParams();
+        if (serverId) params.set('server', serverId);
+        if (epNum && epNum > 0) params.set('episode', `e${epNum}`);
+        params.set('resume', 'true');
+        const qs = params.toString();
+        return qs ? `${base}?${qs}` : base;
+    })();
+
+    const continueLabel = (() => {
+        if (!watchProgress) return null;
+        const ep = watchProgress.episodeNumber;
+        const wt = (watchProgress as any).watchedTime ?? 0;
+        const dur = (watchProgress as any).duration ?? 0;
+        const remaining = dur > wt ? dur - wt : 0;
+        if (ep && ep > 0) {
+            return { epText: `Tập ${ep}`, timeText: remaining > 0 ? `còn ${formatTime(remaining)}` : '' };
+        }
+        return { epText: '', timeText: wt > 0 ? formatTime(wt) : '' };
+    })();
 
     const { 
         isFavorite, 
@@ -145,9 +246,9 @@ export function MovieDetailClient({
                     />
                 </div>
 
-                {/* Halftone Dot Shading Layer - Consistent with Hero Banner */}
+                {/* Halftone Dot Shading Layer - Hidden on mobile to save GPU */}
                 <div
-                    className="absolute inset-y-0 right-0 w-full md:w-full pointer-events-none mix-blend-overlay z-0 opacity-100"
+                    className="hidden md:block absolute inset-y-0 right-0 w-full md:w-full pointer-events-none mix-blend-overlay z-0 opacity-100"
                     style={{
                         // Pattern: Fine halftone dots
                         backgroundImage: `radial-gradient(circle, rgba(0, 0, 0, 0.4) 1px, transparent 1px), radial-gradient(circle, rgba(255, 255, 255, 0.15) 1px, transparent 1px)`,
@@ -225,13 +326,38 @@ export function MovieDetailClient({
                             {/* CTA - Full width on mobile */}
                             <div className="flex flex-col sm:flex-row gap-3 mb-6">
                                 {seasons && seasons.length > 0 && getWatchUrlId(movie) ? (
-                                    <NavigationLink
-                                        href={`/watch/${getWatchUrlId(movie)}`}
-                                        className="flex items-center justify-center gap-2 px-6 py-3 md:py-2.5 bg-white text-black font-bold text-sm rounded-lg md:rounded hover:bg-gray-200 transition-colors w-full sm:w-auto"
-                                    >
-                                        <Play className="w-5 h-5 fill-black" />
-                                        <span>Xem ngay</span>
-                                    </NavigationLink>
+                                    watchProgress && continueLabel && !watchProgress.completed ? (
+                                        // Netflix-style "Tiếp tục xem" with red progress bar
+                                        <NavigationLink
+                                            href={continueWatchUrl}
+                                            className="relative flex items-center justify-center gap-2.5 px-6 py-3 md:py-2.5 bg-white text-black font-bold text-sm rounded-lg md:rounded hover:bg-gray-200 transition-colors w-full sm:w-auto overflow-hidden group"
+                                        >
+                                            {/* Red progress bar at bottom like Netflix */}
+                                            <span
+                                                className="absolute bottom-0 left-0 h-[3px] bg-[#e50914] transition-all duration-300"
+                                                style={{ width: `${progressPercent}%` }}
+                                            />
+                                            {/* Gray track */}
+                                            <span className="absolute bottom-0 left-0 h-[3px] w-full bg-black/20" />
+                                            <Play className="w-4 h-4 fill-black shrink-0" />
+                                            <span className="flex flex-col items-start leading-tight">
+                                                <span className="text-[13px] font-black">
+                                                    Tiếp tục xem{continueLabel.epText ? ` ${continueLabel.epText}` : ''}
+                                                </span>
+                                                {continueLabel.timeText && (
+                                                    <span className="text-[10px] font-semibold text-black/60 -mt-0.5">{continueLabel.timeText}</span>
+                                                )}
+                                            </span>
+                                        </NavigationLink>
+                                    ) : (
+                                        <NavigationLink
+                                            href={`/watch/${getWatchUrlId(movie)}`}
+                                            className="flex items-center justify-center gap-2 px-6 py-3 md:py-2.5 bg-white text-black font-bold text-sm rounded-lg md:rounded hover:bg-gray-200 transition-colors w-full sm:w-auto"
+                                        >
+                                            <Play className="w-5 h-5 fill-black" />
+                                            <span>Xem ngay</span>
+                                        </NavigationLink>
+                                    )
                                 ) : (
                                     <button
                                         disabled
@@ -241,118 +367,220 @@ export function MovieDetailClient({
                                         <span>Sắp chiếu</span>
                                     </button>
                                 )}
-                                <div className="flex flex-row gap-3 items-center">
-                                     <button
-                                     onClick={async () => {
-                                         if (!isFavorite) {
-                                             setIsJustAdded(true);
-                                             triggerExplosion();
-                                         } else {
-                                             setIsJustAdded(false);
-                                         }
-                                         await toggleFavorite();
-                                     }}
-                                     disabled={isLoadingFavorite}
-                                     title={isFavorite ? "Đã thích" : "Yêu thích"}
-                                     className={`cursor-pointer flex items-center justify-center w-[52px] h-[52px] md:w-11 md:h-11 rounded-full transition-all shrink-0 border relative ${isFavorite
-                                          ? 'bg-black/40 text-white border-white hover:bg-white/10'
-                                          : 'bg-black/40 text-white hover:bg-white/10 border-white/20 hover:border-white/50'
-                                          } disabled:opacity-50 disabled:cursor-not-allowed`}
-                                  >
-                                      {isLoadingFavorite || !mounted ? (
-                                          <Loader2 className="w-5 h-5 animate-spin" />
-                                      ) : isFavorite ? (
-                                          <Check className="w-5 h-5" />
-                                      ) : (
-                                          <Heart className="w-5 h-5" />
-                                      )}
+                                <div className={cn(
+                                    "flex flex-row gap-3 items-center",
+                                    !isMdOrLarger && "w-full justify-start gap-0 py-2 my-4 border-y border-white/5"
+                                )}>
+                                    {!isMdOrLarger ? (
+                                        <>
+                                            {/* Netflix Style Favorite Button */}
+                                            <button
+                                                onClick={async () => {
+                                                    if (!isFavorite) {
+                                                        setIsJustAdded(true);
+                                                        triggerExplosion();
+                                                    } else {
+                                                        setIsJustAdded(false);
+                                                    }
+                                                    await toggleFavorite();
+                                                }}
+                                                disabled={isLoadingFavorite}
+                                                className={cn(
+                                                    "flex flex-col items-center justify-center gap-1.5 px-6 py-2 transition-colors shrink-0",
+                                                    isFavorite ? "text-white" : "text-gray-400"
+                                                )}
+                                            >
+                                                <div className="relative">
+                                                    {isLoadingFavorite || !mounted ? (
+                                                        <Loader2 className="w-6 h-6 animate-spin" />
+                                                    ) : isFavorite ? (
+                                                        <Check className="w-6 h-6" />
+                                                    ) : (
+                                                        <Heart className="w-6 h-6" />
+                                                    )}
+                                                    {/* Particle Explosion */}
+                                                    {particles.map((p) => {
+                                                        const rad = (p.angle * Math.PI) / 180;
+                                                        const x = Math.cos(rad) * p.distance;
+                                                        const y = Math.sin(rad) * p.distance;
+                                                        return (
+                                                            <span
+                                                                key={p.id}
+                                                                className={cn("absolute rounded-full pointer-events-none animate-particle-pop z-[1000]", p.color)}
+                                                                style={{
+                                                                    left: '50%',
+                                                                    top: '50%',
+                                                                    width: `${p.size}px`,
+                                                                    height: `${p.size}px`,
+                                                                    marginLeft: `${-p.size/2}px`,
+                                                                    marginTop: `${-p.size/2}px`,
+                                                                    '--pop-x': `${x}px`,
+                                                                    '--pop-y': `${y}px`,
+                                                                    animationDelay: `${p.delay}s`,
+                                                                } as React.CSSProperties}
+                                                            />
+                                                        );
+                                                    })}
+                                                </div>
+                                                <span className="text-[10px] font-medium whitespace-nowrap">
+                                                    {isFavorite ? 'Đã thích' : 'Yêu thích'}
+                                                </span>
+                                            </button>
 
-                                     {/* Particle Explosion */}
-                                     {particles.map((p) => {
-                                         const rad = (p.angle * Math.PI) / 180;
-                                         const x = Math.cos(rad) * p.distance;
-                                         const y = Math.sin(rad) * p.distance;
-                                         return (
-                                             <span
-                                                 key={p.id}
-                                                 className={cn("absolute rounded-full pointer-events-none animate-particle-pop z-[1000]", p.color)}
-                                                 style={{
-                                                     left: '50%',
-                                                     top: '50%',
-                                                     width: `${p.size}px`,
-                                                     height: `${p.size}px`,
-                                                     marginLeft: `${-p.size/2}px`,
-                                                     marginTop: `${-p.size/2}px`,
-                                                     '--pop-x': `${x}px`,
-                                                     '--pop-y': `${y}px`,
-                                                     animationDelay: `${p.delay}s`,
-                                                 } as React.CSSProperties}
-                                             />
-                                         );
-                                     })}
-                                 </button>
-                                 
-                                 <AddToWatchlistButton movie={movie} variant="circle" />
-                                            {/* Nút Chuông Premium (Chỉ hiện khi đã thích & là phim bộ hoặc phim sắp chiếu) */}
-                                 {isFavorite && (movie.mediaType === 'TV' || movie.mediaType === 'tv' || movie.mediaType === 'series' || (seasons && seasons.length > 0) || isUpcoming) && (
-                                    <div className="relative w-[52px] h-[52px] md:w-11 md:h-11 shrink-0">
-                                        <AnimatePresence>
-                                            {showBellTooltip && (
-                                                <motion.div
-                                                    initial={{ opacity: 0, y: 8, scale: 0.95 }}
-                                                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                                                    exit={{ opacity: 0, y: 6, scale: 0.95 }}
-                                                    transition={{ type: 'spring', stiffness: 450, damping: 16, delay: 0.5 }}
-                                                    onClick={() => setShowBellTooltip(false)}
-                                                    className="absolute bottom-full mb-3 left-0 md:left-1/2 md:-translate-x-1/2 z-50 w-max whitespace-nowrap bg-[#1a1a1a]/95 backdrop-blur-md text-zinc-200 font-medium text-xs px-3.5 py-2 rounded-lg border border-white/10 shadow-[0_8px_30px_rgba(0,0,0,0.85)] cursor-pointer select-none flex items-center gap-1.5"
+                                            {/* Netflix Style Watchlist Button */}
+                                            <AddToWatchlistButton movie={movie} variant="netflix-tab" className="px-6" />
+
+                                            {/* Netflix Style Bell Button */}
+                                            {isFavorite && (movie.mediaType === 'TV' || movie.mediaType === 'tv' || movie.mediaType === 'series' || (seasons && seasons.length > 0) || isUpcoming) && (
+                                                <button
+                                                    onClick={() => {
+                                                        if (isUpcoming) {
+                                                            toggleAvailabilityNotification();
+                                                        } else {
+                                                            toggleNotification();
+                                                        }
+                                                        setShowBellTooltip(false);
+                                                    }}
+                                                    disabled={isLoadingNotify || !mounted}
+                                                    className={cn(
+                                                        "flex flex-col items-center justify-center gap-1.5 px-6 py-2 transition-colors shrink-0 relative",
+                                                        (isUpcoming ? notifyWhenAvailable : notifyOnNewEpisode) ? "text-red-500" : "text-gray-400"
+                                                    )}
                                                 >
-                                                    <span>{isUpcoming ? 'Bật nhận thông báo khi phim ra mắt nhé 🔔' : 'Bật nhận thông báo tập mới nhé 🔔'}</span>
-                                                    {/* Triangle pointing down */}
-                                                    <div className="absolute top-full left-[20px] md:left-1/2 md:-translate-x-1/2 border-x-[6px] border-x-transparent border-t-[6px] border-t-[#1a1a1a]/95" />
-                                                </motion.div>
+                                                    {isLoadingNotify ? (
+                                                        <Loader2 className="w-6 h-6 animate-spin" />
+                                                    ) : (isUpcoming ? notifyWhenAvailable : notifyOnNewEpisode) ? (
+                                                        <BellRing className="w-6 h-6" />
+                                                    ) : (
+                                                        <Bell className="w-6 h-6" />
+                                                    )}
+                                                    <span className="text-[10px] font-medium whitespace-nowrap">Thông báo</span>
+                                                </button>
                                             )}
-                                        </AnimatePresence>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <PhePhimTooltip text={isFavorite ? "Bỏ yêu thích" : "Yêu thích"} widthClass="w-max whitespace-nowrap">
+                                                <button
+                                                    onClick={async () => {
+                                                        if (!isFavorite) {
+                                                            setIsJustAdded(true);
+                                                            triggerExplosion();
+                                                        } else {
+                                                            setIsJustAdded(false);
+                                                        }
+                                                        await toggleFavorite();
+                                                    }}
+                                                    disabled={isLoadingFavorite}
+                                                    className={`cursor-pointer flex items-center justify-center w-[52px] h-[52px] md:w-11 md:h-11 rounded-full transition-all shrink-0 border relative ${isFavorite
+                                                        ? 'bg-black/40 text-white border-white hover:bg-white/10'
+                                                        : 'bg-black/40 text-white hover:bg-white/10 border-white/20 hover:border-white/50'
+                                                        } disabled:opacity-50 disabled:cursor-not-allowed`}
+                                                >
+                                                    {isLoadingFavorite || !mounted ? (
+                                                        <Loader2 className="w-5 h-5 animate-spin" />
+                                                    ) : isFavorite ? (
+                                                        <Check className="w-5 h-5" />
+                                                    ) : (
+                                                        <Heart className="w-5 h-5" />
+                                                    )}
 
-                                        <motion.button
-                                            initial={{ scale: 0.8, opacity: 0 }}
-                                            animate={{ scale: 1, opacity: 1 }}
-                                            transition={{ type: 'spring', stiffness: 450, damping: 16 }}
-                                            onClick={() => {
-                                                if (isUpcoming) {
-                                                    toggleAvailabilityNotification();
-                                                } else {
-                                                    toggleNotification();
-                                                }
-                                                setShowBellTooltip(false);
-                                            }}
-                                            disabled={isLoadingNotify || !mounted}
-                                            title={isUpcoming 
-                                                ? (notifyWhenAvailable ? 'Tắt thông báo khi phim ra mắt' : 'Bật thông báo khi phim ra mắt')
-                                                : (notifyOnNewEpisode ? 'Tắt thông báo tập mới' : 'Bật thông báo tập mới')
-                                            }
-                                            className={`
-                                                group cursor-pointer relative flex items-center justify-center w-[52px] h-[52px] md:w-11 md:h-11 rounded-lg md:rounded-full shrink-0 transition-colors duration-300
-                                                ${(isUpcoming ? notifyWhenAvailable : notifyOnNewEpisode) 
-                                                    ? 'bg-red-500/10 border border-red-500/30 hover:bg-red-500/20 hover:border-red-500/50 shadow-[0_0_15px_rgba(239,68,68,0.15)]' 
-                                                    : 'bg-white/10 hover:bg-white/20 border border-white/10'
-                                                }
-                                                disabled:opacity-50 disabled:cursor-not-allowed
-                                            `}
-                                        >
-                                            {isLoadingNotify ? (
-                                                <Loader2 className="w-5 h-5 animate-spin text-white" />
-                                            ) : (isUpcoming ? notifyWhenAvailable : notifyOnNewEpisode) ? (
-                                                <>
-                                                    {/* Hiệu ứng pulse tỏa sáng */}
-                                                    <span className="absolute inset-0 rounded-lg md:rounded-full animate-ping opacity-15 bg-red-500"></span>
-                                                    <BellRing className="w-5 h-5 text-red-500 drop-shadow-md group-hover:scale-110 transition-transform" />
-                                                </>
-                                            ) : (
-                                                <Bell className="w-5 h-5 text-white/70 group-hover:text-white group-hover:rotate-12 transition-transform" />
+                                                    {/* Particle Explosion */}
+                                                    {particles.map((p) => {
+                                                        const rad = (p.angle * Math.PI) / 180;
+                                                        const x = Math.cos(rad) * p.distance;
+                                                        const y = Math.sin(rad) * p.distance;
+                                                        return (
+                                                            <span
+                                                                key={p.id}
+                                                                className={cn("absolute rounded-full pointer-events-none animate-particle-pop z-[1000]", p.color)}
+                                                                style={{
+                                                                    left: '50%',
+                                                                    top: '50%',
+                                                                    width: `${p.size}px`,
+                                                                    height: `${p.size}px`,
+                                                                    marginLeft: `${-p.size/2}px`,
+                                                                    marginTop: `${-p.size/2}px`,
+                                                                    '--pop-x': `${x}px`,
+                                                                    '--pop-y': `${y}px`,
+                                                                    animationDelay: `${p.delay}s`,
+                                                                } as React.CSSProperties}
+                                                            />
+                                                        );
+                                                    })}
+                                                </button>
+                                            </PhePhimTooltip>
+                                        
+                                            <PhePhimTooltip text="Danh sách xem" widthClass="w-max whitespace-nowrap">
+                                                <AddToWatchlistButton movie={movie} variant="circle" />
+                                            </PhePhimTooltip>
+
+                                            {/* Nút Chuông Premium (Chỉ hiện khi đã thích & là phim bộ hoặc phim sắp chiếu) */}
+                                            {isFavorite && (movie.mediaType === 'TV' || movie.mediaType === 'tv' || movie.mediaType === 'series' || (seasons && seasons.length > 0) || isUpcoming) && (
+                                                <div className="relative w-[52px] h-[52px] md:w-11 md:h-11 shrink-0">
+                                                    <AnimatePresence>
+                                                        {showBellTooltip && (
+                                                            <motion.div
+                                                                initial={{ opacity: 0, y: 8, scale: 0.95 }}
+                                                                animate={{ opacity: 1, y: 0, scale: 1 }}
+                                                                exit={{ opacity: 0, y: 6, scale: 0.95 }}
+                                                                transition={{ type: 'spring', stiffness: 450, damping: 16, delay: 0.5 }}
+                                                                onClick={() => setShowBellTooltip(false)}
+                                                                className="absolute bottom-full mb-3 left-0 md:left-1/2 md:-translate-x-1/2 z-50 w-max whitespace-nowrap bg-[#1a1a1a]/95 backdrop-blur-md text-zinc-200 font-medium text-xs px-3.5 py-2 rounded-lg border border-white/10 shadow-[0_8px_30px_rgba(0,0,0,0.85)] cursor-pointer select-none flex items-center gap-1.5"
+                                                            >
+                                                                <span>{isUpcoming ? 'Bật nhận thông báo khi phim ra mắt nhé 🔔' : 'Bật nhận thông báo tập mới nhé 🔔'}</span>
+                                                                {/* Triangle pointing down */}
+                                                                <div className="absolute top-full left-[20px] md:left-1/2 md:-translate-x-1/2 border-x-[6px] border-x-transparent border-t-[6px] border-t-[#1a1a1a]/95" />
+                                                            </motion.div>
+                                                        )}
+                                                    </AnimatePresence>
+
+                                                    <PhePhimTooltip 
+                                                        text={isUpcoming 
+                                                            ? (notifyWhenAvailable ? 'Tắt thông báo phim ra mắt' : 'Bật thông báo phim ra mắt')
+                                                            : (notifyOnNewEpisode ? 'Tắt thông báo tập mới' : 'Bật thông báo tập mới')
+                                                        }
+                                                        widthClass="w-max whitespace-nowrap"
+                                                    >
+                                                        <motion.button
+                                                            initial={{ scale: 0.8, opacity: 0 }}
+                                                            animate={{ scale: 1, opacity: 1 }}
+                                                            transition={{ type: 'spring', stiffness: 450, damping: 16 }}
+                                                            onClick={() => {
+                                                                if (isUpcoming) {
+                                                                    toggleAvailabilityNotification();
+                                                                } else {
+                                                                    toggleNotification();
+                                                                }
+                                                                setShowBellTooltip(false);
+                                                            }}
+                                                            disabled={isLoadingNotify || !mounted}
+                                                            className={`
+                                                                group cursor-pointer relative flex items-center justify-center w-[52px] h-[52px] md:w-11 md:h-11 rounded-lg md:rounded-full shrink-0 transition-colors duration-300
+                                                                ${(isUpcoming ? notifyWhenAvailable : notifyOnNewEpisode) 
+                                                                    ? 'bg-red-500/10 border border-red-500/30 hover:bg-red-500/20 hover:border-red-500/50 shadow-[0_0_15px_rgba(239,68,68,0.15)]' 
+                                                                    : 'bg-white/10 hover:bg-white/20 border border-white/10'
+                                                                }
+                                                                disabled:opacity-50 disabled:cursor-not-allowed
+                                                            `}
+                                                        >
+                                                            {isLoadingNotify ? (
+                                                                <Loader2 className="w-5 h-5 animate-spin text-white" />
+                                                            ) : (isUpcoming ? notifyWhenAvailable : notifyOnNewEpisode) ? (
+                                                                <>
+                                                                    {/* Hiệu ứng pulse tỏa sáng */}
+                                                                    <span className="absolute inset-0 rounded-lg md:rounded-full animate-ping opacity-15 bg-red-500"></span>
+                                                                    <BellRing className="w-5 h-5 text-red-500 drop-shadow-md group-hover:scale-110 transition-transform" />
+                                                                </>
+                                                            ) : (
+                                                                <Bell className="w-5 h-5 text-white/70 group-hover:text-white group-hover:rotate-12 transition-transform" />
+                                                            )}
+                                                        </motion.button>
+                                                    </PhePhimTooltip>
+                                                </div>
                                             )}
-                                        </motion.button>
-                                    </div>
-                                )}
+                                        </>
+                                    )}
                                 </div>
                             </div>
 

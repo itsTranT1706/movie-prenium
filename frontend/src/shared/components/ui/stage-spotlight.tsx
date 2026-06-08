@@ -192,7 +192,7 @@ export function StageSpotlight({
     const mult = INTENSITY_MULTIPLIER[intensity];
 
     return (
-        <div className="stage-spotlight">
+        <div className="stage-spotlight hidden lg:block">
             {/* Soft ambient glow at top */}
             <div
                 className="absolute top-0 left-1/2 -translate-x-1/2 w-[120%] h-[300px]"
