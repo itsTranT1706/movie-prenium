@@ -198,17 +198,17 @@ export const NotificationItem: React.FC<NotificationItemProps> = ({
               transition={{ type: 'spring', stiffness: 350, damping: 25 }}
               onClick={(e) => e.stopPropagation()}
               className={`relative bg-[#0d0d0d] border border-zinc-800 text-white w-full flex flex-col md:flex-row overflow-hidden shadow-[0_0_80px_rgba(0,0,0,0.95)] rounded-none my-auto transition-all duration-300 ${
-                notification.data?.posterUrl ? 'max-w-3xl' : 'max-w-xl'
+                (notification.data?.posterUrl || notification.data?.imageUrl || notification.data?.iconUrl) ? 'max-w-3xl' : 'max-w-xl'
               }`}
             >
               {/* Soft decorative accent top glow bar */}
               <div className="absolute top-0 inset-x-0 h-[2px] bg-[#e50914] z-20" />
 
               {/* Poster Cover Column */}
-              {notification.data?.posterUrl && (
+              {(notification.data?.posterUrl || notification.data?.imageUrl || notification.data?.iconUrl) && (
                 <div className="relative w-full md:w-[260px] shrink-0 aspect-[2/3] md:aspect-auto border-b md:border-b-0 md:border-r border-zinc-800 bg-zinc-950 overflow-hidden flex items-center justify-center">
                   <img
-                    src={optimizeImageUrl(notification.data.posterUrl)}
+                    src={optimizeImageUrl(notification.data.posterUrl || notification.data.imageUrl || notification.data.iconUrl || '')}
                     alt={notification.title}
                     className="w-full h-full object-cover"
                   />
