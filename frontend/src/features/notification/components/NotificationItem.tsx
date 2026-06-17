@@ -252,7 +252,7 @@ export const NotificationItem: React.FC<NotificationItemProps> = ({
 
                   {/* Message body */}
                   <div className="text-zinc-300 text-sm md:text-base leading-relaxed font-sans select-text">
-                    <p className="text-zinc-300 leading-relaxed">{notification.message}</p>
+                    <p className="text-zinc-300 leading-relaxed whitespace-pre-line">{notification.message}</p>
                   </div>
                 </div>
 
