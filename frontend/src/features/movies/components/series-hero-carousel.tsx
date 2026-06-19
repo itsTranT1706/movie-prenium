@@ -95,7 +95,7 @@ export function SeriesHeroCarousel({ categories }: SeriesHeroCarouselProps) {
     };
 
     useEffect(() => {
-        if (!isAutoPlaying || showVideo) return;
+        if (!isAutoPlaying || showVideo || categories.length <= 1) return;
         const timer = setInterval(() => {
             setCurrentIndex((prev) => (prev + 1) % categories.length);
         }, 8000);
@@ -277,77 +277,55 @@ export function SeriesHeroCarousel({ categories }: SeriesHeroCarouselProps) {
                             </p>
                         </motion.div>
 
-                        {/* Actions container with same origin for alignment */}
-                        <motion.div
-                            layout
-                            initial={{ y: 20, opacity: 0 }}
-                            animate={{ 
-                                y: 0, 
-                                opacity: 1,
-                                scale: isShrunk ? 0.75 : 1,
-                                originX: 0,
-                                originY: 1
-                            }}
-                            transition={{ 
-                                delay: 0.9, 
-                                duration: 1.5, 
-                                ease: [0.33, 1, 0.68, 1]
-                            }}
-                            className="flex flex-wrap items-center gap-4"
-                        >
-                            <NavigationLink
-                                href={`/series/${activeCategory.slug}`}
-                                className="flex items-center gap-3 px-8 py-3 bg-white text-black rounded-md hover:bg-white/90 transition-all font-bold group/btn active:scale-95"
-                                loadingType="fade"
-                            >
-                                <Play className="w-5 h-5 fill-current" />
-                                <span className="text-lg">Khám phá ngay</span>
-                            </NavigationLink>
-                        </motion.div>
+                        {/* Actions container removed as per user request */}
                     </motion.div>
                 </motion.div>
             </AnimatePresence>
 
             {/* Navigation Controls */}
-            <div className="absolute top-1/2 left-4 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity hidden md:block z-30">
-                <button 
-                    onClick={(e) => {
-                        e.stopPropagation();
-                        setCurrentIndex((prev) => (prev - 1 + categories.length) % categories.length);
-                    }}
-                    className="w-12 h-12 flex items-center justify-center bg-black/40 text-white rounded-full hover:bg-black/60 transition-all active:scale-95"
-                >
-                    <ChevronLeft className="w-8 h-8" />
-                </button>
-            </div>
-            <div className="absolute top-1/2 right-4 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity hidden md:block z-30">
-                <button 
-                    onClick={(e) => {
-                        e.stopPropagation();
-                        setCurrentIndex((prev) => (prev + 1) % categories.length);
-                    }}
-                    className="w-12 h-12 flex items-center justify-center bg-black/40 text-white rounded-full hover:bg-black/60 transition-all active:scale-95"
-                >
-                    <ChevronRight className="w-8 h-8" />
-                </button>
-            </div>
+            {categories.length > 1 && (
+                <>
+                    <div className="absolute top-1/2 left-4 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity hidden md:block z-30">
+                        <button 
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                setCurrentIndex((prev) => (prev - 1 + categories.length) % categories.length);
+                            }}
+                            className="w-12 h-12 flex items-center justify-center bg-black/40 text-white rounded-full hover:bg-black/60 transition-all active:scale-95"
+                        >
+                            <ChevronLeft className="w-8 h-8" />
+                        </button>
+                    </div>
+                    <div className="absolute top-1/2 right-4 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity hidden md:block z-30">
+                        <button 
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                setCurrentIndex((prev) => (prev + 1) % categories.length);
+                            }}
+                            className="w-12 h-12 flex items-center justify-center bg-black/40 text-white rounded-full hover:bg-black/60 transition-all active:scale-95"
+                        >
+                            <ChevronRight className="w-8 h-8" />
+                        </button>
+                    </div>
 
-            {/* Pagination Indicators */}
-            <div className="absolute bottom-10 right-4 md:right-12 lg:right-20 flex gap-1.5 items-center z-30">
-                {categories.map((_, idx) => (
-                    <button
-                        key={idx}
-                        onClick={(e) => {
-                            e.stopPropagation();
-                            setCurrentIndex(idx);
-                        }}
-                        className={cn(
-                            "h-0.5 transition-all duration-300",
-                            currentIndex === idx ? "w-8 bg-gray-200" : "w-4 bg-gray-500 hover:bg-gray-400"
-                        )}
-                    />
-                ))}
-            </div>
+                    {/* Pagination Indicators */}
+                    <div className="absolute bottom-10 right-4 md:right-12 lg:right-20 flex gap-1.5 items-center z-30">
+                        {categories.map((_, idx) => (
+                            <button
+                                key={idx}
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    setCurrentIndex(idx);
+                                }}
+                                className={cn(
+                                    "h-0.5 transition-all duration-300",
+                                    currentIndex === idx ? "w-8 bg-gray-200" : "w-4 bg-gray-500 hover:bg-gray-400"
+                                )}
+                            />
+                        ))}
+                    </div>
+                </>
+            )}
 
             {/* Maturity Rating & Volume Overlay */}
             <div className="absolute bottom-[25%] right-0 flex items-center gap-4 z-40 pointer-events-none pr-4 md:pr-12 lg:pr-20 transition-all duration-700">

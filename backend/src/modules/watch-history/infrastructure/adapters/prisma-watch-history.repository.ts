@@ -59,10 +59,15 @@ export class PrismaWatchHistoryRepository implements WatchHistoryRepository {
           },
         );
         try {
+          // Strictly validate externalId: must be numeric (TMDB ID)
+          const rawExternalId = movieData.externalId || movieId;
+          const isNumeric = /^\d+$/.test(String(rawExternalId));
+          const validatedExternalId = isNumeric ? String(rawExternalId) : null;
+
           movieExists = await this.prisma.movie.create({
             data: {
               id: movieId,
-              externalId: movieData.externalId || movieId,
+              externalId: validatedExternalId,
               title: movieData.title || 'Unknown Movie',
               originalTitle: movieData.originalTitle,
               mediaType:
@@ -76,6 +81,9 @@ export class PrismaWatchHistoryRepository implements WatchHistoryRepository {
               rating: movieData.rating,
               genres: movieData.genres || [],
               provider: 'tmdb',
+              status: movieData.status 
+                ? (movieData.status === 'completed' || movieData.status === 'complete' ? 'complete' : 'ongoing')
+                : (/hoàn\s*tất|hoan\s*tat/i.test(movieData.episodeCurrent || movieData.episode_current || '') ? 'complete' : 'ongoing'),
             },
           });
           console.log(
@@ -144,117 +152,67 @@ export class PrismaWatchHistoryRepository implements WatchHistoryRepository {
 
       console.log('✅ [Repository] Using movie id:', actualMovieId);
 
-      // Mark all other episodes of the same movie as completed for this user
-      // This ensures that "Continue Watching" only shows the MOST RECENTLY opened episode
-      await this.prisma.watchHistory.updateMany({
-        where: {
-          userId,
-          movieId: actualMovieId,
-          episodeNumber: { not: episodeNum as any },
-          completed: false,
-        },
-        data: {
-          completed: true,
-        },
-      });
-
+      let data;
       try {
-        const data = await this.prisma.watchHistory.upsert({
+        data = await this.prisma.watchHistory.upsert({
           where: {
-            userId_movieId_episodeNumber: {
+            userId_movieId: {
               userId,
-              movieId: actualMovieId, // Use the actual movie ID
-              episodeNumber: episodeNum as any,
+              movieId: actualMovieId,
             },
           },
           update: {
+            episodeNumber: episodeNum as any,
             lastWatchedAt: new Date(),
             completed: false,
             serverName: serverName || undefined,
             serverDisplayName: serverDisplayName || undefined,
-            // DO NOT reset watchedTime and duration to 0 here
-            // They should only be updated via the /progress API
           },
           create: {
             userId,
-            movieId: actualMovieId, // Use the actual movie ID
-            episodeNumber: episodeNum,
-            serverName: serverName || undefined,
-            serverDisplayName: serverDisplayName || undefined,
-            firstWatchedAt: new Date(),
+            movieId: actualMovieId,
+            episodeNumber: episodeNum as any,
             lastWatchedAt: new Date(),
+            firstWatchedAt: new Date(),
             completed: false,
+            serverName: serverName || null,
+            serverDisplayName: serverDisplayName || null,
           },
           include: {
             movie: true,
           },
         });
-
-        console.log('✅ [Repository] Upserted successfully:', {
-          id: data.id,
-          movieId: data.movieId,
-          episodeNumber: data.episodeNumber,
-        });
-
-        return this.toDomain(data);
       } catch (error: any) {
-        if (error.code === 'P2002') {
-          console.log('ℹ️ [Repository] Concurrency conflict on watch history upsert. Retrying with update...');
-          const data = await this.prisma.watchHistory.update({
+        if (error?.code === 'P2002') {
+          console.warn('⚠️ [Repository] Upsert hit unique constraint race condition. Retrying with update.');
+          data = await this.prisma.watchHistory.update({
             where: {
-              userId_movieId_episodeNumber: {
+              userId_movieId: {
                 userId,
                 movieId: actualMovieId,
-                episodeNumber: episodeNum as any,
               },
             },
             data: {
-            lastWatchedAt: new Date(),
-            completed: false,
-            serverName: serverName || undefined,
-            serverDisplayName: serverDisplayName || undefined,
-            // DO NOT reset watchedTime and duration to 0 here
-          },
+              episodeNumber: episodeNum as any,
+              lastWatchedAt: new Date(),
+              completed: false,
+              serverName: serverName || undefined,
+              serverDisplayName: serverDisplayName || undefined,
+            },
             include: {
               movie: true,
             },
           });
-          return this.toDomain(data);
+        } else {
+          throw error;
         }
-        console.error('❌ [Repository] Upsert failed:', error);
-        throw error;
       }
+
+      return this.toDomain(data);
     } catch (error) {
       console.error('❌ [Repository] addOrUpdate error:', error);
       throw error;
     }
-  }
-
-  async markAsCompleted(
-    userId: string,
-    movieId: string,
-    episodeNumber?: number,
-  ): Promise<WatchHistory> {
-    const episodeNum = episodeNumber !== undefined ? episodeNumber : null;
-
-    const data = await this.prisma.watchHistory.update({
-      where: {
-        userId_movieId_episodeNumber: {
-          userId,
-          movieId,
-          episodeNumber: episodeNum as any,
-        },
-      },
-      data: {
-        completed: true,
-        lastWatchedAt: new Date(),
-      },
-      include: {
-        movie: true,
-      },
-    });
-
-    return this.toDomain(data);
   }
 
   async getContinueWatching(userId: string, limit = 20): Promise<any[]> {
@@ -287,19 +245,10 @@ export class PrismaWatchHistoryRepository implements WatchHistoryRepository {
       orderBy: {
         lastWatchedAt: 'desc',
       },
-      take: 100, // Fetch more to allow in-memory deduplication by movieId
+      take: limit,
     });
 
-    // Deduplicate by movieId to show only the latest episode for each show
-    const uniqueMovies = new Map<string, any>();
-    for (const item of data) {
-      if (!uniqueMovies.has(item.movie.id)) {
-        uniqueMovies.set(item.movie.id, item);
-      }
-      if (uniqueMovies.size >= limit) break;
-    }
-
-    return Array.from(uniqueMovies.values());
+    return data;
   }
 
   async getHistory(userId: string, limit = 20, offset = 0): Promise<any[]> {
@@ -335,14 +284,13 @@ export class PrismaWatchHistoryRepository implements WatchHistoryRepository {
         },
       });
     } else {
-      // Remove specific episode only
-      await this.prisma.watchHistory.delete({
+      // Remove specific episode only - since we only store one record per movie,
+      // we delete by userId_movieId if it matches the episodeNumber
+      await this.prisma.watchHistory.deleteMany({
         where: {
-          userId_movieId_episodeNumber: {
-            userId,
-            movieId,
-            episodeNumber: episodeNumber,
-          },
+          userId,
+          movieId,
+          episodeNumber,
         },
       });
     }

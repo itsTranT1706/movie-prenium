@@ -1,7 +1,6 @@
-import { NavigationLink, AnimatedShapeCard, StageSpotlight } from '@/shared/components/ui';
+import { StageSpotlight } from '@/shared/components/ui';
 import { serverApi } from '@/shared/lib/api/server';
-import { MoviesGrid } from '@/features/movies';
-import { SeriesHeroCarousel } from '@/features/movies/components/series-hero-carousel';
+import { SeriesPageClient } from './components/series-page-client';
 
 // Force dynamic rendering for this page
 export const dynamic = 'force-dynamic';
@@ -49,7 +48,7 @@ export default async function SeriesPage() {
             SERIES_TYPES.map(async (type) => {
                 // Fetch 16 movies for Phim Bo (grid), 5 for others (backdrops/buffer)
                 const limit = type.slug === 'phim-bo' ? 16 : 5;
-                const { movies } = await serverApi.getMoviesByType(type.slug, 1, limit);
+                const { movies, totalPages } = await serverApi.getMoviesByType(type.slug, 1, limit);
                 const firstMovie = movies[0];
 
                 // Fetch full details for the first movie to ensure trailerUrl is present
@@ -75,7 +74,8 @@ export default async function SeriesPage() {
                 return {
                     ...type,
                     featuredMovie,
-                    allMovies: movies || []
+                    allMovies: movies || [],
+                    totalPages: totalPages || 1,
                 };
             })
         );
@@ -90,51 +90,8 @@ export default async function SeriesPage() {
     return (
         <main className="min-h-screen bg-[#0a0a0a] pb-10 relative overflow-hidden">
             <StageSpotlight color="emerald" intensity="medium" />
-            {/* Desktop: Hero Carousel */}
-            <section className="hidden lg:block mb-8">
-                <SeriesHeroCarousel categories={categoriesWithData} />
-            </section>
-
-            {/* Mobile: 4 Static Category Cards (Ban đầu) */}
-            <section className="lg:hidden px-4 pt-24 pb-8 mb-4">
-                <div className="grid grid-cols-2 gap-4">
-                    {categoriesWithData.map((category, index) => (
-                        <AnimatedShapeCard
-                            key={category.slug}
-                            href={`/series/${category.slug}`}
-                            iconName={category.iconName}
-                            title={category.name}
-                            description={category.description}
-                            gradient={category.gradient}
-                            index={index}
-                        />
-                    ))}
-                </div>
-            </section>
-
-            <div className="container relative z-10 px-4 md:px-6">
-                {/* Featured Series Rows */}
-                <div className="space-y-16">
-                    {/* Phim Bộ Section */}
-                    <div className="mb-6">
-                        <div className="flex items-center justify-between mb-4">
-                            <h2 className="text-xl lg:text-3xl font-bold text-white tracking-tight">
-                                Phim Bộ Mới Nhất
-                            </h2>
-                            <NavigationLink
-                                href="/series/phim-bo"
-                                className="text-sm font-semibold text-gray-400 hover:text-white transition-colors bg-white/5 px-4 py-2 rounded-full hover:bg-white/10"
-                                loadingType="fade"
-                            >
-                                Xem tất cả
-                            </NavigationLink>
-                        </div>
-                        <MoviesGrid initialMovies={initialSeriesMovies} />
-                    </div>
-
-                    {/* Additional rows could be added here for other categories */}
-                </div>
-            </div>
+            
+            <SeriesPageClient categoriesWithData={categoriesWithData} />
         </main>
     );
 }

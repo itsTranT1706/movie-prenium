@@ -28,6 +28,8 @@ export interface Room {
   currentEpisode?: number;
   serverIndex?: number;
   title: string;
+  posterUrl?: string;
+  backdropUrl?: string;
   visibility: RoomVisibility;
   password?: string;
   maxParticipants: number;
@@ -57,6 +59,8 @@ export interface CreateRoomData {
   currentEpisode?: number;
   serverIndex?: number;
   title: string;
+  posterUrl?: string;
+  backdropUrl?: string;
   visibility: RoomVisibility;
   password?: string;
   maxParticipants?: number;

@@ -5,7 +5,7 @@ import { useWatchTogether } from '../context/watch-together-context';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { ScrollArea } from './ui/scroll-area';
-import { Send, Users, MessageSquare, StickyNote, Image as ImageIcon, LogOut, Popcorn, X, Loader2, ThumbsUp, Plus } from 'lucide-react';
+import { Send, Users, MessageSquare, StickyNote, Image as ImageIcon, LogOut, Popcorn, X, Loader2, ThumbsUp, Plus, Copy } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
 import {
@@ -23,7 +23,7 @@ import { cn } from '@/shared/lib/utils';
 import { ZoomableImage } from '@/shared/components/zoomable-image';
 
 export const WatchPartyControls = () => {
-    const { messages, sendMessage, participants, leaveRoom, typingUsers, sendTyping } = useWatchTogether();
+    const { messages, sendMessage, participants, leaveRoom, typingUsers, sendTyping, room } = useWatchTogether();
     const { user } = useAuth();
     const [inputValue, setInputValue] = useState('');
     const [activeTab, setActiveTab] = useState<'chat' | 'participants'>('chat');
@@ -206,19 +206,38 @@ export const WatchPartyControls = () => {
                         )}
                     </button>
                 </div>
-
+                
+                <button 
+                    onClick={() => {
+                        const code = room?.name || room?.title || room?.id;
+                        if (code) {
+                            navigator.clipboard.writeText(code);
+                            toast.success(`Đã sao chép mã phòng: ${code}`);
+                        }
+                    }}
+                    className="flex items-center gap-1.5 px-2.5 py-1.5 mr-2 text-white/70 hover:text-white hover:bg-white/10 rounded-lg transition-all active:scale-95"
+                    title="Sao chép mã phòng"
+                >
+                    <Copy className="w-4 h-4" />
+                    <span className="text-[11px] font-semibold uppercase tracking-wider hidden sm:inline">Mã phòng</span>
+                </button>
             </div>
 
             {/* Content Area */}
-            <div className="flex-1 overflow-hidden relative bg-[#1a1b1e]">
+            <div className="flex-1 overflow-hidden relative bg-[#121212]">
+                {/* Logo Watermark */}
+                <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-10 z-0">
+                    <img src="/logo-footer.png" alt="Watermark" className="w-96 object-contain grayscale" />
+                </div>
+                
                 {activeTab === 'chat' ? (
-                    <div className="absolute inset-0 flex flex-col">
+                    <div className="absolute inset-0 flex flex-col z-10">
                         <div
-                            className="flex-1 overflow-y-auto p-4 space-y-4 scrollbar-thin scrollbar-thumb-[#1a1b1e] scrollbar-track-transparent"
+                            className="flex-1 overflow-y-auto p-4 space-y-4 scrollbar-thin scrollbar-thumb-white/10 scrollbar-track-transparent relative"
                         >
                             <div className="flex flex-col items-center justify-center p-8 mt-4 mb-6 mx-2 relative overflow-hidden">
                                 <div className="absolute top-0 inset-x-0 h-[100px] bg-gradient-to-b from-white/5 to-transparent pointer-events-none" />
-                                <div className="w-20 h-20 bg-white/5 rounded-full flex items-center justify-center mb-4 relative z-10">
+                                <div className="w-20 h-20 flex items-center justify-center mb-4 relative z-10">
                                     <img
                                         src="/popcorn.png"
                                         alt="Popcorn"
@@ -307,7 +326,7 @@ export const WatchPartyControls = () => {
                         )}
 
                         {/* Input Area */}
-                        <div className="px-4 pb-6 pt-2 bg-[#1a1b1e] border-t border-white/5 shrink-0">
+                        <div className="px-3 pb-3 pt-2 bg-[#121212] border-t border-white/5 shrink-0 z-10 relative">
                             {/* Image Preview */}
                             {imagePreview && (
                                 <div className="mb-3 relative inline-block group/preview">

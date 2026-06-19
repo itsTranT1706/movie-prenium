@@ -47,6 +47,7 @@ interface HlsVideoPlayerProps {
   serverDisplayName?: string;
   servers?: { id: string; name: string }[];
   onServerSelect?: (serverId: string) => void;
+  onFullscreenChange?: (isFullscreen: boolean) => void;
 }
 
 export function HlsVideoPlayer({
@@ -73,7 +74,8 @@ export function HlsVideoPlayer({
   serverName,
   serverDisplayName,
   servers = [],
-  onServerSelect
+  onServerSelect,
+  onFullscreenChange
 }: HlsVideoPlayerProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -110,11 +112,8 @@ export function HlsVideoPlayer({
   const [showAutoNext, setShowAutoNext] = useState(false);
 
   // Mobile specific gestures
-  const [brightness, setBrightness] = useState(1.0);
   const [isIOS, setIsIOS] = useState(false);
   const [isForceLandscape, setIsForceLandscape] = useState(false);
-  const [gestureType, setGestureType] = useState<'none' | 'volume' | 'brightness'>('none');
-  const [gestureValue, setGestureValue] = useState(0);
   const [doubleTapFeedback, setDoubleTapFeedback] = useState<{ show: boolean; side: 'left' | 'right'; x: number; y: number } | null>(null);
   const [longPressFeedback, setLongPressFeedback] = useState<{ show: boolean; x: number; y: number } | null>(null);
   const lastClickRef = useRef<{ time: number; x: number; y: number } | null>(null);
@@ -130,7 +129,7 @@ export function HlsVideoPlayer({
   const [hoverPosition, setHoverPosition] = useState<number>(0);
 
   // Ref tracking for touch swipe gestures
-  const touchStartRef = useRef<{ x: number; y: number; time: number; volume: number; brightness: number } | null>(null);
+  const touchStartRef = useRef<{ x: number; y: number; time: number } | null>(null);
   const lastTapRef = useRef<{ time: number; x: number; y: number } | null>(null);
   const controlsTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const singleTapTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -147,6 +146,25 @@ export function HlsVideoPlayer({
     const ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     setIsIOS(ios);
   }, []);
+
+  // Force maximum volume on mobile devices and disable muted state
+  useEffect(() => {
+    if (isMobile) {
+      setVolume(1);
+      setIsMuted(false);
+      if (videoRef.current) {
+        videoRef.current.volume = 1;
+        videoRef.current.muted = false;
+      }
+    }
+  }, [isMobile, videoRef]);
+
+  // Sync fullscreen state changes with parent component
+  useEffect(() => {
+    if (onFullscreenChange) {
+      onFullscreenChange(isFullscreen);
+    }
+  }, [isFullscreen, onFullscreenChange]);
 
   // Initialize HLS or native playback
   useEffect(() => {
@@ -170,17 +188,6 @@ export function HlsVideoPlayer({
       setIsBuffering(true);
     }
 
-    // Store current time AND playing state IN REFS before destroying player
-    // This allows seamless resuming when switching servers/languages
-    if (hlsRef.current && video.currentTime > 0) {
-      preservedTimeRef.current = video.currentTime;
-      wasPlayingRef.current = !video.paused;
-      console.log('[HlsVideoPlayer] 💾 Saving state for potential resume:', {
-        time: preservedTimeRef.current,
-        playing: wasPlayingRef.current
-      });
-      localStorage.setItem(`phephim_progress_${movieId}_ep${episodeNumber || '1'}`, video.currentTime.toString());
-    }
 
     // Clean up previous HLS instance
     if (hlsRef.current) {
@@ -282,8 +289,16 @@ export function HlsVideoPlayer({
     }
 
     return () => {
-      if (videoRef.current && videoRef.current.currentTime > 0) {
-        localStorage.setItem(`phephim_progress_${movieId}_ep${episodeNumber || '1'}`, videoRef.current.currentTime.toString());
+      const video = videoRef.current;
+      if (video && video.currentTime > 0) {
+        preservedTimeRef.current = video.currentTime;
+        wasPlayingRef.current = !video.paused;
+        console.log('[HlsVideoPlayer] 💾 Saving state for potential resume (cleanup):', {
+          time: preservedTimeRef.current,
+          playing: wasPlayingRef.current,
+          ep: episodeNumber
+        });
+        localStorage.setItem(`phephim_progress_${movieId}_ep${episodeNumber || '1'}`, video.currentTime.toString());
       }
       if (hlsRef.current) {
         hlsRef.current.destroy();
@@ -294,6 +309,10 @@ export function HlsVideoPlayer({
 
   // Load Saved watch progress (LocalStorage & cross-device server sync fallback)
   useEffect(() => {
+    // Reset savedTime to prevent progress carrying over from previous episode/movie
+    setSavedTime(0);
+    setShowResumePrompt(false);
+
     const loadProgress = async () => {
       let localTime = 0;
       try {
@@ -659,31 +678,53 @@ export function HlsVideoPlayer({
 
     if (!isFullscreen) {
       try {
-        if (container.requestFullscreen) {
+        if (isIOS) {
+          // iOS Safari doesn't support element-level Fullscreen reliably
+          // We force "fake fullscreen" to guarantee custom HTML controls are kept
+          setIsFullscreen(true);
+          if (isMobile) {
+            setIsForceLandscape(true);
+          }
+          // Strict iOS Safari scroll & bounce lock
+          const scrollY = window.scrollY;
+          document.body.style.position = 'fixed';
+          document.body.style.top = `-${scrollY}px`;
+          document.body.style.width = '100%';
+          document.body.style.height = '100dvh';
+          document.body.style.overflow = 'hidden';
+        } else if (container.requestFullscreen) {
           await container.requestFullscreen();
         } else if ((container as any).webkitRequestFullscreen) {
           await (container as any).webkitRequestFullscreen();
-        } else if (isIOS && (video as any).webkitEnterFullscreen) {
-          // iOS Safari specific fullscreen on video node itself
-          (video as any).webkitEnterFullscreen();
         }
-        setIsFullscreen(true);
       } catch (err) {
         console.error('Fullscreen request failed:', err);
       }
     } else {
       try {
-        if (document.exitFullscreen) {
+        if (isIOS) {
+          // Exit fake fullscreen
+          setIsFullscreen(false);
+          setIsForceLandscape(false);
+          
+          // Restore iOS Safari scroll & bounce lock
+          const scrollY = parseInt(document.body.style.top || '0', 10) * -1;
+          document.body.style.position = '';
+          document.body.style.top = '';
+          document.body.style.width = '';
+          document.body.style.height = '';
+          document.body.style.overflow = '';
+          window.scrollTo(0, scrollY);
+        } else if (document.exitFullscreen) {
           await document.exitFullscreen();
         } else if ((document as any).webkitExitFullscreen) {
           await (document as any).webkitExitFullscreen();
         }
-        setIsFullscreen(false);
       } catch (err) {
         console.error('Exit fullscreen failed:', err);
       }
     }
-  }, [isFullscreen, isIOS]);
+  }, [isFullscreen, isIOS, isMobile]);
 
   // Handle floating buttons visibility (Skip Intro & Auto Next)
   useEffect(() => {
@@ -707,14 +748,43 @@ export function HlsVideoPlayer({
   // Handle document fullscreen change events
   useEffect(() => {
     const handleFsChange = () => {
-      const fs = !!(
-        document.fullscreenElement ||
-        (document as any).webkitFullscreenElement
-      );
-      setIsFullscreen(fs);
+      const fsElement = document.fullscreenElement || (document as any).webkitFullscreenElement;
+      const fs = !!fsElement;
+
+      if (fs) {
+        setIsFullscreen(true);
+      } else {
+        // On iOS (especially iPhone), we might be in "fake fullscreen" mode
+        // which doesn't have a native fullscreen element.
+        // We only auto-exit if the browser actually supports element-level fullscreen.
+        const supportsElementFs = !!(
+          document.documentElement.requestFullscreen ||
+          (document.documentElement as any).webkitRequestFullscreen
+        );
+
+        if (supportsElementFs || !isIOS) {
+          setIsFullscreen(false);
+          if (isIOS) document.body.style.overflow = '';
+        }
+      }
 
       if (isMobile) {
-        setIsForceLandscape(fs);
+        // For orientation, we follow the same logic
+        const fsElement = document.fullscreenElement || (document as any).webkitFullscreenElement;
+        const fs = !!fsElement;
+
+        if (fs) {
+          setIsForceLandscape(true);
+        } else {
+          const supportsElementFs = !!(
+            document.documentElement.requestFullscreen ||
+            (document.documentElement as any).webkitRequestFullscreen
+          );
+          if (supportsElementFs || !isIOS) {
+            setIsForceLandscape(false);
+          }
+        }
+
         const screenObj = window.screen as any;
         if (fs) {
           if (screenObj && screenObj.orientation && typeof screenObj.orientation.lock === 'function') {
@@ -734,14 +804,69 @@ export function HlsVideoPlayer({
       }
     };
 
+    const handlePresentationModeChange = () => {
+      const video = videoRef.current;
+      if (!video) return;
+      
+      // @ts-ignore - webkitPresentationMode is iOS-specific
+      if (video.webkitPresentationMode === 'fullscreen') {
+        // If native iOS fullscreen is entered, try to exit it and use our fake one
+        try {
+          // @ts-ignore
+          video.webkitExitFullscreen?.();
+        } catch (err) {
+          console.error('[HlsVideoPlayer] Error exiting native iOS fullscreen:', err);
+        }
+        // Ensure our custom fullscreen is active
+        if (!isFullscreen) {
+          setIsFullscreen(true);
+          if (isMobile) {
+            setIsForceLandscape(true);
+          }
+          document.body.style.overflow = 'hidden';
+        }
+      }
+    };
+
     document.addEventListener('fullscreenchange', handleFsChange);
     document.addEventListener('webkitfullscreenchange', handleFsChange);
+    // @ts-ignore - webkitpresentationmodechanged is iOS-specific
+    document.addEventListener('webkitpresentationmodechanged', handlePresentationModeChange);
 
     return () => {
       document.removeEventListener('fullscreenchange', handleFsChange);
       document.removeEventListener('webkitfullscreenchange', handleFsChange);
+      // @ts-ignore
+      document.removeEventListener('webkitpresentationmodechanged', handlePresentationModeChange);
     };
   }, [isMobile]);
+
+  // Cleanup body overflow on unmount and handle iOS scroll lock
+  useEffect(() => {
+    if (isFullscreen && isIOS) {
+      document.body.style.overflow = 'hidden';
+      document.body.style.position = 'fixed';
+      document.body.style.top = `0px`;
+      document.body.style.left = '0px';
+      document.body.style.right = '0px';
+      document.body.style.bottom = '0px';
+    } else {
+      document.body.style.overflow = '';
+      document.body.style.position = '';
+      document.body.style.top = '';
+      document.body.style.left = '';
+      document.body.style.right = '';
+      document.body.style.bottom = '';
+    }
+    return () => {
+      document.body.style.overflow = '';
+      document.body.style.position = '';
+      document.body.style.top = '';
+      document.body.style.left = '';
+      document.body.style.right = '';
+      document.body.style.bottom = '';
+    };
+  }, [isFullscreen, isIOS]);
 
   // Keyboard controls
   useEffect(() => {
@@ -816,9 +941,7 @@ export function HlsVideoPlayer({
     touchStartRef.current = {
       x,
       y,
-      time: Date.now(),
-      volume,
-      brightness
+      time: Date.now()
     };
 
     // Reset long press state
@@ -850,68 +973,9 @@ export function HlsVideoPlayer({
     }, 500);
   };
 
-  const handleTouchMove = (e: React.TouchEvent) => {
-    if (!isMobile || !touchStartRef.current || e.touches.length !== 1) return;
-    const touch = e.touches[0];
-    const rect = e.currentTarget.getBoundingClientRect();
-    const x = touch.clientX - rect.left;
-    const y = touch.clientY - rect.top;
-
-    const start = touchStartRef.current;
-    const deltaX = x - start.x;
-    const deltaY = y - start.y;
-
-    const isLandscape = isMobile && isForceLandscape;
-    const isGestureSwipe = isLandscape
-      ? (Math.abs(deltaX) > 20 && Math.abs(deltaX) > Math.abs(deltaY) * 1.2)
-      : (Math.abs(deltaY) > 20 && Math.abs(deltaY) > Math.abs(deltaX) * 1.2);
-
-    // Adjust Volume/Brightness based on swipe
-    if (isGestureSwipe) {
-      const activeSize = isLandscape ? rect.width : rect.height;
-      const isRightSide = isLandscape ? start.y > rect.height / 2 : start.x > rect.width / 2;
-
-      // Calculate percentage change
-      // Portrait: -deltaY (up is increase)
-      // Landscape: 
-      //   Swipe Right on screen (Up on video) -> Increase
-      //   Swipe Left on screen (Down on video) -> Decrease
-      let percentChange = 0;
-      if (isLandscape) {
-        percentChange = deltaX / activeSize;
-      } else {
-        percentChange = -deltaY / activeSize;
-      }
-
-      if (isRightSide) {
-        // Volume adjustment
-        setGestureType('volume');
-        const nextVol = Math.max(0, Math.min(1, start.volume + percentChange));
-        if (videoRef.current) {
-          try {
-            videoRef.current.volume = nextVol;
-          } catch (e) {
-            // iOS Safari might block programmatic volume changes
-          }
-        }
-        setVolume(nextVol);
-        setIsMuted(nextVol === 0);
-        setGestureValue(Math.round(nextVol * 100));
-      } else {
-        // Brightness adjustment
-        setGestureType('brightness');
-        const nextBright = Math.max(0.2, Math.min(1.8, start.brightness + percentChange));
-        setBrightness(nextBright);
-        setGestureValue(Math.round(nextBright * 55.5)); // Map roughly to a visual number
-      }
-      triggerControlsTimeout();
-    }
-  };
-
   const handleTouchEnd = (e: React.TouchEvent) => {
     if (!isMobile) return;
     triggerControlsTimeout();
-    setGestureType('none');
 
     // Clear long press timeout
     if (longPressTimeoutRef.current) {
@@ -960,7 +1024,8 @@ export function HlsVideoPlayer({
         const tapX = lastTap.x;
         const tapY = lastTap.y;
 
-        const isRightSide = (isMobile && isForceLandscape)
+        const isPlayerRotated = isMobile && isFullscreen && (typeof window !== 'undefined' && window.innerHeight > window.innerWidth);
+        const isRightSide = isPlayerRotated
           ? tapY > rect.height / 2
           : tapX > effectiveWidth / 2;
 
@@ -1054,16 +1119,18 @@ export function HlsVideoPlayer({
   // Next episode overlay status
   const timeRemaining = duration - currentTime;
 
+  const isPlayerRotated = isMobile && isFullscreen && (typeof window !== 'undefined' && window.innerHeight > window.innerWidth);
+
   return (
     <div
       ref={containerRef}
-      className={`relative w-full h-full overflow-hidden select-none bg-black text-white ${isFullscreen ? 'h-screen w-screen' : 'rounded-xl shadow-2xl'
+      className={`hls-player-container ${isFullscreen && isIOS ? 'fixed inset-0 z-[9999] h-[100dvh] w-[100dvw] hls-player-fake-fullscreen' : 'relative w-full h-full'} overflow-hidden select-none bg-black text-white ${isFullscreen
+          ? (!isIOS ? 'h-[100dvh] w-[100dvw]' : '')
+          : 'rounded-xl shadow-2xl'
         }`}
-      style={{ filter: `brightness(${brightness})` }}
       onMouseMove={triggerControlsTimeout}
       onMouseLeave={() => isPlaying && !isSettingsOpen && !isServerDropdownOpen && !showEpisodePanel && setShowControls(false)}
       onTouchStart={isMobile ? handleTouchStart : undefined}
-      onTouchMove={isMobile ? handleTouchMove : undefined}
       onTouchEnd={isMobile ? handleTouchEnd : undefined}
       onDoubleClick={(e) => {
         // Double-click for mobile fullscreen (landscape mode)
@@ -1076,7 +1143,8 @@ export function HlsVideoPlayer({
         const effectiveWidth = window.innerWidth;
         const x = e.clientX;
         const y = e.clientY;
-        const isRightSide = isForceLandscape ? (y > rect.height / 2) : (x > effectiveWidth / 2);
+        const isPlayerRotated = isMobile && isFullscreen && (typeof window !== 'undefined' && window.innerHeight > window.innerWidth);
+        const isRightSide = isPlayerRotated ? (y > rect.height / 2) : (x > effectiveWidth / 2);
         const seekAmount = isRightSide ? 10 : -10;
 
         if (videoRef.current) {
@@ -1093,7 +1161,7 @@ export function HlsVideoPlayer({
         setTimeout(() => setDoubleTapFeedback(null), 600);
       }}
     >
-      <div className={`w-full h-full relative ${isForceLandscape ? 'forced-landscape-content' : ''}`}>
+      <div className="hls-player-inner w-full h-full relative">
         {/* Video Element */}
         <video
           ref={videoRef}
@@ -1101,6 +1169,8 @@ export function HlsVideoPlayer({
           poster={posterUrl}
           preload="auto"
           playsInline
+          webkit-playsinline
+          controls={false}
           onClick={!isMobile ? handlePlayPause : undefined}
           onPlay={() => {
             setIsPlaying(true);
@@ -1176,38 +1246,18 @@ export function HlsVideoPlayer({
           <div
             className="absolute inset-0 z-10"
             onTouchStart={handleTouchStart}
-            onTouchMove={handleTouchMove}
             onTouchEnd={handleTouchEnd}
           />
         )}
 
-        {/* Gesture Feedback Indicators */}
         <AnimatePresence>
-          {gestureType !== 'none' && (
-            <motion.div
-              initial={{ opacity: 0, scale: 0.8 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0 }}
-              className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-black/75 px-5 py-3 rounded-2xl flex flex-col items-center gap-2 z-40 pointer-events-none border border-white/10 backdrop-blur-md"
-            >
-              {gestureType === 'volume' ? (
-                <VolumeUpIcon size={32} className="text-blue-400 animate-pulse" />
-              ) : (
-                <Sun className="w-8 h-8 text-yellow-400 animate-pulse" />
-              )}
-              <span className="text-xs font-black tracking-widest uppercase">
-                {gestureType === 'volume' ? `Âm lượng` : `Độ sáng`}: {gestureValue}%
-              </span>
-            </motion.div>
-          )}
-
           {doubleTapFeedback?.show && (
             <motion.div
               initial={{ opacity: 0, scale: 0.5 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0 }}
-              className="absolute z-40 pointer-events-none bg-black/50 border border-white/10 p-3 rounded-full flex flex-col items-center justify-center backdrop-blur-md"
-              style={isForceLandscape ? {
+              className="absolute z-40 pointer-events-none flex flex-col items-center justify-center"
+              style={isPlayerRotated ? {
                 top: '50%',
                 left: doubleTapFeedback.side === 'left' ? '25%' : '75%',
                 transform: 'translate(-50%, -50%)',
@@ -1218,9 +1268,9 @@ export function HlsVideoPlayer({
               }}
             >
               {doubleTapFeedback.side === 'left' ? (
-                <SeekBackward10Icon size={32} className="text-white" />
+                <SeekBackward10Icon size={40} className="text-white drop-shadow-[0_4px_8px_rgba(0,0,0,0.5)]" />
               ) : (
-                <SeekForward10Icon size={32} className="text-white" />
+                <SeekForward10Icon size={40} className="text-white drop-shadow-[0_4px_8px_rgba(0,0,0,0.5)]" />
               )}
             </motion.div>
           )}
@@ -1231,8 +1281,8 @@ export function HlsVideoPlayer({
               initial={{ opacity: 0, scale: 0.8 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0 }}
-              className="absolute z-40 pointer-events-none bg-black/75 border border-white/10 px-4 py-2 rounded-full flex items-center justify-center backdrop-blur-md"
-              style={isForceLandscape ? {
+              className="absolute z-40 pointer-events-none bg-transparent px-4 py-2 flex items-center justify-center drop-shadow-lg"
+              style={isPlayerRotated ? {
                 top: '20%',
                 left: '50%',
                 transform: 'translate(-50%, -50%)',
@@ -1319,7 +1369,7 @@ export function HlsVideoPlayer({
 
         {/* Netflix-style Pause Screen (Dim background, Info on left) */}
         <AnimatePresence>
-          {!isPlaying && hasPlayed && (
+          {!isPlaying && hasPlayed && !isMobile && (
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
@@ -1353,14 +1403,91 @@ export function HlsVideoPlayer({
           )}
         </AnimatePresence>
 
+        {/* Mobile Center Controls Overlay (Seek Back, Play/Pause, Seek Forward) */}
+        <AnimatePresence>
+          {isMobile && showControls && (
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className={`absolute left-1/2 -translate-x-1/2 -translate-y-1/2 z-30 pointer-events-auto flex items-center justify-center gap-14 select-none ${isFullscreen ? 'top-1/2' : 'top-[43%]'}`}
+            >
+              {/* Rewind Button */}
+              <motion.button
+                whileTap={{ scale: 0.85 }}
+                className="p-3 active:scale-95 text-white active:opacity-75 transition-all cursor-pointer flex items-center justify-center"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  seekBackward10();
+                }}
+                onTouchStart={(e) => {
+                  e.stopPropagation();
+                }}
+                onTouchEnd={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  seekBackward10();
+                }}
+              >
+                <SeekBackward10Icon size={36} className="text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.6)]" />
+              </motion.button>
+
+              {/* Play / Pause Button */}
+              <motion.button
+                whileTap={{ scale: 0.85 }}
+                className="p-4 active:scale-90 text-white active:opacity-75 transition-all cursor-pointer flex items-center justify-center"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handlePlayPause();
+                }}
+                onTouchStart={(e) => {
+                  e.stopPropagation();
+                }}
+                onTouchEnd={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  handlePlayPause();
+                }}
+              >
+                {isPlaying ? (
+                  <PauseIcon size={52} className="text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.6)]" />
+                ) : (
+                  <PlayIcon size={52} className="text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.6)]" />
+                )}
+              </motion.button>
+
+              {/* Fast Forward Button */}
+              <motion.button
+                whileTap={{ scale: 0.85 }}
+                className="p-3 active:scale-95 text-white active:opacity-75 transition-all cursor-pointer flex items-center justify-center"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  seekForward10();
+                }}
+                onTouchStart={(e) => {
+                  e.stopPropagation();
+                }}
+                onTouchEnd={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  seekForward10();
+                }}
+              >
+                <SeekForward10Icon size={36} className="text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.6)]" />
+              </motion.button>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         {/* Controls Overlay */}
         <div
-          className={`absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/60 transition-opacity duration-300 z-20 flex flex-col justify-between p-4 pointer-events-none ${showControls ? 'opacity-100' : 'opacity-0'
+          className={`absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/60 transition-opacity duration-300 z-20 flex flex-col justify-between pointer-events-none ${showControls ? 'opacity-100' : 'opacity-0'
             }`}
         >
           {/* Top Header with subtle overlay */}
           <div
-            className="relative pointer-events-auto -mx-4 -mt-4 px-6 pt-4 pb-3 mb-4"
+            className="relative pointer-events-auto px-4 pt-4 pb-3 mb-4"
+            style={{ paddingTop: isFullscreen ? 'calc(16px + env(safe-area-inset-top))' : '16px' }}
             onTouchStart={(e) => e.stopPropagation()}
             onTouchEnd={(e) => e.stopPropagation()}
             onClick={(e) => e.stopPropagation()}
@@ -1369,33 +1496,49 @@ export function HlsVideoPlayer({
             <div className="absolute inset-0 bg-gradient-to-b from-black/90 via-black/60 to-transparent pointer-events-none" />
 
             <div className="relative flex items-center justify-between w-full">
-              {/* Back button - only visible on mobile when not fullscreen */}
-              {isMobile && !isFullscreen && (
-                <NavigationLink
-                  href={`/movies/${movieId}`}
-                  className="p-2 -ml-2 text-white/90 hover:text-white transition-colors cursor-pointer"
-                >
-                  <ChevronLeft className="w-6 h-6" />
-                </NavigationLink>
-              )}
-              {(!isMobile || isFullscreen) && (
-                <div className={`flex flex-col gap-0.5 ${isMobile && !isFullscreen ? 'pl-2' : 'pl-3'}`}>
-                  <h1 className={`${isMobile ? 'text-sm' : 'text-base'} font-black text-white tracking-wide truncate max-w-sm leading-tight flex items-center gap-1.5`}>
-                    <span>{title}</span>
-                    {isMobile && isFullscreen && episodeNumber && (
-                      <span className="opacity-60 font-medium flex items-center gap-1.5">
-                        <span className="text-[10px]">●</span>
-                        <span>Tập {episodeNumber}</span>
-                      </span>
-                    )}
-                  </h1>
-                  {episodeName && (
-                    <span className={`${isMobile ? 'text-xs' : 'text-[13px]'} font-medium text-zinc-400 truncate max-w-sm leading-tight`}>{episodeName}</span>
+              {/* Left Group: Back Button + Title/Episode */}
+              <div className="flex items-center gap-1">
+                {/* Back button - only visible on mobile when not fullscreen */}
+                {isMobile && !isFullscreen && (
+                  <NavigationLink
+                    href={`/movies/${movieId}`}
+                    className="p-2 -ml-2 text-white/90 hover:text-white transition-colors cursor-pointer shrink-0"
+                  >
+                    <ChevronLeft className="w-6 h-6" />
+                  </NavigationLink>
+                )}
+                
+                <div className={`flex flex-col gap-0.5 ${isMobile && !isFullscreen ? 'pl-1' : 'pl-3'}`}>
+                  {isMobile ? (
+                    episodeNumber ? (
+                      <h1 className="text-sm font-black text-white tracking-wide">
+                        Tập {episodeNumber}
+                      </h1>
+                    ) : (
+                      <h1 className="text-sm font-black text-white tracking-wide truncate max-w-[200px]">
+                        {title}
+                      </h1>
+                    )
+                  ) : (
+                    <>
+                      <h1 className={`${isMobile ? 'text-sm' : 'text-base'} font-black text-white tracking-wide truncate max-w-sm leading-tight flex items-center gap-1.5`}>
+                        <span>{title}</span>
+                        {episodeNumber && (
+                          <span className="opacity-60 font-medium flex items-center gap-1.5">
+                            <span className="text-[10px]">●</span>
+                            <span>Tập {episodeNumber}</span>
+                          </span>
+                        )}
+                      </h1>
+                      {episodeName && (
+                        <span className={`${isMobile ? 'text-xs' : 'text-[13px]'} font-medium text-zinc-400 truncate max-w-sm leading-tight`}>{episodeName}</span>
+                      )}
+                    </>
                   )}
                 </div>
-              )}
+              </div>
 
-              {/* Episode List Toggle Button - Hidden on mobile when not fullscreen to save space */}
+              {/* Episode List Toggle Button - Visible on mobile fullscreen and desktop */}
               {episodes.length > 0 && (!isMobile || isFullscreen) && (
                 <PhePhimTooltip text="Danh sách các tập phim" position="bottom" widthClass="w-max whitespace-nowrap" disabled={isMobile}>
                   <button
@@ -1404,7 +1547,7 @@ export function HlsVideoPlayer({
                       }`}
                   >
                     <EpisodeListIcon size={isMobile ? 32 : 44} strokeWidth={1} className="phephim-icon" />
-                    <span className="text-xs md:text-sm font-semibold tracking-wide transition-colors duration-[250ms]">Danh sách tập</span>
+                    <span className="text-xs md:text-sm font-semibold tracking-wide transition-colors duration-[250ms] hidden md:inline">Danh sách tập</span>
                   </button>
                 </PhePhimTooltip>
               )}
@@ -1413,8 +1556,9 @@ export function HlsVideoPlayer({
 
           {/* Bottom Control Bar */}
           <div
-            className={`flex flex-col gap-3 w-full pointer-events-auto mt-auto ${(!isFullscreen && !isMobile) ? 'mb-0 px-4' : ''
+            className={`flex flex-col gap-3 w-full pointer-events-auto mt-auto px-4 pb-4 ${(!isFullscreen && !isMobile) ? 'mb-0' : ''
               }`}
+            style={{ paddingBottom: isFullscreen ? 'calc(16px + env(safe-area-inset-bottom))' : '16px' }}
             onTouchStart={(e) => e.stopPropagation()}
             onTouchEnd={(e) => e.stopPropagation()}
             onClick={(e) => e.stopPropagation()}
@@ -1473,15 +1617,17 @@ export function HlsVideoPlayer({
                   </PhePhimTooltip>
                 )}
 
-                {/* Play / Pause */}
-                <PhePhimTooltip text={isPlaying ? "Tạm dừng" : "Phát phim"} widthClass="w-max whitespace-nowrap" disabled={isMobile}>
-                  <button
-                    onClick={handlePlayPause}
-                    className="text-zinc-400 hover:text-white transition-colors cursor-pointer flex items-center justify-center"
-                  >
-                    {isPlaying ? <PauseIcon size={isMobile ? 32 : 48} strokeWidth={1.5} /> : <PlayIcon size={isMobile ? 32 : 48} strokeWidth={1.5} />}
-                  </button>
-                </PhePhimTooltip>
+                {/* Play / Pause - Desktop Only */}
+                {!isMobile && (
+                  <PhePhimTooltip text={isPlaying ? "Tạm dừng" : "Phát phim"} widthClass="w-max whitespace-nowrap" disabled={isMobile}>
+                    <button
+                      onClick={handlePlayPause}
+                      className="text-zinc-400 hover:text-white transition-colors cursor-pointer flex items-center justify-center"
+                    >
+                      {isPlaying ? <PauseIcon size={48} strokeWidth={1.5} /> : <PlayIcon size={48} strokeWidth={1.5} />}
+                    </button>
+                  </PhePhimTooltip>
+                )}
 
                 {/* Next Episode */}
                 {onNextEpisode && hasNextEpisode && (
@@ -1495,61 +1641,62 @@ export function HlsVideoPlayer({
                   </PhePhimTooltip>
                 )}
 
-                {/* Seek Backward 10s */}
-                <PhePhimTooltip text="Lùi 10 giây" widthClass="w-max whitespace-nowrap" disabled={isMobile}>
-                  <button
-                    onClick={seekBackward10}
-                    className="text-zinc-400 hover:text-white transition-colors cursor-pointer"
-                  >
-                    <SeekBackward10Icon size={isMobile ? 24 : 32} strokeWidth={2} />
-                  </button>
-                </PhePhimTooltip>
+                {/* Seek Backward 10s - Desktop Only */}
+                {!isMobile && (
+                  <PhePhimTooltip text="Lùi 10 giây" widthClass="w-max whitespace-nowrap" disabled={isMobile}>
+                    <button
+                      onClick={seekBackward10}
+                      className="text-zinc-400 hover:text-white transition-colors cursor-pointer flex items-center justify-center"
+                    >
+                      <SeekBackward10Icon size={32} strokeWidth={2} />
+                    </button>
+                  </PhePhimTooltip>
+                )}
 
-                {/* Seek Forward 10s */}
-                <PhePhimTooltip text="Tới 10 giây" widthClass="w-max whitespace-nowrap" disabled={isMobile}>
-                  <button
-                    onClick={seekForward10}
-                    className="text-zinc-400 hover:text-white transition-colors cursor-pointer"
-                  >
-                    <SeekForward10Icon size={isMobile ? 24 : 32} strokeWidth={2} />
-                  </button>
-                </PhePhimTooltip>
+                {/* Seek Forward 10s - Desktop Only */}
+                {!isMobile && (
+                  <PhePhimTooltip text="Tới 10 giây" widthClass="w-max whitespace-nowrap" disabled={isMobile}>
+                    <button
+                      onClick={seekForward10}
+                      className="text-zinc-400 hover:text-white transition-colors cursor-pointer flex items-center justify-center"
+                    >
+                      <SeekForward10Icon size={32} strokeWidth={2} />
+                    </button>
+                  </PhePhimTooltip>
+                )}
 
-                {/* Volume Control - Show on desktop or mobile when in fullscreen */}
-                {(!isMobile || isFullscreen) && (
+                {/* Volume Control - Only show on desktop, always hidden on mobile */}
+                {!isMobile && (
                   <div className="flex items-center gap-2">
                     <PhePhimTooltip text={isMuted || volume === 0 ? "Bật âm thanh" : "Tắt tiếng"} widthClass="w-max whitespace-nowrap" disabled={isMobile}>
                       <button
                         onClick={handleToggleMute}
                         className="text-zinc-400 hover:text-white transition-colors cursor-pointer"
                       >
-                        {isMuted || volume === 0 ? <VolumeMuteIcon size={isMobile ? 24 : 32} strokeWidth={2} /> : <VolumeUpIcon size={isMobile ? 24 : 32} strokeWidth={2} />}
+                        {isMuted || volume === 0 ? <VolumeMuteIcon size={32} strokeWidth={2} /> : <VolumeUpIcon size={32} strokeWidth={2} />}
                       </button>
                     </PhePhimTooltip>
-                    {/* Hide slider on mobile portrait to save space, but show in fullscreen */}
-                    {(!isMobile || isFullscreen) && (
-                      <input
-                        type="range"
-                        min={0}
-                        max={1}
-                        step={0.05}
-                        value={isMuted ? 0 : volume}
-                        onChange={handleVolumeChange}
-                        className={`${isMobile ? 'w-16' : 'w-20'} h-1 bg-white/20 rounded-lg appearance-none cursor-pointer accent-white transition-all outline-none`}
-                        style={{
-                          background: `linear-gradient(to right, white 0%, white ${isMuted ? 0 : volume * 100
-                            }%, rgba(255, 255, 255, 0.2) ${isMuted ? 0 : volume * 100
-                            }%, rgba(255, 255, 255, 0.2) 100%)`,
-                        }}
-                      />
-                    )}
+                    <input
+                      type="range"
+                      min={0}
+                      max={1}
+                      step={0.05}
+                      value={isMuted ? 0 : volume}
+                      onChange={handleVolumeChange}
+                      className="w-20 h-1 bg-white/20 rounded-lg appearance-none cursor-pointer accent-white transition-all outline-none"
+                      style={{
+                        background: `linear-gradient(to right, white 0%, white ${isMuted ? 0 : volume * 100
+                          }%, rgba(255, 255, 255, 0.2) ${isMuted ? 0 : volume * 100
+                          }%, rgba(255, 255, 255, 0.2) 100%)`,
+                      }}
+                    />
                   </div>
                 )}
               </div>
 
               <div className={`flex items-center ${isMobile ? 'gap-2' : 'gap-4'} relative`}>
-                {/* Server Selection */}
-                {servers && servers.length > 0 && onServerSelect && (
+                {/* Server Selection - Desktop Only */}
+                {servers && servers.length > 0 && onServerSelect && !isMobile && (
                   <div className="relative">
                     <PhePhimTooltip text="Đổi Server" widthClass="w-max whitespace-nowrap" disabled={isMobile}>
                       <button
@@ -1559,7 +1706,7 @@ export function HlsVideoPlayer({
                         }}
                         className={`text-zinc-400 hover:text-white transition-all cursor-pointer flex items-center justify-center p-1 ${isServerDropdownOpen ? 'text-white bg-white/10 rounded-full' : ''}`}
                       >
-                        <Mic size={isMobile ? 24 : 32} strokeWidth={2} />
+                        <Mic size={32} strokeWidth={2} />
                       </button>
                     </PhePhimTooltip>
 
@@ -1603,15 +1750,17 @@ export function HlsVideoPlayer({
                   </div>
                 )}
 
-                {/* Picture-in-Picture */}
-                <PhePhimTooltip text="Hình trong hình (PiP)" widthClass="w-max whitespace-nowrap" disabled={isMobile}>
-                  <button
-                    onClick={togglePip}
-                    className="text-zinc-400 hover:text-white transition-colors cursor-pointer"
-                  >
-                    <PipIcon size={isMobile ? 24 : 32} strokeWidth={2} />
-                  </button>
-                </PhePhimTooltip>
+                {/* Picture-in-Picture - Desktop Only */}
+                {!isMobile && (
+                  <PhePhimTooltip text="Hình trong hình (PiP)" widthClass="w-max whitespace-nowrap" disabled={isMobile}>
+                    <button
+                      onClick={togglePip}
+                      className="text-zinc-400 hover:text-white transition-colors cursor-pointer"
+                    >
+                      <PipIcon size={32} strokeWidth={2} />
+                    </button>
+                  </PhePhimTooltip>
+                )}
 
                 {/* Settings Trigger & Dropdown Group */}
                 <div className="relative">
@@ -1628,9 +1777,9 @@ export function HlsVideoPlayer({
                     </button>
                   </PhePhimTooltip>
 
-                  {/* Settings Dropdown */}
+                  {/* Settings Dropdown (Desktop Only) */}
                   <AnimatePresence>
-                    {isSettingsOpen && (
+                    {isSettingsOpen && !isMobile && (
                       <motion.div
                         initial={{ opacity: 0, scale: 0.95, y: 10 }}
                         animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -1796,7 +1945,118 @@ export function HlsVideoPlayer({
             </motion.div>
           )}
         </AnimatePresence>
-      </div>
+      {/* Mobile Settings Modal Overlay with Backdrop (Placed inside forced-landscape-content so it rotates in landscape) */}
+      <AnimatePresence>
+        {isSettingsOpen && isMobile && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="absolute inset-0 bg-black/60 backdrop-blur-sm z-[60] flex items-center justify-center p-4 pointer-events-auto"
+            onClick={() => setIsSettingsOpen(false)}
+            onTouchStart={(e) => e.stopPropagation()}
+            onTouchEnd={(e) => e.stopPropagation()}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.9, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.9, y: 20 }}
+              transition={{ type: 'spring', duration: 0.3 }}
+              className="bg-zinc-950/95 border border-white/10 rounded-3xl p-5 shadow-2xl w-full max-w-[300px] landscape:max-w-[540px] flex flex-col landscape:flex-row gap-4 landscape:gap-6 text-white max-h-[90%] overflow-y-auto custom-scrollbar"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Left Column in Landscape, or Top in Portrait */}
+              <div className="flex-1 flex flex-col gap-4">
+                {/* Server Selection Section */}
+                {servers && servers.length > 0 && onServerSelect && (
+                  <div className="flex flex-col gap-2">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-zinc-500 flex items-center gap-1.5">
+                      <Mic size={12} /> Server / Nguồn phát
+                    </span>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {servers.map((srv) => {
+                        const isActive = serverName === srv.id;
+                        return (
+                          <button
+                            key={srv.id}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              const video = videoRef.current;
+                              if (video && video.currentTime > 0) {
+                                preservedTimeRef.current = video.currentTime;
+                                wasPlayingRef.current = !video.paused;
+                              }
+                              onServerSelect(srv.id);
+                              setIsSettingsOpen(false);
+                            }}
+                            className={`flex items-center justify-between px-2.5 py-2 rounded-lg text-[10px] font-black transition-all cursor-pointer ${
+                              isActive
+                                ? 'bg-white text-black shadow-lg'
+                                : 'bg-white/5 text-zinc-300 hover:bg-white/10'
+                            }`}
+                          >
+                            <span className="truncate">{formatServerName(srv.name)}</span>
+                            {isActive && <Check size={10} strokeWidth={3} className="text-black shrink-0 ml-1" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Right Column in Landscape, or Bottom in Portrait */}
+              <div className="flex-1 flex flex-col gap-4 landscape:border-l landscape:border-white/10 landscape:pl-6 justify-between">
+                {/* Playback Speed Section */}
+                <div className="flex flex-col gap-2">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-zinc-500">
+                    ⏱️ Tốc độ phát
+                  </span>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {[0.5, 0.75, 1.0, 1.25, 1.5, 2.0].map((rate) => {
+                      const isActive = playbackRate === rate;
+                      return (
+                        <button
+                          key={rate}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleSpeedChange(rate);
+                          }}
+                          className={`px-2 py-1.5 rounded-lg text-center text-[10px] font-black transition-all cursor-pointer ${
+                            isActive
+                              ? 'bg-white text-black shadow-lg'
+                              : 'bg-white/5 text-zinc-300 hover:bg-white/10'
+                          }`}
+                        >
+                          {rate === 1.0 ? 'Chuẩn' : `${rate}x`}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* PiP Trigger Section */}
+                <div className="flex flex-col gap-2 border-t border-white/10 pt-3 landscape:border-t-0 landscape:pt-0">
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      togglePip();
+                      setIsSettingsOpen(false);
+                    }}
+                    className="w-full flex items-center justify-center gap-2 bg-white/5 hover:bg-white/10 active:bg-white/20 text-white py-2 rounded-xl text-[11px] font-black transition-all cursor-pointer border border-white/10"
+                  >
+                    <PipIcon size={14} />
+                    <span>Hình trong hình (PiP)</span>
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
-  );
+  </div>
+);
 }
+
+

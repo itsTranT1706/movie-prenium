@@ -253,17 +253,36 @@ export class NotificationListener {
     try {
       this.logger.log(`🎬 Episode released event received for movie: ${payload.movieId} (completed: ${payload.isCompleted})`);
 
-      // Chỉ lấy những người yêu thích phim này và CÓ BẬT CHUÔNG thông báo (notifyOnNewEpisode = true)
-      const subscribers = await this.prisma.favorite.findMany({
-        where: { 
+      // 1. Lấy những người yêu thích phim này và CÓ BẬT CHUÔNG thông báo (notifyOnNewEpisode = true)
+      const favoriteSubscribers = await this.prisma.favorite.findMany({
+        where: {
           movieId: payload.movieId,
-          notifyOnNewEpisode: true 
+          notifyOnNewEpisode: true,
         },
         select: { userId: true },
       });
 
-      if (subscribers.length === 0) {
-        this.logger.log(`   └─ No active bell subscribers for movie ${payload.movieId}`);
+      // 2. Lấy những người đang xem phim này nhưng chưa hoàn thành (có trong WatchHistory và completed = false)
+      const watchHistorySubscribers = await this.prisma.watchHistory.findMany({
+        where: {
+          movieId: payload.movieId,
+          completed: false,
+        },
+        select: { userId: true },
+      });
+
+      // 3. Hợp nhất danh sách userId và loại bỏ trùng lặp
+      const allUserIds = Array.from(
+        new Set([
+          ...favoriteSubscribers.map((s) => s.userId),
+          ...watchHistorySubscribers.map((s) => s.userId),
+        ]),
+      );
+
+      if (allUserIds.length === 0) {
+        this.logger.log(
+          `   └─ No active subscribers (favorites or watch history) for movie ${payload.movieId}`,
+        );
         return;
       }
 
@@ -277,19 +296,23 @@ export class NotificationListener {
       let urlIdentifier = effectiveSlug;
 
       if (localMovie?.externalId && /^\d+$/.test(localMovie.externalId)) {
-        urlIdentifier = `${effectiveSlug}.tmdb.${Number(localMovie.externalId).toString(36)}`;
+        urlIdentifier = `${effectiveSlug}.tmdb.${Number(
+          localMovie.externalId,
+        ).toString(36)}`;
       }
 
       const isCompleted = payload.isCompleted ?? false;
-      const title = isCompleted ? '🎉 Phim đã trọn bộ!' : '🎉 Có tập mới cực hot!';
+      const title = isCompleted
+        ? '🎉 Phim đã trọn bộ!'
+        : '🎉 Có tập mới cực hot!';
       const message = isCompleted
         ? `Bộ phim "${payload.movieTitle}" bạn yêu thích đã HOÀN TẤT (trọn bộ ${payload.episodeNumber} tập) ${payload.lang}. Xem trọn bộ ngay thôi! 🍿`
         : `Tập ${payload.episodeNumber} của bộ phim "${payload.movieTitle}" bạn yêu thích đã có ${payload.lang}. Xem ngay thôi!`;
       const linkUrl = `/movies/${urlIdentifier}`;
 
-      const notifications = subscribers.map((sub) => ({
+      const notifications = allUserIds.map((userId) => ({
         id: crypto.randomUUID(),
-        userId: sub.userId,
+        userId: userId,
         type: 'EPISODE_RELEASE',
         title,
         message,

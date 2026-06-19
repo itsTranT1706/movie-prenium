@@ -429,6 +429,7 @@ onServerSelect={(sId) => {
                                                     movieId={getWatchUrlId(movie) || movie.slug || movie.id}
                                                     movieTitle={movie.title}
                                                     posterUrl={movie.posterUrl}
+                                                    backdropUrl={movie.backdropUrl}
                                                     duration={movie.duration}
                                                     episodeNumber={episodeNumber}
                                                     serverIndex={sourceIndex}
@@ -443,6 +444,7 @@ onServerSelect={(sId) => {
                                                     movieId={getWatchUrlId(movie) || movie.slug || movie.id}
                                                     movieTitle={movie.title}
                                                     posterUrl={movie.posterUrl}
+                                                    backdropUrl={movie.backdropUrl}
                                                     duration={movie.duration}
                                                     episodeNumber={episodeNumber}
                                                     serverIndex={sourceIndex}

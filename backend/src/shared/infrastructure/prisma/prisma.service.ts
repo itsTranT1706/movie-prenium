@@ -11,6 +11,15 @@ export class PrismaService
 {
   private static pool: Pool;
 
+  // Explicitly define properties to help TS in some environments
+  public get watchHistory() {
+    return (this as any).watchHistory;
+  }
+
+  public get notification() {
+    return (this as any).notification;
+  }
+
   constructor(configService: ConfigService) {
     let pool = PrismaService.pool;
     if (!pool) {

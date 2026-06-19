@@ -184,7 +184,7 @@ export function MobileBottomNav() {
                     pointerEvents: isVisible ? 'auto' : 'none'
                 }}
                 transition={{ type: 'spring', stiffness: 260, damping: 26 }}
-                className="lg:hidden fixed bottom-8 left-1/2 -translate-x-1/2 z-[100005] w-[90%] max-w-[360px]"
+                className="mobile-bottom-nav-container lg:hidden fixed bottom-8 left-1/2 -translate-x-1/2 z-[100005] w-[90%] max-w-[360px]"
             >
                 <div className="relative">
                     {/* Ambient glow behind */}

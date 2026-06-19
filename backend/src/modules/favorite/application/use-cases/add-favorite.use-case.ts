@@ -88,10 +88,19 @@ export class AddFavoriteUseCase {
       const rawExternalId = input.movieData.externalId || input.externalId || input.movieId;
       const isInputSlug = this.isSlug(rawExternalId);
 
-      // If the incoming ID is a slug, we use it as the slug. If there's no separate externalId,
-      // we also populate externalId with the slug to satisfy DB constraints, but we NEVER leave slug as null!
+      // If the incoming ID is a slug, we use it as the slug.
       const resolvedSlug = input.movieData.slug || (isInputSlug ? rawExternalId : undefined);
-      const resolvedExternalId = isInputSlug ? (input.movieData.externalId || rawExternalId) : rawExternalId;
+      
+      // Strictly validate externalId: must be numeric (TMDB ID)
+      let resolvedExternalId = input.movieData.externalId || input.externalId;
+      if (resolvedExternalId && !/^\d+$/.test(resolvedExternalId)) {
+        resolvedExternalId = undefined;
+      }
+      
+      // If still no externalId and the movieId is numeric, use it
+      if (!resolvedExternalId && /^\d+$/.test(input.movieId)) {
+        resolvedExternalId = input.movieId;
+      }
 
       this.logger.log(
         `Creating new movie - resolvedExternalId: ${resolvedExternalId}, resolvedSlug: ${resolvedSlug}`,

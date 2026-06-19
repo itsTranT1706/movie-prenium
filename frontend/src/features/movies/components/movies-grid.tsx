@@ -23,6 +23,10 @@ export function MoviesGrid({ initialMovies = [], onLoadMore }: MoviesGridProps) 
     const [page, setPage] = useState(1);
     const [isLoading, setIsLoading] = useState(false);
     const [hasMore, setHasMore] = useState(true);
+
+    useEffect(() => {
+        setMovies(initialMovies);
+    }, [initialMovies]);
     const loadMoreRef = useRef<HTMLDivElement>(null);
 
     const loadMoreMovies = async () => {

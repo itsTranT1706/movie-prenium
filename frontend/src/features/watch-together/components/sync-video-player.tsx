@@ -3,6 +3,20 @@
 import React, { useEffect, useRef } from 'react';
 import Artplayer from 'artplayer';
 import Hls from 'hls.js';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { 
+    PlayIcon, 
+    PauseIcon, 
+    VolumeUpIcon, 
+    VolumeMuteIcon, 
+    FullscreenIcon, 
+    ExitFullscreenIcon, 
+    SettingsIcon, 
+    PrevEpisodeIcon, 
+    NextEpisodeIcon,
+    SeekBackward10Icon,
+    SeekForward10Icon
+} from '@/shared/components/icons/phephim-icons';
 
 declare module 'artplayer' {
   interface Artplayer {
@@ -73,6 +87,16 @@ export const SyncVideoPlayer: React.FC<SyncVideoPlayerProps> = ({
         // Check if on mobile to reduce control bar clutter
         const isMobileDevice = typeof window !== 'undefined' && window.innerWidth <= 768;
 
+        const customIcons = {
+            play: renderToStaticMarkup(<PlayIcon size={22} color="white" />),
+            pause: renderToStaticMarkup(<PauseIcon size={22} color="white" />),
+            volume: renderToStaticMarkup(<VolumeUpIcon size={22} color="white" />),
+            volumeClose: renderToStaticMarkup(<VolumeMuteIcon size={22} color="white" />),
+            fullscreenOff: renderToStaticMarkup(<ExitFullscreenIcon size={22} color="white" />),
+            fullscreenOn: renderToStaticMarkup(<FullscreenIcon size={22} color="white" />),
+            setting: renderToStaticMarkup(<SettingsIcon size={22} color="white" />),
+        };
+
         const art = new Artplayer({
             container: artRef.current,
             url: videoUrl,
@@ -82,7 +106,7 @@ export const SyncVideoPlayer: React.FC<SyncVideoPlayerProps> = ({
             muted: false,
             autoplay: false,
             pip: false,
-            autoSize: true,
+            autoSize: false,
             autoMini: !isOwnerOrModerator, // Disable mini player for viewers
             screenshot: !isMobileDevice, // Hide screenshot on mobile
             setting: false,
@@ -91,7 +115,7 @@ export const SyncVideoPlayer: React.FC<SyncVideoPlayerProps> = ({
             playbackRate: isOwnerOrModerator,
             aspectRatio: isOwnerOrModerator,
             fullscreen: true,
-            fullscreenWeb: !isMobileDevice, // Hide Web Fullscreen on mobile
+            fullscreenWeb: false, // Hide Web Fullscreen completely
             subtitleOffset: isOwnerOrModerator,
             miniProgressBar: true,
             mutex: true,
@@ -99,6 +123,7 @@ export const SyncVideoPlayer: React.FC<SyncVideoPlayerProps> = ({
             // autoPlayback: false,
             playsInline: true,
             hotkey: isOwnerOrModerator, // Disable hotkeys for viewers
+            fastForward: isOwnerOrModerator,
             contextmenu: isOwnerOrModerator ? [
                 {
                     html: 'About Artplayer',
@@ -109,30 +134,45 @@ export const SyncVideoPlayer: React.FC<SyncVideoPlayerProps> = ({
             ] : [], // Disable context menu
             airplay: true,
             controls: [
-
+                ...(isOwnerOrModerator && !isMobileDevice ? [{
+                    name: 'backward-10s',
+                    position: 'left',
+                    index: 12,
+                    html: `<div title="Tua lùi 10s" style="display:flex;align-items:center;justify-content:center;width:26px;height:36px;opacity:0.85;cursor:pointer;transition:all 0.2s;margin:0 -4px 0 8px" onmouseenter="this.style.opacity='1';this.style.transform='scale(1.1)'" onmouseleave="this.style.opacity='0.85';this.style.transform='scale(1)'">${renderToStaticMarkup(<SeekBackward10Icon size={22} color="white" />)}</div>`,
+                    click: function (art: any) {
+                        if (art && art.currentTime !== undefined) {
+                            art.currentTime = Math.max(0, art.currentTime - 10);
+                        }
+                    },
+                }] : []),
+                ...(isOwnerOrModerator && !isMobileDevice ? [{
+                    name: 'forward-10s',
+                    position: 'left',
+                    index: 13,
+                    html: `<div title="Tua tiến 10s" style="display:flex;align-items:center;justify-content:center;width:26px;height:36px;opacity:0.85;cursor:pointer;transition:all 0.2s;margin:0 0 0 -4px" onmouseenter="this.style.opacity='1';this.style.transform='scale(1.1)'" onmouseleave="this.style.opacity='0.85';this.style.transform='scale(1)'">${renderToStaticMarkup(<SeekForward10Icon size={22} color="white" />)}</div>`,
+                    click: function (art: any) {
+                        if (art && art.currentTime !== undefined && art.duration) {
+                            art.currentTime = Math.min(art.duration, art.currentTime + 10);
+                        }
+                    },
+                }] : []),
                 ...((totalEpisodes && totalEpisodes > 1) ? [
                     ...(isOwnerOrModerator && !isMobileDevice ? [{
                         name: 'prev-episode',
-                        position: 'right',
-                        index: 1,
-                        html: `<div title="Tập trước" style="display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;background:rgba(0,0,0,0.6);border:1px solid rgba(255,255,255,0.08);backdrop-filter:blur(8px);opacity:${currentEpisode && currentEpisode <= 1 ? '0.3' : '1'};cursor:${currentEpisode && currentEpisode <= 1 ? 'not-allowed' : 'pointer'};transition:all 0.2s;margin:0 4px" ${currentEpisode && currentEpisode <= 1 ? '' : 'onmouseenter="this.style.background=\'rgba(255,255,255,0.15)\'" onmouseleave="this.style.background=\'rgba(0,0,0,0.6)\'"'}><svg width="20" height="20" viewBox="0 0 24 24" fill="white"><rect x="4" y="5" width="2.5" height="14" rx="1"/><path d="M20 5.5a1 1 0 0 0-1.5-.86l-10 6a1 1 0 0 0 0 1.72l10 6A1 1 0 0 0 20 17.5v-12z"/></svg></div>`,
+                        position: 'left',
+                        index: 9,
+                        html: `<div title="Tập trước" style="display:flex;align-items:center;justify-content:center;width:26px;height:36px;opacity:${currentEpisode && currentEpisode <= 1 ? '0.3' : '0.85'};cursor:${currentEpisode && currentEpisode <= 1 ? 'not-allowed' : 'pointer'};transition:all 0.2s;margin:0 -4px 0 0" ${currentEpisode && currentEpisode <= 1 ? '' : 'onmouseenter="this.style.opacity=\'1\';this.style.transform=\'scale(1.1)\'" onmouseleave="this.style.opacity=\'0.85\';this.style.transform=\'scale(1)\'"'}>${renderToStaticMarkup(<PrevEpisodeIcon size={22} color="white" />)}</div>`,
                         click: () => {
                             if (currentEpisode && currentEpisode > 1 && onPrevRef.current) {
                                 onPrevRef.current();
                             }
                         },
                     }] : []),
-                    {
-                        name: 'episode-indicator',
-                        position: 'right',
-                        index: 2,
-                        html: `<div style="display:flex;align-items:center;justify-content:center;padding:${isMobileDevice ? '4px 10px' : '6px 16px'};border-radius:999px;background:rgba(0,0,0,0.6);border:1px solid rgba(255,255,255,0.08);backdrop-filter:blur(8px);margin:0 2px"><span style="font-size:${isMobileDevice ? '12px' : '14px'};color:rgba(255,255,255,0.95);white-space:nowrap;font-weight:600">Tập ${currentEpisode || 1}</span></div>`,
-                    },
                     ...(isOwnerOrModerator && !isMobileDevice ? [{
                         name: 'next-episode',
-                        position: 'right',
-                        index: 3,
-                        html: `<div title="Tập sau" style="display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;background:rgba(0,0,0,0.6);border:1px solid rgba(255,255,255,0.08);backdrop-filter:blur(8px);opacity:${currentEpisode && currentEpisode >= totalEpisodes ? '0.3' : '1'};cursor:${currentEpisode && currentEpisode >= totalEpisodes ? 'not-allowed' : 'pointer'};transition:all 0.2s;margin:0 4px" ${currentEpisode && currentEpisode >= totalEpisodes ? '' : 'onmouseenter="this.style.background=\'rgba(255,255,255,0.15)\'" onmouseleave="this.style.background=\'rgba(0,0,0,0.6)\'"'}><svg width="20" height="20" viewBox="0 0 24 24" fill="white"><path d="M4 5.5a1 1 0 0 1 1.5-.86l10 6a1 1 0 0 1 0 1.72l-10 6A1 1 0 0 1 4 17.5v-12z"/><rect x="17.5" y="5" width="2.5" height="14" rx="1"/></svg></div>`,
+                        position: 'left',
+                        index: 11,
+                        html: `<div title="Tập sau" style="display:flex;align-items:center;justify-content:center;width:26px;height:36px;opacity:${currentEpisode && currentEpisode >= totalEpisodes ? '0.3' : '0.85'};cursor:${currentEpisode && currentEpisode >= totalEpisodes ? 'not-allowed' : 'pointer'};transition:all 0.2s;margin:0 0 0 -4px" ${currentEpisode && currentEpisode >= totalEpisodes ? '' : 'onmouseenter="this.style.opacity=\'1\';this.style.transform=\'scale(1.1)\'" onmouseleave="this.style.opacity=\'0.85\';this.style.transform=\'scale(1)\'"'}>${renderToStaticMarkup(<NextEpisodeIcon size={22} color="white" />)}</div>`,
                         click: () => {
                             if (currentEpisode && totalEpisodes && currentEpisode < totalEpisodes && onNextRef.current) {
                                 onNextRef.current();
@@ -141,8 +181,53 @@ export const SyncVideoPlayer: React.FC<SyncVideoPlayerProps> = ({
                     }] : []),
                 ] : []),
             ],
+            plugins: [
+                (art: any) => {
+                    art.on('ready', () => {
+                        const bottom = art.template.$bottom;
+                        const progress = art.template.$progress;
+                        if (!bottom || !progress) return;
+
+                        const formatTime = (time: number) => {
+                            if (!time || isNaN(time)) return '00:00';
+                            const h = Math.floor(time / 3600);
+                            const m = Math.floor((time % 3600) / 60);
+                            const s = Math.floor(time % 60);
+                            if (h > 0) {
+                                return `${h}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+                            }
+                            return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+                        };
+
+                        const leftTime = document.createElement('div');
+                        leftTime.className = 'art-progress-time-current';
+                        leftTime.style.cssText = 'position:absolute;right:100%;margin-right:15px;top:50%;transform:translateY(-50%);color:rgba(255,255,255,0.85);font-size:12px;font-weight:600;pointer-events:none;z-index:20;font-variant-numeric:tabular-nums;';
+                        leftTime.innerHTML = '00:00';
+
+                        const rightTime = document.createElement('div');
+                        rightTime.className = 'art-progress-time-total';
+                        rightTime.style.cssText = 'position:absolute;left:100%;margin-left:15px;top:50%;transform:translateY(-50%);color:rgba(255,255,255,0.5);font-size:12px;font-weight:600;pointer-events:none;z-index:20;font-variant-numeric:tabular-nums;';
+                        rightTime.innerHTML = '00:00';
+
+                        if (progress) {
+                            progress.appendChild(leftTime);
+                            progress.appendChild(rightTime);
+                        }
+
+                        const updateTime = () => {
+                            leftTime.innerHTML = formatTime(art.currentTime);
+                            rightTime.innerHTML = formatTime(art.duration);
+                        };
+
+                        art.on('video:timeupdate', updateTime);
+                        art.on('video:loadedmetadata', updateTime);
+                    });
+                    return { name: 'inline-time' };
+                }
+            ],
             icons: {
-                state: `<div style="display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 0 20px rgba(0,0,0,0.4))"><svg width="80" height="80" viewBox="0 0 24 24" fill="white"><path d="M7 4v16l13-8z"/></svg></div>`,
+                ...customIcons,
+                state: `<div style="display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 0 20px rgba(0,0,0,0.4))">${renderToStaticMarkup(<PlayIcon size={80} color="white" />)}</div>`,
                 loading: `<div class="custom-art-loader">
                     <div class="loader-ring-inner"></div>
                 </div>`,
@@ -158,10 +243,10 @@ export const SyncVideoPlayer: React.FC<SyncVideoPlayerProps> = ({
                     if (Hls.isSupported()) {
                         const hls = new Hls({
                             // Buffer configuration for better sync
-                            maxBufferLength: 30, // Maximum buffer length in seconds
-                            maxMaxBufferLength: 60, // Maximum max buffer length
-                            maxBufferSize: 60 * 1000 * 1000, // 60MB
-                            maxBufferHole: 0.5, // Maximum buffer hole tolerance
+                            maxBufferLength: 60, // Increased for weak networks (was 30)
+                            maxMaxBufferLength: 120, // Maximum max buffer length (was 60)
+                            maxBufferSize: 120 * 1000 * 1000, // 120MB
+                            maxBufferHole: 1.0, // Maximum buffer hole tolerance
 
                             // Playback configuration
                             liveSyncDurationCount: 3,
@@ -173,9 +258,13 @@ export const SyncVideoPlayer: React.FC<SyncVideoPlayerProps> = ({
                             backBufferLength: 90,
 
                             // Fragment loading
-                            fragLoadingTimeOut: 20000,
-                            manifestLoadingTimeOut: 10000,
-                            levelLoadingTimeOut: 10000,
+                            fragLoadingTimeOut: 60000, // Increased for weak networks
+                            manifestLoadingTimeOut: 30000,
+                            levelLoadingTimeOut: 30000,
+
+                            // Adaptive Bitrate (ABR) Optimization
+                            startLevel: -1, // Auto-select best quality on start
+                            abrEwmaDefaultEstimate: 500000, // Start with a safe 500kbps estimate
                         });
 
                         hls.loadSource(url);
@@ -283,28 +372,11 @@ export const SyncVideoPlayer: React.FC<SyncVideoPlayerProps> = ({
             `;
 
             el.innerHTML = `
-                <div style="position: relative; display: flex; align-items: center; justify-content: center; width: 104px; height: 104px; background: rgba(0,0,0,0.4); backdrop-filter: blur(12px); border-radius: 50%; border: 1.5px solid rgba(255,255,255,0.1); box-shadow: 0 10px 40px rgba(0,0,0,0.5);">
-                    <!-- Icon Wrapper -->
-                    <div style="position: relative; width: 64px; height: 64px; transform: ${isForward ? '' : 'scaleX(-1)'};">
-                        <!-- Circular Arc -->
-                        <div style="position: absolute; inset: 0; border: 2.5px solid white; border-radius: 50%; border-top-color: transparent; transform: rotate(45deg);"></div>
-                        
-                        <!-- Arrow Head -->
-                        <div style="position: absolute; top: -5px; right: 4px; width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-bottom: 10px solid white; transform: rotate(45deg);"></div>
-                        
-                        <!-- Chevrons -->
-                        <div style="position: absolute; top: -14px; left: 50%; transform: translateX(-50%); font-family: system-ui; font-size: 18px; font-weight: 900; color: white; letter-spacing: -2px;">
-                            »
-                        </div>
-                    </div>
-
-                    <!-- Number -->
-                    <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-family: 'Inter', system-ui, sans-serif; font-size: 18px; font-weight: 900; color: white;">
-                        10
-                    </div>
-                </div>
-                <div style="margin-top: 16px; font-family: 'Inter', system-ui, sans-serif; font-size: 13px; font-weight: 900; text-transform: uppercase; letter-spacing: 2px; color: white; text-shadow: 0 2px 10px rgba(0,0,0,1); white-space: nowrap;">
-                    ${isForward ? 'Tiến' : 'Lùi'} ${Math.abs(delta)} giây
+                <div style="filter: drop-shadow(0 4px 8px rgba(0,0,0,0.5))">
+                    ${isForward 
+                        ? renderToStaticMarkup(<SeekForward10Icon size={80} color="white" />)
+                        : renderToStaticMarkup(<SeekBackward10Icon size={80} color="white" />)
+                    }
                 </div>
             `;
 
@@ -332,6 +404,22 @@ export const SyncVideoPlayer: React.FC<SyncVideoPlayerProps> = ({
                 .art-state {
                     width: 100px !important;
                     height: 100px !important;
+                }
+                /* Reset Artplayer's aggressive SVG fill for our custom icons */
+                .art-video-player .phephim-icon {
+                    fill: none !important;
+                }
+                .art-video-player .phephim-icon path:not([fill]),
+                .art-video-player .phephim-icon circle:not([fill]),
+                .art-video-player .phephim-icon rect:not([fill]),
+                .art-video-player .phephim-icon polygon:not([fill]),
+                .art-video-player .phephim-icon line:not([fill]),
+                .art-video-player .phephim-icon polyline:not([fill]) {
+                    fill: none !important;
+                }
+                /* Protect elements that explicitly use fill="currentColor" from Artplayer CSS */
+                .art-video-player .phephim-icon [fill="currentColor"] {
+                    fill: currentColor !important;
                 }
             `;
             document.head.appendChild(style);

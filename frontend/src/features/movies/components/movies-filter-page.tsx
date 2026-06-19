@@ -87,12 +87,12 @@ export function MoviesFilterPage({
                     sort: filters.sort,
                     rating: filters.rating,
                     page: currentPage,
-                    limit: isMobile ? 6 : FILTER_DEFAULTS.PAGE_LIMIT,
+                    limit: isMobile ? 9 : FILTER_DEFAULTS.PAGE_LIMIT,
                 });
 
                 if (response.success && response.data) {
                     let calcTotalPages = 1;
-                    const limit = isMobile ? 6 : FILTER_DEFAULTS.PAGE_LIMIT;
+                    const limit = isMobile ? 9 : FILTER_DEFAULTS.PAGE_LIMIT;
                     if (response.pagination?.totalPages) {
                         calcTotalPages = response.pagination.totalPages;
                     } else if (response.data.length >= limit) {
@@ -109,7 +109,7 @@ export function MoviesFilterPage({
                     };
                 }
             } else if (apiEndpoint) {
-                const limit = isMobile ? 6 : 18;
+                const limit = isMobile ? 9 : 18;
                 const response = await apiClient.get(`${apiEndpoint}?page=${currentPage}&limit=${limit}`);
                 if (response.success && response.data) {
                     const moviesList = response.data as Movie[];
@@ -132,7 +132,7 @@ export function MoviesFilterPage({
             // Fallback
             return {
                 movies: initialMovies,
-                totalPages: initialMovies.length >= (isMobile ? 6 : 18) ? 2 : 1,
+                totalPages: initialTotalPages > 1 ? initialTotalPages : (initialMovies.length >= (isMobile ? 9 : 18) ? 2 : 1),
                 totalResults: initialTotal || initialMovies.length,
                 isUsingFilterApi: false,
             };
@@ -142,7 +142,7 @@ export function MoviesFilterPage({
             if (isInitialState && initialMovies.length > 0) {
                 return {
                     movies: initialMovies,
-                    totalPages: initialMovies.length >= (isMobile ? 6 : 18) ? 2 : 1,
+                    totalPages: initialTotalPages > 1 ? initialTotalPages : (initialMovies.length >= (isMobile ? 9 : 18) ? 2 : 1),
                     totalResults: initialTotal || initialMovies.length,
                     isUsingFilterApi: false,
                 };
@@ -272,7 +272,7 @@ export function MoviesFilterPage({
                             exit={{ opacity: 0, y: -20 }}
                             transition={{ duration: 0.3 }}
                         >
-                            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7 gap-3 sm:gap-4 lg:gap-6">
+                            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7 gap-2 sm:gap-4 lg:gap-6">
                                 {movies.map((movie, index) => (
                                     <MovieCard
                                         key={movie.id}

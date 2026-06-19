@@ -32,6 +32,8 @@ export class CreateRoomUseCase {
       currentEpisode: dto.currentEpisode,
       serverIndex: dto.serverIndex,
       title: dto.title,
+      posterUrl: dto.posterUrl,
+      backdropUrl: dto.backdropUrl,
       visibility: dto.visibility as RoomVisibility,
       password: hashedPassword,
       maxParticipants: dto.maxParticipants,

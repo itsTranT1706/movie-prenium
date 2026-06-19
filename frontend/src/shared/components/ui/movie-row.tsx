@@ -81,17 +81,17 @@ export default function MovieRow({ title, href, movies, isLoading, fluid = false
                             prevEl: `.${prevClass}`,
                             nextEl: `.${nextClass}`,
                         }}
-                        slidesPerView={2}
-                        spaceBetween={10}
+                        slidesPerView={layout === 'backdrop' ? 2 : 3}
+                        spaceBetween={8}
                         breakpoints={layout === 'backdrop' ? {
                             480: { slidesPerView: 2, spaceBetween: 12 },
                             768: { slidesPerView: 3, spaceBetween: 12 },
                             1280: { slidesPerView: 3, spaceBetween: 16 },
                             1536: { slidesPerView: 4, spaceBetween: 16 },
                         } : {
-                            480: { slidesPerView: 2, spaceBetween: 10 },
-                            640: { slidesPerView: 3, spaceBetween: 12 },
-                            768: { slidesPerView: 4, spaceBetween: 12 },
+                            480: { slidesPerView: 3, spaceBetween: 10 },
+                            640: { slidesPerView: 4, spaceBetween: 12 },
+                            768: { slidesPerView: 5, spaceBetween: 12 },
                             1024: { slidesPerView: 5, spaceBetween: 14 },
                             1280: { slidesPerView: 6, spaceBetween: 16 },
                             1536: { slidesPerView: 7, spaceBetween: 16 },

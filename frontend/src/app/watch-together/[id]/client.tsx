@@ -9,7 +9,8 @@ import { SyncVideoPlayer } from '@/features/watch-together/components/sync-video
 import { PasswordModal } from '@/features/watch-together/components/password-modal';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/features/watch-together/components/ui/dialog';
 import { Button } from '@/features/watch-together/components/ui/button';
-import { Copy, ArrowLeft, Lock, SkipBack, SkipForward, MessageSquare, ChevronDown, ChevronRight, Users as UsersIcon, LogOut, X, Info } from 'lucide-react';
+import { Copy, ArrowLeft, Lock, SkipBack, SkipForward, ChevronDown, ChevronRight, Users as UsersIcon, LogOut, X, Info } from 'lucide-react';
+import { CommentIcon } from '@/shared/components/icons/phephim-icons';
 import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'sonner';
 import { useRouter } from 'next/navigation';
@@ -269,6 +270,31 @@ export const WatchTogetherClient = ({ roomId, publicCode, initialRoom, movie }: 
             });
         };
 
+        const onWaiting = () => {
+            console.log('Player waiting event (Host buffering)');
+            // Send PAUSE to all viewers to wait for Host
+            sendPlaybackControlRef.current({
+                action: 'PAUSE',
+                state: 'paused',
+                videoTime: artInstance.currentTime,
+                serverTime: Date.now() + clockOffsetRef.current,
+                playbackRate: 1.0
+            });
+            toast.loading('Mạng chậm, đang tạm dừng phòng để chờ tải phim...', { id: 'host-buffering', duration: 3000 });
+        };
+
+        const onPlaying = () => {
+            console.log('Player playing event (Host resumed)');
+            toast.dismiss('host-buffering');
+            sendPlaybackControlRef.current({
+                action: 'PLAY',
+                state: 'playing',
+                videoTime: artInstance.currentTime,
+                serverTime: Date.now() + clockOffsetRef.current,
+                playbackRate: 1.0
+            });
+        };
+
         const onSeek = () => {
             // DEBOUNCE SEEK: Wait for user to stop dragging (300ms)
             if (seekTimeoutRef.current) {
@@ -288,13 +314,17 @@ export const WatchTogetherClient = ({ roomId, publicCode, initialRoom, movie }: 
             }, 3000 / 10); // 300ms
         };
 
-        artInstance.on('play', onPlay);
-        artInstance.on('pause', onPause);
+        artInstance.on('video:play', onPlay);
+        artInstance.on('video:pause', onPause);
+        artInstance.on('video:waiting', onWaiting);
+        artInstance.on('video:playing', onPlaying);
         artInstance.on('seek', onSeek);
 
         return () => {
-            artInstance.off('play', onPlay);
-            artInstance.off('pause', onPause);
+            artInstance.off('video:play', onPlay);
+            artInstance.off('video:pause', onPause);
+            artInstance.off('video:waiting', onWaiting);
+            artInstance.off('video:playing', onPlaying);
             artInstance.off('seek', onSeek);
             if (seekTimeoutRef.current) clearTimeout(seekTimeoutRef.current);
         };
@@ -374,15 +404,21 @@ export const WatchTogetherClient = ({ roomId, publicCode, initialRoom, movie }: 
             <div className="fixed top-0 bottom-0 left-0 right-0 z-[1000] flex flex-col md:flex-row overflow-hidden bg-[#0a0a0a]">
                 {/* Main Content Area */}
                 <div 
+                    id="wt-video-column"
                     className={`${isMobile ? 'w-full shrink-0' : 'flex-1'} flex flex-col min-w-0 min-h-0 overflow-hidden relative bg-[#050505]`}
                     onMouseEnter={() => setIsHovered(true)}
                     onMouseLeave={() => setIsHovered(false)}
                 >
                     {/* Header / Top Bar (Absolute to overlay on video ONLY on desktop) */}
-                    <div className={`${isMobile ? 'relative' : 'absolute top-0 left-0 right-0 items-start pointer-events-none'} z-50 p-3 flex justify-between transition-all duration-300 ${
-                        !isMobile && !isHovered ? 'opacity-0 -translate-y-2 pointer-events-none' : 'opacity-100 translate-y-0 pointer-events-auto'
+                    <div className={`${isMobile ? 'relative bg-[#141414]' : 'absolute top-0 left-0 right-0 items-center pointer-events-none'} z-50 px-4 pt-4 pb-8 flex justify-between transition-opacity duration-300 ${
+                        !isMobile && !isHovered ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'
                     }`}>
-                        <div className="group pointer-events-auto flex items-center gap-2 bg-black/70 backdrop-blur-xl px-2.5 py-1 rounded-xl border border-white/10 shadow-lg transition-all duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:rounded-lg">
+                        {/* Dark gradient band */}
+                        {!isMobile && (
+                            <div className="absolute inset-0 bg-gradient-to-b from-black/90 via-black/60 to-transparent pointer-events-none" />
+                        )}
+
+                        <div className="group pointer-events-auto relative z-10 flex items-center gap-3 transition-all duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)]">
                                 <button 
                                     onClick={handleBack}
                                     className="text-white/70 hover:text-white transition-all duration-300 flex-shrink-0 p-1 hover:bg-white/10 rounded-lg active:scale-90"
@@ -404,31 +440,31 @@ export const WatchTogetherClient = ({ roomId, publicCode, initialRoom, movie }: 
                                 </div>
                             </div>
                         </div>
-                        <div className="pointer-events-auto flex items-center gap-2">
+                        <div className="pointer-events-auto relative z-10 flex items-center gap-2 transition-all duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)]">
 
                             {(movie?.sources?.length > 1 || sourceEpisodes.length > 1) && (
-                                <EpisodeListPanel
-                                    sources={movie?.sources || []}
-                                    currentEpisode={currentEpisode}
-                                    currentServerIndex={serverIdx}
-                                    isOwnerOrModerator={!!isOwnerOrModerator}
-                                    onSelectEpisodeAndServer={handleSelectMedia}
-                                />
+                                <>
+                                    <EpisodeListPanel
+                                        sources={movie?.sources || []}
+                                        currentEpisode={currentEpisode}
+                                        currentServerIndex={serverIdx}
+                                        isOwnerOrModerator={!!isOwnerOrModerator}
+                                        onSelectEpisodeAndServer={handleSelectMedia}
+                                    />
+                                    <div className="h-4 w-[1px] bg-white/15 flex-shrink-0 mx-0.5"></div>
+                                </>
                             )}
-                            
-                             <Button variant="outline" size="sm" onClick={handleCopyLink} className="bg-black/60 hover:bg-white/10 border-white/5 text-white backdrop-blur-md rounded-full h-8 px-3 flex items-center gap-1.5">
-                                <Copy className="w-3.5 h-3.5 mr-2" />
-                                <span className="text-xs font-medium uppercase tracking-wider">Mã phòng</span>
-                            </Button>
-
                             {/* Unified Room Exit - No dedicated button for non-owners */}
                             
                             {/* Debug Info - Only in development */}
                             {process.env.NODE_ENV === 'development' && (
-                                <div className="text-[10px] text-white/40 bg-black/40 px-2 py-1 rounded-full backdrop-blur-md font-mono border border-white/5">
-                                    D: {getDrift().toFixed(3)}s | O: {clockOffset}ms
-                                    {isSyncing && <span className="text-yellow-400 ml-2">⚡</span>}
-                                </div>
+                                <>
+                                    <div className="h-4 w-[1px] bg-white/15 flex-shrink-0 mx-0.5"></div>
+                                    <div className="text-[10px] text-white/40 px-2 py-1 font-mono flex items-center">
+                                        D: {getDrift().toFixed(3)}s | O: {clockOffset}ms
+                                        {isSyncing && <span className="text-yellow-400 ml-2">⚡</span>}
+                                    </div>
+                                </>
                             )}
                         </div>
                     </div>
@@ -489,7 +525,6 @@ export const WatchTogetherClient = ({ roomId, publicCode, initialRoom, movie }: 
                     {/* Bottom Section: Toggle + Video Grid (Desktop Only) */}
                     {!isMobile && (
                         <div className="relative shrink-0 z-30 pb-2">
-                            {/* Grid Toggle Button */}
                             <div className={`absolute -top-10 left-1/2 -translate-x-1/2 z-50 transition-all duration-300 ${
                                 !isHovered ? 'opacity-0 translate-y-2 pointer-events-none' : 'opacity-100 translate-y-0 pointer-events-auto'
                             }`}>
@@ -563,7 +598,7 @@ export const WatchTogetherClient = ({ roomId, publicCode, initialRoom, movie }: 
                 {/* Floating Chat Handle */}
                 <AnimatePresence>
                     {!showChat && (
-                        <div className="absolute right-0 top-1/2 -translate-y-1/2 z-[9999] flex flex-col items-end gap-2 pr-0">
+                        <div className="absolute right-0 top-1/2 -translate-y-1/2 z-[99999] flex flex-col items-end gap-2 pr-0">
                             {/* Message Preview Bubble */}
                             <AnimatePresence>
                                 {showPreview && lastMessagePreview && (
@@ -592,7 +627,7 @@ export const WatchTogetherClient = ({ roomId, publicCode, initialRoom, movie }: 
                                 title="Mở chat"
                             >
                                 <div className="relative">
-                                    <MessageSquare className="w-5 h-5 group-hover:text-white text-white/70 transition-colors" />
+                                    <CommentIcon size={36} strokeWidth={1} className="group-hover:text-white text-white/70 transition-colors" />
                                     
                                     {/* Unread dot */}
                                     {hasUnreadMessages && (

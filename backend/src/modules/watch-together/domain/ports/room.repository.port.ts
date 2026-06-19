@@ -26,6 +26,7 @@ export interface IRoomRepository {
     serverIndex: number,
     videoTime?: number,
   ): Promise<void>;
+  findSyncStateById(roomId: string): Promise<SyncState | null>;
 
   // Participant operations
   addParticipant(data: CreateParticipantData): Promise<Participant>;

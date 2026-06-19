@@ -5,6 +5,10 @@ export interface CreateRoomDto {
     title: string;
     visibility: 'PUBLIC' | 'PRIVATE';
     password?: string;
+    posterUrl?: string;
+    backdropUrl?: string;
+    currentEpisode?: number;
+    serverIndex?: number;
 }
 
 class WatchTogetherService extends BaseApiClient {

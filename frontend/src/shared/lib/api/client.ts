@@ -65,6 +65,7 @@ export const apiClient = {
     getMovieStreams: movieService.getMovieStreams.bind(movieService),
     getMoviesByGenre: movieService.getMoviesByGenre.bind(movieService),
     getMoviesByCountry: movieService.getMoviesByCountry.bind(movieService),
+    getMoviesByType: movieService.getMoviesByType.bind(movieService),
     getTrendingMovies: movieService.getTrendingMovies.bind(movieService),
     getUpcomingMovies: movieService.getUpcomingMovies.bind(movieService),
     getMovieDetails: movieService.getMovieDetails.bind(movieService),
@@ -102,7 +103,6 @@ export const apiClient = {
         serverDisplayName?: string;
         flush?: boolean;
     }) => watchHistoryService.updateProgress(payload),
-    markCompleted: watchHistoryService.markCompleted.bind(watchHistoryService),
     getContinueWatching: watchHistoryService.getContinueWatching.bind(watchHistoryService),
     getWatchHistory: watchHistoryService.getHistory.bind(watchHistoryService),
     removeWatchHistory: watchHistoryService.removeWatchHistory.bind(watchHistoryService),

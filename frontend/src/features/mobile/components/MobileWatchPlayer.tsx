@@ -268,6 +268,7 @@ export function MobileWatchPlayer({
                 <div className="video-content-holder relative w-full aspect-video overflow-hidden shadow-2xl origin-top">
                     {!useEmbed && m3u8Url ? (
                         <HlsVideoPlayer
+                            key={`${currentEpisodeId}_${m3u8Url}`}
                             m3u8Url={m3u8Url}
                             fallbackEmbedUrl={embedUrl}
                             title={title}
@@ -288,6 +289,7 @@ export function MobileWatchPlayer({
                             isMobile={true}
                             episodes={activeEpisodes}
                             moviePosterUrl={posterUrl}
+                            onFullscreenChange={(fs) => setIsFullscreen(fs)}
                             onEpisodeSelect={(epId) => handleEpisodeClick(currentServerId, epId)}
                             serverName={currentServerId}
                             serverDisplayName={formatServerName(seasons.find(s => s.id === currentServerId)?.name)}

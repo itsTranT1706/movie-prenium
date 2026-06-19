@@ -158,6 +158,7 @@ export class MovieSyncCronService {
           }
 
           const latestEpisodeStr = item.episode_current || '';
+          const isMovieCompleteFromStr = /hoàn\s*tất|hoan\s*tat/i.test(latestEpisodeStr);
 
           // Lưu hoặc cập nhật trạng thái đồng bộ bằng movieSlug
           await this.prisma.movieSyncState.upsert({
@@ -176,31 +177,44 @@ export class MovieSyncCronService {
           });
 
           // Chỉ gửi thông báo nếu là phim bộ (TV Series) và số tập thực sự thay đổi!
-          const isTVSeries = ['series', 'hoathinh', 'tvshows'].includes(item.type);
+          const isTVSeries = ['series', 'hoathinh', 'tvshows'].includes(
+            item.type,
+          );
+
+          // Cập nhật trạng thái phim trong bảng movies nếu tìm thấy phim local
+          const localMovie = await this.prisma.movie.findFirst({
+            where: { slug: item.slug },
+          });
+
+          if (localMovie) {
+            await this.prisma.movie.update({
+              where: { id: localMovie.id },
+              data: {
+                status: isMovieCompleteFromStr ? 'complete' : 'ongoing',
+              },
+            });
+          }
 
           if (isTVSeries) {
-            const isNewEpisode = !existingState || existingState.latestEpisode !== latestEpisodeStr;
+            const isNewEpisode =
+              !existingState || existingState.latestEpisode !== latestEpisodeStr;
 
             if (isNewEpisode) {
               const episodeNumber = this.parseEpisodeNumber(latestEpisodeStr);
-              const isCompleted = /hoàn\s*tất|hoan\s*tat/i.test(latestEpisodeStr);
-
-              // Tìm xem phim này có tồn tại trong hệ thống local của chúng ta không
-              const localMovie = await this.prisma.movie.findFirst({
-                where: { slug: item.slug },
-              });
 
               if (localMovie) {
                 newEpisodesFound++;
-                this.logger.log(`📢 [CronJob] New episode detected for ${item.name}: ${latestEpisodeStr} (completed: ${isCompleted})`);
-                
+                this.logger.log(
+                  `📢 [CronJob] New episode detected for ${item.name}: ${latestEpisodeStr} (completed: ${isMovieCompleteFromStr})`,
+                );
+
                 this.eventEmitter.emit('episode.released', {
                   movieId: localMovie.id,
                   movieTitle: item.name,
                   episodeNumber,
                   movieSlug: item.slug,
                   lang: item.lang || 'Vietsub',
-                  isCompleted,
+                  isCompleted: isMovieCompleteFromStr,
                 });
               }
             }

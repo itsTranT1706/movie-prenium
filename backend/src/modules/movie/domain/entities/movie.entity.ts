@@ -27,6 +27,7 @@ export interface MovieProps {
   originalLanguage?: string;
   provider: string;
   streamUrl?: string;
+  status?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -152,6 +153,10 @@ export class Movie extends BaseEntity<string> {
 
   get originalLanguage(): string | undefined {
     return this.props.originalLanguage;
+  }
+
+  get status(): string | undefined {
+    return this.props.status;
   }
 
   public getProps(): MovieProps {

@@ -56,7 +56,17 @@ export class AddMovieToWatchlistUseCase {
       const rawExternalId = input.movieData.externalId || input.externalId || input.movieId;
       const isInputSlug = this.isSlug(rawExternalId);
       const resolvedSlug = input.movieData.slug || (isInputSlug ? rawExternalId : undefined);
-      const resolvedExternalId = isInputSlug ? (input.movieData.externalId || rawExternalId) : rawExternalId;
+      
+      // Strictly validate externalId: must be numeric (TMDB ID)
+      let resolvedExternalId = input.movieData.externalId || input.externalId;
+      if (resolvedExternalId && !/^\d+$/.test(resolvedExternalId)) {
+        resolvedExternalId = undefined;
+      }
+      
+      // If still no externalId and the movieId is numeric, use it
+      if (!resolvedExternalId && /^\d+$/.test(input.movieId)) {
+        resolvedExternalId = input.movieId;
+      }
 
       const newMovie = Movie.create(uuidv4(), {
         externalId: resolvedExternalId,

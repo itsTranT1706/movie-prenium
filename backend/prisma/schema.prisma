@@ -1,6 +1,5 @@
 generator client {
-  provider        = "prisma-client-js"
-  previewFeatures = ["multiSchema"]
+  provider = "prisma-client-js"
 }
 
 datasource db {
@@ -63,6 +62,7 @@ model Movie {
   logoUrl          String?
   posters          String[]
   slug             String?
+  status           String?
   favorites        Favorite[]
   watchHistory     WatchHistory[]
   watchlistMovies  WatchlistMovie[]
@@ -145,7 +145,7 @@ model WatchHistory {
   movie             Movie    @relation(fields: [movieId], references: [id], onDelete: Cascade)
   user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@unique([userId, movieId, episodeNumber])
+  @@unique([userId, movieId], name: "userId_movieId")
   @@map("watch_history")
   @@schema("public")
 }
@@ -315,6 +315,8 @@ model WatchTogetherRoom {
   title               String
   visibility          RoomVisibility
   password            String?
+  posterUrl           String?
+  backdropUrl         String?
   maxParticipants     Int                        @default(16)
   currentParticipants Int                        @default(0)
   status              RoomStatus                 @default(WAITING)

@@ -111,9 +111,9 @@ export default function HeroBanner({ movies, isLoading }: HeroBannerProps) {
                             />
 
                             {/* Gradient Overlays - Optimized: No heavy filters on mobile */}
-                            <div className="absolute inset-0 hidden md:block bg-gradient-to-r from-black/90 via-black/40 to-transparent" />
-                            <div className="absolute inset-0 bg-gradient-to-t from-[#0a0a0a] via-[#0a0a0a]/40 to-transparent" />
-                            <div className="absolute inset-0 bg-gradient-to-b from-black/60 to-transparent" />
+                            <div className="absolute inset-0 hidden md:block bg-gradient-to-r from-black/70 via-black/20 to-transparent" />
+                            <div className="absolute inset-0 bg-gradient-to-t from-[#0a0a0a] via-[#0a0a0a]/10 via-30% to-transparent" />
+                            <div className="absolute inset-0 bg-gradient-to-b from-black/30 to-transparent" />
 
                             {/* Halftone Dot Shading Layer - Hidden on mobile to save GPU */}
                             <div

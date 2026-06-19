@@ -16,7 +16,6 @@ import {
 import { JwtAuthGuard, RolesGuard, TierGuard } from '@/modules/auth/infrastructure/guards';
 import {
   AddWatchHistoryUseCase,
-  MarkCompletedUseCase,
   GetContinueWatchingUseCase,
   GetUserHistoryUseCase,
   RemoveWatchHistoryUseCase,
@@ -31,7 +30,6 @@ import { PrismaService } from '@/shared/infrastructure/prisma/prisma.service';
 export class WatchHistoryController {
   constructor(
     private readonly addWatchHistoryUseCase: AddWatchHistoryUseCase,
-    private readonly markCompletedUseCase: MarkCompletedUseCase,
     private readonly getContinueWatchingUseCase: GetContinueWatchingUseCase,
     private readonly getUserHistoryUseCase: GetUserHistoryUseCase,
     private readonly removeWatchHistoryUseCase: RemoveWatchHistoryUseCase,
@@ -91,19 +89,6 @@ export class WatchHistoryController {
       console.error('❌ [WatchHistory] Failed to add:', error);
       throw error;
     }
-  }
-
-  @Patch('complete')
-  async markCompleted(
-    @Req() req: any,
-    @Body() body: { movieId: string; episodeNumber?: number },
-  ) {
-    const userId = req.user?.userId || req.user?.id;
-    return await this.markCompletedUseCase.execute(
-      userId,
-      body.movieId,
-      body.episodeNumber,
-    );
   }
 
   @Get('continue')
@@ -225,6 +210,7 @@ export class WatchHistoryController {
     if (watchedTime >= duration * 0.93) {
       if (movie && movie.mediaType === 'TV') {
         let maxEpNum = 1;
+        let isMovieComplete = false;
         if (movie.slug) {
           try {
             const syncState = await this.prisma.movieSyncState.findUnique({
@@ -233,15 +219,26 @@ export class WatchHistoryController {
             if (syncState && syncState.latestEpisode) {
               const match = syncState.latestEpisode.match(/(\d+)/);
               if (match) maxEpNum = parseInt(match[1], 10);
+
+              // Phim bộ chỉ được coi là hoàn thành nếu đã xem đến tập mới nhất
+              // VÀ trạng thái phim là "complete" (hoàn tất)
+              isMovieComplete =
+                /hoàn\s*tất|hoan\s*tat/i.test(syncState.latestEpisode) ||
+                movie.status === 'complete';
             }
           } catch (e) {
             // Ignored
           }
         }
-        if (episodeNumber !== undefined && episodeNumber >= maxEpNum) {
+        if (
+          episodeNumber !== undefined &&
+          episodeNumber >= maxEpNum &&
+          isMovieComplete
+        ) {
           isCompleted = true;
         }
       } else {
+        // Phim lẻ (Movie) chỉ cần xem trên 93% là coi như hoàn thành
         isCompleted = true;
       }
     }
@@ -255,16 +252,15 @@ export class WatchHistoryController {
 
     if (flush) {
       // 2. Immediate write to PostgreSQL (flush: true)
-      const episodeDbValue = episodeNumber !== undefined ? episodeNumber : null;
       await this.prisma.watchHistory.upsert({
         where: {
-          userId_movieId_episodeNumber: {
+          userId_movieId: {
             userId,
             movieId: resolvedMovieId,
-            episodeNumber: episodeDbValue as any,
           },
         },
         update: {
+          episodeNumber: (episodeNumber !== null && episodeNumber !== undefined) ? episodeNumber : null,
           watchedTime,
           duration,
           lastWatchedAt: new Date(),
@@ -275,7 +271,7 @@ export class WatchHistoryController {
         create: {
           userId,
           movieId: resolvedMovieId,
-          episodeNumber: episodeDbValue,
+          episodeNumber: (episodeNumber !== null && episodeNumber !== undefined) ? episodeNumber : null,
           watchedTime,
           duration,
           lastWatchedAt: new Date(),
@@ -285,18 +281,6 @@ export class WatchHistoryController {
           serverDisplayName: serverDisplayName || null,
         },
       });
-
-      if (isCompleted && movie && movie.mediaType === 'TV') {
-        await this.prisma.watchHistory.updateMany({
-          where: {
-            userId,
-            movieId: resolvedMovieId,
-          },
-          data: {
-            completed: true,
-          },
-        });
-      }
 
       // Remove from dirty set
       await this.redis.srem('user:progress:dirty', progressKey);

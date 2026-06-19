@@ -51,6 +51,8 @@ export class PrismaRoomRepository implements IRoomRepository {
         currentEpisode: data.currentEpisode || 1,
         serverIndex: data.serverIndex || 0,
         title: data.title,
+        posterUrl: data.posterUrl,
+        backdropUrl: data.backdropUrl,
         visibility: data.visibility as any, // Cast to any to satisfy Prisma type
         password: data.password,
         maxParticipants: data.maxParticipants,
@@ -102,6 +104,12 @@ export class PrismaRoomRepository implements IRoomRepository {
         posterUrl: movie.posterUrl || undefined,
         backdropUrl: movie.backdropUrl || undefined,
       };
+    } else {
+      (domainRoom as any).movie = {
+        title: domainRoom.title,
+        posterUrl: domainRoom.posterUrl,
+        backdropUrl: domainRoom.backdropUrl,
+      };
     }
 
     return domainRoom;
@@ -143,9 +151,36 @@ export class PrismaRoomRepository implements IRoomRepository {
         posterUrl: movie.posterUrl || undefined,
         backdropUrl: movie.backdropUrl || undefined,
       };
+    } else {
+      (domainRoom as any).movie = {
+        title: domainRoom.title,
+        posterUrl: domainRoom.posterUrl,
+        backdropUrl: domainRoom.backdropUrl,
+      };
     }
 
     return domainRoom;
+  }
+
+  async findSyncStateById(roomId: string): Promise<SyncState | null> {
+    const room = await this.prisma.watchTogetherRoom.findUnique({
+      where: { id: roomId },
+      select: {
+        syncState: true,
+        videoTime: true,
+        serverTime: true,
+        playbackRate: true,
+      },
+    });
+
+    if (!room) return null;
+
+    return {
+      state: (room.syncState as 'playing' | 'paused') || 'paused',
+      videoTime: room.videoTime ?? 0,
+      serverTime: room.serverTime ? Number(room.serverTime) : Date.now(),
+      playbackRate: room.playbackRate ?? 1.0,
+    };
   }
 
   async findPublicRooms(limit: number, offset: number): Promise<Room[]> {
@@ -210,6 +245,13 @@ export class PrismaRoomRepository implements IRoomRepository {
           posterUrl: movie.posterUrl || undefined,
           backdropUrl: movie.backdropUrl || undefined,
           title: movie.title,
+        };
+      } else {
+        // Fallback to room's stored poster and backdrop
+        domainRoom.movie = {
+          title: domainRoom.title,
+          posterUrl: domainRoom.posterUrl,
+          backdropUrl: domainRoom.backdropUrl,
         };
       }
       return domainRoom;
@@ -281,6 +323,12 @@ export class PrismaRoomRepository implements IRoomRepository {
           posterUrl: movie.posterUrl || undefined,
           backdropUrl: movie.backdropUrl || undefined,
           title: movie.title,
+        };
+      } else {
+        domainRoom.movie = {
+          title: domainRoom.title,
+          posterUrl: domainRoom.posterUrl,
+          backdropUrl: domainRoom.backdropUrl,
         };
       }
       return domainRoom;
@@ -480,6 +528,8 @@ export class PrismaRoomRepository implements IRoomRepository {
       currentEpisode: prismaRoom.currentEpisode,
       serverIndex: prismaRoom.serverIndex,
       title: prismaRoom.title,
+      posterUrl: prismaRoom.posterUrl,
+      backdropUrl: prismaRoom.backdropUrl,
       visibility: prismaRoom.visibility as RoomVisibility,
       password: prismaRoom.password,
       maxParticipants: prismaRoom.maxParticipants,

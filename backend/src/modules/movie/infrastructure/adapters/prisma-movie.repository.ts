@@ -112,13 +112,16 @@ export class PrismaMovieRepository implements MovieRepositoryPort {
   }
 
   async save(entity: Movie): Promise<Movie> {
-    const externalId =
+    const rawExternalId =
       entity.externalId &&
       entity.externalId !== 'undefined' &&
       entity.externalId !== 'null' &&
       entity.externalId.trim() !== ''
         ? entity.externalId
         : null;
+
+    // Strictly validate externalId: must be numeric (TMDB ID)
+    const externalId = (rawExternalId && /^\d+$/.test(rawExternalId)) ? rawExternalId : null;
 
     // Check if movie already exists in cache (first by externalId if present, then by slug)
     let existing: any = null;
@@ -158,6 +161,7 @@ export class PrismaMovieRepository implements MovieRepositoryPort {
       genres: entity.genres,
       provider: entity.provider,
       streamUrl: entity.streamUrl,
+      status: entity.status,
     };
 
     let movie;
@@ -206,6 +210,7 @@ export class PrismaMovieRepository implements MovieRepositoryPort {
       genres: raw.genres,
       provider: raw.provider,
       streamUrl: raw.streamUrl,
+      status: raw.status || undefined,
       createdAt: raw.createdAt,
       updatedAt: raw.updatedAt,
       // Map ephemeral fields from memory if provided (since they are not in DB)

@@ -35,6 +35,7 @@ interface KKPhimMovie {
     id: string | null;
     vote_average: number;
   };
+  status?: string;
   modified: { time: string };
 }
 
@@ -723,6 +724,9 @@ export class KKPhimMovieProvider implements MovieProviderPort {
       lang: kkphimMovie.lang || (kkphimMovie as any).movie?.lang || '',
       episodeCurrent: kkphimMovie.episode_current || (kkphimMovie as any).movie?.episode_current || '',
       provider: 'kkphim',
+      status: kkphimMovie.status 
+        ? (kkphimMovie.status === 'completed' || kkphimMovie.status === 'complete' ? 'complete' : 'ongoing')
+        : (/hoàn\s*tất|hoan\s*tat/i.test(kkphimMovie.episode_current || (kkphimMovie as any).movie?.episode_current || '') ? 'complete' : 'ongoing'),
       streamUrl: undefined, // Will be fetched separately via streaming adapter
       createdAt: now,
       updatedAt: kkphimMovie.modified?.time

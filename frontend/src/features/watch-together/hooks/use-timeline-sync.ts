@@ -32,7 +32,8 @@ export function useTimelineSync(
   videoElement: HTMLVideoElement | null,
   timelineState: TimelineState | null,
   getCorrectedTime: () => number,
-  isOwnerOrModerator: boolean = false
+  isOwnerOrModerator: boolean = false,
+  clockOffsetMs: number = 0 // RTT estimate
 ) {
   const driftRef = useRef(0);
   const [isSyncing, setIsSyncing] = useState(false);
@@ -98,10 +99,23 @@ export function useTimelineSync(
    * Handles immediate reaction to host commands and periodic drift correction ticks.
    */
   const syncVideoWithState = useCallback((currentState: TimelineState) => {
-    // 1. Guard clauses - Abort sync under unstable conditions
-    if (!videoElement || videoElement.seeking || isStallingRef.current || videoElement.readyState < 3) return;
+    if (!videoElement) return;
 
-    // Coordinate immediate vs. interval loops using a shared post-seek grace period
+    // 1. Play/Pause State Alignment (Luôn thực hiện dù đang buffer)
+    const isPausedState = currentState.state === 'paused';
+    if (isPausedState && !isOwnerOrModerator && !videoElement.paused) {
+      videoElement.pause();
+    }
+    if (!isPausedState && !isOwnerOrModerator && videoElement.paused) {
+      videoElement.play().catch(() => {});
+    }
+
+    // 2. Guard clauses for timeline adjustments - Không seek/đổi tốc độ nếu đang buffer hoặc seeking
+    if (videoElement.seeking || isStallingRef.current || videoElement.readyState < 3) {
+      // Đang buffer -> không tua, để nguyên cho video load
+      return; 
+    }
+
     const timeSinceLastSync = Date.now() - lastSyncRef.current;
     if (timeSinceLastSync < POST_SEEK_GRACE_PERIOD_MS) return;
 
@@ -111,23 +125,16 @@ export function useTimelineSync(
     driftRef.current = currentDrift;
     const absDrift = Math.abs(currentDrift);
 
-    // 2. Play/Pause State Alignment
-    const isPausedState = currentState.state === 'paused';
-
-    if (isPausedState && !isOwnerOrModerator && !videoElement.paused) {
-      videoElement.pause();
-    }
-
-    if (!isPausedState && !isOwnerOrModerator && videoElement.paused) {
-      videoElement.play().catch(() => {});
-    }
+    // Adaptive Tolerance: Tính ngưỡng seek dựa trên RTT (clockOffsetMs)
+    // Tối thiểu 1.5s, tối đa 5s
+    const adaptiveHardSeekThreshold = Math.min(5, Math.max(HARD_SEEK_DRIFT_THRESHOLD_S, (clockOffsetMs / 1000) * 2 + 1));
 
     // 3. Hard Seek Alignment
     const isStabilizing = !isPausedState && (Date.now() - lastStallRecoveryRef.current < BUFFER_STABILIZATION_MS);
-    const needsHardSeek = absDrift > HARD_SEEK_DRIFT_THRESHOLD_S && !isStabilizing;
+    const needsHardSeek = absDrift > adaptiveHardSeekThreshold && !isStabilizing;
 
     if (needsHardSeek) {
-      console.log(`[TimelineSync] Seek: ${videoElement.currentTime.toFixed(1)}s -> ${expectedTime.toFixed(1)}s`);
+      console.log(`[TimelineSync] Seek (Adaptive Threshold ${adaptiveHardSeekThreshold.toFixed(1)}s): ${videoElement.currentTime.toFixed(1)}s -> ${expectedTime.toFixed(1)}s`);
       videoElement.currentTime = expectedTime;
       lastSyncRef.current = Date.now();
 
@@ -138,7 +145,7 @@ export function useTimelineSync(
           }
         });
       }
-      return; // Stop processing further adjustments on a hard seek
+      return; 
     }
 
     // 4. Smooth Playback Rate Adjustments (Viewers only, during playing state)

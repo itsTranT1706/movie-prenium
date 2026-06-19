@@ -44,16 +44,6 @@ class WatchHistoryService extends BaseApiClient {
     }
 
     /**
-     * Mark as completed
-     */
-    async markCompleted(movieId: string, episodeNumber?: number) {
-        return this.request<WatchHistoryItem>('/watch-history/complete', {
-            method: 'PATCH',
-            body: JSON.stringify({ movieId, episodeNumber }),
-        });
-    }
-
-    /**
      * Get continue watching list
      */
     async getContinueWatching(limit = 20) {

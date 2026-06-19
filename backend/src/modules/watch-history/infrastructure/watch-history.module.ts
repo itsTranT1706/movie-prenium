@@ -4,7 +4,6 @@ import { WATCH_HISTORY_REPOSITORY } from '../domain';
 import { PrismaWatchHistoryRepository } from './adapters/prisma-watch-history.repository';
 import {
   AddWatchHistoryUseCase,
-  MarkCompletedUseCase,
   GetContinueWatchingUseCase,
   GetUserHistoryUseCase,
   RemoveWatchHistoryUseCase,
@@ -21,7 +20,6 @@ import { WatchProgressFlushCron } from './crons/watch-progress-flush.cron';
       useClass: PrismaWatchHistoryRepository,
     },
     AddWatchHistoryUseCase,
-    MarkCompletedUseCase,
     GetContinueWatchingUseCase,
     GetUserHistoryUseCase,
     RemoveWatchHistoryUseCase,
@@ -29,7 +27,6 @@ import { WatchProgressFlushCron } from './crons/watch-progress-flush.cron';
   ],
   exports: [
     AddWatchHistoryUseCase,
-    MarkCompletedUseCase,
     GetContinueWatchingUseCase,
     GetUserHistoryUseCase,
     RemoveWatchHistoryUseCase,

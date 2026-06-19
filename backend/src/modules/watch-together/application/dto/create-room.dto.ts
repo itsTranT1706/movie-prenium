@@ -20,6 +20,14 @@ export class CreateRoomDto {
   @IsString()
   title: string;
 
+  @IsOptional()
+  @IsString()
+  posterUrl?: string;
+
+  @IsOptional()
+  @IsString()
+  backdropUrl?: string;
+
   @IsEnum(RoomVisibility)
   visibility: RoomVisibility;
 

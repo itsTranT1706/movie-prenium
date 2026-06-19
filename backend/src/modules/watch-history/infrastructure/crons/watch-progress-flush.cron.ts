@@ -44,9 +44,12 @@ export class WatchProgressFlushCron {
       try {
         await this.redis.rename('user:progress:dirty', 'user:progress:flushing');
         hasRedisData = true;
-      } catch (err) {
-        // user:progress:dirty key does not exist, nothing to flush from Redis
-        this.logger.debug('[CronJob] No dirty watch progress keys to flush.');
+      } catch (err: any) {
+        if (err.message && err.message.includes('no such key')) {
+          this.logger.debug('[CronJob] No dirty watch progress keys to flush.');
+        } else {
+          this.logger.error(`[CronJob] Failed to rename dirty set: ${err.message}`, err.stack);
+        }
       }
 
       if (hasRedisData) {
@@ -84,135 +87,94 @@ export class WatchProgressFlushCron {
             }
 
             if (batchValues.length > 0) {
-              // Split into TV Episodes (episodeNumber !== null) and Movies (episodeNumber === null)
-              // due to PostgreSQL UNIQUE constraint behavior with NULL values on ON CONFLICT.
-              const tvEpisodes = batchValues.filter(
-                (x) => x.episodeNumber !== null && x.episodeNumber !== undefined,
-              );
-              const movies = batchValues.filter(
-                (x) => x.episodeNumber === null || x.episodeNumber === undefined,
-              );
-
-              // 5a. Bulk Upsert TV Episodes via Raw SQL
-              if (tvEpisodes.length > 0) {
-                // Fetch movies to check mediaType
-                const movieIds = [...new Set(tvEpisodes.map((x) => x.movieId))];
-                const dbMovies = await this.prisma.movie.findMany({
-                  where: { id: { in: movieIds } },
-                  select: { id: true, slug: true, mediaType: true },
-                });
-                const movieMap = new Map(dbMovies.map((m) => [m.id, m]));
-
-                // Fetch sync states for TV shows
-                const tvMovieSlugs = dbMovies
-                  .filter((m) => m.mediaType === 'TV' && m.slug)
-                  .map((m) => m.slug as string);
-                const syncStates = await this.prisma.movieSyncState.findMany({
-                  where: { movieSlug: { in: tvMovieSlugs } },
-                  select: { movieSlug: true, latestEpisode: true },
-                });
-                const syncStateMap = new Map(syncStates.map((s) => [s.movieSlug, s]));
-
-                const completedPairs: { userId: string; movieId: string }[] = [];
-
-                const sqlValues = tvEpisodes.map((item) => {
-                  const id = uuidv4();
-                  const lastWatched = new Date(item.lastWatchedAt);
-                  
-                  let isEpCompleted = false;
-                  if (item.watchedTime >= item.duration * 0.93) {
-                    const movie = movieMap.get(item.movieId);
-                    if (movie && movie.mediaType === 'TV') {
-                      let maxEpNum = 1;
-                      if (movie.slug) {
-                        const syncState = syncStateMap.get(movie.slug);
-                        if (syncState && syncState.latestEpisode) {
-                          const match = syncState.latestEpisode.match(/(\d+)/);
-                          if (match) maxEpNum = parseInt(match[1], 10);
-                        }
-                      }
-                      if (item.episodeNumber !== null && item.episodeNumber !== undefined && item.episodeNumber >= maxEpNum) {
-                        isEpCompleted = true;
-                      }
-                    } else {
-                      isEpCompleted = true;
-                    }
-                  }
-
-                  if (isEpCompleted) {
-                    completedPairs.push({ userId: item.userId, movieId: item.movieId });
-                  }
-
-                  return Prisma.sql`(${id}, ${item.userId}, ${item.movieId}, ${item.episodeNumber}, ${isEpCompleted}, ${item.watchedTime}, ${item.duration}, ${lastWatched}, ${lastWatched}, ${item.serverName}, ${item.serverDisplayName})`;
-                });
-
-                await this.prisma.$executeRaw`
-                  INSERT INTO "watch_history" (
-                    "id", "userId", "movieId", "episodeNumber", "completed", "watchedTime", "duration", "firstWatchedAt", "lastWatchedAt", "serverName", "serverDisplayName"
-                  )
-                  VALUES ${Prisma.join(sqlValues)}
-                  ON CONFLICT ("userId", "movieId", "episodeNumber")
-                  DO UPDATE SET
-                    "watchedTime" = EXCLUDED."watchedTime",
-                    "duration"    = EXCLUDED."duration",
-                    "completed"   = EXCLUDED."completed",
-                    "lastWatchedAt" = EXCLUDED."lastWatchedAt",
-                    "serverName"  = COALESCE(EXCLUDED."serverName", "watch_history"."serverName"),
-                    "serverDisplayName" = COALESCE(EXCLUDED."serverDisplayName", "watch_history"."serverDisplayName")
-                `;
-
-                // Mark all episodes of completed TV shows as completed for the users
-                for (const pair of completedPairs) {
-                  await this.prisma.watchHistory.updateMany({
-                    where: {
-                      userId: pair.userId,
-                      movieId: pair.movieId,
-                    },
-                    data: {
-                      completed: true,
-                    },
-                  });
+              // 5. Bulk Upsert via Raw SQL
+              // Since we now use unique index on (userId, movieId), we can group by these two.
+              // If the same user watches multiple episodes of the same movie in one flush batch (rare but possible),
+              // we only care about the latest one.
+              const latestProgressMap = new Map<string, any>();
+              for (const item of batchValues) {
+                const key = `${item.userId}:${item.movieId}`;
+                const existing = latestProgressMap.get(key);
+                if (!existing || new Date(item.lastWatchedAt) > new Date(existing.lastWatchedAt)) {
+                  latestProgressMap.set(key, item);
                 }
               }
 
-              // 5b. Upsert Movies via transaction (guarantees safe UPSERT on NULL unique constraints)
-              if (movies.length > 0) {
-                await this.prisma.$transaction(
-                  movies.map((item) =>
-                    this.prisma.watchHistory.upsert({
-                      where: {
-                        userId_movieId_episodeNumber: {
-                          userId: item.userId,
-                          movieId: item.movieId,
-                          episodeNumber: null as any,
-                        },
-                      },
-                      update: {
-                        watchedTime: item.watchedTime,
-                        duration: item.duration,
-                        lastWatchedAt: new Date(item.lastWatchedAt),
-                        completed: item.watchedTime >= item.duration * 0.93,
-                        serverName: item.serverName || undefined,
-                        serverDisplayName: item.serverDisplayName || undefined,
-                      },
-                      create: {
-                        userId: item.userId,
-                        movieId: item.movieId,
-                        episodeNumber: null as any,
-                        watchedTime: item.watchedTime,
-                        duration: item.duration,
-                        lastWatchedAt: new Date(item.lastWatchedAt),
-                        firstWatchedAt: new Date(item.lastWatchedAt),
-                        completed: item.watchedTime >= item.duration * 0.93,
-                        serverName: item.serverName || undefined,
-                        serverDisplayName: item.serverDisplayName || undefined,
-                      },
-                    }),
-                  ),
-                );
-              }
+              const uniqueBatchValues = Array.from(latestProgressMap.values());
 
-              totalFlushed += batchValues.length;
+              // Fetch movies to check mediaType and status
+              const movieIds = [...new Set(uniqueBatchValues.map((x) => x.movieId))];
+              const dbMovies = await this.prisma.movie.findMany({
+                where: { id: { in: movieIds } },
+                select: { id: true, slug: true, mediaType: true, status: true },
+              });
+              const movieMap = new Map(dbMovies.map((m) => [m.id, m]));
+
+              // Fetch sync states for TV shows
+              const tvMovieSlugs = dbMovies
+                .filter((m) => m.mediaType === 'TV' && m.slug)
+                .map((m) => m.slug as string);
+              const syncStates = await this.prisma.movieSyncState.findMany({
+                where: { movieSlug: { in: tvMovieSlugs } },
+                select: { movieSlug: true, latestEpisode: true },
+              });
+              const syncStateMap = new Map(syncStates.map((s) => [s.movieSlug, s]));
+
+              const sqlValues = uniqueBatchValues.map((item) => {
+                const id = uuidv4();
+                const lastWatched = new Date(item.lastWatchedAt);
+                
+                let isEpCompleted = false;
+                if (item.watchedTime >= item.duration * 0.93) {
+                  const movie = movieMap.get(item.movieId);
+                  if (movie && movie.mediaType === 'TV') {
+                    let maxEpNum = 1;
+                    let isMovieComplete = false;
+                    if (movie.slug) {
+                      const syncState = syncStateMap.get(movie.slug);
+                      if (syncState && syncState.latestEpisode) {
+                        const match = syncState.latestEpisode.match(/(\d+)/);
+                        if (match) maxEpNum = parseInt(match[1], 10);
+
+                        isMovieComplete =
+                          /hoàn\s*tất|hoan\s*tat/i.test(
+                            syncState.latestEpisode,
+                          ) || movie.status === 'complete';
+                      }
+                    }
+                    if (
+                      item.episodeNumber !== null &&
+                      item.episodeNumber !== undefined &&
+                      item.episodeNumber >= maxEpNum &&
+                      isMovieComplete
+                    ) {
+                      isEpCompleted = true;
+                    }
+                  } else {
+                    isEpCompleted = true;
+                  }
+                }
+
+                return Prisma.sql`(${id}, ${item.userId}, ${item.movieId}, ${item.episodeNumber}, ${isEpCompleted}, ${item.watchedTime}, ${item.duration}, ${lastWatched}, ${lastWatched}, ${item.serverName}, ${item.serverDisplayName})`;
+              });
+
+              await this.prisma.$executeRaw`
+                INSERT INTO "watch_history" (
+                  "id", "userId", "movieId", "episodeNumber", "completed", "watchedTime", "duration", "firstWatchedAt", "lastWatchedAt", "serverName", "serverDisplayName"
+                )
+                VALUES ${Prisma.join(sqlValues)}
+                ON CONFLICT ("userId", "movieId")
+                DO UPDATE SET
+                  "episodeNumber" = EXCLUDED."episodeNumber",
+                  "watchedTime" = EXCLUDED."watchedTime",
+                  "duration"    = EXCLUDED."duration",
+                  "completed"   = EXCLUDED."completed",
+                  "lastWatchedAt" = EXCLUDED."lastWatchedAt",
+                  "serverName"  = COALESCE(EXCLUDED."serverName", "watch_history"."serverName"),
+                  "serverDisplayName" = COALESCE(EXCLUDED."serverDisplayName", "watch_history"."serverDisplayName")
+              `;
+
+              totalFlushed += uniqueBatchValues.length;
             }
           }
         } while (cursor !== '0');
@@ -222,25 +184,11 @@ export class WatchProgressFlushCron {
         this.logger.log(`[CronJob] Successfully flushed ${totalFlushed} items to PostgreSQL in ${Date.now() - startTime}ms.`);
       }
 
-      // ─── Cleanup & Notifications (luôn chạy dù có hay không có Redis data) ───
+      // ─── Cleanup & Notifications ───
+      // Đã loại bỏ cơ chế tự động xóa lịch sử xem phim (đã hoàn thành / xem dở lâu ngày) theo yêu cầu.
+      // Lịch sử xem phim sẽ được lưu giữ trọn đời trong cơ sở dữ liệu.
 
-      // 7. Delete completed watch history records older than 1 week
-      const oneWeekAgo = new Date();
-      oneWeekAgo.setDate(oneWeekAgo.getDate() - 7);
-      
-      const deleteResult = await this.prisma.watchHistory.deleteMany({
-        where: {
-          completed: true,
-          lastWatchedAt: {
-            lt: oneWeekAgo,
-          },
-        },
-      });
-      if (deleteResult.count > 0) {
-        this.logger.log(`[CronJob] Cleaned up ${deleteResult.count} completed watch history records older than 1 week.`);
-      }
-
-      // 8. Handle 5-day warning notifications for inactive incomplete histories
+      // Gửi thông báo nhắc nhở thân thiện cho phim đang xem dở sau 5 ngày không tương tác
       const fiveDaysAgo = new Date();
       fiveDaysAgo.setDate(fiveDaysAgo.getDate() - 5);
       const tenDaysAgo = new Date();
@@ -265,7 +213,7 @@ export class WatchProgressFlushCron {
       });
 
       if (inactiveHistories.length > 0) {
-        // Query recent reminders to avoid duplicate notifications
+        // Tránh gửi lặp lại thông báo nhắc nhở trong vòng 10 ngày
         const recentReminders = await this.prisma.notification.findMany({
           where: {
             type: 'WATCH_REMINDER',
@@ -294,28 +242,15 @@ export class WatchProgressFlushCron {
               userId: history.userId,
               type: 'WATCH_REMINDER',
               title: 'Tiếp tục xem phim đi bồ! 🎬',
-              message: `Bạn đang xem dở bộ phim "${history.movie.title}", hãy tiếp tục hoàn thành nếu không chúng tôi sẽ xóa khỏi danh sách sau 5 ngày nữa.`,
+              message: `Bạn đang xem dở bộ phim "${history.movie.title}", hãy tiếp tục thưởng thức để không bỏ lỡ những diễn biến hấp dẫn nhé! 🍿`,
               data: {
                 movieId: history.movieId,
                 linkUrl: `/movies/${history.movie.slug || history.movieId}`,
               },
             });
-            this.logger.log(`[CronJob] Sent watch reminder to user ${history.userId} for movie ${history.movie.title}`);
+            this.logger.log(`[CronJob] Sent friendly watch reminder to user ${history.userId} for movie ${history.movie.title}`);
           }
         }
-      }
-
-      // 9. Handle 10-day deletion for inactive incomplete histories
-      const expiredResult = await this.prisma.watchHistory.deleteMany({
-        where: {
-          completed: false,
-          lastWatchedAt: {
-            lt: tenDaysAgo,
-          },
-        },
-      });
-      if (expiredResult.count > 0) {
-        this.logger.log(`[CronJob] Deleted ${expiredResult.count} incomplete watch histories older than 10 days.`);
       }
 
     } catch (error) {

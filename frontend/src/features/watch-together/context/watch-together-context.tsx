@@ -135,7 +135,8 @@ export const WatchTogetherProvider: React.FC<{ children: React.ReactNode }> = ({
         videoElement,
         timelineState,
         getCorrectedTime,
-        isOwnerOrModerator
+        isOwnerOrModerator,
+        clockOffset
     );
 
     // Initialize Socket and Agora Client

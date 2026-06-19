@@ -13,6 +13,7 @@ interface RoomCreationModalProps {
     movieId: string;
     movieTitle: string;
     posterUrl?: string;
+    backdropUrl?: string;
     duration?: number;
     episodeNumber?: number;
     serverIndex?: number;
@@ -23,6 +24,7 @@ export const RoomCreationModal: React.FC<RoomCreationModalProps> = ({
     movieId,
     movieTitle,
     posterUrl,
+    backdropUrl,
     duration,
     episodeNumber,
     serverIndex,
@@ -52,8 +54,12 @@ export const RoomCreationModal: React.FC<RoomCreationModalProps> = ({
             const result = await apiClient.createRoom({
                 movieId,
                 title: title || `Xem ${movieTitle} cùng nhau`,
+                posterUrl,
+                backdropUrl,
                 visibility,
                 password: visibility === 'PRIVATE' ? password : undefined,
+                currentEpisode: episodeNumber,
+                serverIndex,
             });
 
             // BaseApiClient returns { success: false, error } on failure,

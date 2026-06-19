@@ -359,6 +359,10 @@ export class MovieCatalogJob implements OnApplicationBootstrap {
         });
       }
 
+      const isMovieComplete = /hoàn\s*tất|hoan\s*tat/i.test(
+        item.episode_current || '',
+      );
+
       const data = {
         externalId,
         slug: item.slug,
@@ -371,6 +375,7 @@ export class MovieCatalogJob implements OnApplicationBootstrap {
         rating: item.tmdb?.vote_average || null,
         releaseDate: item.year ? new Date(item.year, 0, 1) : null,
         updatedAt: modifiedTime,
+        status: isMovieComplete ? 'complete' : 'ongoing',
       };
 
       if (existing) {

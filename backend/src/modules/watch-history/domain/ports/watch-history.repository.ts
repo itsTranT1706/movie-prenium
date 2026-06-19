@@ -10,12 +10,6 @@ export interface WatchHistoryRepository {
     serverDisplayName?: string,
   ): Promise<WatchHistory>;
 
-  markAsCompleted(
-    userId: string,
-    movieId: string,
-    episodeNumber?: number,
-  ): Promise<WatchHistory>;
-
   getContinueWatching(userId: string, limit?: number): Promise<any[]>;
 
   getHistory(userId: string, limit?: number, offset?: number): Promise<any[]>;

@@ -230,7 +230,7 @@ export function CountryMoviesSection({
     return (
         <section className="py-3 md:py-4 lg:py-5">
             <div className="w-full px-4 md:px-12 lg:px-16 2xl:px-12">
-                <div className="bg-white/[0.03] border border-white/10 rounded-xl md:rounded-2xl p-3 md:p-4 lg:p-5 space-y-4 md:space-y-5 overflow-hidden">
+                <div className="bg-transparent md:bg-white/[0.03] border-none md:border md:border-white/10 rounded-xl md:rounded-2xl p-0 md:p-4 lg:p-5 space-y-4 md:space-y-5 overflow-hidden">
                     {koreanMovies.length > 0 && (
                         <CountryMovieRow
                             title="Phim Hàn Quốc mới"

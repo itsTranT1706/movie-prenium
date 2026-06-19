@@ -33,6 +33,12 @@ class MovieService extends BaseApiClient {
         return this.request<Movie[]>(`/movies/country/${country}?page=${page}`);
     }
 
+    async getMoviesByType(type: string, page = 1, limit?: number) {
+        const params = new URLSearchParams({ page: String(page) });
+        if (limit) params.append('limit', String(limit));
+        return this.request<Movie[]>(`/movies/type/${type}?${params.toString()}`);
+    }
+
     async getTrendingMovies(timeWindow: 'day' | 'week' = 'week') {
         return this.request<Movie[]>(`/movies/trending?timeWindow=${timeWindow}`);
     }

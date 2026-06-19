@@ -281,6 +281,10 @@ export class WatchTogetherGateway
       playbackRate: control.playbackRate
     });
 
+    if (control.action === 'PLAY' || control.action === 'PAUSE' || control.action === 'SEEK') {
+      this.roomCacheService.flushToUpstash(roomId).catch(err => console.error('Immediate flush failed', err));
+    }
+
     // Broadcast timeline state to all participants (excluding sender)
     const timelineSync = {
       state: control.state,
@@ -451,7 +455,7 @@ export class WatchTogetherGateway
 
   /**
    * Start heartbeat sync for a room
-   * Broadcasts timeline state every 3 seconds
+   * Broadcasts timeline state every 10 seconds (safety net — client host sends every 3s)
    */
   private startHeartbeatSync(roomId: string) {
     // Don't start if already running
@@ -461,21 +465,20 @@ export class WatchTogetherGateway
 
     const interval = setInterval(async () => {
       try {
-        // Stop heartbeat if no more clients in room (empty room check)
-        const roomSockets = await this.server.in(roomId).fetchSockets();
-        if (roomSockets.length === 0) {
-          console.log(`[Heartbeat] Stop heartbeat for empty room: ${roomId}`);
-          this.stopHeartbeatSync(roomId);
-          return;
-        }
-
-        // CHECK CACHE FIRST - Avoid DB lookup every 3 seconds
+        // CHECK CACHE FIRST - Avoid DB lookup every 10 seconds
         let syncState = await this.roomCacheService.getRoomState(roomId);
 
         if (!syncState) {
-          // Fallback to DB if cache is empty
-          const room = await this.getRoomUseCase.execute(roomId);
-          syncState = room?.syncState as any;
+          // Fallback to DB if cache is empty using lightweight query
+          const roomSync = await this.roomRepository.findSyncStateById(roomId);
+          if (roomSync) {
+            syncState = {
+              state: roomSync.state,
+              videoTime: roomSync.videoTime,
+              serverTime: roomSync.serverTime,
+              playbackRate: roomSync.playbackRate,
+            };
+          }
 
           // Populate cache if we found it in DB
           if (syncState) {
@@ -505,7 +508,7 @@ export class WatchTogetherGateway
       } catch (error) {
         console.error(`Error in heartbeat sync for room ${roomId}:`, error);
       }
-    }, 3000); // Every 3 seconds
+    }, 10000); // Every 10 seconds
 
     this.heartbeatIntervals.set(roomId, interval);
     console.log(`Started heartbeat sync for room ${roomId}`);

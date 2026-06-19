@@ -1208,18 +1208,20 @@ body {
 
 
 /* Make the control bar containers flex with gap */
-.art-controls-right,
+.art-controls-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
 .art-controls-left {
     display: flex;
     align-items: center;
-    gap: 0px; /* Changed to 0 to allow grouping controls */
+    gap: 2px;
 }
 
-/* Add margin right to custom controls to separate them from the icon pill */
-.art-controls-right .art-control-prev-episode,
-.art-controls-right .art-control-episode-indicator,
-.art-controls-right .art-control-next-episode {
-    margin-right: 8px !important;
+.art-controls-left .art-control {
+    padding: 0 4px !important;
 }
 
 .art-controls-right {
@@ -1228,27 +1230,11 @@ body {
 
 .art-controls-left {
     padding-left: 12px;
-    gap: 4px; /* Keep gap for left controls */
 }
 
-/* Base style for Play and Volume (Left controls keep circle) */
+/* Base style for icon controls (transparent background) */
 .art-controls-left .art-control-playAndPause,
-.art-controls-left .art-control-volume {
-    display: flex !important;
-    align-items: center;
-    justify-content: center;
-    width: 34px !important;
-    height: 34px !important;
-    border-radius: 50%;
-    background: rgba(0, 0, 0, 0.6) !important;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    backdrop-filter: blur(8px);
-    transition: all 0.2s ease;
-    margin: 0 !important;
-    padding: 0 !important;
-}
-
-/* Grouped pill style for Right controls icons */
+.art-controls-left .art-control-volume,
 .art-controls-right .art-control-screenshot,
 .art-controls-right .art-control-setting,
 .art-controls-right .art-control-pip,
@@ -1257,100 +1243,64 @@ body {
     display: flex !important;
     align-items: center;
     justify-content: center;
-    width: 38px !important;
-    height: 34px !important;
-    background: rgba(0, 0, 0, 0.6) !important;
-    backdrop-filter: blur(8px);
-    transition: background 0.2s ease, filter 0.2s ease;
+    width: 36px !important;
+    height: 36px !important;
+    background: transparent !important;
+    border: none !important;
+    transition: opacity 0.2s ease, transform 0.2s ease;
     margin: 0 !important;
     padding: 0 !important;
-    border-top: 1px solid rgba(255, 255, 255, 0.08);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-    /* Remove default borders between items */
-    border-left: none;
-    border-right: none;
+    opacity: 0.85;
 }
 
-/* Hover effects for the grouped icons */
+/* Hover effects for the buttons */
+.art-controls-left .art-control-playAndPause:hover,
+.art-controls-left .art-control-volume:hover,
 .art-controls-right .art-control-screenshot:hover,
 .art-controls-right .art-control-setting:hover,
 .art-controls-right .art-control-pip:hover,
 .art-controls-right .art-control-fullscreenWeb:hover,
 .art-controls-right .art-control-fullscreen:hover {
-    background: rgba(255, 255, 255, 0.15) !important;
+    opacity: 1;
+    transform: scale(1.1);
+    background: transparent !important;
 }
 
-/* Add dividers between items in the pill */
-.art-controls-right .art-control-setting,
-.art-controls-right .art-control-pip,
-.art-controls-right .art-control-fullscreenWeb,
-.art-controls-right .art-control-fullscreen {
-    position: relative;
-}
-
-/* Left border radius for the first visible item in the group */
-.art-controls-right .art-control-screenshot {
-    border-top-left-radius: 50px;
-    border-bottom-left-radius: 50px;
-    border-left: 1px solid rgba(255, 255, 255, 0.08);
-    padding-left: 4px !important;
-}
-
-/* Fallbacks for first item if previous items are hidden (like on mobile) */
-.art-controls-right .art-control-screenshot[style*="display: none"] + .art-control-setting {
-    border-top-left-radius: 50px;
-    border-bottom-left-radius: 50px;
-    border-left: 1px solid rgba(255, 255, 255, 0.08);
-    padding-left: 4px !important;
-}
-
-/* Right border radius for the last item (always fullscreen) */
-.art-controls-right .art-control-fullscreen {
-    border-top-right-radius: 50px;
-    border-bottom-right-radius: 50px;
-    border-right: 1px solid rgba(255, 255, 255, 0.08);
-    padding-right: 4px !important;
-}
-
-/* Scale down the SVGs slightly to fit the new circular buttons */
+/* Size the SVGs properly */
 .art-controls-right .art-control-screenshot svg,
 .art-controls-right .art-control-setting svg,
 .art-controls-right .art-control-pip svg,
 .art-controls-right .art-control-fullscreenWeb svg,
 .art-controls-right .art-control-fullscreen svg,
-.art-controls-left .art-control-playAndPause svg,
 .art-controls-left .art-control-volume svg {
-    width: 18px !important;
-    height: 18px !important;
+    width: 22px !important;
+    height: 22px !important;
 }
 
-/* Hover effects for the buttons */
-.art-controls-right .art-control-screenshot:hover,
-.art-controls-right .art-control-setting:hover,
-.art-controls-right .art-control-pip:hover,
-.art-controls-right .art-control-fullscreenWeb:hover,
-.art-controls-right .art-control-fullscreen:hover,
-.art-controls-left .art-control-playAndPause:hover,
-.art-controls-left .art-control-volume:hover {
-    background: rgba(255, 255, 255, 0.15) !important;
-    border-color: rgba(255, 255, 255, 0.2);
+/* Double the size of the play/pause button specifically */
+.art-controls-left .art-control-playAndPause {
+    width: 44px !important;
+    height: 44px !important;
+}
+.art-controls-left .art-control-playAndPause svg {
+    width: 38px !important;
+    height: 38px !important;
 }
 
-/* Time display styling if active */
+/* Hide default time display */
 .art-control-time {
-    background: rgba(0, 0, 0, 0.6);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    backdrop-filter: blur(8px);
-    border-radius: 999px;
-    padding: 0 12px !important;
-    height: 28px !important;
-    display: flex !important;
-    align-items: center;
-    font-size: 13px !important;
-    font-weight: 500 !important;
-    margin: 0 8px !important;
-    color: rgba(255, 255, 255, 0.85) !important;
+    display: none !important;
 }
+
+/* Adjust progress bar to make room for inline time */
+div.art-video-player .art-bottom .art-progress,
+div.art-video-player.art-fullscreen .art-bottom .art-progress,
+div.art-video-player.art-fullscreen-web .art-bottom .art-progress {
+    left: 55px !important;
+    right: 55px !important;
+    width: calc(100% - 110px) !important;
+}
+
 
 /* Liquid/Fluid Button Animations */
 @keyframes soul-glow {
@@ -1722,23 +1672,7 @@ body {
     left: 0 !important;
 }
 
-/* Under portrait mode, rotate the content holder if in fullscreen (native or fake) */
-@media (orientation: portrait) {
-    #mobile-video-wrapper:fullscreen .video-content-holder,
-    #mobile-video-wrapper:-webkit-full-screen .video-content-holder,
-    #mobile-video-wrapper:-moz-full-screen .video-content-holder,
-    #mobile-video-wrapper:-ms-fullscreen .video-content-holder,
-    .fake-fullscreen .video-content-holder {
-        width: 100vh !important;
-        height: 100vw !important;
-        position: absolute !important;
-        top: 50% !important;
-        left: 50% !important;
-        transform: translate(-50%, -50%) rotate(90deg) !important;
-        transform-origin: center center !important;
-        aspect-ratio: auto !important;
-    }
-}
+/* Removed forced rotation. Rely on native device rotation instead. */
 
 
 /* Hide mobile bottom navigation bar, its spacer, and scroll-to-top button when player is in fullscreen */
@@ -1782,16 +1716,28 @@ body.player-fullscreen .scroll-to-top-btn {
     color: #ffffff !important;
 }
 
-/* Forced landscape rotation content wrapper for mobile players when screen.orientation.lock fails */
+/* Forced landscape rotation for player container under portrait mode when native orientation lock fails */
 @media (orientation: portrait) {
-    .forced-landscape-content {
+    .hls-player-container:fullscreen .hls-player-inner,
+    .hls-player-container:-webkit-full-screen .hls-player-inner,
+    .hls-player-container:-moz-full-screen .hls-player-inner,
+    .hls-player-container:-ms-fullscreen .hls-player-inner,
+    .hls-player-fake-fullscreen .hls-player-inner,
+    .fake-fullscreen .video-content-holder {
+        width: 100vh !important;
+        height: 100vw !important;
         position: absolute !important;
         top: 50% !important;
         left: 50% !important;
-        width: 100vh !important;
-        height: 100vw !important;
         transform: translate(-50%, -50%) rotate(90deg) !important;
         transform-origin: center center !important;
+        aspect-ratio: auto !important;
     }
 }
-
+/* Always hide mobile bottom navigation bar and its spacer when device is in landscape mode (rotated horizontally) */
+@media (orientation: landscape) {
+    .mobile-bottom-nav-container,
+    .mobile-bottom-nav-spacer {
+        display: none !important;
+    }
+}

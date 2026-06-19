@@ -59,12 +59,25 @@ async function CuratedSection({ list }: { list: any }) {
         switch (list.layoutType) {
             case 'BACKDROP_ROW':
                 return (
-                    <TheaterMoviesSection 
-                        key={list.id} 
-                        movies={mappedMovies as any} 
-                        title={displayTitle}
-                        viewAllHref={viewAllHref}
-                    />
+                    <>
+                        <div className="hidden md:block">
+                            <TheaterMoviesSection 
+                                key={`desktop-${list.id}`} 
+                                movies={mappedMovies as any} 
+                                title={displayTitle}
+                                viewAllHref={viewAllHref}
+                            />
+                        </div>
+                        <div className="md:hidden">
+                            <MovieRow 
+                                key={`mobile-${list.id}`} 
+                                title={displayTitle} 
+                                movies={mappedMovies as any} 
+                                fluid
+                                href={viewAllHref}
+                            />
+                        </div>
+                    </>
                 );
             
             case 'TOP_10':
@@ -89,20 +102,46 @@ async function CuratedSection({ list }: { list: any }) {
             
             case 'ANIME':
                 return (
-                    <AnimeShowcaseSection 
-                        key={list.id} 
-                        movies={mappedMovies as any} 
-                    />
+                    <>
+                        <div className="hidden md:block">
+                            <AnimeShowcaseSection 
+                                key={`desktop-${list.id}`} 
+                                movies={mappedMovies as any} 
+                            />
+                        </div>
+                        <div className="md:hidden">
+                            <MovieRow 
+                                key={`mobile-${list.id}`} 
+                                title={displayTitle} 
+                                movies={mappedMovies as any} 
+                                fluid
+                                href={viewAllHref}
+                            />
+                        </div>
+                    </>
                 );
 
             case 'WIDE_CARD':
                 return (
-                    <WideCuratedSection 
-                        key={list.id} 
-                        movies={mappedMovies as any} 
-                        title={displayTitle}
-                        viewAllHref={viewAllHref}
-                    />
+                    <>
+                        <div className="hidden md:block">
+                            <WideCuratedSection 
+                                key={`desktop-${list.id}`} 
+                                movies={mappedMovies as any} 
+                                title={displayTitle}
+                                viewAllHref={viewAllHref}
+                            />
+                        </div>
+                        <div className="md:hidden">
+                            <MovieRow 
+                                key={`mobile-${list.id}`} 
+                                title={displayTitle} 
+                                movies={mappedMovies as any} 
+                                fluid
+                                href={viewAllHref}
+                            />
+                        </div>
+                    </>
                 );
 
             case 'POSTER_ROW':
