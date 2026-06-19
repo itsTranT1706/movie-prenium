@@ -68,7 +68,7 @@ export function MobileWatchContent({
         }
     }, [currentEpisodeId, selectedSeasonId]);
 
-    // Smoothly scroll active episode to the center of view when the list is expanded
+    // Smoothly scroll active episode to the center of view only when the list is expanded manually
     useEffect(() => {
         if (!isCollapsed) {
             const timer = setTimeout(() => {
@@ -79,7 +79,7 @@ export function MobileWatchContent({
             }, 150);
             return () => clearTimeout(timer);
         }
-    }, [isCollapsed, currentEpisodeId, selectedChunkIndex]);
+    }, [isCollapsed]);
 
     const params = useParams();
     const urlId = params?.id as string;
@@ -120,11 +120,11 @@ export function MobileWatchContent({
 
     const currentChunk = chunks[selectedChunkIndex] || chunks[0] || [];
 
-    // Modular reusable renderer for episode cards
+    // Modular reusable renderer for episode cards (Optimized for 3-column mobile grid)
     const renderEpisodeCard = (episode: any) => {
         const isActive = selectedSeasonId === currentSeasonId && episode.id === currentEpisodeId;
         const href = `/watch/${watchId}?server=${selectedSeasonId}&episode=${episode.id}`;
-        const formattedNumber = String(episode.number).padStart(2, '0');
+        const isLongTieng = episode.title?.toLowerCase().includes('lồng tiếng') || movie.title?.toLowerCase().includes('lồng tiếng');
 
         return (
             <Link
@@ -132,42 +132,24 @@ export function MobileWatchContent({
                 id={isActive ? "active-episode-item" : undefined}
                 href={href}
                 className={`
-                    group flex justify-between items-center px-5 py-4 rounded transition-all active:scale-[0.98] duration-300 border
+                    group flex flex-col justify-center items-center py-3.5 px-2 rounded transition-all active:scale-[0.98] duration-300 border text-center
                     ${isActive
-                        ? 'bg-white border-white text-black shadow-[0_8px_30px_rgba(255,255,255,0.06)]'
+                        ? 'bg-white border-white text-black shadow-[0_8px_20px_rgba(255,255,255,0.1)]'
                         : 'bg-zinc-950 border-white/5 text-zinc-400 hover:bg-zinc-900/60 hover:border-white/10'
                     }
                 `}
             >
-                <div className="flex items-center gap-5">
-                    {/* Magazine Editorial Large Number */}
-                    <div className={`
-                        font-black text-2xl tracking-tighter w-8 transition-colors duration-300
-                        ${isActive ? 'text-black' : 'text-zinc-600 group-hover:text-zinc-400'}
-                    `}>
-                        {formattedNumber}
-                    </div>
-                    
-                    <div className="flex flex-col">
-                        <div className={`
-                            text-[10px] font-black uppercase tracking-[0.2em] leading-none transition-colors duration-300
-                            ${isActive ? 'text-black' : 'text-white'}
-                        `}>
-                            TẬP {episode.number}
-                        </div>
-                        <div className={`
-                            text-[9px] font-bold uppercase tracking-wider mt-1.5 leading-none transition-colors duration-300
-                            ${isActive ? 'text-zinc-500' : 'text-zinc-500 group-hover:text-zinc-400'}
-                        `}>
-                            {episode.title || 'FULL HD • VIETSUB'}
-                        </div>
-                    </div>
+                <div className={`
+                    text-[10px] font-black uppercase tracking-[0.1em] leading-none transition-colors duration-300
+                    ${isActive ? 'text-black' : 'text-white'}
+                `}>
+                    Tập {episode.number}
                 </div>
-
-                <div className="flex items-center">
-                    {!isActive && (
-                        <Play className="w-3.5 h-3.5 opacity-30 text-zinc-400 group-hover:opacity-80 transition-opacity" />
-                    )}
+                <div className={`
+                    text-[8px] font-black uppercase tracking-wider mt-1.5 leading-none transition-colors duration-300
+                    ${isActive ? 'text-red-600' : 'text-zinc-500 group-hover:text-zinc-400'}
+                `}>
+                    {isActive ? 'Đang xem' : (isLongTieng ? 'L.Tiếng' : 'Vietsub')}
                 </div>
             </Link>
         );
@@ -262,12 +244,12 @@ export function MobileWatchContent({
                                     )}
                                 </div>
                             ) : (
-                                <div className="grid grid-cols-1 gap-2.5 transition-all duration-300">
+                                <div className="grid grid-cols-3 gap-2 transition-all duration-300">
                                     {filteredEpisodes.map(renderEpisodeCard)}
                                 </div>
                             )
                         ) : (
-                            <div className="grid grid-cols-1 gap-2.5 transition-all duration-300">
+                            <div className="grid grid-cols-3 gap-2 transition-all duration-300">
                                 {currentChunk.map(renderEpisodeCard)}
                             </div>
                         )}

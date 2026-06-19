@@ -113,6 +113,7 @@ export function HlsVideoPlayer({
 
   // Mobile specific gestures
   const [isIOS, setIsIOS] = useState(false);
+  const [useNativeApplePlayer, setUseNativeApplePlayer] = useState(false);
   const [isForceLandscape, setIsForceLandscape] = useState(false);
   const [doubleTapFeedback, setDoubleTapFeedback] = useState<{ show: boolean; side: 'left' | 'right'; x: number; y: number } | null>(null);
   const [longPressFeedback, setLongPressFeedback] = useState<{ show: boolean; x: number; y: number } | null>(null);
@@ -140,11 +141,14 @@ export function HlsVideoPlayer({
   // Key for local storage (tied to episode number so it carries over between servers)
   const progressKey = `phephim_progress_${movieId}_ep${episodeNumber || '1'}`;
 
-  // Check if iOS on mount
+  // Check if iOS on mount and load Native Player setting
   useEffect(() => {
     const ua = navigator.userAgent;
     const ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     setIsIOS(ios);
+
+    const saved = localStorage.getItem('phephim_use_native_apple_player');
+    setUseNativeApplePlayer(saved === 'true');
   }, []);
 
   // Force maximum volume on mobile devices and disable muted state
@@ -593,16 +597,16 @@ export function HlsVideoPlayer({
     triggerControlsTimeout();
   }, [isPlaying, triggerControlsTimeout]);
 
-  const handleSeek = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleSeek = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     const video = videoRef.current;
     if (!video) return;
     const time = parseFloat(e.target.value);
     video.currentTime = time;
     setCurrentTime(time);
     triggerControlsTimeout();
-  };
+  }, [triggerControlsTimeout]);
 
-  const handleTimelineMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+  const handleTimelineMouseMove = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
     const x = e.clientX - rect.left;
     const percentage = Math.max(0, Math.min(1, x / rect.width));
@@ -610,13 +614,13 @@ export function HlsVideoPlayer({
     if (duration > 0) {
       setHoverTime(percentage * duration);
     }
-  };
+  }, [duration]);
 
-  const handleTimelineMouseLeave = () => {
+  const handleTimelineMouseLeave = useCallback(() => {
     setHoverTime(null);
-  };
+  }, []);
 
-  const handleVolumeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleVolumeChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     const video = videoRef.current;
     if (!video) return;
     const val = parseFloat(e.target.value);
@@ -624,39 +628,40 @@ export function HlsVideoPlayer({
     setVolume(val);
     setIsMuted(val === 0);
     triggerControlsTimeout();
-  };
+  }, [triggerControlsTimeout]);
 
-  const handleToggleMute = () => {
+  const handleToggleMute = useCallback(() => {
     const video = videoRef.current;
     if (!video) return;
     const nextMute = !isMuted;
     video.muted = nextMute;
     setIsMuted(nextMute);
     triggerControlsTimeout();
-  };
+  }, [isMuted, triggerControlsTimeout]);
 
-  const handleSpeedChange = (rate: number) => {
+  const handleSpeedChange = useCallback((rate: number) => {
     const video = videoRef.current;
     if (!video) return;
     video.playbackRate = rate;
     setPlaybackRate(rate);
     setIsSettingsOpen(false);
-  };
-  const seekBackward10 = () => {
+  }, []);
+
+  const seekBackward10 = useCallback(() => {
     if (videoRef.current) {
       videoRef.current.currentTime = Math.max(0, videoRef.current.currentTime - 10);
       triggerControlsTimeout();
     }
-  };
+  }, [triggerControlsTimeout]);
 
-  const seekForward10 = () => {
+  const seekForward10 = useCallback(() => {
     if (videoRef.current) {
       videoRef.current.currentTime = Math.min(videoRef.current.duration, videoRef.current.currentTime + 10);
       triggerControlsTimeout();
     }
-  };
+  }, [triggerControlsTimeout]);
 
-  const togglePip = async () => {
+  const togglePip = useCallback(async () => {
     const video = videoRef.current;
     if (!video) return;
     try {
@@ -668,7 +673,7 @@ export function HlsVideoPlayer({
     } catch (e) {
       console.error('PiP error:', e);
     }
-  };
+  }, []);
 
 
   const toggleFullscreen = useCallback(async () => {
@@ -676,6 +681,29 @@ export function HlsVideoPlayer({
     const video = videoRef.current;
     if (!container || !video) return;
 
+    // Native iOS Player Flow
+    if (isIOS && useNativeApplePlayer) {
+      if (!isFullscreen) {
+        try {
+          // @ts-ignore
+          video.webkitEnterFullscreen?.();
+          setIsFullscreen(true);
+        } catch (err) {
+          console.error('[HlsVideoPlayer] Native fullscreen entry failed:', err);
+        }
+      } else {
+        try {
+          // @ts-ignore
+          video.webkitExitFullscreen?.();
+          setIsFullscreen(false);
+        } catch (err) {
+          console.error('[HlsVideoPlayer] Native fullscreen exit failed:', err);
+        }
+      }
+      return;
+    }
+
+    // Default / Fake Fullscreen Flow
     if (!isFullscreen) {
       try {
         if (isIOS) {
@@ -724,24 +752,24 @@ export function HlsVideoPlayer({
         console.error('Exit fullscreen failed:', err);
       }
     }
-  }, [isFullscreen, isIOS, isMobile]);
+  }, [isFullscreen, isIOS, isMobile, useNativeApplePlayer]);
 
   // Handle floating buttons visibility (Skip Intro & Auto Next)
   useEffect(() => {
     // Skip Intro: 14:58 to 15:29
     const introActive = currentTime >= 898 && currentTime <= 929;
-    setShowSkipIntro(introActive);
+    setShowSkipIntro((prev) => (prev !== introActive ? introActive : prev));
 
     // Auto Next: >= 94% duration (Only for series with a next episode)
     if (duration > 0 && hasNextEpisode) {
       const progress = (currentTime / duration) * 100;
       if (progress >= 94) {
-        setShowAutoNext(true);
+        setShowAutoNext((prev) => (!prev ? true : prev));
       } else if (progress < 91) { // Add some buffer to hide if user seeks back
-        setShowAutoNext(false);
+        setShowAutoNext((prev) => (prev ? false : prev));
       }
     } else {
-      setShowAutoNext(false);
+      setShowAutoNext((prev) => (prev ? false : prev));
     }
   }, [currentTime, duration, hasNextEpisode]);
 
@@ -810,7 +838,10 @@ export function HlsVideoPlayer({
       
       // @ts-ignore - webkitPresentationMode is iOS-specific
       if (video.webkitPresentationMode === 'fullscreen') {
-        // If native iOS fullscreen is entered, try to exit it and use our fake one
+        // If native iOS player option is checked, do not intercept native fullscreen
+        if (useNativeApplePlayer) return;
+
+        // Otherwise (default), exit native iOS fullscreen and force our fake one
         try {
           // @ts-ignore
           video.webkitExitFullscreen?.();
@@ -828,22 +859,42 @@ export function HlsVideoPlayer({
       }
     };
 
+    const handleBeginFullscreen = () => {
+      setIsFullscreen(true);
+    };
+
+    const handleEndFullscreen = () => {
+      setIsFullscreen(false);
+    };
+
     document.addEventListener('fullscreenchange', handleFsChange);
     document.addEventListener('webkitfullscreenchange', handleFsChange);
-    // @ts-ignore - webkitpresentationmodechanged is iOS-specific
-    document.addEventListener('webkitpresentationmodechanged', handlePresentationModeChange);
+    
+    // Listen to video element for native player events
+    const video = videoRef.current;
+    if (video) {
+      // @ts-ignore
+      video.addEventListener('webkitpresentationmodechanged', handlePresentationModeChange);
+      video.addEventListener('webkitbeginfullscreen', handleBeginFullscreen);
+      video.addEventListener('webkitendfullscreen', handleEndFullscreen);
+    }
 
     return () => {
       document.removeEventListener('fullscreenchange', handleFsChange);
       document.removeEventListener('webkitfullscreenchange', handleFsChange);
-      // @ts-ignore
-      document.removeEventListener('webkitpresentationmodechanged', handlePresentationModeChange);
+      if (video) {
+        // @ts-ignore
+        video.removeEventListener('webkitpresentationmodechanged', handlePresentationModeChange);
+        video.removeEventListener('webkitbeginfullscreen', handleBeginFullscreen);
+        video.removeEventListener('webkitendfullscreen', handleEndFullscreen);
+      }
     };
-  }, [isMobile]);
+  }, [isMobile, useNativeApplePlayer, isFullscreen]);
 
   // Cleanup body overflow on unmount and handle iOS scroll lock
   useEffect(() => {
-    if (isFullscreen && isIOS) {
+    // Only lock scroll for Fake Fullscreen (if useNativeApplePlayer is false)
+    if (isFullscreen && isIOS && !useNativeApplePlayer) {
       document.body.style.overflow = 'hidden';
       document.body.style.position = 'fixed';
       document.body.style.top = `0px`;
@@ -866,7 +917,7 @@ export function HlsVideoPlayer({
       document.body.style.right = '';
       document.body.style.bottom = '';
     };
-  }, [isFullscreen, isIOS]);
+  }, [isFullscreen, isIOS, useNativeApplePlayer]);
 
   // Keyboard controls
   useEffect(() => {
@@ -930,7 +981,7 @@ export function HlsVideoPlayer({
   }, [handlePlayPause, toggleFullscreen, handleToggleMute, triggerControlsTimeout]);
 
   // Touch Swipe & Double Tap Gestures
-  const handleTouchStart = (e: React.TouchEvent) => {
+  const handleTouchStart = useCallback((e: React.TouchEvent) => {
     if (!isMobile || e.touches.length !== 1) return;
     triggerControlsTimeout();
     const touch = e.touches[0];
@@ -971,9 +1022,9 @@ export function HlsVideoPlayer({
         setTimeout(() => setLongPressFeedback(null), 800);
       }
     }, 500);
-  };
+  }, [isMobile, triggerControlsTimeout]);
 
-  const handleTouchEnd = (e: React.TouchEvent) => {
+  const handleTouchEnd = useCallback((e: React.TouchEvent) => {
     if (!isMobile) return;
     triggerControlsTimeout();
 
@@ -1010,7 +1061,6 @@ export function HlsVideoPlayer({
     if (Math.abs(deltaX) < 10 && Math.abs(deltaY) < 10 && duration < 200) {
       const now = Date.now();
       const lastTap = lastTapRef.current;
-      const containerWidth = rect.width;
 
       if (lastTap && (now - lastTap.time) < 300) {
         // Double tap detected! - Clear single tap pending action
@@ -1019,30 +1069,8 @@ export function HlsVideoPlayer({
           singleTapTimeoutRef.current = null;
         }
 
-        // Use window.innerWidth for fullscreen landscape accuracy
-        const effectiveWidth = isFullscreen ? window.innerWidth : rect.width;
-        const tapX = lastTap.x;
-        const tapY = lastTap.y;
-
-        const isPlayerRotated = isMobile && isFullscreen && (typeof window !== 'undefined' && window.innerHeight > window.innerWidth);
-        const isRightSide = isPlayerRotated
-          ? tapY > rect.height / 2
-          : tapX > effectiveWidth / 2;
-
-        const seekAmount = isRightSide ? 10 : -10;
-
-        if (videoRef.current) {
-          videoRef.current.currentTime = Math.max(0, Math.min(videoRef.current.duration, videoRef.current.currentTime + seekAmount));
-        }
-
-        setDoubleTapFeedback({
-          show: true,
-          side: isRightSide ? 'right' : 'left',
-          x: tapX,
-          y: tapY
-        });
-
-        setTimeout(() => setDoubleTapFeedback(null), 600);
+        // Double tap: toggle fullscreen
+        toggleFullscreen();
         lastTapRef.current = null;
       } else {
         // Potential single tap - wait to see if it's a double tap
@@ -1050,22 +1078,23 @@ export function HlsVideoPlayer({
 
         if (singleTapTimeoutRef.current) clearTimeout(singleTapTimeoutRef.current);
         singleTapTimeoutRef.current = setTimeout(() => {
-          // Check if tap is in center area (middle 40% of screen)
-          const centerThreshold = containerWidth * 0.2;
-          const isInCenter = x > centerThreshold && x < containerWidth - centerThreshold;
-
-          if (isInCenter) {
-            // Single tap in center area: play/pause
-            handlePlayPause();
+          // Single tap on mobile: toggle controls (show controls and timeline, or hide them)
+          if (showControls) {
+            setShowControls(false);
+            if (controlsTimeoutRef.current) {
+              clearTimeout(controlsTimeoutRef.current);
+            }
+          } else {
+            triggerControlsTimeout();
           }
           singleTapTimeoutRef.current = null;
         }, 300);
       }
     }
-  };
+  }, [isMobile, showControls, toggleFullscreen, triggerControlsTimeout]);
 
   // Accept saved progress
-  const acceptResume = () => {
+  const acceptResume = useCallback(() => {
     if (videoRef.current) {
       const video = videoRef.current;
       const doSeek = () => {
@@ -1099,7 +1128,7 @@ export function HlsVideoPlayer({
       }
     }
     setShowResumePrompt(false);
-  };
+  }, [savedTime]);
 
   // Format time (s -> mm:ss or hh:mm:ss)
   const formatTime = (seconds: number) => {
@@ -1124,7 +1153,8 @@ export function HlsVideoPlayer({
   return (
     <div
       ref={containerRef}
-      className={`hls-player-container ${isFullscreen && isIOS ? 'fixed inset-0 z-[9999] h-[100dvh] w-[100dvw] hls-player-fake-fullscreen' : 'relative w-full h-full'} overflow-hidden select-none bg-black text-white ${isFullscreen
+      style={{ touchAction: 'none' }}
+      className={`hls-player-container ${isFullscreen && isIOS && !useNativeApplePlayer ? 'fixed inset-0 z-[9999] h-[100dvh] w-[100dvw] hls-player-fake-fullscreen' : 'relative w-full h-full'} overflow-hidden select-none bg-black text-white ${isFullscreen
           ? (!isIOS ? 'h-[100dvh] w-[100dvw]' : '')
           : 'rounded-xl shadow-2xl'
         }`}
@@ -1132,33 +1162,9 @@ export function HlsVideoPlayer({
       onMouseLeave={() => isPlaying && !isSettingsOpen && !isServerDropdownOpen && !showEpisodePanel && setShowControls(false)}
       onTouchStart={isMobile ? handleTouchStart : undefined}
       onTouchEnd={isMobile ? handleTouchEnd : undefined}
-      onDoubleClick={(e) => {
-        // Double-click for mobile fullscreen (landscape mode)
-        if (!isMobile || !isFullscreen) return;
-
-        const rect = containerRef.current?.getBoundingClientRect();
-        if (!rect) return;
-
-        // Use window.innerWidth for landscape mode accuracy
-        const effectiveWidth = window.innerWidth;
-        const x = e.clientX;
-        const y = e.clientY;
-        const isPlayerRotated = isMobile && isFullscreen && (typeof window !== 'undefined' && window.innerHeight > window.innerWidth);
-        const isRightSide = isPlayerRotated ? (y > rect.height / 2) : (x > effectiveWidth / 2);
-        const seekAmount = isRightSide ? 10 : -10;
-
-        if (videoRef.current) {
-          videoRef.current.currentTime = Math.max(0, Math.min(videoRef.current.duration, videoRef.current.currentTime + seekAmount));
-        }
-
-        setDoubleTapFeedback({
-          show: true,
-          side: isRightSide ? 'right' : 'left',
-          x,
-          y
-        });
-
-        setTimeout(() => setDoubleTapFeedback(null), 600);
+      onDoubleClick={() => {
+        // Double-click: toggle fullscreen (works on both desktop and mobile)
+        toggleFullscreen();
       }}
     >
       <div className="hls-player-inner w-full h-full relative">
@@ -2036,7 +2042,33 @@ export function HlsVideoPlayer({
                 </div>
 
                 {/* PiP Trigger Section */}
-                <div className="flex flex-col gap-2 border-t border-white/10 pt-3 landscape:border-t-0 landscape:pt-0">
+                <div className="flex flex-col gap-3 border-t border-white/10 pt-3 landscape:border-t-0 landscape:pt-0">
+                  {/* Native iOS Player Toggle */}
+                  {isIOS && (
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-black uppercase tracking-wider text-zinc-500 flex items-center gap-1.5">
+                        🍎 Trình phát Apple (Native)
+                      </span>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          const nextVal = !useNativeApplePlayer;
+                          setUseNativeApplePlayer(nextVal);
+                          localStorage.setItem('phephim_use_native_apple_player', nextVal.toString());
+                        }}
+                        className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                          useNativeApplePlayer ? 'bg-[#e50914]' : 'bg-white/10'
+                        }`}
+                      >
+                        <span
+                          className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                            useNativeApplePlayer ? 'translate-x-4' : 'translate-x-0'
+                          }`}
+                        />
+                      </button>
+                    </div>
+                  )}
+
                   <button
                     onClick={(e) => {
                       e.stopPropagation();

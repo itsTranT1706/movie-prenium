@@ -1,9 +1,11 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { HttpService } from '@nestjs/axios';
 import { ConfigService } from '@nestjs/config';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { PrismaService } from '@/shared/infrastructure/prisma';
+import { Redis } from '@upstash/redis';
+import { UPSTASH_REDIS_CLIENT } from '@/shared/infrastructure/redis/upstash-redis.module';
 
 @Injectable()
 export class MovieSyncCronService {
@@ -15,6 +17,8 @@ export class MovieSyncCronService {
     private readonly configService: ConfigService,
     private readonly prisma: PrismaService,
     private readonly eventEmitter: EventEmitter2,
+    @Inject(UPSTASH_REDIS_CLIENT)
+    private readonly redis: Redis,
   ) {
     this.baseUrl = this.configService.get<string>('kkphim.baseUrl') || 'https://phimapi.com';
   }
@@ -22,6 +26,23 @@ export class MovieSyncCronService {
   // Quét theo lịch trình cấu hình ở .env (Mặc định: 0h sáng và 12h trưa)
   @Cron(process.env.MOVIE_SYNC_CRON || CronExpression.EVERY_12_HOURS)
   async syncLatestMovies() {
+    const enableJobs = this.configService.get<string>('ENABLE_CRON_JOBS') === 'true';
+    if (!enableJobs) {
+      this.logger.debug('⏳ [CronJob] Skipping movie sync (Cron Jobs are disabled).');
+      return;
+    }
+
+    const lockKey = 'lock:movie:sync_cron';
+    const locked = await this.redis.set(lockKey, '1', {
+      nx: true,
+      ex: 2 * 60 * 60, // 2 hours lock
+    });
+
+    if (!locked) {
+      this.logger.debug('⏳ [CronJob] Skipping movie sync. Another instance has the lock.');
+      return;
+    }
+
     this.logger.log('🤖 [CronJob] Starting movie sync with KKPhim (12-hour batch)...');
     
     // Khởi tạo bản ghi giám sát tiến trình
@@ -271,6 +292,8 @@ export class MovieSyncCronService {
       }
 
       throw error;
+    } finally {
+      await this.redis.del(lockKey);
     }
   }
 

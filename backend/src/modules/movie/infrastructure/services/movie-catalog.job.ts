@@ -1,10 +1,12 @@
-import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
+import { Inject, Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { HttpService } from '@nestjs/axios';
 import { ConfigService } from '@nestjs/config';
 import { v4 as uuidv4 } from 'uuid';
 import { MediaType, CrawlerStatus } from '@prisma/client';
 import { PrismaService } from '@/shared/infrastructure/prisma';
+import { Redis } from '@upstash/redis';
+import { UPSTASH_REDIS_CLIENT } from '@/shared/infrastructure/redis/upstash-redis.module';
 
 interface KKPhimMovie {
   _id: string;
@@ -53,6 +55,8 @@ export class MovieCatalogJob implements OnApplicationBootstrap {
     private readonly httpService: HttpService,
     private readonly prisma: PrismaService,
     private readonly configService: ConfigService,
+    @Inject(UPSTASH_REDIS_CLIENT)
+    private readonly redis: Redis,
   ) {
     this.baseUrl = this.configService.get<string>('kkphim.baseUrl') || 'https://phimapi.com';
     this.cdnImageUrl = this.configService.get<string>('kkphim.cdnImageUrl') || 'https://phimimg.com';
@@ -60,6 +64,13 @@ export class MovieCatalogJob implements OnApplicationBootstrap {
 
   async onApplicationBootstrap() {
     this.logger.log('🚀 [MovieCatalogJob] Initializing Job on application start...');
+    
+    const enableJobs = this.configService.get<string>('ENABLE_CRON_JOBS') === 'true';
+    if (!enableJobs) {
+      this.logger.log('⏳ [MovieCatalogJob] Cron jobs/sync are disabled (ENABLE_CRON_JOBS=false). Skipping Full Scan.');
+      return;
+    }
+
     // Tự động chạy scan ngầm khi khởi động server
     this.runFullScanBackground().catch((err) => {
       this.logger.error(`❌ [MovieCatalogJob] Background Full Scan error: ${err.message}`, err.stack);
@@ -75,9 +86,21 @@ export class MovieCatalogJob implements OnApplicationBootstrap {
       return;
     }
 
+    const lockKey = 'lock:movie:full_scan';
+    const hasLock = await this.redis.set(lockKey, '1', {
+      nx: true,
+      ex: 120, // 2 minutes lock
+    });
+
+    if (!hasLock) {
+      this.logger.warn('⚠️ [MovieCatalogJob] Failed to acquire distributed lock for Full Scan. Another instance is running.');
+      return;
+    }
+
     const state = await this.getOrCreateState();
     if (state.status === CrawlerStatus.COMPLETED) {
       this.logger.log('✅ [MovieCatalogJob] Full Scan was already COMPLETED. Incremental watch is active.');
+      await this.redis.del(lockKey);
       return;
     }
 
@@ -95,6 +118,9 @@ export class MovieCatalogJob implements OnApplicationBootstrap {
       let totalPages = state.totalPages || 1;
 
       while (this.isProcessing && !this.isPausedByAdmin) {
+        // Renew Redis lock heartbeat
+        await this.redis.expire(lockKey, 120);
+
         this.logger.log(`📄 [MovieCatalogJob] Fetching page ${currentPage}...`);
         const result = await this.fetchPage(currentPage);
 
@@ -160,6 +186,7 @@ export class MovieCatalogJob implements OnApplicationBootstrap {
       }).catch(() => {});
     } finally {
       this.isProcessing = false;
+      await this.redis.del(lockKey);
     }
   }
 
@@ -168,9 +195,26 @@ export class MovieCatalogJob implements OnApplicationBootstrap {
    */
   @Cron('*/30 * * * *')
   async runIncrementalWatch() {
+    const enableJobs = this.configService.get<string>('ENABLE_CRON_JOBS') === 'true';
+    if (!enableJobs) {
+      this.logger.debug('⏳ [MovieCatalogJob] Skipping Incremental Watch (Cron Jobs are disabled).');
+      return;
+    }
+
     const state = await this.getOrCreateState();
     if (state.status !== CrawlerStatus.COMPLETED) {
       this.logger.debug('⏳ [MovieCatalogJob] Skipping Incremental Watch (Full Scan is not COMPLETED yet).');
+      return;
+    }
+
+    const lockKey = 'lock:movie:incremental_watch';
+    const locked = await this.redis.set(lockKey, '1', {
+      nx: true,
+      ex: 25 * 60, // 25 minutes expiry
+    });
+
+    if (!locked) {
+      this.logger.debug('⏳ [MovieCatalogJob] Skipping Incremental Watch. Another instance has the lock.');
       return;
     }
 
@@ -239,6 +283,8 @@ export class MovieCatalogJob implements OnApplicationBootstrap {
           },
         }).catch(() => {});
       }
+    } finally {
+      await this.redis.del(lockKey);
     }
   }
 
