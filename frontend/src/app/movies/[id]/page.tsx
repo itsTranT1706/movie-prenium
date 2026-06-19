@@ -19,26 +19,13 @@ export default async function MovieDetailPage({ params }: { params: Promise<{ id
     }
 
     let movie: any = null;
-    let initialCast: any[] = [];
 
-    console.log('[MovieDetailPage] Fetching movie with ID:', id);
+    console.log('[MovieDetailPage] Fetching movie details with ID:', id);
 
     try {
-        // Fetch movie details and cast data concurrently to minimize TTFB
-        const [movieResult, castResult] = await Promise.all([
-            serverApi.getMovieDetails(id).catch(err => {
-                console.error('[MovieDetailPage] Failed to fetch movie details:', err);
-                return null;
-            }),
-            serverApi.getMovieCast(id).catch(err => {
-                console.error('[MovieDetailPage] Failed to fetch cast:', err);
-                return [];
-            })
-        ]);
-
-        movie = movieResult;
-        initialCast = castResult || [];
-
+        // ONLY fetch core movie details synchronously
+        movie = await serverApi.getMovieDetails(id);
+        
         console.log('[MovieDetailPage] Movie result:', {
             found: !!movie,
             title: movie?.title,
@@ -46,7 +33,7 @@ export default async function MovieDetailPage({ params }: { params: Promise<{ id
             hasSources: !!movie?.sources?.length
         });
     } catch (error) {
-        console.error('[MovieDetailPage] Unexpected error:', error);
+        console.error('[MovieDetailPage] Unexpected error fetching movie:', error);
     }
 
     if (!movie) {
@@ -55,7 +42,6 @@ export default async function MovieDetailPage({ params }: { params: Promise<{ id
     }
 
     // Build servers and episodes from movie sources data
-    // Each source represents a different streaming server (VIP #1, VIP #2, etc.)
     const seasons: any[] = [];
     if (movie.sources && movie.sources.length > 0) {
         movie.sources.forEach((source: any, sourceIndex: number) => {
@@ -74,19 +60,21 @@ export default async function MovieDetailPage({ params }: { params: Promise<{ id
         });
     }
 
-    // Fallback if no sources removed to allow empty state handling in client component
-
     // Sample comments data
     const comments = [
         { id: '1', user: 'Alex Chen', avatar: 'AC', text: 'Phim hay quá!', time: '2 giờ trước' },
         { id: '2', user: 'Sarah Miller', avatar: 'SM', text: 'Đáng xem!', time: '5 giờ trước' },
     ];
 
-    // Fetch similar movies (using TOP10 curated list as a quality source)
-    let similarMovies: any[] = [];
-    try {
-        const { movies: curatedSimilar } = await serverApi.getCuratedMovies('TOP10', true, 6);
-        similarMovies = (curatedSimilar || []).map((m) => ({
+    // Create Promises for secondary data - DO NOT AWAIT them
+    const castPromise = serverApi.getMovieCast(id)
+        .catch(err => {
+            console.error('[MovieDetailPage] Failed to fetch cast:', err);
+            return [];
+        });
+
+    const similarMoviesPromise = serverApi.getCuratedMovies('TOP10', true, 6)
+        .then(res => (res.movies || []).map((m) => ({
             id: m.id,
             externalId: m.externalId,
             slug: m.slug,
@@ -97,42 +85,38 @@ export default async function MovieDetailPage({ params }: { params: Promise<{ id
             rating: m.rating || 0,
             year: m.releaseDate ? new Date(m.releaseDate).getFullYear() : 2024,
             quality: m.quality || 'HD',
-        }));
-    } catch (error) {
-        console.error('Failed to fetch similar movies:', error);
-    }
+        })))
+        .catch(err => {
+            console.error('Failed to fetch similar movies:', err);
+            return [];
+        });
 
-    // Fetch top weekly movies from curated TOP10 list
-    let topWeeklyMovies: any[] = [];
-    try {
-        const { movies: curatedMovies } = await serverApi.getCuratedMovies('TOP10');
-        console.log(`[MovieDetailPage] Curated TOP10 list found: ${curatedMovies?.length || 0} movies`);
-        
-        if (curatedMovies && curatedMovies.length > 0) {
-            topWeeklyMovies = curatedMovies.slice(0, 6).map((m) => ({
-                id: m.id,
-                externalId: m.externalId,
-                slug: m.slug,
-                provider: m.provider || 'kkphim',
-                title: m.title,
-                subtitle: m.originalTitle || '',
-                posterUrl: m.posterUrl,
-                quality: m.quality || 'HD',
-                year: m.releaseDate ? new Date(m.releaseDate).getFullYear() : 2024,
-            }));
-        }
-    } catch (error) {
-        console.error('[MovieDetailPage] Error fetching curated TOP10:', error);
-    }
+    const topWeeklyMoviesPromise = serverApi.getCuratedMovies('TOP10')
+        .then(res => (res.movies || []).slice(0, 6).map((m) => ({
+            id: m.id,
+            externalId: m.externalId,
+            slug: m.slug,
+            provider: m.provider || 'kkphim',
+            title: m.title,
+            subtitle: m.originalTitle || '',
+            posterUrl: m.posterUrl,
+            quality: m.quality || 'HD',
+            year: m.releaseDate ? new Date(m.releaseDate).getFullYear() : 2024,
+        })))
+        .catch(err => {
+            console.error('[MovieDetailPage] Error fetching curated TOP10:', err);
+            return [];
+        });
 
     return (
         <MovieDetailClient
             movie={movie}
             seasons={seasons}
             comments={comments}
-            similarMovies={similarMovies}
-            topWeeklyMovies={topWeeklyMovies}
-            initialCast={initialCast}
+            castPromise={castPromise}
+            similarMoviesPromise={similarMoviesPromise}
+            topWeeklyMoviesPromise={topWeeklyMoviesPromise}
         />
     );
 }
+

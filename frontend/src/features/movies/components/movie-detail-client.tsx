@@ -1,9 +1,9 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, use, Suspense } from 'react';
 import dynamic from 'next/dynamic';
 import { Play, Plus, Check, Star, Clock, Calendar, ArrowLeft, AlertCircle, Loader2, Bell, BellRing, Heart } from 'lucide-react';
-import { NavigationLink, LazySection, ExpandableText, MovieMetaBadges, MovieRow, GenreTags, AddToWatchlistButton, PhePhimTooltip } from '@/shared/components/ui';
+import { NavigationLink, LazySection, ExpandableText, MovieMetaBadges, MovieRow, GenreTags, AddToWatchlistButton, PhePhimTooltip, ErrorBoundary } from '@/shared/components/ui';
 import { toast } from 'sonner';
 
 const CommentSection = dynamic(() => import('@/features/comments').then(mod => mod.CommentSection), {
@@ -33,9 +33,9 @@ interface MovieDetailClientProps {
     movie: any;
     seasons: any[];
     comments: any[];
-    similarMovies: any[];
-    topWeeklyMovies: any[];
-    initialCast?: any[];
+    similarMoviesPromise?: Promise<any[]>;
+    topWeeklyMoviesPromise: Promise<any[]>;
+    castPromise: Promise<any[]>;
 }
 
 
@@ -43,9 +43,9 @@ export function MovieDetailClient({
     movie,
     seasons,
     comments,
-    similarMovies,
-    topWeeklyMovies,
-    initialCast,
+    similarMoviesPromise,
+    topWeeklyMoviesPromise,
+    castPromise,
 }: MovieDetailClientProps) {
     const { user, isAuthenticated } = useAuth();
     const requireAuth = useRequireAuth();
@@ -609,7 +609,24 @@ export function MovieDetailClient({
 
                             {/* Cast List - Compact in Center Column */}
                             <div className="-ml-1">
-                                <MovieCastList movieId={movie.id} externalId={movie.externalId} initialCast={initialCast} />
+                                <ErrorBoundary fallback={
+                                    <div className="p-4 rounded-lg bg-white/5 text-zinc-500 text-xs mt-4">
+                                        Không thể tải danh sách diễn viên.
+                                    </div>
+                                }>
+                                    <Suspense fallback={
+                                        <div className="animate-pulse flex flex-wrap gap-3 mt-4 pt-4">
+                                            {[...Array(6)].map((_, i) => (
+                                                <div key={i} className="flex flex-col items-center gap-1.5 w-16">
+                                                    <div className="w-16 h-16 rounded-full bg-zinc-800" />
+                                                    <div className="w-12 h-2 bg-zinc-800 rounded mt-1" />
+                                                </div>
+                                            ))}
+                                        </div>
+                                    }>
+                                        <MovieCastListSuspended movieId={movie.id} externalId={movie.externalId} promise={castPromise} />
+                                    </Suspense>
+                                </ErrorBoundary>
                             </div>
 
                             {/* Mobile/Tablet: Community Pulse & Gallery (hidden on xl+) */}
@@ -777,7 +794,27 @@ export function MovieDetailClient({
 
 
                                 <div>
-                                    <TopWeeklyMoviesSidebar movies={topWeeklyMovies} title="Bảng xếp hạng Top 10" />
+                                    <ErrorBoundary fallback={
+                                        <div className="p-4 rounded-lg bg-white/5 text-zinc-500 text-xs">
+                                            Không thể tải bảng xếp hạng lúc này.
+                                        </div>
+                                    }>
+                                        <Suspense fallback={
+                                            <div className="animate-pulse flex flex-col gap-4 mt-6">
+                                                {[...Array(3)].map((_, i) => (
+                                                    <div key={i} className="flex items-center gap-4 pl-8">
+                                                        <div className="w-12 h-16 bg-zinc-800 rounded shrink-0" />
+                                                        <div className="flex-1 space-y-2">
+                                                            <div className="w-24 h-4 bg-zinc-800 rounded" />
+                                                            <div className="w-12 h-3 bg-zinc-800 rounded" />
+                                                        </div>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        }>
+                                            <TopWeeklyMoviesSuspended promise={topWeeklyMoviesPromise} />
+                                        </Suspense>
+                                    </ErrorBoundary>
                                 </div>
                             </div>
                         </div>
@@ -816,3 +853,14 @@ function TrailerEmbed({ url, title }: { url: string; title: string }) {
         </div>
     );
 }
+
+function MovieCastListSuspended({ movieId, externalId, promise }: { movieId: string; externalId?: string; promise: Promise<any[]> }) {
+    const resolvedCast = use(promise);
+    return <MovieCastList movieId={movieId} externalId={externalId} initialCast={resolvedCast} />;
+}
+
+function TopWeeklyMoviesSuspended({ promise }: { promise: Promise<any[]> }) {
+    const resolvedMovies = use(promise);
+    return <TopWeeklyMoviesSidebar movies={resolvedMovies} title="Bảng xếp hạng Top 10" />;
+}
+

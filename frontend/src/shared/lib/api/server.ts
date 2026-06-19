@@ -183,7 +183,7 @@ export const serverApi = {
      */
     async getMovieDetails(movieId: string): Promise<Movie | null> {
         const slug = parseWatchUrlId(movieId);
-        const result = await serverFetch<Movie>(`/movies/${slug}`);
+        const result = await serverFetch<Movie>(`/movies/${slug}`, { revalidate: 1800 });
         return result.data || null;
     },
 
@@ -223,7 +223,7 @@ export const serverApi = {
         try {
             const url = `${BASE_URL}/top-banners`;
             const response = await fetch(url, {
-                next: { revalidate: 300 }, // Cache 5 phút - banners không đổi thường xuyên
+                next: { revalidate: 900 }, // Cache 15 phút - banners không đổi thường xuyên
                 headers: { 
                     'Content-Type': 'application/json',
                     'x-server-api-key': SERVER_API_KEY,
@@ -260,7 +260,7 @@ export const serverApi = {
      */
     async getMovieCast(id: string): Promise<any[]> {
         const slug = parseWatchUrlId(id);
-        const result = await serverFetch<any[]>(`/movies/${slug}/cast`);
+        const result = await serverFetch<any[]>(`/movies/${slug}/cast`, { revalidate: 86400 });
         return result.data || [];
     },
 
@@ -272,7 +272,7 @@ export const serverApi = {
         if (limit) url += `&limit=${limit}`;
         if (page) url += `&page=${page}`;
         
-        const result = await serverFetch<CuratedMovie[]>(url);
+        const result = await serverFetch<CuratedMovie[]>(url, { revalidate: 600 });
         return {
             movies: result.data || [],
             total: result.pagination?.total || (result.data?.length || 0)
@@ -283,7 +283,7 @@ export const serverApi = {
      * Get country sections (combined)
      */
     async getCountrySections(): Promise<{ korea: CuratedMovie[], china: CuratedMovie[], usuk: CuratedMovie[] }> {
-        const result = await serverFetch<any>('/curated-movies/sections/countries');
+        const result = await serverFetch<any>('/curated-movies/sections/countries', { revalidate: 600 });
         return result.data || { korea: [], china: [], usuk: [] };
     },
 
@@ -291,7 +291,7 @@ export const serverApi = {
      * Get all active curated lists
      */
     async getCuratedLists(): Promise<any[]> {
-        const result = await serverFetch<any[]>('/curated-lists?activeOnly=true');
+        const result = await serverFetch<any[]>('/curated-lists?activeOnly=true', { revalidate: 1800 });
         return result.data || [];
     },
 
