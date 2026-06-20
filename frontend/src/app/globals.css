@@ -1,6 +1,12 @@
 @import "tailwindcss";
 @plugin "@tailwindcss/typography";
 
+@layer base {
+  * {
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
 /* Custom checkbox styling for filter sidebar */
 input[type="checkbox"] {
     appearance: none;

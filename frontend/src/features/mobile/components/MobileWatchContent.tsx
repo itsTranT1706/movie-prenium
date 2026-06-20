@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { Play, ChevronDown, ChevronUp, Search, X } from 'lucide-react';
+import { motion } from 'framer-motion';
 import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
 
 interface MobileWatchContentProps {
@@ -146,10 +147,21 @@ export function MobileWatchContent({
                     Tập {episode.number}
                 </div>
                 <div className={`
-                    text-[8px] font-black uppercase tracking-wider mt-1.5 leading-none transition-colors duration-300
-                    ${isActive ? 'text-red-600' : 'text-zinc-500 group-hover:text-zinc-400'}
+                    flex items-center justify-center gap-[2px] mt-1.5 h-3
                 `}>
-                    {isActive ? 'Đang xem' : (isLongTieng ? 'L.Tiếng' : 'Vietsub')}
+                    {isActive ? (
+                        <div className="flex items-end gap-[1.5px] h-[10px] opacity-90">
+                            <motion.div animate={{ height: [3, 7, 3] }} transition={{ repeat: Infinity, duration: 0.9, ease: "easeInOut" }} className="w-[2px] bg-red-600" />
+                            <motion.div animate={{ height: [5, 10, 5] }} transition={{ repeat: Infinity, duration: 1.1, ease: "easeInOut" }} className="w-[2px] bg-red-600" />
+                            <motion.div animate={{ height: [8, 4, 8] }} transition={{ repeat: Infinity, duration: 0.8, ease: "easeInOut" }} className="w-[2px] bg-red-600" />
+                            <motion.div animate={{ height: [4, 9, 4] }} transition={{ repeat: Infinity, duration: 1.2, ease: "easeInOut" }} className="w-[2px] bg-red-600" />
+                            <motion.div animate={{ height: [6, 3, 6] }} transition={{ repeat: Infinity, duration: 1.0, ease: "easeInOut" }} className="w-[2px] bg-red-600" />
+                        </div>
+                    ) : (
+                        <span className={`text-[8px] font-black uppercase tracking-wider leading-none transition-colors duration-300 text-zinc-500 group-hover:text-zinc-400`}>
+                            {isLongTieng ? 'L.Tiếng' : 'Vietsub'}
+                        </span>
+                    )}
                 </div>
             </Link>
         );

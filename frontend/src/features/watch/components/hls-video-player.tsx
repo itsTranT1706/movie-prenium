@@ -136,6 +136,9 @@ export function HlsVideoPlayer({
   const singleTapTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const longPressTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const isLongPressRef = useRef<boolean>(false);
+  // Stable refs so triggerControlsTimeout doesn't need to re-create on every state change
+  const isPlayingRef = useRef<boolean>(false);
+  const isSettingsOpenRef = useRef<boolean>(false);
   const prevEpisodeNumberRef = useRef<number | undefined>(episodeNumber);
 
   // Key for local storage (tied to episode number so it carries over between servers)
@@ -544,24 +547,50 @@ export function HlsVideoPlayer({
   }, [handlePauseSync]);
 
   // Trigger controls auto-hide
+  // Keep refs in sync so triggerControlsTimeout reads latest values without re-creating
+  useEffect(() => { isPlayingRef.current = isPlaying; }, [isPlaying]);
+  useEffect(() => { isSettingsOpenRef.current = isSettingsOpen; }, [isSettingsOpen]);
+
   const triggerControlsTimeout = useCallback(() => {
     if (controlsTimeoutRef.current) {
       clearTimeout(controlsTimeoutRef.current);
     }
     setShowControls(true);
     controlsTimeoutRef.current = setTimeout(() => {
-      if (isPlaying && !isSettingsOpen) {
+      // Read fresh values from refs – no stale closure, no re-creation
+      if (isPlayingRef.current && !isSettingsOpenRef.current) {
         setShowControls(false);
       }
     }, 3500);
-  }, [isPlaying, isSettingsOpen]);
+  }, []); // stable – no deps needed
 
+  // handleControlInteraction: chỉ stopPropagation + gia hạn timer nếu controls ĐANG hiện
+  // Không force setShowControls(true) — tránh xung đột với toggle ẩn
+  const handleControlInteraction = useCallback((e: React.TouchEvent | React.MouseEvent) => {
+    e.stopPropagation();
+    // Chỉ gia hạn timer nếu controls đang hiển thị — không tự bật lại
+    if (controlsTimeoutRef.current) {
+      clearTimeout(controlsTimeoutRef.current);
+      controlsTimeoutRef.current = setTimeout(() => {
+        if (isPlayingRef.current && !isSettingsOpenRef.current) {
+          setShowControls(false);
+        }
+      }, 3500);
+    }
+  }, []);
+
+  // Show controls once on mount; cleanup on unmount
   useEffect(() => {
-    triggerControlsTimeout();
+    setShowControls(true);
+    controlsTimeoutRef.current = setTimeout(() => {
+      if (isPlayingRef.current && !isSettingsOpenRef.current) {
+        setShowControls(false);
+      }
+    }, 3500);
     return () => {
       if (controlsTimeoutRef.current) clearTimeout(controlsTimeoutRef.current);
     };
-  }, [triggerControlsTimeout]);
+  }, []); // run once on mount only
 
   // Auto-scroll active episode into view in side panel
   useEffect(() => {
@@ -720,10 +749,13 @@ export function HlsVideoPlayer({
           document.body.style.width = '100%';
           document.body.style.height = '100dvh';
           document.body.style.overflow = 'hidden';
-        } else if (container.requestFullscreen) {
-          await container.requestFullscreen();
-        } else if ((container as any).webkitRequestFullscreen) {
-          await (container as any).webkitRequestFullscreen();
+        } else if (!document.fullscreenElement && !(document as any).webkitFullscreenElement) {
+          // Guard: chỉ vào fullscreen nếu chưa có element nào đang fullscreen
+          if (container.requestFullscreen) {
+            await container.requestFullscreen();
+          } else if ((container as any).webkitRequestFullscreen) {
+            await (container as any).webkitRequestFullscreen();
+          }
         }
       } catch (err) {
         console.error('Fullscreen request failed:', err);
@@ -743,10 +775,17 @@ export function HlsVideoPlayer({
           document.body.style.height = '';
           document.body.style.overflow = '';
           window.scrollTo(0, scrollY);
-        } else if (document.exitFullscreen) {
-          await document.exitFullscreen();
-        } else if ((document as any).webkitExitFullscreen) {
-          await (document as any).webkitExitFullscreen();
+        } else if (document.fullscreenElement || (document as any).webkitFullscreenElement) {
+          // Guard: chỉ exit nếu thực sự đang ở fullscreen — tránh lỗi "Document not active"
+          if (document.exitFullscreen) {
+            await document.exitFullscreen();
+          } else if ((document as any).webkitExitFullscreen) {
+            await (document as any).webkitExitFullscreen();
+          }
+        } else {
+          // DOM đã thoát fullscreen nhưng state chưa cập nhật — đồng bộ lại
+          setIsFullscreen(false);
+          setIsForceLandscape(false);
         }
       } catch (err) {
         console.error('Exit fullscreen failed:', err);
@@ -983,15 +1022,18 @@ export function HlsVideoPlayer({
   // Touch Swipe & Double Tap Gestures
   const handleTouchStart = useCallback((e: React.TouchEvent) => {
     if (!isMobile || e.touches.length !== 1) return;
-    triggerControlsTimeout();
     const touch = e.touches[0];
     const rect = e.currentTarget.getBoundingClientRect();
+    
+    // Tọa độ tương đối để vẽ hiệu ứng UI
     const x = touch.clientX - rect.left;
     const y = touch.clientY - rect.top;
 
     touchStartRef.current = {
       x,
       y,
+      clientX: touch.clientX,
+      clientY: touch.clientY,
       time: Date.now()
     };
 
@@ -1026,7 +1068,6 @@ export function HlsVideoPlayer({
 
   const handleTouchEnd = useCallback((e: React.TouchEvent) => {
     if (!isMobile) return;
-    triggerControlsTimeout();
 
     // Clear long press timeout
     if (longPressTimeoutRef.current) {
@@ -1038,17 +1079,22 @@ export function HlsVideoPlayer({
     const start = touchStartRef.current;
     const rect = e.currentTarget.getBoundingClientRect();
     const touch = e.changedTouches[0];
+    
+    // Tọa độ tương đối để vẽ hiệu ứng UI (nếu cần)
     const x = touch.clientX - rect.left;
     const y = touch.clientY - rect.top;
 
-    const deltaX = x - start.x;
-    const deltaY = y - start.y;
+    // Tính toán khoảng cách di chuyển dựa trên tọa độ tuyệt đối màn hình (clientY)
+    // Để tránh việc element bị giật/shift (do thanh địa chỉ ẩn/hiện) làm thay đổi rect.top và gây sai số deltaY
+    const deltaX = touch.clientX - start.clientX!;
+    const deltaY = touch.clientY - start.clientY!;
     const duration = Date.now() - start.time;
 
     touchStartRef.current = null;
 
     // If it was a long press, reset playback rate to normal
     if (isLongPressRef.current) {
+      e.preventDefault(); // Ngăn browser hiển thị menu hoặc bôi đen chữ
       isLongPressRef.current = false;
       if (videoRef.current) {
         videoRef.current.playbackRate = 1;
@@ -1058,10 +1104,14 @@ export function HlsVideoPlayer({
     }
 
     // Check for single tap vs double tap
-    if (Math.abs(deltaX) < 10 && Math.abs(deltaY) < 10 && duration < 200) {
+    const MAX_TAP_DURATION = 350; // Tăng lên 350ms để chạm thoải mái hơn
+    const MAX_TAP_MOVEMENT = 25; // Cho phép ngón tay xê dịch nhẹ 25px
+    if (Math.abs(deltaX) < MAX_TAP_MOVEMENT && Math.abs(deltaY) < MAX_TAP_MOVEMENT && duration < MAX_TAP_DURATION) {
+      e.preventDefault(); // Ngăn browser click nhầm ra ngoài hoặc bôi đen chữ (text selection pass-through)
       const now = Date.now();
       const lastTap = lastTapRef.current;
 
+      // Khoảng cách giữa 2 lần kết thúc chạm (300ms) để nhận diện double tap
       if (lastTap && (now - lastTap.time) < 300) {
         // Double tap detected! - Clear single tap pending action
         if (singleTapTimeoutRef.current) {
@@ -1078,20 +1128,33 @@ export function HlsVideoPlayer({
 
         if (singleTapTimeoutRef.current) clearTimeout(singleTapTimeoutRef.current);
         singleTapTimeoutRef.current = setTimeout(() => {
-          // Single tap on mobile: toggle controls (show controls and timeline, or hide them)
-          if (showControls) {
-            setShowControls(false);
-            if (controlsTimeoutRef.current) {
-              clearTimeout(controlsTimeoutRef.current);
+          // Đọc showControls trực tiếp bằng functional update
+          // Nếu controls đang ẨN  → hiện lên + bắt đầu timer 3.5s tự ẩn
+          // Nếu controls đang HIỆN → ẩn ngay + hủy timer
+          setShowControls((prev) => {
+            if (!prev) {
+              // Đang ẩn → hiện lên, schedule tự ẩn
+              if (controlsTimeoutRef.current) clearTimeout(controlsTimeoutRef.current);
+              controlsTimeoutRef.current = setTimeout(() => {
+                if (isPlayingRef.current && !isSettingsOpenRef.current) {
+                  setShowControls(false);
+                }
+              }, 3500);
+              return true;
+            } else {
+              // Đang hiện → ẩn đi, hủy timer
+              if (controlsTimeoutRef.current) {
+                clearTimeout(controlsTimeoutRef.current);
+                controlsTimeoutRef.current = null;
+              }
+              return false;
             }
-          } else {
-            triggerControlsTimeout();
-          }
+          });
           singleTapTimeoutRef.current = null;
         }, 300);
       }
     }
-  }, [isMobile, showControls, toggleFullscreen, triggerControlsTimeout]);
+  }, [isMobile, toggleFullscreen]);
 
   // Accept saved progress
   const acceptResume = useCallback(() => {
@@ -1153,19 +1216,26 @@ export function HlsVideoPlayer({
   return (
     <div
       ref={containerRef}
-      style={{ touchAction: 'none' }}
+      style={{ 
+        touchAction: 'none',
+        WebkitTouchCallout: 'none',
+        WebkitUserSelect: 'none',
+        userSelect: 'none',
+        WebkitTapHighlightColor: 'transparent'
+      }}
       className={`hls-player-container ${isFullscreen && isIOS && !useNativeApplePlayer ? 'fixed inset-0 z-[9999] h-[100dvh] w-[100dvw] hls-player-fake-fullscreen' : 'relative w-full h-full'} overflow-hidden select-none bg-black text-white ${isFullscreen
           ? (!isIOS ? 'h-[100dvh] w-[100dvw]' : '')
           : 'rounded-xl shadow-2xl'
         }`}
-      onMouseMove={triggerControlsTimeout}
-      onMouseLeave={() => isPlaying && !isSettingsOpen && !isServerDropdownOpen && !showEpisodePanel && setShowControls(false)}
+      onMouseMove={!isMobile ? triggerControlsTimeout : undefined}
+      onMouseLeave={!isMobile ? () => isPlaying && !isSettingsOpen && !isServerDropdownOpen && !showEpisodePanel && setShowControls(false) : undefined}
       onTouchStart={isMobile ? handleTouchStart : undefined}
       onTouchEnd={isMobile ? handleTouchEnd : undefined}
       onDoubleClick={() => {
         // Double-click: toggle fullscreen (works on both desktop and mobile)
         toggleFullscreen();
       }}
+      onContextMenu={(e) => e.preventDefault()}
     >
       <div className="hls-player-inner w-full h-full relative">
         {/* Video Element */}
@@ -1175,7 +1245,7 @@ export function HlsVideoPlayer({
           poster={posterUrl}
           preload="auto"
           playsInline
-          webkit-playsinline
+          webkit-playsinline="true"
           controls={false}
           onClick={!isMobile ? handlePlayPause : undefined}
           onPlay={() => {
@@ -1416,7 +1486,10 @@ export function HlsVideoPlayer({
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className={`absolute left-1/2 -translate-x-1/2 -translate-y-1/2 z-30 pointer-events-auto flex items-center justify-center gap-14 select-none ${isFullscreen ? 'top-1/2' : 'top-[43%]'}`}
+              className={`absolute left-1/2 -translate-x-1/2 -translate-y-1/2 z-30 pointer-events-auto flex items-center justify-center select-none ${isFullscreen ? 'top-1/2' : 'top-[43%]'} ${(!isFullscreen || isPlayerRotated) ? 'gap-4' : 'gap-14'}`}
+              onTouchStart={handleControlInteraction}
+              onTouchEnd={handleControlInteraction}
+              onClick={handleControlInteraction}
             >
               {/* Rewind Button */}
               <motion.button
@@ -1492,11 +1565,11 @@ export function HlsVideoPlayer({
         >
           {/* Top Header with subtle overlay */}
           <div
-            className="relative pointer-events-auto px-4 pt-4 pb-3 mb-4"
+            className={`relative px-4 pt-4 pb-3 mb-4 ${showControls ? 'pointer-events-auto' : 'pointer-events-none'}`}
             style={{ paddingTop: isFullscreen ? 'calc(16px + env(safe-area-inset-top))' : '16px' }}
-            onTouchStart={(e) => e.stopPropagation()}
-            onTouchEnd={(e) => e.stopPropagation()}
-            onClick={(e) => e.stopPropagation()}
+            onTouchStart={handleControlInteraction}
+            onTouchEnd={handleControlInteraction}
+            onClick={handleControlInteraction}
           >
             {/* Dark gradient band */}
             <div className="absolute inset-0 bg-gradient-to-b from-black/90 via-black/60 to-transparent pointer-events-none" />
@@ -1520,11 +1593,7 @@ export function HlsVideoPlayer({
                       <h1 className="text-sm font-black text-white tracking-wide">
                         Tập {episodeNumber}
                       </h1>
-                    ) : (
-                      <h1 className="text-sm font-black text-white tracking-wide truncate max-w-[200px]">
-                        {title}
-                      </h1>
-                    )
+                    ) : null
                   ) : (
                     <>
                       <h1 className={`${isMobile ? 'text-sm' : 'text-base'} font-black text-white tracking-wide truncate max-w-sm leading-tight flex items-center gap-1.5`}>
@@ -1562,12 +1631,12 @@ export function HlsVideoPlayer({
 
           {/* Bottom Control Bar */}
           <div
-            className={`flex flex-col gap-3 w-full pointer-events-auto mt-auto px-4 pb-4 ${(!isFullscreen && !isMobile) ? 'mb-0' : ''
-              }`}
+            className={`flex flex-col gap-3 w-full mt-auto px-4 pb-4 ${(!isFullscreen && !isMobile) ? 'mb-0' : ''
+              } ${showControls ? 'pointer-events-auto' : 'pointer-events-none'}`}
             style={{ paddingBottom: isFullscreen ? 'calc(16px + env(safe-area-inset-bottom))' : '16px' }}
-            onTouchStart={(e) => e.stopPropagation()}
-            onTouchEnd={(e) => e.stopPropagation()}
-            onClick={(e) => e.stopPropagation()}
+            onTouchStart={handleControlInteraction}
+            onTouchEnd={handleControlInteraction}
+            onClick={handleControlInteraction}
           >
             {/* Progress Bar & Time */}
             <div className="flex items-center gap-3 w-full">
@@ -1873,7 +1942,9 @@ export function HlsVideoPlayer({
               exit={{ x: '100%', opacity: 0 }}
               transition={{ type: 'spring', damping: 28, stiffness: 300 }}
               className="absolute top-0 right-0 bottom-0 z-50 w-80 md:w-[350px] flex flex-col bg-zinc-950/95 backdrop-blur-md border-l border-white/10 shadow-2xl pointer-events-auto"
-              onClick={e => e.stopPropagation()}
+              onTouchStart={handleControlInteraction}
+              onTouchEnd={handleControlInteraction}
+              onClick={handleControlInteraction}
             >
               {/* Panel Header */}
               <div className="flex flex-col gap-2 px-4 py-4 border-b border-white/10 shrink-0">
@@ -1969,7 +2040,9 @@ export function HlsVideoPlayer({
               exit={{ opacity: 0, scale: 0.9, y: 20 }}
               transition={{ type: 'spring', duration: 0.3 }}
               className="bg-zinc-950/95 border border-white/10 rounded-3xl p-5 shadow-2xl w-full max-w-[300px] landscape:max-w-[540px] flex flex-col landscape:flex-row gap-4 landscape:gap-6 text-white max-h-[90%] overflow-y-auto custom-scrollbar"
-              onClick={(e) => e.stopPropagation()}
+              onTouchStart={handleControlInteraction}
+              onTouchEnd={handleControlInteraction}
+              onClick={handleControlInteraction}
             >
               {/* Left Column in Landscape, or Top in Portrait */}
               <div className="flex-1 flex flex-col gap-4">
