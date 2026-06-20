@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import { Film, Tv, Globe, Layers, Bell } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { NavigationLink } from '@/shared/components/ui';
+import { NavigationLink, PhePhimTooltip } from '@/shared/components/ui';
 import { useAuth } from '@/features/auth';
 import { useNotifications } from '@/features/notification/hooks/use-notifications';
 import { MobileNotification } from './MobileNotification';
@@ -50,6 +50,26 @@ export function MobileHeader() {
     } = useNotifications();
 
     const [isNotificationOpen, setIsNotificationOpen] = useState(false);
+    const [showReminder, setShowReminder] = useState(false);
+
+    // Show reminder tooltip on first session load if there are unread notifications
+    useEffect(() => {
+        if (unreadCount > 0 && !isNotificationOpen) {
+            const hasSeen = sessionStorage.getItem('seen_notification_reminder_mobile');
+            if (!hasSeen) {
+                setShowReminder(true);
+                sessionStorage.setItem('seen_notification_reminder_mobile', 'true');
+
+                const timer = setTimeout(() => {
+                    setShowReminder(false);
+                }, 60000); // 1 minute (60 seconds)
+
+                return () => clearTimeout(timer);
+            }
+        } else if (isNotificationOpen) {
+            setShowReminder(false);
+        }
+    }, [unreadCount, isNotificationOpen]);
 
     // Hide on login, register, and watch pages to match "Pure-Watch" immersive feel
     if (!pathname) return null;
@@ -79,22 +99,33 @@ export function MobileHeader() {
                             className="h-12 w-auto object-contain scale-[1.1] origin-left"
                         />
                     </NavigationLink>
-
+ 
                     {isAuthenticated && user && (
                         <div className="relative">
-                            <motion.button
-                                whileTap={{ scale: 0.9 }}
-                                onClick={() => setIsNotificationOpen(true)}
-                                className="p-2 text-zinc-400 hover:text-white bg-white/5 active:bg-white/10 rounded-full active:scale-90 transition-all outline-none"
-                                aria-label="Notifications"
+                            <PhePhimTooltip
+                                text="Bạn có thông báo mới! 🔔"
+                                forceShow={showReminder}
+                                position="bottom"
+                                align="right"
+                                widthClass="w-44"
                             >
-                                <Bell className="w-5 h-5" />
-                                {unreadCount > 0 && (
-                                    <span className="absolute -top-1 -right-1 min-w-[16px] h-[16px] bg-red-600 text-white text-[9px] font-black flex items-center justify-center border border-[#0a0a0a] rounded-full px-0.5 animate-pulse">
-                                        {unreadCount > 9 ? '9+' : unreadCount}
-                                    </span>
-                                )}
-                            </motion.button>
+                                <motion.button
+                                    whileTap={{ scale: 0.9 }}
+                                    onClick={() => {
+                                        setIsNotificationOpen(true);
+                                        setShowReminder(false);
+                                    }}
+                                    className="p-2 text-zinc-400 hover:text-white bg-white/5 active:bg-white/10 rounded-full active:scale-90 transition-all outline-none"
+                                    aria-label="Notifications"
+                                >
+                                    <Bell className="w-5 h-5" />
+                                    {unreadCount > 0 && (
+                                        <span className="absolute -top-1 -right-1 min-w-[16px] h-[16px] bg-red-600 text-white text-[9px] font-black flex items-center justify-center border border-[#0a0a0a] rounded-full px-0.5 animate-pulse">
+                                            {unreadCount > 9 ? '9+' : unreadCount}
+                                        </span>
+                                    )}
+                                </motion.button>
+                            </PhePhimTooltip>
                         </div>
                     )}
                 </div>

@@ -3,6 +3,7 @@ import { Bell } from 'lucide-react';
 import { useNotifications } from '../hooks/use-notifications';
 import { NotificationDropdown } from './NotificationDropdown';
 import { useAuth } from '@/features/auth/hooks';
+import { PhePhimTooltip } from '@/shared/components/ui';
 
 export const NotificationBell: React.FC = () => {
   const { user } = useAuth();
@@ -18,6 +19,7 @@ export const NotificationBell: React.FC = () => {
   } = useNotifications();
   
   const [isOpen, setIsOpen] = useState(false);
+  const [showReminder, setShowReminder] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
   // Close when clicking outside
@@ -31,23 +33,53 @@ export const NotificationBell: React.FC = () => {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  // Show reminder tooltip on first session load if there are unread notifications
+  useEffect(() => {
+    if (unreadCount > 0 && !isOpen) {
+      const hasSeen = sessionStorage.getItem('seen_notification_reminder');
+      if (!hasSeen) {
+        setShowReminder(true);
+        sessionStorage.setItem('seen_notification_reminder', 'true');
+
+        const timer = setTimeout(() => {
+          setShowReminder(false);
+        }, 60000); // 1 minute (60 seconds)
+
+        return () => clearTimeout(timer);
+      }
+    } else if (isOpen) {
+      setShowReminder(false);
+    }
+  }, [unreadCount, isOpen]);
+
   if (!user) return null;
 
   return (
     <div className="relative" ref={containerRef}>
-      <button
-        onClick={() => setIsOpen(!isOpen)}
-        className="p-2 text-gray-400 hover:text-white transition-all relative group outline-none"
-        aria-label="Notifications"
+      <PhePhimTooltip
+        text="Bạn có thông báo mới chưa đọc! 🔔"
+        forceShow={showReminder}
+        position="bottom"
+        align="right"
+        widthClass="w-48"
       >
-        <Bell className={`w-5 h-5 transition-all ${isOpen ? 'text-white' : ''}`} />
-        
-        {unreadCount > 0 && (
-          <span className="absolute top-1 right-1 min-w-[16px] h-[16px] bg-red-600 text-white text-[10px] font-bold flex items-center justify-center border border-black px-0.5 rounded-none">
-            {unreadCount > 9 ? '9+' : unreadCount}
-          </span>
-        )}
-      </button>
+        <button
+          onClick={() => {
+            setIsOpen(!isOpen);
+            setShowReminder(false);
+          }}
+          className="p-2 text-gray-400 hover:text-white transition-all relative group outline-none"
+          aria-label="Notifications"
+        >
+          <Bell className={`w-5 h-5 transition-all ${isOpen ? 'text-white' : ''}`} />
+          
+          {unreadCount > 0 && (
+            <span className="absolute top-1 right-1 min-w-[16px] h-[16px] bg-red-600 text-white text-[10px] font-bold flex items-center justify-center border border-black px-0.5 rounded-none">
+              {unreadCount > 9 ? '9+' : unreadCount}
+            </span>
+          )}
+        </button>
+      </PhePhimTooltip>
 
       {isOpen && (
         <NotificationDropdown
