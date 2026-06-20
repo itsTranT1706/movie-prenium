@@ -130,7 +130,7 @@ export function HlsVideoPlayer({
   const [hoverPosition, setHoverPosition] = useState<number>(0);
 
   // Ref tracking for touch swipe gestures
-  const touchStartRef = useRef<{ x: number; y: number; time: number } | null>(null);
+  const touchStartRef = useRef<{ x: number; y: number; clientX: number; clientY: number; time: number } | null>(null);
   const lastTapRef = useRef<{ time: number; x: number; y: number } | null>(null);
   const controlsTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const singleTapTimeoutRef = useRef<NodeJS.Timeout | null>(null);
