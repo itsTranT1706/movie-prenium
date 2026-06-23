@@ -29,6 +29,7 @@ interface KKPhimMovie {
     vote_average: number;
   };
   modified: { time: string };
+  status?: string;
 }
 
 interface KKPhimListResponse {
@@ -405,15 +406,16 @@ export class MovieCatalogJob implements OnApplicationBootstrap {
         });
       }
 
-      const isMovieComplete = /hoàn\s*tất|hoan\s*tat/i.test(
-        item.episode_current || '',
-      );
+      const isMovieComplete = 
+        item.status === 'completed' || 
+        item.status === 'complete' || 
+        /hoàn\s*tất|hoan\s*tat|full/i.test(item.episode_current || '');
 
       const data = {
         externalId,
         slug: item.slug,
         title: item.name,
-        originalTitle: item.origin_name,
+        originalTitle: item.origin_name || null,
         mediaType,
         genres: item.category?.map((c) => c.name) || [],
         posterUrl,
@@ -422,6 +424,11 @@ export class MovieCatalogJob implements OnApplicationBootstrap {
         releaseDate: item.year ? new Date(item.year, 0, 1) : null,
         updatedAt: modifiedTime,
         status: isMovieComplete ? 'complete' : 'ongoing',
+        episodeCurrent: item.episode_current || null,
+        time: item.time || null,
+        quality: item.quality || null,
+        lang: item.lang || null,
+        modifiedAt: modifiedTime,
       };
 
       if (existing) {

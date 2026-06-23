@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { usePathname } from 'next/navigation';
-import { Film, Tv, Globe, Layers, Bell } from 'lucide-react';
+import { Film, Tv, Globe, Layers, Bell, Clapperboard, Users } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { NavigationLink, PhePhimTooltip } from '@/shared/components/ui';
 import { useAuth } from '@/features/auth';
@@ -81,6 +81,7 @@ export function MobileHeader() {
         { href: '/movies', label: 'Movies', icon: Film },
         { href: '/series', label: 'Series', icon: Tv },
         { href: '/genres', label: 'Thể Loại', icon: Layers },
+        { href: '/cast-crew', label: 'Cast & Crew', icon: Users },
     ];
 
     return (

@@ -7,6 +7,7 @@ import type { Comment } from '@/features/comments';
 import { CommentItem } from './comment-item';
 import { CommentForm } from './comment-form';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { CommentIcon } from '@/shared/components/icons/phephim-icons';
 
 interface CommentSectionProps {
     movieId: string;
@@ -308,7 +309,10 @@ export function CommentSection({ movieId }: CommentSectionProps) {
         <div>
             <div className="flex flex-col mb-8">
                 <div className="flex items-baseline gap-3 mb-1">
-                    <h2 className="text-2xl font-bold text-white tracking-tight">Cộng đồng thảo luận</h2>
+                    <h2 className="text-2xl font-bold text-white tracking-tight flex items-center gap-2">
+                        <CommentIcon size={36} strokeWidth={1} className="text-white" />
+                        Cộng đồng thảo luận
+                    </h2>
                     {commentCount > 0 && (
                         <span className="text-sm font-medium text-zinc-500">
                             {commentCount.toLocaleString()} bình luận

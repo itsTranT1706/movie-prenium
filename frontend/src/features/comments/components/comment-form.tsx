@@ -323,16 +323,15 @@ export function CommentForm({
                                         onClick={() => setIsSpoiler(!isSpoiler)}
                                         disabled={isProcessing}
                                         className={cn(
-                                            "relative inline-flex h-4 w-8 flex-shrink-0 cursor-pointer items-center rounded-full border border-transparent",
-                                            "transition-colors duration-200 ease-in-out focus:outline-none",
-                                            isSpoiler ? 'bg-white' : 'bg-zinc-800'
+                                            "relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer items-center rounded-full border-[1.5px] transition-all duration-300 ease-in-out focus:outline-none",
+                                            isSpoiler ? 'border-white bg-transparent' : 'border-white/30 bg-transparent'
                                         )}
                                     >
                                         <span
                                             aria-hidden="true"
                                             className={cn(
-                                                "pointer-events-none inline-block h-3 w-3 transform rounded-full shadow transition duration-200 ease-in-out ml-0.5",
-                                                isSpoiler ? 'translate-x-3.5 bg-black' : 'translate-x-0 bg-zinc-400'
+                                                "pointer-events-none inline-block h-2.5 w-2.5 transform rounded-full transition-all duration-300 ease-in-out ml-1",
+                                                isSpoiler ? 'translate-x-3.5 bg-white shadow-[0_0_5px_rgba(255,255,255,0.5)]' : 'translate-x-0 bg-white/30'
                                             )}
                                         />
                                     </button>

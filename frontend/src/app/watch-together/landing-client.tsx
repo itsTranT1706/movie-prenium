@@ -11,6 +11,7 @@ import { toast } from 'sonner';
 import { apiClient } from '@/shared/lib/api';
 import { useAuth } from '@/features/auth';
 import { useLoading } from '@/shared/contexts';
+import { TabSwitcher, type TabItem } from '@/shared/components/ui';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 
 interface PublicRoom {
@@ -164,7 +165,7 @@ export const WatchTogetherLanding = () => {
     };
 
     return (
-        <div className="min-h-screen bg-black text-white overflow-x-hidden font-sans selection:bg-[#e50914]/30 flex flex-col items-center">
+        <div className="min-h-screen bg-black text-white overflow-x-hidden font-sans selection:bg-[#e50914]/30 flex flex-col items-center -mb-12 pb-12">
 
             {/* Hero Section with Theater Background */}
             <div className="relative w-full min-h-[90vh] flex flex-col items-center justify-center pt-24 md:pt-32 pb-12 overflow-hidden">
@@ -350,20 +351,15 @@ export const WatchTogetherLanding = () => {
                                 : 'Quản lý các phòng bạn đang làm máy chủ.'}
                         </p>
                     </div>
-                    <div className="flex bg-white/5 p-1 rounded-full border border-white/10 self-start md:self-auto backdrop-blur-sm">
-                        <button 
-                            onClick={() => setActiveTab('explore')}
-                            className={`px-6 py-2 rounded-full text-xs font-bold transition-all duration-300 ${activeTab === 'explore' ? 'bg-white text-black shadow-[0_0_15px_rgba(255,255,255,0.3)]' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}
-                        >
-                            Khám phá
-                        </button>
-                        <button 
-                            onClick={() => setActiveTab('my-rooms')}
-                            className={`px-6 py-2 rounded-full text-xs font-bold transition-all duration-300 ${activeTab === 'my-rooms' ? 'bg-white text-black shadow-[0_0_15px_rgba(255,255,255,0.3)]' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}
-                        >
-                            Phòng của tôi
-                        </button>
-                    </div>
+                    <TabSwitcher
+                        tabs={[
+                            { value: 'explore', label: 'Khám phá' },
+                            { value: 'my-rooms', label: 'Phòng của tôi' },
+                        ] satisfies TabItem<'explore' | 'my-rooms'>[]}
+                        value={activeTab as 'explore' | 'my-rooms'}
+                        onChange={(val) => setActiveTab(val)}
+                        className="self-start md:self-auto"
+                    />
                 </div>
 
                 {activeTab === 'my-rooms' && !user ? (

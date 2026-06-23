@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Copy, Check, Info, Sliders, FlaskConical, MonitorPlay, ImageOff, ArrowUpRight, LayoutGrid, Swords, Popcorn, Skull, Heart, Atom } from 'lucide-react';
+import { Copy, Check, Info, Sliders, FlaskConical, MonitorPlay, ImageOff, ArrowUpRight, LayoutGrid, Swords, Popcorn, Skull, Heart, Atom, Star, StarHalf, MessageSquare } from 'lucide-react';
 import * as PhePhimIcons from '@/shared/components/icons';
 import * as PhePhimDemoIcons from '@/shared/components/icons/phephim-icons-demo';
 import { PhePhimTooltip, MovieCard } from '@/shared/components/ui';
@@ -58,6 +58,171 @@ const TopicCardPreview = ({ title, subtitle, bgColor, icon }: TopicCardProps) =>
         <button className="w-[48px] h-[48px] bg-[#111111] hover:bg-[#1a1a1a] transition-colors rounded-full flex items-center justify-center group shadow-xl border border-white/5 relative overflow-hidden">
           <ArrowUpRight className="w-5 h-5 text-white group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform relative z-10" />
         </button>
+      </div>
+    </div>
+  );
+};
+
+// ============================================================================
+// COMMUNITY PULSE REDESIGN (CINEMATIC / THEATER STYLE)
+// ============================================================================
+
+const CommunityPulseLetterboxdClosed = () => {
+  return (
+    <div className="relative bg-[#0a0a0a] rounded-3xl overflow-hidden border border-white/10 p-6 w-full max-w-[500px] font-sans shadow-2xl flex items-center min-h-[180px]">
+      
+      {/* Right side character image with diagonal clip-path */}
+      <div 
+        className="absolute top-0 right-0 w-[60%] h-full z-0 opacity-90 transition-transform duration-700 hover:scale-105"
+        style={{
+          backgroundImage: `url('https://image.tmdb.org/t/p/w1280/8b8R8l88Qz9nPIrx921pz15KDrO.jpg')`, // Dune backdrop
+          backgroundSize: 'cover',
+          backgroundPosition: 'center right',
+          clipPath: 'polygon(25% 0, 100% 0, 100% 100%, 0% 100%)'
+        }}
+      />
+      {/* Gradient to blend smoothly into the black background */}
+      <div className="absolute inset-0 bg-gradient-to-r from-[#0a0a0a] via-[#0a0a0a]/90 to-transparent z-0 pointer-events-none" />
+
+      <div className="relative z-10 w-full">
+        <div className="flex flex-col gap-4">
+          <div className="flex items-center gap-3">
+            <div className="p-2 bg-black/60 backdrop-blur-md rounded-xl border border-white/10 shadow-lg">
+              <Popcorn className="w-5 h-5 text-yellow-500" />
+            </div>
+            <div>
+              <h3 className="text-white text-[13px] font-black uppercase tracking-[0.2em] drop-shadow-lg">Nhịp đập</h3>
+              <h3 className="text-red-500 text-[10px] font-bold uppercase tracking-[0.3em] drop-shadow-lg">Cộng đồng</h3>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-5 mt-2">
+            <div className="flex flex-col items-center justify-center">
+              <div className="text-[#ffad1f] text-5xl font-black tracking-tighter drop-shadow-[0_0_20px_rgba(255,173,31,0.5)] leading-none">0%</div>
+              <div className="text-gray-400 text-[9px] uppercase font-bold tracking-[0.2em] mt-2">Độ Hot</div>
+            </div>
+            
+            <div className="flex-1">
+               <p className="text-sm text-gray-300 font-medium leading-relaxed drop-shadow-md">
+                 Phòng chiếu đang trống. Hãy là khán giả đầu tiên!
+               </p>
+               <button className="mt-3 text-[11px] font-bold text-white uppercase tracking-wider flex items-center gap-2 bg-white/10 backdrop-blur-md hover:bg-white/20 px-4 py-2 rounded-full border border-white/20 transition-all">
+                 <MessageSquare className="w-3.5 h-3.5" />
+                 Bình luận ngay
+               </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const CommunityPulseLetterboxdOpen = () => {
+  return (
+    <div className="relative bg-[#0a0a0a] rounded-3xl overflow-hidden border border-white/10 w-full max-w-[500px] font-sans shadow-2xl flex flex-col">
+      {/* Header Banner with sloped Clip Path */}
+      <div className="relative h-[150px] w-full shrink-0 group">
+         <div 
+           className="absolute inset-0 transition-transform duration-700 group-hover:scale-105"
+           style={{
+             backgroundImage: `url('https://image.tmdb.org/t/p/w1280/1g0dhYtq4irTY1R80vE1IGe12.jpg')`, // Spiderverse backdrop
+             backgroundSize: 'cover',
+             backgroundPosition: 'center 20%',
+             clipPath: 'polygon(0 0, 100% 0, 100% 100%, 0 75%)'
+           }}
+         />
+         {/* Overlay gradient for text readability */}
+         <div 
+           className="absolute inset-0 bg-gradient-to-r from-black/90 via-black/50 to-transparent"
+           style={{ clipPath: 'polygon(0 0, 100% 0, 100% 100%, 0 75%)' }}
+         />
+         
+         <div className="absolute top-5 left-5 right-5 flex justify-between items-start z-10">
+            <div className="flex items-center gap-3">
+              <div className="p-2 bg-black/50 backdrop-blur-md rounded-xl border border-white/20 shadow-lg">
+                <Popcorn className="w-5 h-5 text-yellow-500" />
+              </div>
+              <div>
+                <h3 className="text-white text-[13px] font-black uppercase tracking-[0.2em] drop-shadow-md">Nhịp đập</h3>
+                <h3 className="text-red-500 text-[10px] font-bold uppercase tracking-[0.3em] drop-shadow-md">Cộng đồng</h3>
+              </div>
+            </div>
+            
+            <button className="bg-red-600/90 backdrop-blur-sm hover:bg-red-500 text-white text-[11px] font-bold uppercase tracking-[0.1em] px-4 py-2 rounded-full transition-all border border-red-400/50 shadow-[0_0_15px_rgba(229,9,20,0.5)]">
+               Viết Review
+             </button>
+         </div>
+      </div>
+
+      {/* Content Body */}
+      <div className="relative px-6 pb-6 pt-2 z-10 -mt-2">
+        <div className="flex items-center justify-between mb-4">
+           <span className="text-[11px] text-gray-400 uppercase tracking-wider font-semibold">85 Bình luận</span>
+           <div className="flex items-center gap-1.5 text-[10px] font-bold text-yellow-500 bg-yellow-500/10 px-2 py-1 rounded border border-yellow-500/20">
+             <Star className="w-3 h-3 fill-current" /> 94% HOT
+           </div>
+        </div>
+        
+        <div className="space-y-5">
+          {/* Review 1 */}
+          <div className="flex gap-4">
+            <img src="https://i.pravatar.cc/150?img=11" alt="Avatar" className="w-10 h-10 rounded-full border border-white/20 object-cover shadow-lg" />
+            <div className="flex-1">
+              <div className="flex items-center justify-between mb-1.5">
+                 <div className="flex items-center gap-2">
+                   <span className="text-gray-200 font-bold text-sm hover:text-white cursor-pointer transition-colors">cinephile_99</span>
+                 </div>
+                 <div className="flex gap-0.5 bg-black/40 px-1.5 py-1 rounded border border-white/5">
+                   <Star className="w-2.5 h-2.5 fill-[#ffad1f] text-[#ffad1f]" />
+                   <Star className="w-2.5 h-2.5 fill-[#ffad1f] text-[#ffad1f]" />
+                   <Star className="w-2.5 h-2.5 fill-[#ffad1f] text-[#ffad1f]" />
+                   <Star className="w-2.5 h-2.5 fill-[#ffad1f] text-[#ffad1f]" />
+                   <StarHalf className="w-2.5 h-2.5 fill-[#ffad1f] text-[#ffad1f]" />
+                 </div>
+              </div>
+              <p className="text-gray-400 text-[13px] leading-relaxed mb-2">
+                Phim quá xuất sắc. Góc máy bay lượn đẹp mắt, kịch bản lôi cuốn từ đầu đến cuối không một giây thừa thãi.
+              </p>
+              <div className="text-gray-500 text-[10px] font-bold uppercase tracking-[0.1em] flex items-center gap-4">
+                <span className="flex items-center gap-1.5 text-red-500 cursor-pointer hover:text-red-400 transition-colors">
+                  <Heart className="w-3 h-3 fill-current" /> 24 Thích
+                </span>
+                <span className="hover:text-gray-300 cursor-pointer transition-colors">Phản hồi</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Review 2 */}
+          <div className="flex gap-4 border-t border-white/5 pt-5">
+            <div className="w-10 h-10 rounded-full bg-gradient-to-br from-gray-800 to-black border border-white/20 flex items-center justify-center text-gray-400 font-bold text-sm shadow-inner">
+              M
+            </div>
+            <div className="flex-1">
+              <div className="flex items-center justify-between mb-1.5">
+                 <div className="flex items-center gap-2">
+                   <span className="text-gray-200 font-bold text-sm hover:text-white cursor-pointer transition-colors">movie_buff</span>
+                 </div>
+                 <div className="flex gap-0.5 bg-black/40 px-1.5 py-1 rounded border border-white/5">
+                   <Star className="w-2.5 h-2.5 fill-[#ffad1f] text-[#ffad1f]" />
+                   <Star className="w-2.5 h-2.5 fill-[#ffad1f] text-[#ffad1f]" />
+                   <Star className="w-2.5 h-2.5 fill-[#ffad1f] text-[#ffad1f]" />
+                   <Star className="w-2.5 h-2.5 text-gray-600" />
+                   <Star className="w-2.5 h-2.5 text-gray-600" />
+                 </div>
+              </div>
+              <p className="text-gray-400 text-[13px] leading-relaxed mb-2">
+                Đoạn giữa hơi lê thê nhưng âm thanh rạp chiếu đã cứu vớt toàn bộ. Nhạc phim rất bắt tai, bass đánh rung ghế.
+              </p>
+              <div className="text-gray-500 text-[10px] font-bold uppercase tracking-[0.1em] flex items-center gap-4">
+                <span className="flex items-center gap-1.5 cursor-pointer hover:text-red-500 transition-colors">
+                  <Heart className="w-3 h-3" /> 2 Thích
+                </span>
+                <span className="hover:text-gray-300 cursor-pointer transition-colors">Phản hồi</span>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );
@@ -430,6 +595,39 @@ export default function IconsDevPage() {
                   bgColor="bg-[#bdf0d4]" 
                   icon={<Atom className="w-6 h-6 stroke-[1.5]" />}
                 />
+              </div>
+            </div>
+          </div>
+
+          {/* ============== COMMUNITY PULSE REDESIGN DEMO ============== */}
+          <div className="pt-10 border-t border-white/5">
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-2">
+                <div className="w-1.5 h-5 bg-[#00e054] rounded-full" />
+                <h2 className="text-base font-bold text-white tracking-wide">
+                  Community Pulse Redesign
+                </h2>
+                <span className="text-[10px] font-bold text-[#00e054] bg-[#00e054]/10 border border-[#00e054]/20 px-2 py-0.5 rounded-full uppercase tracking-widest">
+                  Letterboxd Style
+                </span>
+              </div>
+            </div>
+
+            <div className="bg-[#00e054]/[0.04] border border-[#00e054]/15 rounded-xl p-4 flex items-start gap-3 mb-6">
+              <MessageSquare className="w-5 h-5 text-[#00e054] shrink-0 mt-0.5" />
+              <div className="text-sm text-gray-300">
+                <span className="font-semibold text-[#8bf7b1]">Clean & Focus:</span> Thiết kế mới lấy cảm hứng từ Letterboxd với màu đen/xám tối, typography gọn gàng, và màu xanh <span className="text-[#00e054] font-bold">#00e054</span> đặc trưng để làm nổi bật rating.
+              </div>
+            </div>
+
+            <div className="bg-[#050505] p-8 rounded-3xl border border-white/5 flex flex-col md:flex-row items-start justify-center gap-8">
+              <div className="w-full md:w-1/2 flex flex-col gap-4">
+                <h4 className="text-gray-500 text-sm font-semibold uppercase tracking-wider">State: Closed / No Reviews</h4>
+                <CommunityPulseLetterboxdClosed />
+              </div>
+              <div className="w-full md:w-1/2 flex flex-col gap-4">
+                <h4 className="text-gray-500 text-sm font-semibold uppercase tracking-wider">State: Open / With Reviews</h4>
+                <CommunityPulseLetterboxdOpen />
               </div>
             </div>
           </div>

@@ -263,7 +263,9 @@ export class TMDBApiClient {
   ): Promise<T> {
     const url = new URL(`${this.config.baseUrl}${endpoint}`);
     url.searchParams.set('api_key', this.config.apiKey);
-    url.searchParams.set('language', 'vi-VN'); // Vietnamese locale
+    
+    // Hỗ trợ tiếng Việt vi-VN, fallback tiếng Anh en-US để chuẩn hóa chữ Latinh
+    url.searchParams.set('language', 'vi-VN,en-US');
 
     for (const [key, value] of Object.entries(params)) {
       url.searchParams.set(key, String(value));
@@ -308,6 +310,13 @@ export class TMDBApiClient {
    */
   async searchMovies(query: string, page = 1): Promise<TMDBSearchResponse> {
     return this.get<TMDBSearchResponse>('/search/movie', { query, page });
+  }
+
+  /**
+   * Get popular people
+   */
+  async getPopularPeople(page = 1): Promise<any> {
+    return this.get<any>('/person/popular', { page });
   }
 
   /**
@@ -579,9 +588,11 @@ export class TMDBApiClient {
    */
   async getPersonMovieCredits(
     personId: number | string,
+    params: Record<string, string | number> = {},
   ): Promise<TMDBPersonMovieCreditsResponse> {
     return this.get<TMDBPersonMovieCreditsResponse>(
       `/person/${personId}/combined_credits`,
+      params,
     );
   }
 
@@ -590,8 +601,9 @@ export class TMDBApiClient {
    */
   async getPersonDetails(
     personId: number | string,
+    params: Record<string, string | number> = {},
   ): Promise<TMDBPersonDetails> {
-    return this.get<TMDBPersonDetails>(`/person/${personId}`);
+    return this.get<TMDBPersonDetails>(`/person/${personId}`, params);
   }
 
   /**

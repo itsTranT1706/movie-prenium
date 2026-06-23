@@ -28,6 +28,7 @@ import {
 } from './adapters';
 import { MovieSyncCronService } from './services/movie-sync.cron';
 import { MovieCatalogJob } from './services/movie-catalog.job';
+import { ActorSyncService } from './services/actor-sync.service';
 import { MovieController, MovieReactionController } from './controllers';
 import { MovieCatalogJobController } from './controllers/movie-catalog-job.controller';
 
@@ -80,6 +81,9 @@ import { MovieCatalogJobController } from './controllers/movie-catalog-job.contr
     // Cron Services
     MovieSyncCronService,
 
+    // Actor Sync Service
+    ActorSyncService,
+
     // Background Catalog Sync Job
     MovieCatalogJob,
   ],
@@ -91,6 +95,7 @@ import { MovieCatalogJobController } from './controllers/movie-catalog-job.contr
     StreamingProviderRegistry,
     REACTION_REPOSITORY,
     MovieSyncCronService,
+    ActorSyncService,
     MovieCatalogJob,
   ],
 })

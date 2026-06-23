@@ -71,6 +71,7 @@ export class WatchlistController {
           createdAt: w.createdAt,
           updatedAt: w.updatedAt,
           movieCount: w.movies.length,
+          previewMovies: w.movies.slice(0, 3).map((m: any) => m.movie?.posterUrl).filter(Boolean),
         })),
         totalCount,
         page: pageNum,

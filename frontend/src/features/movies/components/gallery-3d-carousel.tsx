@@ -188,7 +188,7 @@ export function Gallery3DCarousel({ items }: Gallery3DCarouselProps) {
                                     isCenter ? (
                                         <>
                                             <iframe
-                                                src={`https://www.youtube.com/embed/${getYouTubeVideoId(item.url)}?autoplay=1&mute=${isMuted ? 1 : 0}&controls=0&loop=1&playlist=${getYouTubeVideoId(item.url)}`}
+                                                src={`https://www.youtube.com/embed/${getYouTubeVideoId(item.url)}?autoplay=1&mute=${isMuted ? 1 : 0}&controls=0&loop=1&playlist=${getYouTubeVideoId(item.url)}&rel=0`}
                                                 title={item.title}
                                                 className="w-full h-full pointer-events-none"
                                                 allowFullScreen
@@ -230,20 +230,7 @@ export function Gallery3DCarousel({ items }: Gallery3DCarouselProps) {
                                 {/* Overlays */}
                                 <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-transparent to-transparent pointer-events-none" />
 
-                                {/* Top Left - Duration/Time Tag */}
-                                {item.duration && (
-                                    <div className="absolute top-2 left-0 bg-[#22c55e] text-black text-[10px] font-bold px-2 py-0.5 rounded-r-full shadow-lg z-10">
-                                        {item.duration}
-                                    </div>
-                                )}
 
-                                {/* Top Right - Rating */}
-                                {item.rating && (
-                                    <div className="absolute top-2 right-2 flex items-center gap-1 text-white text-shadow-sm font-bold z-10">
-                                        <Star className="w-3 h-3 fill-[#22c55e] text-[#22c55e]" />
-                                        <span className="text-xs">{item.rating.toFixed(1)}/10</span>
-                                    </div>
-                                )}
 
                                 {/* Netflix-Style Glass Zoom Overlay (Center only) */}
                                 {isCenter && (
@@ -261,11 +248,13 @@ export function Gallery3DCarousel({ items }: Gallery3DCarouselProps) {
                                 )}
 
                                 {/* Bottom Content */}
-                                <div className="absolute bottom-0 left-0 right-0 p-3 z-10">
-                                    <h3 className="text-sm font-bold text-white mb-0.5 line-clamp-1 text-shadow-md">
-                                        {item.title || 'Movie Title'}
-                                    </h3>
-                                </div>
+                                {item.type !== 'video' && (
+                                    <div className="absolute bottom-0 left-0 right-0 p-3 z-10">
+                                        <h3 className="text-sm font-bold text-white mb-0.5 line-clamp-1 text-shadow-md">
+                                            {item.title || 'Movie Title'}
+                                        </h3>
+                                    </div>
+                                )}
                             </div>
                         </motion.div>
                     );
@@ -282,15 +271,7 @@ export function Gallery3DCarousel({ items }: Gallery3DCarouselProps) {
                         className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/40 backdrop-blur-2xl p-4 md:p-8 lg:p-12 pt-20 md:pt-24 lg:pt-32"
                         onClick={handleCloseLightbox}
                     >
-                         {/* Ambient Background Glow */}
-                        <div
-                            className="absolute inset-0 opacity-40 blur-[120px] pointer-events-none"
-                            style={{
-                                backgroundImage: `radial-gradient(circle at 50% 50%, 
-                                    ${normalizedItems[selectedItemIndex].type === 'image' ? 'rgba(74, 222, 128, 0.3)' : 'rgba(59, 130, 246, 0.3)'}, 
-                                    transparent 70%)`
-                            }}
-                        />
+
 
                         <motion.button
                             initial={{ opacity: 0, scale: 0.8 }}
@@ -332,7 +313,7 @@ export function Gallery3DCarousel({ items }: Gallery3DCarouselProps) {
                             <div className="relative z-10 w-full h-full">
                                 {normalizedItems[selectedItemIndex].type === 'video' ? (
                                     <iframe
-                                        src={`https://www.youtube.com/embed/${getYouTubeVideoId(normalizedItems[selectedItemIndex].url)}?autoplay=1&controls=1`}
+                                        src={`https://www.youtube.com/embed/${getYouTubeVideoId(normalizedItems[selectedItemIndex].url)}?autoplay=1&controls=1&rel=0`}
                                         title={normalizedItems[selectedItemIndex].title}
                                         className="w-full h-full border-0"
                                         allowFullScreen
@@ -348,31 +329,33 @@ export function Gallery3DCarousel({ items }: Gallery3DCarouselProps) {
                             </div>
 
                             {/* Info Overlay */}
-                            <div className="absolute bottom-0 left-0 right-0 p-6 bg-gradient-to-t from-black/90 via-black/40 to-transparent pointer-events-none z-20">
-                                <h2 className="text-xl md:text-2xl font-bold text-white mb-2 text-shadow-lg">
-                                    {normalizedItems[selectedItemIndex].title}
-                                </h2>
-                                <div className="flex items-center gap-4 text-sm text-gray-300">
-                                    {normalizedItems[selectedItemIndex].rating && (
-                                        <div className="flex items-center gap-1 bg-[#22c55e]/20 px-2 py-0.5 rounded-md border border-[#22c55e]/30">
-                                            <Star className="w-4 h-4 fill-[#22c55e] text-[#22c55e]" />
-                                            <span className="font-bold text-white tracking-tighter">{normalizedItems[selectedItemIndex].rating.toFixed(1)}</span>
-                                        </div>
-                                    )}
-                                    {normalizedItems[selectedItemIndex].duration && (
-                                        <div className="flex items-center gap-1.5 opacity-80">
-                                            <Clock className="w-3.5 h-3.5" />
-                                            {normalizedItems[selectedItemIndex].duration}
-                                        </div>
-                                    )}
-                                    {normalizedItems[selectedItemIndex].year && (
-                                        <span className="opacity-80">{normalizedItems[selectedItemIndex].year}</span>
-                                    )}
-                                    {normalizedItems[selectedItemIndex].category && (
-                                        <span className="px-2 py-0.5 bg-white/10 rounded-md text-[10px] uppercase font-bold tracking-wider">{normalizedItems[selectedItemIndex].category}</span>
-                                    )}
+                            {normalizedItems[selectedItemIndex].type !== 'video' && (
+                                <div className="absolute bottom-0 left-0 right-0 p-6 bg-gradient-to-t from-black/90 via-black/40 to-transparent pointer-events-none z-20">
+                                    <h2 className="text-xl md:text-2xl font-bold text-white mb-2 text-shadow-lg">
+                                        {normalizedItems[selectedItemIndex].title}
+                                    </h2>
+                                    <div className="flex items-center gap-4 text-sm text-gray-300">
+                                        {normalizedItems[selectedItemIndex].rating && (
+                                            <div className="flex items-center gap-1 bg-white/10 px-2 py-0.5 rounded-md border border-white/20">
+                                                <Star className="w-4 h-4 fill-white text-white" />
+                                                <span className="font-bold text-white tracking-tighter">{normalizedItems[selectedItemIndex].rating.toFixed(1)}</span>
+                                            </div>
+                                        )}
+                                        {normalizedItems[selectedItemIndex].duration && (
+                                            <div className="flex items-center gap-1.5 opacity-80">
+                                                <Clock className="w-3.5 h-3.5" />
+                                                {normalizedItems[selectedItemIndex].duration}
+                                            </div>
+                                        )}
+                                        {normalizedItems[selectedItemIndex].year && (
+                                            <span className="opacity-80">{normalizedItems[selectedItemIndex].year}</span>
+                                        )}
+                                        {normalizedItems[selectedItemIndex].category && (
+                                            <span className="px-2 py-0.5 bg-white/10 rounded-md text-[10px] uppercase font-bold tracking-wider">{normalizedItems[selectedItemIndex].category}</span>
+                                        )}
+                                    </div>
                                 </div>
-                            </div>
+                            )}
                         </motion.div>
                     </motion.div>
                 )}

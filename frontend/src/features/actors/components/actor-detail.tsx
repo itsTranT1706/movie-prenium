@@ -3,16 +3,31 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { Movie as GlobalMovie, ActorProfile } from '@/types';
-import { MovieCard, Movie, StageSpotlight } from '@/shared/components/ui';
+import { 
+    MovieCard, 
+    Movie, 
+    StageSpotlight, 
+    NavigationLink, 
+    Carousel, 
+    CarouselContent, 
+    CarouselItem, 
+    CarouselNavigation, 
+    type CarouselApi,
+    TabSwitcher,
+    type TabItem,
+    MoviesTimeline,
+    BackButton
+} from '@/shared/components/ui';
 import { movieService } from '@/features/movies/api/movie.service';
-import { NavigationLink } from '@/shared/components/ui';
-import { ArrowLeft, MapPin, Calendar, Star, Info } from 'lucide-react';
+import { ArrowLeft, MapPin, Calendar, Info, Grid, Clock, User } from 'lucide-react';
+import { CinematicFallback } from '@/shared/components/ui/cinematic-fallback';
 
 export default function ActorDetailPage() {
     const params = useParams();
     const actorId = params.id as string;
     const [profile, setProfile] = useState<ActorProfile | null>(null);
     const [isLoading, setIsLoading] = useState(true);
+    const [viewMode, setViewMode] = useState<'grid' | 'timeline'>('grid');
 
     useEffect(() => {
         const fetchProfile = async () => {
@@ -23,11 +38,15 @@ export default function ActorDetailPage() {
                 // Cast to any to handle safely, assuming BaseApiClient return structure
                 const data = (response as any).data || response;
 
-                if (data) {
+                // Only set profile if it contains valid data (like id or name) to avoid setting empty object
+                if (data && (data.id || data.name)) {
                     setProfile(data as ActorProfile);
+                } else {
+                    setProfile(null);
                 }
             } catch (error) {
                 console.error('Failed to fetch actor profile:', error);
+                setProfile(null);
             } finally {
                 setIsLoading(false);
             }
@@ -37,13 +56,17 @@ export default function ActorDetailPage() {
     }, [actorId]);
 
     // Format date helper
-    const formatDate = (dateString: string | null) => {
+    const formatDate = (dateString: string | null | undefined) => {
         if (!dateString) return 'N/A';
-        return new Date(dateString).toLocaleDateString('vi-VN', {
-            year: 'numeric',
-            month: 'long',
-            day: 'numeric'
-        });
+        try {
+            return new Date(dateString).toLocaleDateString('vi-VN', {
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric'
+            });
+        } catch {
+            return 'N/A';
+        }
     };
 
     if (isLoading) {
@@ -81,33 +104,38 @@ export default function ActorDetailPage() {
             <div className="min-h-screen bg-[#0a0a0a] pt-20 flex items-center justify-center">
                 <div className="text-center">
                     <h1 className="text-2xl font-bold text-white mb-2">Không tìm thấy diễn viên</h1>
-                    <NavigationLink href="/home" className="text-primary hover:underline">
-                        Quay lại trang chủ
+                    <NavigationLink href="/actors" className="text-primary hover:underline">
+                        Quay lại danh sách
                     </NavigationLink>
                 </div>
             </div>
         );
     }
 
-    // Map global movies to MovieCard movies
-    const displayMovies: Movie[] = profile.movies.map((m: GlobalMovie) => ({
-        ...m,
-        id: m.id,
-        duration: m.duration ? m.duration.toString() : undefined,
-    }));
+    // Map global movies to MovieCard movies and resolve release year
+    const displayMovies: Movie[] = (profile.movies || []).map((m: GlobalMovie) => {
+        let resolvedYear = m.year;
+        if (!resolvedYear && m.releaseDate) {
+            const match = m.releaseDate.match(/^(\d{4})/);
+            if (match) resolvedYear = parseInt(match[1], 10);
+        }
+
+        return {
+            ...m,
+            id: m.id,
+            duration: m.duration ? m.duration.toString() : undefined,
+            year: resolvedYear || undefined
+        };
+    });
+
+    const actorDisplayName = profile.name || 'Diễn viên';
 
     return (
         <div className="min-h-screen bg-[#0a0a0a] pt-16 lg:pt-20 relative overflow-hidden">
             <StageSpotlight color="purple" intensity="medium" />
 
             <div className="container mx-auto px-4 py-6 relative z-10">
-                <NavigationLink
-                    href="/home"
-                    className="cursor-pointer inline-flex items-center gap-2 text-white/50 hover:text-white transition-colors mb-6 group"
-                >
-                    <ArrowLeft className="cw-4 h-4 group-hover:-translate-x-1 transition-transform" />
-                    <span >Quay lại</span>
-                </NavigationLink>
+                <BackButton href="/cast-crew" label="Quay lại" />
 
                 <div className="flex flex-col lg:flex-row gap-8 lg:gap-12">
                     {/* Sidebar - Actor Info */}
@@ -118,21 +146,20 @@ export default function ActorDetailPage() {
                                 {profile.profileUrl ? (
                                     <img
                                         src={profile.profileUrl}
-                                        alt={profile.name}
-                                        className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+                                        alt={actorDisplayName}
+                                        className="w-full h-full object-cover"
                                     />
                                 ) : (
-                                    <div className="w-full h-full bg-zinc-800 flex items-center justify-center text-4xl font-bold text-zinc-600">
-                                        {profile.name.charAt(0)}
+                                    <div className="w-full h-full relative">
+                                        <CinematicFallback />
                                     </div>
                                 )}
-                                {/* Quick Stats Overlay on Hover could go here if needed */}
                             </div>
 
                             {/* Name & Basic Info */}
                             <div>
-                                <h1 className="text-3xl font-bold text-white mb-2">{profile.name}</h1>
-                                <p className="text-primary font-medium">{profile.knownForDepartment}</p>
+                                <h1 className="text-3xl font-bold text-white mb-2">{actorDisplayName}</h1>
+                                <p className="text-primary font-medium">{profile.knownForDepartment || 'Diễn viên'}</p>
                             </div>
 
                             {/* Detailed Stats */}
@@ -178,29 +205,49 @@ export default function ActorDetailPage() {
                         </div>
                     </div>
 
-                    {/* Main Content - Movie Grid */}
+                    {/* Main Content - Movie Grid / Timeline */}
                     <div className="flex-1 min-w-0">
-                        <div className="mb-6 flex items-baseline justify-between border-b border-white/10 pb-4">
-                            <h2 className="text-2xl font-bold text-white">Danh sách phim diễn</h2>
-                            <span className="text-sm text-white/40 font-medium">
-                                {displayMovies.length} phim
-                            </span>
+                        {/* Header of movie section with view toggles */}
+                        <div className="mb-8 flex flex-col sm:flex-row sm:items-center justify-between border-b border-white/10 pb-4 gap-4">
+                            <div className="flex items-baseline gap-3">
+                                <h2 className="text-2xl font-bold text-white">Các phim đã tham gia</h2>
+                                <span className="text-sm text-white/40 font-medium">
+                                    {displayMovies.length} phim
+                                </span>
+                            </div>
+
+                            {/* Toggle Button - uses shared TabSwitcher component */}
+                            <TabSwitcher
+                                tabs={[
+                                    { value: 'grid',     label: 'Tất cả',    icon: <Grid className="w-3.5 h-3.5" /> },
+                                    { value: 'timeline', label: 'Thời gian', icon: <Clock className="w-3.5 h-3.5" /> },
+                                ] satisfies TabItem<'grid' | 'timeline'>[]}
+                                value={viewMode}
+                                onChange={(v) => setViewMode(v as 'grid' | 'timeline')}
+                                className="self-start sm:self-auto"
+                            />
                         </div>
 
                         {displayMovies.length > 0 ? (
-                            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-4 xl:grid-cols-5 gap-2 sm:gap-4">
-                                {displayMovies.map((movie, index) => (
-                                    <MovieCard
-                                        key={movie.id}
-                                        movie={{
-                                            ...movie,
-                                            duration: movie.duration ? `${movie.duration} phút` : undefined,
-                                        }}
-                                        enablePreview={true}
-                                        priority={index < 6}
-                                    />
-                                ))}
-                            </div>
+                            viewMode === 'grid' ? (
+                                /* Standard Grid View */
+                                <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 gap-4">
+                                    {displayMovies.map((movie, index) => (
+                                        <MovieCard
+                                            key={movie.id}
+                                            movie={{
+                                                ...movie,
+                                                duration: movie.duration ? `${movie.duration} phút` : undefined,
+                                            }}
+                                            enablePreview={true}
+                                            priority={index < 6}
+                                        />
+                                    ))}
+                                </div>
+                            ) : (
+                                /* Vertical Timeline View */
+                                <MoviesTimeline movies={displayMovies} />
+                            )
                         ) : (
                             <div className="py-20 text-center">
                                 <p className="text-white/40">Chưa có thông tin phim.</p>

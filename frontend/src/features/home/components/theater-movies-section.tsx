@@ -2,7 +2,8 @@
 
 import { useState, useRef, useEffect, useCallback } from 'react';
 import Link from 'next/link';
-import { ChevronRight, Volume2, VolumeX, Heart, Loader2, Play } from 'lucide-react';
+import { ChevronRight, Volume2, VolumeX, Heart, Loader2 } from 'lucide-react';
+import { PlayIcon } from '@/shared/components/icons';
 import { getYouTubeVideoId } from '@/shared/lib/utils/youtube';
 import { cn } from '@/shared/lib/utils';
 import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
@@ -197,13 +198,12 @@ function SlideActionButtons({ movie }: { movie: TheaterMovie }) {
 
     return (
         <div className="flex items-center gap-3 sm:gap-4 relative pointer-events-auto shrink-0 self-end mb-2">
-            {/* Netflix style play button: solid white, black icon */}
             <Link
                 href={watchUrl}
-                className="w-12 h-12 sm:w-14 sm:h-14 md:w-16 md:h-16 rounded-full bg-white hover:bg-white/90 text-black flex items-center justify-center transition-all duration-300 hover:scale-105 active:scale-95 group shadow-[0_8px_30px_rgb(0,0,0,0.5)]"
+                className="group flex items-center justify-center transition-all duration-300 hover:scale-105 active:scale-95 drop-shadow-[0_8px_16px_rgb(0,0,0,0.6)]"
                 title="Xem ngay"
             >
-                <Play className="w-5 h-5 sm:w-6 sm:h-6 md:w-7 md:h-7 fill-black text-black ml-0.5 transition-transform duration-300 group-hover:scale-110" />
+                <PlayIcon className="w-14 h-14 sm:w-16 sm:h-16 md:w-20 md:h-20 text-white transition-transform duration-300 group-hover:scale-110" />
             </Link>
         </div>
     );
@@ -385,8 +385,8 @@ export default function TheaterMoviesSection({
                                                 />
 
                                                 {/* Gradient overlay inside each slide to slide with it */}
-                                                <div className="absolute inset-0 bg-gradient-to-t from-[#1a1a2e] via-transparent to-transparent z-20 pointer-events-none" />
-                                                <div className="absolute inset-0 bg-gradient-to-r from-[#1a1a2e]/60 to-transparent z-20 pointer-events-none" />
+                                                <div className="absolute bottom-0 left-0 right-0 h-2/3 bg-gradient-to-t from-[#0a0a0a] via-[#0a0a0a]/40 to-transparent z-20 pointer-events-none" />
+                                                <div className="absolute inset-0 bg-gradient-to-r from-[#0a0a0a]/60 via-transparent to-transparent z-20 pointer-events-none" />
 
                                                 {/* Content Overlay - Poster + Info inside each slide */}
                                                 <div className="absolute bottom-0 left-0 right-0 p-2.5 sm:p-4 lg:p-6 z-25">

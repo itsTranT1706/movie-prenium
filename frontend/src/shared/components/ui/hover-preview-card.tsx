@@ -129,7 +129,7 @@ export function HoverPreviewCard({
     });
 
     const movieDetail = movieDetailResponse?.success ? movieDetailResponse.data : null;
-    const effectiveId = movieDetail?.externalId || movie.externalId || movieDetail?.id || movie.id;
+    const effectiveId = movie.externalId || movieDetail?.id || movie.id;
 
     const { isFavorite, isLoadingFavorite, toggleFavorite } = useFavorite(effectiveId, {
         movieData: {
@@ -137,11 +137,11 @@ export function HoverPreviewCard({
             mediaType: movie.mediaType || 'movie',
             posterUrl: movie.posterUrl,
             backdropUrl: movie.backdropUrl,
-            year: movie.year || (movieDetail?.year ? (movieDetail?.year) : undefined),
-            rating: movie.rating || movieDetail?.rating,
-            genres: movie.genres || movieDetail?.genres,
-            externalId: movieDetail?.externalId || movie.externalId,
-            slug: movieDetail?.slug || movie.slug
+            year: movie.year,
+            rating: movie.rating,
+            genres: movie.genres,
+            externalId: movie.externalId,
+            slug: movie.slug
         }
     });
 
@@ -151,9 +151,6 @@ export function HoverPreviewCard({
 
     const displayMovie = {
         ...movie,
-        ...movieDetail,
-        // Keep original if fetched is missing
-        genres: movieDetail?.genres || movie.genres,
         trailerUrl,
         logoUrl,
     };
@@ -353,23 +350,13 @@ export function HoverPreviewCard({
 
                     {/* Action Buttons */}
                     <div className="flex items-center gap-2 mb-4">
-                        {(getWatchUrlId(displayMovie as any) && (displayMovie.episodeCurrent || displayMovie.lang)) ? (
-                            <NavigationLink
-                                href={`/watch/${getWatchUrlId(displayMovie as any)}`}
-                                className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-white hover:bg-gray-200 text-black font-semibold text-sm rounded transition-colors"
-                            >
-                                <Play className="w-4 h-4 fill-black" />
-                                <span>Xem ngay</span>
-                            </NavigationLink>
-                        ) : (
-                            <button
-                                disabled
-                                className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-white/20 text-white/50 font-semibold text-sm rounded cursor-not-allowed"
-                            >
-                                <Play className="w-4 h-4 fill-white/50" />
-                                <span>Sắp chiếu</span>
-                            </button>
-                        )}
+                        <NavigationLink
+                            href={`/watch/${getWatchUrlId(displayMovie as any) || displayMovie.slug || displayMovie.id}`}
+                            className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-white hover:bg-gray-200 text-black font-semibold text-sm rounded transition-colors"
+                        >
+                            <Play className="w-4 h-4 fill-black" />
+                            <span>Xem ngay</span>
+                        </NavigationLink>
 
                         <button
                             onClick={(e) => {
@@ -401,62 +388,45 @@ export function HoverPreviewCard({
                     </div>
 
                     {/* Metadata Row - IMDb style (Glassmorphism) & Genres */}
-                    {!isDataLoaded ? (
-                        <div className="animate-pulse">
-                            <div className="flex items-center gap-3 mb-3">
-                                <div className="w-16 h-5 bg-[#f5c518]/20 rounded-sm"></div>
-                                <div className="w-8 h-5 bg-white/10 border border-white/20 rounded-sm"></div>
-                                <div className="w-10 h-5 bg-white/10 rounded-sm"></div>
-                                <div className="w-14 h-5 bg-blue-600/20 rounded-sm"></div>
-                                <div className="w-14 h-5 bg-emerald-600/20 rounded-sm"></div>
-                            </div>
-                            <div className="flex items-center gap-2 mb-2">
-                                <div className="w-14 h-3 bg-white/10 rounded-full"></div>
-                                <div className="w-2 h-2 bg-white/10 rounded-full"></div>
-                                <div className="w-16 h-3 bg-white/10 rounded-full"></div>
-                            </div>
-                        </div>
-                    ) : (
-                        <div className="animate-in fade-in duration-300">
-                            <div className="flex items-center gap-3 text-sm font-medium mb-3">
-                                {/* IMDb Badge */}
-                                {displayMovie.rating && displayMovie.rating > 0 && (
-                                    <span className="px-2 py-0.5 bg-[#f5c518] text-black text-xs font-bold rounded-sm">
-                                        IMDb {displayMovie.rating.toFixed(1)}
-                                    </span>
-                                )}
-
-                                {/* Age Rating */}
-                                <span className="px-2 py-0.5 border border-white/40 rounded text-white text-xs">
-                                    {displayMovie.ageRating || '13+'}
+                    <div className="animate-in fade-in duration-300">
+                        <div className="flex flex-wrap items-center gap-2.5 text-sm font-medium mb-3">
+                            {/* IMDb Badge */}
+                            {displayMovie.rating && displayMovie.rating > 0 && (
+                                <span className="px-2 py-0.5 bg-transparent text-[#fcf6ba] text-xs font-extrabold rounded-sm border border-[#d4af37] shadow-[0_0_8px_rgba(212,175,55,0.3)]">
+                                    IMDb {displayMovie.rating.toFixed(1)}
                                 </span>
+                            )}
 
-                                {/* Year */}
-                                {displayMovie.year && (
-                                    <span className="text-white font-bold text-sm">
-                                        {displayMovie.year}
-                                    </span>
-                                )}
+                            {/* Age Rating */}
+                            <span className="px-1.5 py-0.5 border border-white/80 bg-transparent text-white text-[11px] font-bold rounded-sm">
+                                {displayMovie.ageRating || '13+'}
+                            </span>
 
-                                {/* Quality badge */}
-                                <span className="px-2 py-0.5 bg-blue-600 text-white text-xs font-bold rounded-sm uppercase">
-                                    {displayMovie.quality || 'HD'}
+                            {/* Year */}
+                            {displayMovie.year && (
+                                <span className="text-white font-bold text-sm">
+                                    {displayMovie.year}
                                 </span>
+                            )}
 
-                                {/* Episode Current */}
-                                {displayMovie.episodeCurrent && (
-                                    <span className="px-2 py-0.5 bg-emerald-600 text-white text-xs font-bold rounded-sm">
-                                        {displayMovie.episodeCurrent}
-                                    </span>
-                                )}
-                            </div>
+                            {/* Quality badge */}
+                            <span className="px-1.5 py-0.5 border border-white/80 bg-transparent text-white text-[11px] font-bold rounded-sm uppercase">
+                                {displayMovie.quality || 'HD'}
+                            </span>
 
-                            {/* Genres */}
-                            {displayMovie.genres && displayMovie.genres.length > 0 && (
-                                <GenreTags genres={displayMovie.genres} variant="minimal" />
+                            {/* Episode Current */}
+                            {displayMovie.episodeCurrent && (
+                                <span className="px-1.5 py-0.5 border border-white/80 bg-transparent text-white text-[11px] font-bold rounded-sm">
+                                    {displayMovie.episodeCurrent}
+                                </span>
                             )}
                         </div>
-                    )}
+
+                        {/* Genres */}
+                        {displayMovie.genres && displayMovie.genres.length > 0 && (
+                            <GenreTags genres={displayMovie.genres} variant="minimal" />
+                        )}
+                    </div>
                 </div>
             </div>
         </div>

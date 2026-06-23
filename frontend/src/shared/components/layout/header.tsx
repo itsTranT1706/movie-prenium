@@ -171,6 +171,7 @@ export default function Header() {
         { href: '/topics', label: 'Topics' },
         { href: '/movies', label: 'Movies' },
         { href: '/series', label: 'Series' },
+        { href: '/cast-crew', label: 'Cast & Crew' },
     ];
 
     return (
@@ -463,7 +464,7 @@ export default function Header() {
                                     value={searchQuery}
                                     onChange={(e) => setSearchQuery(e.target.value)}
                                     placeholder="Tìm kiếm phim, series... (Ví dụ: Ngôi trường xác sống)"
-                                    className="w-full pl-12 pr-12 py-4 bg-gray-900/50 border border-white/10 rounded-xl text-white text-lg placeholder-gray-500 focus:outline-none focus:border-white transition-all focus:shadow-[0_0_20px_rgba(255,255,255,0.05)]"
+                                    className="w-full pl-12 pr-12 py-4 bg-[#121214] border-2 border-white/20 rounded-lg text-white text-lg placeholder-zinc-500 focus:outline-none focus:border-white transition-all"
                                 />
                             </div>
 
@@ -527,30 +528,15 @@ export default function Header() {
                                                         router.push(`/search?q=${encodeURIComponent(searchQuery)}`);
                                                         closeSearch();
                                                     }}
-                                                    className="group relative w-full px-6 py-4 overflow-hidden rounded-xl transition-all duration-500 hover:scale-[1.01] active:scale-[0.99] shadow-2xl shadow-black/50 hover:shadow-white/5 cursor-pointer"
+                                                    className="group relative w-full px-6 py-4 flex items-center justify-center gap-3 rounded-lg transition-all duration-300 bg-transparent hover:bg-white border-2 border-white/20 hover:border-white cursor-pointer select-none"
                                                 >
-                                                    {/* Base gradient background - Premium Neutral Silver/White */}
-                                                    <div className="absolute inset-0 bg-gradient-to-r from-gray-800 via-gray-700 to-gray-800 opacity-90 group-hover:opacity-100 transition-opacity duration-500 border border-white/10" />
-
-                                                    {/* Glow effect on hover */}
-                                                    <div className="absolute inset-0 bg-white/0 group-hover:bg-white/[0.03] transition-colors duration-500" />
-
-                                                    {/* Animated shine line */}
-                                                    <div className="absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-1000 ease-in-out bg-gradient-to-r from-transparent via-white/20 to-transparent skew-x-12" />
-
-                                                    {/* Content Container */}
-                                                    <div className="relative flex items-center justify-center gap-3">
-                                                        <Search className="w-5 h-5 text-white/50 group-hover:text-white transition-colors" />
-                                                        <span className="text-white/80 group-hover:text-white text-base font-bold tracking-wider uppercase drop-shadow-sm transition-colors">
-                                                            Xem toàn bộ kết quả
-                                                        </span>
-                                                        <div className="flex items-center justify-center w-6 h-6 rounded-full bg-white/5 group-hover:bg-white/10 transition-all duration-300 group-hover:translate-x-1">
-                                                            <ChevronDown className="w-4 h-4 text-white rotate-[-90deg]" />
-                                                        </div>
+                                                    <Search className="w-5 h-5 text-zinc-400 group-hover:text-black transition-colors" />
+                                                    <span className="text-white/80 group-hover:text-black text-base font-bold tracking-wider uppercase transition-colors">
+                                                        Xem toàn bộ kết quả
+                                                    </span>
+                                                    <div className="flex items-center justify-center w-6 h-6 rounded-full bg-white/5 group-hover:bg-black/10 transition-all duration-300 group-hover:translate-x-1">
+                                                        <ChevronDown className="w-4 h-4 text-zinc-400 group-hover:text-black rotate-[-90deg] transition-colors" />
                                                     </div>
-
-                                                    {/* Subtle border overlay */}
-                                                    <div className="absolute inset-0 rounded-xl border border-white/10 group-hover:border-white/20 pointer-events-none transition-colors" />
                                                 </button>
                                             </div>
                                         </>

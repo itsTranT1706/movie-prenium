@@ -726,7 +726,7 @@ export class KKPhimMovieProvider implements MovieProviderPort {
       provider: 'kkphim',
       status: kkphimMovie.status 
         ? (kkphimMovie.status === 'completed' || kkphimMovie.status === 'complete' ? 'complete' : 'ongoing')
-        : (/hoàn\s*tất|hoan\s*tat/i.test(kkphimMovie.episode_current || (kkphimMovie as any).movie?.episode_current || '') ? 'complete' : 'ongoing'),
+        : (/hoàn\s*tất|hoan\s*tat|full/i.test(kkphimMovie.episode_current || (kkphimMovie as any).movie?.episode_current || '') ? 'complete' : 'ongoing'),
       streamUrl: undefined, // Will be fetched separately via streaming adapter
       createdAt: now,
       updatedAt: kkphimMovie.modified?.time

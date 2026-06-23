@@ -1,13 +1,15 @@
-import { Injectable, Inject } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { Result } from '@/shared/domain';
-import { MOVIE_PROVIDER, MovieProviderPort } from '../../domain';
 import { TMDBMovieProvider } from '../../infrastructure/adapters';
 import { ActorProfileDTO } from '../dtos/actor-profile.dto';
+import { PrismaService } from '@/shared/infrastructure/prisma';
+import { Movie } from '../../domain';
 
 @Injectable()
 export class GetActorProfileUseCase {
   constructor(
     private readonly tmdbProvider: TMDBMovieProvider,
+    private readonly prisma: PrismaService,
   ) {}
 
   async execute(actorId: string): Promise<Result<ActorProfileDTO>> {
@@ -18,9 +20,73 @@ export class GetActorProfileUseCase {
         );
       }
 
-      const profile = await this.tmdbProvider.getActorProfile(actorId);
+      // 1. Run TMDB + DB queries in parallel so DB is never blocked by TMDB slowness.
+      //    TMDB already has a 5-second AbortController timeout inside TMDBApiClient.get()
+      const [tmdbResult, actor] = await Promise.all([
+        this.tmdbProvider.getActorProfile(actorId, 'vi-VN').catch(() => null),
+        this.prisma.actor.findUnique({
+          where: { externalId: actorId },
+          include: {
+            movies: {
+              where: { provider: 'kkphim' },
+              orderBy: { releaseDate: 'desc' },
+            },
+          },
+        }),
+      ]);
+
+      let profile: ActorProfileDTO | null = tmdbResult;
+
+      // 2. If TMDB failed or timed out, build a fallback profile from local DB
       if (!profile) {
-        return Result.fail(new Error('Actor not found'));
+        if (!actor) {
+          return Result.fail(new Error('Actor not found'));
+        }
+        profile = new ActorProfileDTO({
+          id: Number(actor.externalId) || 0,
+          name: actor.name,
+          biography: '',
+          birthday: null,
+          deathday: null,
+          placeOfBirth: null,
+          profileUrl: actor.profileUrl,
+          knownForDepartment: actor.knownForDepartment || 'Acting',
+          movies: [],
+        });
+      }
+
+      // 3. Always set movies list to local DB data (source of truth for playable links) and use local name
+      if (actor) {
+        profile.name = actor.name;
+        profile.movies = actor.movies.map((m) =>
+          Movie.create(m.id, {
+            externalId: m.externalId || undefined,
+            slug: m.slug || undefined,
+            title: m.title,
+            originalTitle: m.originalTitle || undefined,
+            mediaType: m.mediaType as any,
+            description: m.description || undefined,
+            posterUrl: m.posterUrl || undefined,
+            backdropUrl: m.backdropUrl || undefined,
+            logoUrl: m.logoUrl || undefined,
+            backdrops: m.backdrops,
+            posters: m.posters,
+            trailerUrl: m.trailerUrl || undefined,
+            releaseDate: m.releaseDate || undefined,
+            duration: m.duration || undefined,
+            rating: m.rating || undefined,
+            genres: m.genres,
+            quality: m.quality || undefined,
+            lang: m.lang || undefined,
+            episodeCurrent: m.episodeCurrent || undefined,
+            provider: m.provider,
+            streamUrl: m.streamUrl || undefined,
+            createdAt: m.createdAt,
+            updatedAt: m.updatedAt,
+          }),
+        );
+      } else {
+        profile.movies = [];
       }
 
       return Result.ok(profile);

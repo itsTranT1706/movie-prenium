@@ -83,7 +83,7 @@ export class PrismaWatchHistoryRepository implements WatchHistoryRepository {
               provider: 'tmdb',
               status: movieData.status 
                 ? (movieData.status === 'completed' || movieData.status === 'complete' ? 'complete' : 'ongoing')
-                : (/hoàn\s*tất|hoan\s*tat/i.test(movieData.episodeCurrent || movieData.episode_current || '') ? 'complete' : 'ongoing'),
+                : (/hoàn\s*tất|hoan\s*tat|full/i.test(movieData.episodeCurrent || movieData.episode_current || '') ? 'complete' : 'ongoing'),
             },
           });
           console.log(

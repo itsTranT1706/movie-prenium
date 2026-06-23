@@ -20,6 +20,7 @@ import {
 } from '../../application';
 import { KKPhimMovieProvider, TMDBMovieProvider } from '../adapters';
 import { MovieSyncCronService } from '../services/movie-sync.cron';
+import { PrismaService } from '@/shared/infrastructure/prisma/prisma.service';
 
 /**
  * Movie Controller
@@ -43,6 +44,7 @@ export class MovieController {
     private readonly kkphimProvider: KKPhimMovieProvider,
     private readonly tmdbProvider: TMDBMovieProvider,
     private readonly movieSyncCronService: MovieSyncCronService,
+    private readonly prisma: PrismaService,
   ) { }
 
   @Get('sync/force')
@@ -351,6 +353,49 @@ export class MovieController {
     };
   }
 
+  @Get('actors/list')
+  async getActors(
+    @Query('page') page = 1,
+    @Query('limit') limit = 20,
+    @Query('search') search = '',
+  ) {
+    try {
+      const pageNum = Number(page);
+      const limitNum = Number(limit);
+      const offset = (pageNum - 1) * limitNum;
+
+      const where = search 
+        ? { name: { contains: search, mode: 'insensitive' as const } } 
+        : {};
+
+      const [actors, total] = await Promise.all([
+        this.prisma.actor.findMany({
+          where,
+          orderBy: { name: 'asc' },
+          skip: offset,
+          take: limitNum,
+        }),
+        this.prisma.actor.count({ where }),
+      ]);
+
+      return {
+        success: true,
+        data: actors,
+        pagination: {
+          total,
+          page: pageNum,
+          totalPages: Math.ceil(total / limitNum),
+          limit: limitNum,
+        },
+      };
+    } catch (error) {
+      throw new HttpException(
+        `Failed to fetch actors: ${error.message}`,
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
+  }
+
   @Get(':id/cast')
   async getMovieCast(@Param('id') id: string) {
     const { slug, tmdbId } = this.parseIdentifier(id);
@@ -409,29 +454,92 @@ export class MovieController {
     };
   }
 
+  @Get('production-companies/list')
+  async getProductionCompanies(
+    @Query('page') page = 1,
+    @Query('limit') limit = 20,
+    @Query('search') search = '',
+  ) {
+    try {
+      const pageNum = Number(page);
+      const limitNum = Number(limit);
+      const offset = (pageNum - 1) * limitNum;
+
+      const where = search 
+        ? { name: { contains: search, mode: 'insensitive' as const } } 
+        : {};
+
+      const [companies, total] = await Promise.all([
+        this.prisma.productionCompany.findMany({
+          where,
+          orderBy: { name: 'asc' },
+          skip: offset,
+          take: limitNum,
+        }),
+        this.prisma.productionCompany.count({ where }),
+      ]);
+
+      return {
+        success: true,
+        data: companies,
+        pagination: {
+          total,
+          page: pageNum,
+          totalPages: Math.ceil(total / limitNum),
+          limit: limitNum,
+        },
+      };
+    } catch (error) {
+      throw new HttpException(
+        `Failed to fetch production companies: ${error.message}`,
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
+  }
+
+  @Get('production-company/:companyId')
+  async getMoviesByProductionCompany(@Param('companyId') companyId: string) {
+    try {
+      const company = await this.prisma.productionCompany.findFirst({
+        where: {
+          OR: [
+            { id: companyId },
+            { externalId: companyId }
+          ]
+        },
+        include: {
+          movies: {
+            orderBy: { releaseDate: 'desc' },
+          }
+        }
+      });
+
+      if (!company) {
+        throw new HttpException('Production company not found', HttpStatus.NOT_FOUND);
+      }
+
+      return {
+        success: true,
+        data: {
+          ...company,
+          movies: company.movies.map((movie) => this.toResponse(movie)),
+        }
+      };
+    } catch (error) {
+      if (error instanceof HttpException) throw error;
+      throw new HttpException(
+        `Failed to fetch production company details: ${error.message}`,
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
+  }
+
   private toPreviewResponse(movie: any) {
-    const releaseDateObj = movie.releaseDate instanceof Date ? movie.releaseDate : 
-                       (movie.releaseDate ? new Date(movie.releaseDate) : null);
-    
     return {
       id: movie.id,
-      externalId: movie.externalId,
       slug: movie.slug,
-      title: movie.title,
-      originalTitle: movie.originalTitle,
-      description: movie.description,
-      posterUrl: movie.posterUrl,
-      backdropUrl: movie.backdropUrl,
       logoUrl: movie.logoUrl,
       trailerUrl: movie.trailerUrl,
-      releaseDate: releaseDateObj ? releaseDateObj.getFullYear().toString() : undefined,
-      year: releaseDateObj ? releaseDateObj.getFullYear() : undefined,
-      duration: movie.duration,
-      rating: movie.rating,
-      genres: movie.genres,
-      quality: movie.quality || '',
-      lang: movie.lang || '',
-      episodeCurrent: movie.episodeCurrent || '',
     };
   }
 

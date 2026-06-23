@@ -9,6 +9,7 @@ export interface Watchlist {
     createdAt: string;
     updatedAt?: string;
     movieCount?: number;
+    previewMovies?: string[];
 }
 
 export interface WatchlistMovie {

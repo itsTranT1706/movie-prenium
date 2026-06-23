@@ -148,9 +148,9 @@ export function WatchlistSection() {
                         setIsCreateOpen(true);
                     }}
                     disabled={totalCount >= 10}
-                    className="flex items-center justify-center gap-2 bg-white hover:bg-zinc-200 disabled:opacity-50 disabled:cursor-not-allowed text-black font-bold text-xs px-5 py-3 rounded-xl transition-all active:scale-95 shrink-0"
+                    className="flex items-center justify-center gap-2 border border-white bg-transparent hover:bg-white text-white hover:text-black disabled:opacity-50 disabled:cursor-not-allowed font-bold text-sm px-6 py-2.5 rounded-full transition-all duration-300 hover:shadow-[0_0_15px_rgba(255,255,255,0.3)] shrink-0 group"
                 >
-                    <Plus className="w-4 h-4" />
+                    <Plus className="w-4 h-4 transition-transform group-hover:rotate-90" />
                     <span>Tạo danh sách ({totalCount}/10)</span>
                 </button>
             </div>
@@ -171,42 +171,77 @@ export function WatchlistSection() {
                         {watchlists.map((list) => (
                             <div
                                 key={list.id}
-                                className="group relative bg-[#121212] hover:bg-[#181818] border border-white/5 hover:border-white/10 rounded-xl overflow-hidden shadow-lg transition-all duration-300 flex flex-col justify-between"
+                                className="group relative bg-[#121212] hover:bg-[#181818] border border-white/5 hover:border-white/20 rounded-xl overflow-hidden shadow-lg transition-all duration-300 flex flex-col justify-between min-h-[180px]"
                             >
-                                <div className="p-4 sm:p-5 space-y-3">
-                                    <div className="flex items-center justify-between">
-                                        <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest">
+                                {/* Background Diagonal Posters */}
+                                {list.previewMovies && list.previewMovies.length > 0 && (
+                                    <div className="absolute inset-0 w-full h-full overflow-hidden z-0 pointer-events-none">
+                                        <div className="absolute inset-0 flex w-[120%] -ml-[10%]">
+                                            {list.previewMovies.slice(0, 3).map((url, i, arr) => {
+                                                const isLast = i === arr.length - 1;
+                                                const hasMore = (list.movieCount || 0) > 3;
+
+                                                return (
+                                                    <div
+                                                        key={i}
+                                                        className="relative flex-1 h-full border-r-[3px] border-[#121212] overflow-hidden"
+                                                        style={{ transform: 'skewX(-15deg)' }}
+                                                    >
+                                                        <img
+                                                            src={url}
+                                                            className="absolute top-1/2 left-1/2 w-[150%] h-[150%] object-cover opacity-80"
+                                                            style={{ transform: 'translate(-50%, -50%) skewX(15deg)' }}
+                                                            loading="lazy"
+                                                        />
+                                                        {(isLast && hasMore) && (
+                                                            <div className="absolute inset-0 bg-black/70 flex items-center justify-center backdrop-blur-[2px]">
+                                                                <span className="text-white font-black text-2xl tracking-[0.2em] ml-2" style={{ transform: 'skewX(15deg)' }}>...</span>
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                );
+                                            })}
+                                        </div>
+                                        {/* Gradient Overlay to make text readable */}
+                                        <div className="absolute inset-0 bg-gradient-to-t from-[#121212] via-[#121212]/90 to-[#121212]/30" />
+                                        <div className="absolute inset-0 bg-gradient-to-r from-[#121212]/80 via-[#121212]/40 to-transparent" />
+                                    </div>
+                                )}
+
+                                <div className="relative z-10 p-4 sm:p-5 space-y-3 flex-1 flex flex-col">
+                                    <div className="flex items-center justify-between drop-shadow-md">
+                                        <span className="text-[10px] font-black text-zinc-300 uppercase tracking-widest bg-black/40 px-2 py-0.5 rounded-full backdrop-blur-md border border-white/5">
                                             {list.movieCount || 0} phim
                                         </span>
-                                        <div className="flex items-center gap-1.5 text-xs text-zinc-400 bg-white/5 px-2 py-0.5 rounded-full">
+                                        <div className="flex items-center gap-1.5 text-xs text-zinc-400 bg-black/60 px-2 py-0.5 rounded-full backdrop-blur-md border border-white/5 shadow-sm">
                                             {list.isPublic ? (
                                                 <>
-                                                    <Globe className="w-3 h-3 text-emerald-500" />
-                                                    <span className="text-[10px] font-medium text-emerald-500">Công khai</span>
+                                                    <Globe className="w-3 h-3 text-emerald-400" />
+                                                    <span className="text-[10px] font-bold text-emerald-400">Công khai</span>
                                                 </>
                                             ) : (
                                                 <>
-                                                    <Lock className="w-3 h-3 text-zinc-500" />
-                                                    <span className="text-[10px] font-medium text-zinc-500">Riêng tư</span>
+                                                    <Lock className="w-3 h-3 text-zinc-400" />
+                                                    <span className="text-[10px] font-bold text-zinc-400">Riêng tư</span>
                                                 </>
                                             )}
                                         </div>
                                     </div>
 
-                                    <div>
-                                        <h3 className="text-sm sm:text-base font-bold text-white group-hover:text-zinc-300 transition-colors truncate">
+                                    <div className="mt-auto drop-shadow-lg">
+                                        <h3 className="text-sm sm:text-base font-black text-white group-hover:text-white transition-colors truncate">
                                             {list.name}
                                         </h3>
-                                        <p className="text-[11px] sm:text-xs text-zinc-400 mt-1 line-clamp-2 min-h-[2.5rem] sm:min-h-[2rem]">
+                                        <p className="text-[11px] sm:text-xs text-zinc-300 mt-1 line-clamp-2 min-h-[2.5rem] sm:min-h-[2rem]">
                                             {list.description || 'Không có mô tả.'}
                                         </p>
                                     </div>
                                 </div>
 
-                                <div className="border-t border-white/5 px-4 sm:px-5 py-3 bg-black/20 flex items-center justify-between text-xs">
+                                <div className="relative z-10 border-t border-white/10 px-4 sm:px-5 py-3 bg-black/60 backdrop-blur-md flex items-center justify-between text-xs">
                                     <button
                                         onClick={() => setSelectedListId(list.id)}
-                                        className="flex items-center gap-1.5 text-zinc-300 hover:text-white transition-colors"
+                                        className="flex items-center gap-1.5 text-zinc-300 hover:text-white font-bold transition-colors"
                                     >
                                         <Eye className="w-4 h-4" />
                                         <span className="hidden sm:inline">Xem chi tiết</span>
@@ -233,7 +268,7 @@ export function WatchlistSection() {
                                         <button
                                             onClick={() => handleDelete(list.id, list.name)}
                                             title="Xóa"
-                                            className="text-zinc-400 hover:text-white transition-colors"
+                                            className="text-zinc-400 hover:text-[#e50914] transition-colors"
                                         >
                                             <Trash2 className="w-4 h-4" />
                                         </button>

@@ -63,12 +63,47 @@ model Movie {
   posters          String[]
   slug             String?
   status           String?
+  episodeCurrent   String?
+  time             String?
+  quality          String?
+  lang             String?
+  modifiedAt       DateTime?
   favorites        Favorite[]
   watchHistory     WatchHistory[]
   watchlistMovies  WatchlistMovie[]
+  actors           Actor[]
+  productionCompanies ProductionCompany[]
 
   @@index([slug])
   @@map("movies")
+  @@schema("public")
+}
+
+model Actor {
+  id                 String    @id @default(uuid())
+  externalId         String    @unique
+  name               String
+  profileUrl         String?
+  knownForDepartment String?
+  createdAt          DateTime  @default(now())
+  movies             Movie[]
+
+  @@map("actors")
+  @@schema("public")
+}
+
+model ProductionCompany {
+  id            String    @id @default(uuid())
+  externalId    String    @unique // TMDB Company ID
+  name          String
+  logoUrl       String?
+  backdropUrl   String?
+  originCountry String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  movies        Movie[]
+
+  @@map("production_companies")
   @@schema("public")
 }
 

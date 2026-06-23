@@ -649,11 +649,11 @@ export class TMDBMovieProvider implements MovieProviderPort {
   /**
    * Get actor profile (details + movies)
    */
-  async getActorProfile(actorId: string): Promise<any | null> {
-    this.logger.log(`Getting actor profile: ${actorId}`);
+  async getActorProfile(actorId: string, language: string = 'vi-VN'): Promise<any | null> {
+    this.logger.log(`Getting actor profile: ${actorId} with language ${language}`);
     try {
       const [details, movies] = await Promise.all([
-        this.tmdbClient.getPersonDetails(actorId),
+        this.tmdbClient.getPersonDetails(actorId, { language }),
         this.getMoviesByActor(actorId),
       ]);
 

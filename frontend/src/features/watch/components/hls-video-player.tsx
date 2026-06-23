@@ -203,17 +203,31 @@ export function HlsVideoPlayer({
     }
 
     if (Hls.isSupported()) {
-      const hls = new Hls({
-        maxMaxBufferLength: 30,
-        enableWorker: true,
-        lowLatencyMode: true,
-      });
+      // Tách profile buffer riêng cho Desktop và Mobile
+      // Desktop: buffer mạnh tay vì RAM dồi dào, mạng ổn định (Wifi/LAN)
+      // Mobile: buffer nhẹ nhàng vì RAM giới hạn, mạng biến động (4G), tránh bị kill tab
+      const hlsConfig = isMobile
+        ? {
+            maxBufferLength: 30,        // Mục tiêu đệm trước 30 giây
+            maxMaxBufferLength: 120,    // Cho phép tối đa 2 phút
+            maxBufferSize: 20 * 1000 * 1000, // Tối đa 20MB RAM
+            enableWorker: true,
+            lowLatencyMode: false,
+          }
+        : {
+            maxBufferLength: 120,       // Mục tiêu đệm trước 2 phút
+            maxMaxBufferLength: 600,    // Cho phép tối đa 10 phút nếu mạng khỏe
+            maxBufferSize: 60 * 1000 * 1000, // Tối đa 60MB RAM
+            enableWorker: true,
+            lowLatencyMode: false,
+          };
+      const hls = new Hls(hlsConfig);
       hlsRef.current = hls;
       hls.loadSource(m3u8Url);
       hls.attachMedia(video);
 
-      // Restore time after new stream is ready - READ FROM REFS (for server switch) or SAVED TIME (for reload)
-      const timeToRestore = preservedTimeRef.current || savedTime;
+      // Restore time after new stream is ready - READ FROM REFS ONLY (for server switch)
+      const timeToRestore = preservedTimeRef.current;
       if (timeToRestore > 0) {
         let restored = false;
 

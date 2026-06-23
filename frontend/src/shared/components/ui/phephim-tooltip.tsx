@@ -53,19 +53,16 @@ export function PhePhimTooltip({
             initial={{ 
               opacity: 0, 
               y: isTop ? 8 : -8, 
-              x: align === 'center' ? '-50%' : 0,
               scale: 0.95 
             }}
             animate={{ 
               opacity: 1, 
               y: 0, 
-              x: align === 'center' ? '-50%' : 0,
               scale: 1 
             }}
             exit={{ 
               opacity: 0, 
               y: isTop ? 8 : -8, 
-              x: align === 'center' ? '-50%' : 0,
               scale: 0.95 
             }}
             transition={{ duration: 0.15, ease: 'easeOut' }}

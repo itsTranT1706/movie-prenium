@@ -71,6 +71,28 @@ class MovieService extends BaseApiClient {
         return this.request<ActorProfile>(`/movies/actor/${parsedActorId}/profile`);
     }
 
+    async getActors(page = 1, limit = 24, search = '') {
+        const params = new URLSearchParams({
+            page: String(page),
+            limit: String(limit),
+            search,
+        });
+        return this.request<any>(`/movies/actors/list?${params.toString()}`);
+    }
+
+    async getProductionCompanies(page = 1, limit = 24, search = '') {
+        const params = new URLSearchParams({
+            page: String(page),
+            limit: String(limit),
+            search,
+        });
+        return this.request<any>(`/movies/production-companies/list?${params.toString()}`);
+    }
+
+    async getMoviesByProductionCompany(companyId: string) {
+        return this.request<any>(`/movies/production-company/${companyId}`);
+    }
+
     async filterMovies(filters: {
         search?: string;
         genres?: string[];

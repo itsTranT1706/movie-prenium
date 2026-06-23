@@ -32,6 +32,7 @@ const navItems = [
     { name: 'Chuyên mục Review', href: '/admin/reviews/categories', icon: FolderTree },
     { name: 'Thống kê', href: '/admin/analytics', icon: BarChart3 },
     { name: 'Giám sát CronJob', href: '/admin/cron-logs', icon: Activity },
+    { name: 'Đồng bộ Diễn viên', href: '/admin/actor-sync', icon: Users },
 ];
 
 export function AdminSidebar() {

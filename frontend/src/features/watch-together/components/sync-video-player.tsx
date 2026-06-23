@@ -241,31 +241,37 @@ export const SyncVideoPlayer: React.FC<SyncVideoPlayerProps> = ({
             customType: isM3U8 ? {
                 m3u8: (video: HTMLVideoElement, url: string) => {
                     if (Hls.isSupported()) {
-                        const hls = new Hls({
-                            // Buffer configuration for better sync
-                            maxBufferLength: 60, // Increased for weak networks (was 30)
-                            maxMaxBufferLength: 120, // Maximum max buffer length (was 60)
-                            maxBufferSize: 120 * 1000 * 1000, // 120MB
-                            maxBufferHole: 1.0, // Maximum buffer hole tolerance
-
-                            // Playback configuration
-                            liveSyncDurationCount: 3,
-                            liveMaxLatencyDurationCount: 10,
-
-                            // Error recovery
-                            enableWorker: true,
-                            lowLatencyMode: false,
-                            backBufferLength: 90,
-
-                            // Fragment loading
-                            fragLoadingTimeOut: 60000, // Increased for weak networks
-                            manifestLoadingTimeOut: 30000,
-                            levelLoadingTimeOut: 30000,
-
-                            // Adaptive Bitrate (ABR) Optimization
-                            startLevel: -1, // Auto-select best quality on start
-                            abrEwmaDefaultEstimate: 500000, // Start with a safe 500kbps estimate
-                        });
+                        const isMobile = window.innerWidth <= 768;
+                        const hlsConfig = isMobile
+                            ? {
+                                maxBufferLength: 30,
+                                maxMaxBufferLength: 120,
+                                maxBufferSize: 20 * 1000 * 1000,
+                                enableWorker: true,
+                                lowLatencyMode: false,
+                                backBufferLength: 90,
+                                fragLoadingTimeOut: 60000,
+                                manifestLoadingTimeOut: 30000,
+                                levelLoadingTimeOut: 30000,
+                                abrEwmaDefaultEstimate: 500000,
+                                startLevel: -1, // Auto-select best quality on start
+                                maxBufferHole: 1.0, // Maximum buffer hole tolerance
+                            }
+                            : {
+                                maxBufferLength: 120,
+                                maxMaxBufferLength: 600,
+                                maxBufferSize: 60 * 1000 * 1000,
+                                enableWorker: true,
+                                lowLatencyMode: false,
+                                backBufferLength: 90,
+                                fragLoadingTimeOut: 60000,
+                                manifestLoadingTimeOut: 30000,
+                                levelLoadingTimeOut: 30000,
+                                abrEwmaDefaultEstimate: 500000,
+                                startLevel: -1, // Auto-select best quality on start
+                                maxBufferHole: 1.0, // Maximum buffer hole tolerance
+                            };
+                        const hls = new Hls(hlsConfig);
 
                         hls.loadSource(url);
                         hls.attachMedia(video);

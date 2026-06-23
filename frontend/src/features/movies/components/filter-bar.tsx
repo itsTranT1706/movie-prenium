@@ -92,7 +92,7 @@ export function FilterBar({ filters, onFilterChange, className }: FilterBarProps
                         transition={{ duration: 0.3, ease: [0.23, 1, 0.32, 1] }}
                         className="overflow-hidden"
                     >
-                        <div className="bg-[#111111]/90 backdrop-blur-3xl border border-solid border-white/20 rounded-md shadow-2xl overflow-hidden">
+                        <div className="bg-black/95 backdrop-blur-3xl border border-solid border-white/20 rounded-md shadow-2xl overflow-hidden">
                             {/* Simple Minimalist Header */}
                             <div className="px-4 md:px-5 py-3 md:py-4 border-b border-solid border-white/10 flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
                                 <div className="flex items-center gap-2 shrink-0">
@@ -255,19 +255,13 @@ function FilterOption({ label, isActive, onClick }: { label: string, isActive: b
         <button
             onClick={onClick}
             className={cn(
-                "text-sm font-medium transition-all relative py-1 px-2.5 rounded-md",
+                "text-sm transition-all relative py-1 px-3 rounded-md",
                 isActive 
-                    ? "text-white bg-white/20" 
-                    : "text-gray-500 hover:text-white hover:bg-white/5"
+                    ? "bg-white text-black font-bold ring-1 ring-white ring-offset-[2px] ring-offset-black shadow-[0_0_10px_rgba(255,255,255,0.2)]" 
+                    : "border border-transparent text-zinc-500 hover:text-white hover:bg-white/5 font-medium"
             )}
         >
             {label}
-            {isActive && (
-                <motion.div 
-                    layoutId="activeFilter"
-                    className="absolute -bottom-1 left-2.5 right-2.5 h-0.5 bg-white rounded-full"
-                />
-            )}
         </button>
     );
 }

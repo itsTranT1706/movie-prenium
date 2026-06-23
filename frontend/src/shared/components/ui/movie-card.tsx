@@ -204,7 +204,7 @@ export default function MovieCard({ movie, enablePreview = true, priority = fals
                     {/* Only show secondary info on desktop or backdrop layout to keep mobile grid clean */}
                     {(isDesktop || layout === 'backdrop') && (
                         <p className={`text-[10px] ${layout === 'backdrop' ? 'md:text-xs lg:text-sm' : 'sm:text-xs'} text-gray-500 mt-0.5 line-clamp-1`}>
-                            {layout === 'backdrop' ? (movie.originalTitle || movie.subtitle) : movie.year}
+                            {movie.originalTitle || movie.year}
                         </p>
                     )}
                 </div>

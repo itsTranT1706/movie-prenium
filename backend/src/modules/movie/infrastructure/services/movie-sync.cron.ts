@@ -179,7 +179,10 @@ export class MovieSyncCronService {
           }
 
           const latestEpisodeStr = item.episode_current || '';
-          const isMovieCompleteFromStr = /hoàn\s*tất|hoan\s*tat/i.test(latestEpisodeStr);
+          const isMovieCompleteFromStr = 
+            item.status === 'completed' || 
+            item.status === 'complete' || 
+            /hoàn\s*tất|hoan\s*tat|full/i.test(latestEpisodeStr);
 
           // Lưu hoặc cập nhật trạng thái đồng bộ bằng movieSlug
           await this.prisma.movieSyncState.upsert({
@@ -212,6 +215,11 @@ export class MovieSyncCronService {
               where: { id: localMovie.id },
               data: {
                 status: isMovieCompleteFromStr ? 'complete' : 'ongoing',
+                episodeCurrent: latestEpisodeStr,
+                time: item.time,
+                quality: item.quality,
+                lang: item.lang,
+                modifiedAt: modifiedTime,
               },
             });
           }

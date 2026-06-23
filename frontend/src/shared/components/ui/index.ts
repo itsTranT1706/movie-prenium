@@ -11,6 +11,7 @@ export * from './expandable-text';
 export { AnimatedShapeCard } from './animated-shape-card';
 export { CarouselNavigation } from './carousel-navigation';
 export { ViewAllLink } from './view-all-link';
+export { BackButton } from './back-button';
 
 // Re-export Carousel components
 export {
@@ -43,5 +44,8 @@ export { CinematicFallback } from './cinematic-fallback';
 export { AddToWatchlistButton } from './add-to-watchlist-button';
 export { PhePhimTooltip } from './phephim-tooltip';
 export { ErrorBoundary } from './error-boundary';
+export { TabSwitcher } from './tab-switcher';
+export type { TabItem } from './tab-switcher';
+export { MoviesTimeline } from './movies-timeline';
 
 
