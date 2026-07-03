@@ -109,10 +109,11 @@ export class PrismaWatchHistoryRepository implements WatchHistoryRepository {
                 '🔍 [Repository] Trying to fetch by externalId:',
                 movieData.externalId,
               );
-              movieExists = await this.prisma.movie.findUnique({
+              const existingByExtId = await this.prisma.movie.findFirst({
                 where: { externalId: movieData.externalId },
               });
-              if (movieExists) {
+              if (existingByExtId) {
+                movieExists = existingByExtId;
                 console.log(
                   '✅ [Repository] Found by externalId, using movie id:',
                   movieExists.id,

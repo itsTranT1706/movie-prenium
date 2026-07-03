@@ -46,6 +46,7 @@ export default function Header() {
     const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
     const [isGenresOpen, setIsGenresOpen] = useState(false);
+    const [isSeriesOpen, setIsSeriesOpen] = useState(false);
     const [isCountriesOpen, setIsCountriesOpen] = useState(false);
 
     // Search state
@@ -98,14 +99,44 @@ export default function Header() {
         return () => clearTimeout(timeoutId);
     }, [searchQuery]);
 
-    // Query for movies matching debounced search query
-    const { data: searchResultsResponse, isLoading: isSearching } = useQuery({
-        queryKey: ['movies', 'search', debouncedSearchQuery],
-        queryFn: () => apiClient.searchMovies(debouncedSearchQuery),
+    // Query for movies matching debounced query
+    const { data: moviesResponse, isLoading: isSearchingMovies } = useQuery({
+        queryKey: ['movies', 'search-movies', debouncedSearchQuery],
+        queryFn: () => apiClient.searchMovies(debouncedSearchQuery, 1, 4),
         enabled: !!debouncedSearchQuery.trim() && isSearchOpen,
+        staleTime: 5 * 60 * 1000,
     });
 
-    const searchResults = searchResultsResponse?.success && searchResultsResponse.data ? searchResultsResponse.data : [];
+    // Query for actors matching debounced query
+    const { data: actorsResponse, isLoading: isSearchingActors } = useQuery({
+        queryKey: ['movies', 'search-actors', debouncedSearchQuery],
+        queryFn: () => apiClient.searchActors(debouncedSearchQuery, 4),
+        enabled: !!debouncedSearchQuery.trim() && isSearchOpen,
+        staleTime: 5 * 60 * 1000,
+    });
+
+    // Query for companies matching debounced query
+    const { data: companiesResponse, isLoading: isSearchingCompanies } = useQuery({
+        queryKey: ['movies', 'search-companies', debouncedSearchQuery],
+        queryFn: () => apiClient.searchCompanies(debouncedSearchQuery, 4),
+        enabled: !!debouncedSearchQuery.trim() && isSearchOpen,
+        staleTime: 5 * 60 * 1000,
+    });
+
+    const isSearching = isSearchingMovies || isSearchingActors || isSearchingCompanies;
+
+    const searchResults = useMemo(() => {
+        return {
+            movies: moviesResponse?.success && moviesResponse.data?.items ? moviesResponse.data.items.slice(0, 4) : [],
+            actors: actorsResponse?.success && actorsResponse.data?.items ? actorsResponse.data.items : [],
+            productionCompanies: companiesResponse?.success && companiesResponse.data?.items ? companiesResponse.data.items : [],
+            totals: {
+                movies: moviesResponse?.success && typeof moviesResponse.data?.total === 'number' ? moviesResponse.data.total : 0,
+                actors: actorsResponse?.success && typeof actorsResponse.data?.total === 'number' ? actorsResponse.data.total : 0,
+                productionCompanies: companiesResponse?.success && typeof companiesResponse.data?.total === 'number' ? companiesResponse.data.total : 0,
+            }
+        };
+    }, [moviesResponse, actorsResponse, companiesResponse]);
 
     // Focus search input when modal opens
     useEffect(() => {
@@ -132,11 +163,20 @@ export default function Header() {
         setSearchQuery('');
     }, []);
 
-    // Memoize visible results to prevent recalculation
-    const visibleResults = useMemo(() =>
-        searchResults.slice(0, MAX_VISIBLE_RESULTS),
-        [searchResults]
-    );
+    // Memoize if we have any results
+    const hasResults = useMemo(() => {
+        return searchResults.movies.length > 0 || searchResults.actors.length > 0 || searchResults.productionCompanies.length > 0;
+    }, [searchResults]);
+
+    const activeSectionsCount = useMemo(() => {
+        return [
+            searchResults.movies.length > 0,
+            searchResults.actors.length > 0,
+            searchResults.productionCompanies.length > 0
+        ].filter(Boolean).length;
+    }, [searchResults]);
+
+    const isSingleSection = activeSectionsCount === 1;
 
     // Hide header if the user is not premium (or during auth check)
     // ⚠️ This return must come AFTER all hooks above — Rules of Hooks
@@ -167,11 +207,10 @@ export default function Header() {
     };
 
     const navLinks = [
-        { href: '/', label: 'Home' },
-        { href: '/topics', label: 'Topics' },
-        { href: '/movies', label: 'Movies' },
-        { href: '/series', label: 'Series' },
-        { href: '/cast-crew', label: 'Cast & Crew' },
+        { href: '/', label: 'Trang chủ' },
+        { href: '/topics', label: 'Chủ đề' },
+        { href: '/movies', label: 'Phim' },
+        { href: '/cast-crew', label: 'Diễn viên' },
     ];
 
     return (
@@ -212,7 +251,7 @@ export default function Header() {
                                     onBlur={() => setTimeout(() => setIsGenresOpen(false), 150)}
                                     className="flex items-center gap-1 text-sm text-gray-300 hover:text-white transition-colors"
                                 >
-                                    <span>Genres</span>
+                                    <span>Thể loại</span>
                                     <ChevronDown className={`w-4 h-4 transition-transform ${isGenresOpen ? 'rotate-180' : ''}`} />
                                 </button>
 
@@ -233,6 +272,39 @@ export default function Header() {
                                 )}
                             </div>
 
+
+                            {/* Series Dropdown */}
+                            <div className="relative">
+                                <button
+                                    onClick={() => setIsSeriesOpen(!isSeriesOpen)}
+                                    onBlur={() => setTimeout(() => setIsSeriesOpen(false), 150)}
+                                    className="flex items-center gap-1 text-sm text-gray-300 hover:text-white transition-colors"
+                                >
+                                    <span>Series</span>
+                                    <ChevronDown className={`w-4 h-4 transition-transform ${isSeriesOpen ? 'rotate-180' : ''}`} />
+                                </button>
+
+                                {isSeriesOpen && (
+                                    <div className="absolute top-full left-0 mt-2 w-48 bg-black/90 backdrop-blur-md border border-white/10 rounded shadow-xl py-2 z-50">
+                                        <div className="flex flex-col px-2">
+                                            {[
+                                                { name: 'Phim Bộ', slug: 'phim-bo' },
+                                                { name: 'Phim Lẻ', slug: 'phim-le' },
+                                                { name: 'TV Shows', slug: 'tv-shows' },
+                                                { name: 'Hoạt Hình', slug: 'hoat-hinh' }
+                                            ].map((type) => (
+                                                <NavigationLink
+                                                    key={type.slug}
+                                                    href={`/series?type=${type.slug}`}
+                                                    className="px-3 py-2 text-sm text-gray-300 hover:text-white hover:bg-white/10 rounded transition-colors"
+                                                >
+                                                    {type.name}
+                                                </NavigationLink>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
                             {/* Countries Dropdown */}
                             <div className="relative">
                                 <button
@@ -240,7 +312,7 @@ export default function Header() {
                                     onBlur={() => setTimeout(() => setIsCountriesOpen(false), 150)}
                                     className="flex items-center gap-1 text-sm text-gray-300 hover:text-white transition-colors"
                                 >
-                                    <span>Countries</span>
+                                    <span>Quốc gia</span>
                                     <ChevronDown className={`w-4 h-4 transition-transform ${isCountriesOpen ? 'rotate-180' : ''}`} />
                                 </button>
 
@@ -266,7 +338,6 @@ export default function Header() {
                                 className="text-sm text-gray-300 hover:text-white transition-colors flex items-center"
                             >
                                 Watch Together
-                                <NewBadge />
                             </NavigationLink>
                         </nav>
 
@@ -413,12 +484,30 @@ export default function Header() {
                                     {link.label}
                                 </NavigationLink>
                             ))}
+                            <div className="px-2 py-1 flex flex-col gap-1 border-t border-gray-800 mt-1 pt-2">
+                                <span className="text-xs text-gray-500 font-semibold uppercase tracking-wider mb-1">Series</span>
+                                {[
+                                    { name: 'Phim Bộ', slug: 'phim-bo' },
+                                    { name: 'Phim Lẻ', slug: 'phim-le' },
+                                    { name: 'TV Shows', slug: 'tv-shows' },
+                                    { name: 'Hoạt Hình', slug: 'hoat-hinh' }
+                                ].map((type) => (
+                                    <NavigationLink
+                                        key={type.slug}
+                                        href={`/series?type=${type.slug}`}
+                                        onClick={() => setIsMobileMenuOpen(false)}
+                                        className="pl-4 py-2 text-sm text-gray-400 hover:text-white"
+                                    >
+                                        {type.name}
+                                    </NavigationLink>
+                                ))}
+                            </div>
                             <NavigationLink
                                 href="/watch-together"
                                 onClick={() => setIsMobileMenuOpen(false)}
                                 className="px-2 py-2 text-sm text-gray-300 hover:text-white"
                             >
-                                Watch Together
+                                Xem chung
                             </NavigationLink>
                         </nav>
                     </div>
@@ -443,7 +532,7 @@ export default function Header() {
                         />
                         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[60%] h-[60%] bg-white/[0.02] blur-[150px] rounded-full" />
                     </div>
-                    <div className="container py-6">
+                    <div className="w-full h-full py-6 flex flex-col">
                         <button
                             onClick={closeSearch}
                             className="absolute top-4 right-4 p-2 text-gray-400 hover:text-white z-10"
@@ -451,7 +540,7 @@ export default function Header() {
                             <X className="w-6 h-6" />
                         </button>
 
-                        <div className="max-w-4xl mx-auto pt-12">
+                        <div className="w-full max-w-4xl mx-auto pt-12">
                             {/* Search Input */}
                             <div className="relative">
                                 <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
@@ -463,12 +552,14 @@ export default function Header() {
                                     type="text"
                                     value={searchQuery}
                                     onChange={(e) => setSearchQuery(e.target.value)}
-                                    placeholder="Tìm kiếm phim, series... (Ví dụ: Ngôi trường xác sống)"
+                                    placeholder="Tìm kiếm phim, diễn viên, nhà sản xuất..."
                                     className="w-full pl-12 pr-12 py-4 bg-[#121214] border-2 border-white/20 rounded-lg text-white text-lg placeholder-zinc-500 focus:outline-none focus:border-white transition-all"
                                 />
                             </div>
+                        </div>
 
-                            {/* Search Results */}
+                        {/* Search Results */}
+                        <div className={`${isSingleSection ? 'max-w-4xl' : 'max-w-[1600px]'} mx-auto pt-8 px-4 sm:px-6 lg:px-8 w-full`}>
                             {searchQuery.trim() && (
                                 <div className="mt-6">
                                     {isSearching ? (
@@ -476,49 +567,139 @@ export default function Header() {
                                             <Loader2 className="w-8 h-8 text-white animate-spin" />
                                             <span className="ml-3 text-gray-400">Đang tìm kiếm...</span>
                                         </div>
-                                    ) : searchResults.length > 0 ? (
+                                    ) : hasResults ? (
                                         <>
-                                            <p className="text-gray-400 text-sm mb-4">
-                                                Tìm thấy {searchResults.length} kết quả
-                                                {MAX_VISIBLE_RESULTS < searchResults.length && (
-                                                    <span className="text-gray-600"> • Hiển thị {visibleResults.length}/{searchResults.length}</span>
-                                                )}
-                                            </p>
-                                            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 sm:gap-5">
-                                                {visibleResults.map((movie, index) => (
-                                                    <div
-                                                        key={movie.id || movie.slug}
-                                                        onClick={() => {
-                                                            setIsSearchOpen(false);
-                                                            showLoading('fade');
-                                                            const identifier = getWatchUrlId(movie as any) || movie.slug || movie.id;
-                                                            router.push(`/movies/${identifier}`);
-                                                        }}
-                                                        className="w-full cursor-pointer hover:scale-[1.02] active:scale-[0.98] transition-transform duration-200"
-                                                    >
-                                                        <MovieCard
-                                                            movie={{
-                                                                id: movie.id,
-                                                                externalId: movie.externalId,
-                                                                title: movie.title,
-                                                                posterUrl: movie.posterUrl,
-                                                                backdropUrl: movie.backdropUrl,
-                                                                trailerUrl: movie.trailerUrl,
-                                                                rating: movie.rating,
-                                                                year: movie.releaseDate ? new Date(movie.releaseDate).getFullYear() : undefined,
-                                                                quality: movie.quality,
-                                                                genres: movie.genres,
-                                                                lang: movie.lang,
-                                                                episodeCurrent: movie.episodeCurrent,
-                                                                originalTitle: movie.originalTitle,
-                                                                mediaType: movie.mediaType,
-                                                                ageRating: movie.ageRating,
-                                                            }}
-                                                            enablePreview={false}
-                                                            priority={index < 4}
-                                                        />
+                                            <div className="grid grid-cols-1 lg:grid-cols-12 gap-0">
+                                                {/* Production Companies */}
+                                                {(searchResults.productionCompanies.length > 0 || isSearchingCompanies) && (
+                                                    <div className={`${isSingleSection ? 'lg:col-span-12' : 'lg:col-span-3 border-b border-white/10 pb-8 lg:border-b-0 lg:pb-0 lg:pr-8'}`}>
+                                                        <h3 className="text-white/80 font-bold uppercase tracking-wider mb-4 text-sm flex items-center gap-2">
+                                                            <div className="w-1 h-4 bg-red-600 rounded-full" />
+                                                            Nhà sản xuất
+                                                            {!isSearchingCompanies && (
+                                                                <span className="text-white/50 font-normal text-xs ml-1">({searchResults.productionCompanies.length}/{searchResults.totals.productionCompanies})</span>
+                                                            )}
+                                                        </h3>
+                                                        <div className={`grid gap-6 lg:gap-8 ${isSingleSection ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4' : 'grid-cols-2 lg:grid-cols-2'}`}>
+                                                            {isSearchingCompanies ? (
+                                                                Array.from({ length: 4 }).map((_, i) => (
+                                                                    <div key={i} className="flex flex-col items-center gap-2 animate-pulse">
+                                                                        <div className="w-16 h-16 lg:w-20 lg:h-20 rounded bg-white/5 shadow-md" />
+                                                                        <div className="w-16 h-3 bg-white/10 rounded" />
+                                                                    </div>
+                                                                ))
+                                                            ) : (
+                                                                searchResults.productionCompanies.map((company: any) => (
+                                                                    <div key={company.id} className="flex flex-col items-center gap-2 cursor-pointer group">
+                                                                        <div className="w-16 h-16 lg:w-20 lg:h-20 rounded bg-white flex items-center justify-center overflow-hidden shrink-0 shadow-md group-hover:scale-105 transition-transform">
+                                                                            {company.logoUrl ? (
+                                                                                <img src={company.logoUrl} alt={company.name} className="w-full h-full object-contain p-2" />
+                                                                            ) : (
+                                                                                <span className="text-black text-2xl font-black uppercase">{company.name.charAt(0)}</span>
+                                                                            )}
+                                                                        </div>
+                                                                        <span className="text-white font-medium text-sm text-center line-clamp-2 group-hover:text-red-500 transition-colors">{company.name}</span>
+                                                                    </div>
+                                                                ))
+                                                            )}
+                                                        </div>
                                                     </div>
-                                                ))}
+                                                )}
+
+                                                {/* Movies */}
+                                                {(searchResults.movies.length > 0 || isSearchingMovies) && (
+                                                    <div className={`${isSingleSection ? 'lg:col-span-12' : 'lg:col-span-6 border-b border-white/10 py-8 lg:border-y-0 lg:py-0 lg:border-x lg:border-white/10 lg:px-8'}`}>
+                                                        <h3 className="text-white/80 font-bold uppercase tracking-wider mb-4 text-sm flex items-center gap-2">
+                                                            <div className="w-1 h-4 bg-red-600 rounded-full" />
+                                                            Phim
+                                                            {!isSearchingMovies && (
+                                                                <span className="text-white/50 font-normal text-xs ml-1">({searchResults.movies.length}/{searchResults.totals.movies})</span>
+                                                            )}
+                                                        </h3>
+                                                        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6">
+                                                            {isSearchingMovies ? (
+                                                                Array.from({ length: 4 }).map((_, i) => (
+                                                                    <div key={i} className="w-full flex flex-col gap-2 animate-pulse">
+                                                                        <div className="aspect-[2/3] w-full rounded bg-white/5" />
+                                                                        <div className="w-full h-4 bg-white/10 rounded" />
+                                                                        <div className="w-[60%] h-3 bg-white/5 rounded" />
+                                                                    </div>
+                                                                ))
+                                                            ) : (
+                                                                searchResults.movies.map((movie: any, index: number) => (
+                                                                    <div
+                                                                        key={movie.id || movie.slug}
+                                                                        onClick={() => {
+                                                                            setIsSearchOpen(false);
+                                                                            showLoading('fade');
+                                                                            const identifier = getWatchUrlId(movie as any) || movie.slug || movie.id;
+                                                                            router.push(`/movies/${identifier}`);
+                                                                        }}
+                                                                        className="w-full cursor-pointer hover:scale-[1.02] active:scale-[0.98] transition-transform duration-200"
+                                                                    >
+                                                                        <MovieCard
+                                                                            movie={{
+                                                                                id: movie.id,
+                                                                                externalId: movie.externalId,
+                                                                                title: movie.title,
+                                                                                posterUrl: movie.posterUrl,
+                                                                                backdropUrl: movie.backdropUrl,
+                                                                                trailerUrl: movie.trailerUrl,
+                                                                                rating: movie.rating,
+                                                                                year: movie.releaseDate ? new Date(movie.releaseDate).getFullYear() : undefined,
+                                                                                quality: movie.quality,
+                                                                                genres: movie.genres,
+                                                                                lang: movie.lang,
+                                                                                episodeCurrent: movie.episodeCurrent,
+                                                                                originalTitle: movie.originalTitle,
+                                                                                mediaType: movie.mediaType,
+                                                                                ageRating: movie.ageRating,
+                                                                            }}
+                                                                            enablePreview={false}
+                                                                            priority={index < 4}
+                                                                        />
+                                                                    </div>
+                                                                ))
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                )}
+
+                                                {/* Actors */}
+                                                {(searchResults.actors.length > 0 || isSearchingActors) && (
+                                                    <div className={`${isSingleSection ? 'lg:col-span-12' : 'lg:col-span-3 pt-8 lg:pt-0 lg:pl-8'}`}>
+                                                        <h3 className="text-white/80 font-bold uppercase tracking-wider mb-4 text-sm flex items-center gap-2">
+                                                            <div className="w-1 h-4 bg-red-600 rounded-full" />
+                                                            Diễn viên
+                                                            {!isSearchingActors && (
+                                                                <span className="text-white/50 font-normal text-xs ml-1">({searchResults.actors.length}/{searchResults.totals.actors})</span>
+                                                            )}
+                                                        </h3>
+                                                        <div className={`grid gap-6 lg:gap-8 ${isSingleSection ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4' : 'grid-cols-2 lg:grid-cols-2'}`}>
+                                                            {isSearchingActors ? (
+                                                                Array.from({ length: 4 }).map((_, i) => (
+                                                                    <div key={i} className="flex flex-col items-center gap-2 animate-pulse">
+                                                                        <div className="w-16 h-16 lg:w-20 lg:h-20 rounded-full bg-white/5 shadow-md" />
+                                                                        <div className="w-16 h-3 bg-white/10 rounded" />
+                                                                    </div>
+                                                                ))
+                                                            ) : (
+                                                                searchResults.actors.map((actor: any) => (
+                                                                    <div key={actor.id} className="flex flex-col items-center gap-2 cursor-pointer group">
+                                                                        <div className="w-16 h-16 lg:w-20 lg:h-20 rounded-full bg-white/10 flex items-center justify-center overflow-hidden shrink-0 shadow-md group-hover:scale-105 transition-transform">
+                                                                            {actor.profileUrl ? (
+                                                                                <img src={actor.profileUrl} alt={actor.name} className="w-full h-full object-cover" />
+                                                                            ) : (
+                                                                                <span className="text-white/50 text-2xl font-bold uppercase">{actor.name.charAt(0)}</span>
+                                                                            )}
+                                                                        </div>
+                                                                        <span className="text-white font-medium text-sm text-center line-clamp-2 group-hover:text-red-500 transition-colors">{actor.name}</span>
+                                                                    </div>
+                                                                ))
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                )}
                                             </div>
                                             {/* View All Button - Netflix Premium Style */}
                                             <div className="flex justify-center mt-8 pt-6 border-t border-white/[0.08]">
@@ -528,7 +709,7 @@ export default function Header() {
                                                         router.push(`/search?q=${encodeURIComponent(searchQuery)}`);
                                                         closeSearch();
                                                     }}
-                                                    className="group relative w-full px-6 py-4 flex items-center justify-center gap-3 rounded-lg transition-all duration-300 bg-transparent hover:bg-white border-2 border-white/20 hover:border-white cursor-pointer select-none"
+                                                    className="group relative w-full max-w-4xl px-8 py-4 flex items-center justify-center gap-3 rounded-lg transition-all duration-300 bg-transparent hover:bg-white border-2 border-white/20 hover:border-white cursor-pointer select-none"
                                                 >
                                                     <Search className="w-5 h-5 text-zinc-400 group-hover:text-black transition-colors" />
                                                     <span className="text-white/80 group-hover:text-black text-base font-bold tracking-wider uppercase transition-colors">

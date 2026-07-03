@@ -47,9 +47,10 @@ function TimelineYearCarousel({ movies }: { movies: any[] }) {
 
 interface MoviesTimelineProps {
     movies: any[];
+    alignWithSidebar?: boolean;
 }
 
-export function MoviesTimeline({ movies }: MoviesTimelineProps) {
+export function MoviesTimeline({ movies, alignWithSidebar = false }: MoviesTimelineProps) {
     // Prepare display movies with extracted year
     const displayMovies = (movies || []).map((m: any) => {
         let resolvedYear = m.year;
@@ -76,13 +77,13 @@ export function MoviesTimeline({ movies }: MoviesTimelineProps) {
     });
 
     return (
-        <div className="relative border-l border-white/10 ml-4 md:ml-8 my-6">
+        <div className={`relative border-l border-white/10 ml-4 md:ml-8 my-6 ${alignWithSidebar ? 'lg:border-l-0 lg:-ml-[48px]' : ''}`}>
             {sortedYears.map((year) => {
                 const yearMovies = moviesByYear[year];
                 return (
-                    <div key={year} className="relative pl-8 md:pl-12 pb-12 last:pb-0">
+                    <div key={year} className={`relative pl-8 md:pl-12 pb-12 last:pb-0 ${alignWithSidebar ? 'lg:pl-[48px]' : ''}`}>
                         {/* Git commit icon on the timeline */}
-                        <div className="absolute -left-[8px] top-3 bg-[#0a0a0a] py-1 z-20 flex items-center justify-center">
+                        <div className={`absolute -left-[8px] top-3 bg-[#0a0a0a] py-1 z-20 flex items-center justify-center ${alignWithSidebar ? 'lg:-left-[8.5px]' : ''}`}>
                             <svg aria-hidden="true" focusable="false" className="w-4 h-4 text-zinc-500" viewBox="0 0 16 16" fill="currentColor">
                                 <path d="M11.93 8.5a4.002 4.002 0 0 1-7.86 0H.75a.75.75 0 0 1 0-1.5h3.32a4.002 4.002 0 0 1 7.86 0h3.32a.75.75 0 0 1 0 1.5Zm-1.43-.75a2.5 2.5 0 1 0-5 0 2.5 2.5 0 0 0 5 0Z"></path>
                             </svg>

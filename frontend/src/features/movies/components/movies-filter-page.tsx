@@ -1,13 +1,14 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { SlidersHorizontal, PanelLeftClose, PanelLeft, X } from 'lucide-react';
+import { SlidersHorizontal, PanelLeftClose, PanelLeft, X, Languages, Building2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { FilterBar } from './filter-bar';
 import { FilterState } from '@/shared/constants/filter-options';
 import { MobileFilterDrawer } from './mobile-filter-drawer';
 import { useMediaQuery } from '@/shared/hooks/use-media-query';
-import { StageSpotlight, MovieCard } from '@/shared/components/ui';
+import { StageSpotlight, MovieCard, NavigationLink } from '@/shared/components/ui';
+import { CinematicFallback } from '@/shared/components/ui/cinematic-fallback';
 import { SimplePagination } from './simple-pagination';
 import { apiClient } from '@/shared/lib/api';
 import { Movie } from '@/types';
@@ -55,6 +56,42 @@ export function MoviesFilterPage({
     const [movieType] = useState<string | undefined>(initialFilters.type);
     const [currentPage, setCurrentPage] = useState(initialPage);
     const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
+
+    // Unified Search Tabs state
+    const [searchTab, setSearchTab] = useState<'movies' | 'actors' | 'companies'>('movies');
+    const [actorPage, setActorPage] = useState(1);
+    const [companyPage, setCompanyPage] = useState(1);
+
+    // Fetch Actors matching query with pagination
+    const { data: actorsData, isLoading: isLoadingActors } = useQuery({
+        queryKey: ['search-actors-page', filters.search, actorPage],
+        queryFn: () => apiClient.searchActors(filters.search || '', actorPage, 24),
+        enabled: baseUrl === '/search' && searchTab === 'actors' && !!filters.search,
+        staleTime: 5 * 60 * 1000,
+    });
+
+    // Fetch Production Companies matching query with pagination
+    const { data: companiesData, isLoading: isLoadingCompanies } = useQuery({
+        queryKey: ['search-companies-page', filters.search, companyPage],
+        queryFn: () => apiClient.searchCompanies(filters.search || '', companyPage, 24),
+        enabled: baseUrl === '/search' && searchTab === 'companies' && !!filters.search,
+        staleTime: 5 * 60 * 1000,
+    });
+
+    const actors = actorsData?.success && actorsData.data?.items ? actorsData.data.items : [];
+    const totalActors = actorsData?.success && typeof actorsData.data?.total === 'number' ? actorsData.data.total : 0;
+    const actorTotalPages = Math.max(1, Math.ceil(totalActors / 24));
+
+    const companies = companiesData?.success && companiesData.data?.items ? companiesData.data.items : [];
+    const totalCompanies = companiesData?.success && typeof companiesData.data?.total === 'number' ? companiesData.data.total : 0;
+    const companyTotalPages = Math.max(1, Math.ceil(totalCompanies / 24));
+
+    // Reset tab page when search query changes
+    useEffect(() => {
+        setActorPage(1);
+        setCompanyPage(1);
+        setSearchTab('movies');
+    }, [filters.search]);
 
     // Sync search when URL search query changes (e.g. from Header search)
     useEffect(() => {
@@ -188,59 +225,97 @@ export function MoviesFilterPage({
                     <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
                         <div className="flex items-start justify-between w-full md:w-auto">
                             <div>
-                                <h1 className="text-2xl lg:text-3xl font-bold text-white mb-2 uppercase tracking-wider border-l-4 border-[#ff2020] pl-4 shadow-black drop-shadow-lg">
+                                <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-white mb-3">
                                     {pageTitle}
                                 </h1>
-                                <div className="flex items-center gap-2 text-xs text-zinc-400">
+                                <div className="flex items-center gap-2 text-sm text-zinc-400">
                                     {isLoading ? (
                                         <span>Đang tải...</span>
                                     ) : (
                                         <>
-                                            <span className="text-white font-medium">{totalResults}</span>
-                                            <span>kết quả</span>
-                                            {enablePagination && totalPages > 1 && (
+                                            <span className="font-medium text-white">
+                                                {searchTab === 'movies' ? totalResults : searchTab === 'actors' ? totalActors : totalCompanies}
+                                            </span>
+                                            <span>{searchTab === 'movies' ? 'phim' : searchTab === 'actors' ? 'diễn viên' : 'nhà sản xuất'}</span>
+                                            {searchTab === 'movies' && enablePagination && totalPages > 1 && (
                                                 <>
-                                                    <span className="text-zinc-800">•</span>
-                                                    <span>trang {currentPage}/{totalPages}</span>
+                                                    <span className="text-zinc-600">•</span>
+                                                    <span>Trang {currentPage} / {totalPages}</span>
+                                                </>
+                                            )}
+                                            {searchTab === 'actors' && actorTotalPages > 1 && (
+                                                <>
+                                                    <span className="text-zinc-600">•</span>
+                                                    <span>Trang {actorPage} / {actorTotalPages}</span>
+                                                </>
+                                            )}
+                                            {searchTab === 'companies' && companyTotalPages > 1 && (
+                                                <>
+                                                    <span className="text-zinc-600">•</span>
+                                                    <span>Trang {companyPage} / {companyTotalPages}</span>
                                                 </>
                                             )}
                                         </>
                                     )}
                                 </div>
                             </div>
-
+ 
                             {/* New Mobile Filter Button - Visible right next to title on mobile */}
-                            <button
-                                onClick={() => setIsMobileFilterOpen(true)}
-                                className="lg:hidden flex items-center gap-2 bg-white text-black px-4 py-2 rounded-md font-bold shadow-[0_10px_30px_rgba(255,255,255,0.1)] active:scale-95 transition-all text-xs border border-white/20"
-                            >
-                                <SlidersHorizontal className="w-3.5 h-3.5" />
-                                <span>Lọc</span>
-                                {activeFilterCount > 0 && (
-                                    <span className="bg-black text-white w-4 h-4 flex items-center justify-center rounded-full text-[8px] ml-0.5">
-                                        {activeFilterCount}
-                                    </span>
-                                )}
-                            </button>
-                        </div>
-
-                        {/* Status Badges */}
-                        <div className="flex flex-wrap gap-2">
-                            {isUsingFilterApi && (
-                                <span className="px-3 py-1 rounded-lg bg-zinc-900 text-[10px] text-zinc-400 border border-white/5 font-black uppercase tracking-wider">
-                                    Đã lọc
-                                </span>
-                            )}
-                            {activeFilterCount > 0 && (
-                                <span className="px-3 py-1 rounded-lg bg-white/10 text-[10px] text-white border border-white/10 font-black uppercase tracking-wider">
-                                    {activeFilterCount} Tiêu chí
-                                </span>
+                            {searchTab === 'movies' && (
+                                <button
+                                    onClick={() => setIsMobileFilterOpen(true)}
+                                    className="lg:hidden flex items-center gap-2 bg-[#141414] text-white px-4 py-2 rounded-xl border border-white/10 hover:bg-[#1a1a1a] transition-colors shadow-lg"
+                                >
+                                    <SlidersHorizontal className="w-4 h-4" />
+                                    <span className="text-sm">Filters</span>
+                                    {activeFilterCount > 0 && (
+                                        <span className="bg-white text-black text-xs px-2 py-0.5 rounded-full font-medium">
+                                            {activeFilterCount}
+                                        </span>
+                                    )}
+                                </button>
                             )}
                         </div>
                     </div>
 
+                    {/* Unified Search Tabs */}
+                    {baseUrl === '/search' && (
+                        <div className="flex items-center gap-2 border-b border-white/5 pb-4">
+                            <button
+                                onClick={() => setSearchTab('movies')}
+                                className={`px-6 py-2 rounded-2xl font-medium transition-all text-sm ${
+                                    searchTab === 'movies'
+                                        ? 'bg-white text-black'
+                                        : 'bg-zinc-800 text-zinc-400 hover:text-white'
+                                }`}
+                            >
+                                Phim
+                            </button>
+                            <button
+                                onClick={() => setSearchTab('actors')}
+                                className={`px-6 py-2 rounded-2xl font-medium transition-all text-sm ${
+                                    searchTab === 'actors'
+                                        ? 'bg-white text-black'
+                                        : 'bg-zinc-800 text-zinc-400 hover:text-white'
+                                }`}
+                            >
+                                Diễn viên
+                            </button>
+                            <button
+                                onClick={() => setSearchTab('companies')}
+                                className={`px-6 py-2 rounded-2xl font-medium transition-all text-sm ${
+                                    searchTab === 'companies'
+                                        ? 'bg-white text-black'
+                                        : 'bg-zinc-800 text-zinc-400 hover:text-white'
+                                }`}
+                            >
+                                Nhà sản xuất
+                            </button>
+                        </div>
+                    )}
+ 
                     {/* Desktop Filter Bar */}
-                    {!isMobile && (
+                    {searchTab === 'movies' && !isMobile && (
                         <div className="hidden lg:block">
                             <FilterBar
                                 filters={filters}
@@ -251,7 +326,7 @@ export function MoviesFilterPage({
                 </div>
 
                 {/* Loading State Overlay */}
-                {isLoading && (
+                {searchTab === 'movies' && isLoading && (
                     <div className="flex items-center justify-center py-40">
                         <div className="relative">
                             <div className="w-16 h-16 rounded-full border-2 border-white/10 border-t-white animate-spin"></div>
@@ -263,65 +338,194 @@ export function MoviesFilterPage({
                 )}
 
                 {/* Movies Grid */}
-                <AnimatePresence mode="wait">
-                    {!isLoading && movies.length > 0 && (
-                        <motion.div
-                            key="grid"
-                            initial={{ opacity: 0, y: 20 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0, y: -20 }}
-                            transition={{ duration: 0.3 }}
-                        >
-                            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7 gap-2 sm:gap-4 lg:gap-6">
-                                {movies.map((movie, index) => (
-                                    <MovieCard
-                                        key={movie.id}
-                                        movie={{
-                                            ...movie,
-                                            duration: movie.duration ? `${movie.duration} phút` : undefined,
-                                        }}
-                                        enablePreview={true}
-                                        priority={index < 6}
-                                    />
-                                ))}
-                            </div>
+                {searchTab === 'movies' && (
+                    <>
+                        <AnimatePresence mode="wait">
+                            {!isLoading && movies.length > 0 && (
+                                <motion.div
+                                    key="grid"
+                                    initial={{ opacity: 0, y: 20 }}
+                                    animate={{ opacity: 1, y: 0 }}
+                                    exit={{ opacity: 0, y: -20 }}
+                                    transition={{ duration: 0.3 }}
+                                >
+                                    <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7 gap-2 lg:gap-5">
+                                        {movies.map((movie, index) => (
+                                            <MovieCard
+                                                key={movie.id}
+                                                movie={{
+                                                    ...movie,
+                                                    duration: movie.duration ? `${movie.duration} phút` : undefined,
+                                                }}
+                                                enablePreview={true}
+                                                priority={index < 6}
+                                            />
+                                        ))}
+                                    </div>
 
-                            {enablePagination && totalPages > 1 && (
-                                <SimplePagination
-                                    currentPage={currentPage}
-                                    totalPages={totalPages}
-                                    onPageChange={handlePageChange}
-                                    isLoading={isLoading}
-                                />
+                                    {enablePagination && totalPages > 1 && (
+                                        <SimplePagination
+                                            currentPage={currentPage}
+                                            totalPages={totalPages}
+                                            onPageChange={handlePageChange}
+                                            isLoading={isLoading}
+                                        />
+                                    )}
+                                </motion.div>
                             )}
-                        </motion.div>
-                    )}
-                </AnimatePresence>
+                        </AnimatePresence>
 
-                {/* Empty State */}
-                {!isLoading && movies.length === 0 && (
-                    <motion.div
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        className="flex flex-col items-center justify-center py-32 text-center"
-                    >
-                        <h3 className="text-2xl font-bold text-white mb-2">Không tìm thấy kết quả</h3>
-                        <p className="text-gray-500 max-w-md">
-                            Chúng tôi không tìm thấy phim nào khớp với bộ lọc của bạn. Thử thay đổi tiêu chí hoặc xóa bộ lọc để xem thêm kết quả.
-                        </p>
-                        <button
-                            onClick={() => handleFilterChange({
-                                search: '',
-                                genres: [],
-                                countries: [],
-                                yearRange: [FILTER_DEFAULTS.YEAR_FROM, FILTER_DEFAULTS.YEAR_TO],
-                                languages: [],
-                            })}
-                            className="mt-8 px-8 py-3 rounded-xl bg-white text-black font-bold hover:bg-gray-200 transition-all active:scale-95"
-                        >
-                            Xóa tất cả bộ lọc
-                        </button>
-                    </motion.div>
+                        {/* Empty State */}
+                        {!isLoading && movies.length === 0 && (
+                            <motion.div
+                                initial={{ opacity: 0 }}
+                                animate={{ opacity: 1 }}
+                                className="flex flex-col items-center justify-center py-32 text-center"
+                            >
+                                <h3 className="text-2xl font-bold text-white mb-2">Không tìm thấy kết quả</h3>
+                                <p className="text-gray-500 max-w-md">
+                                    Chúng tôi không tìm thấy phim nào khớp với bộ lọc của bạn. Thử thay đổi tiêu chí hoặc xóa bộ lọc để xem thêm kết quả.
+                                </p>
+                                <button
+                                    onClick={() => handleFilterChange({
+                                        search: '',
+                                        genres: [],
+                                        countries: [],
+                                        yearRange: [FILTER_DEFAULTS.YEAR_FROM, FILTER_DEFAULTS.YEAR_TO],
+                                        languages: [],
+                                    })}
+                                    className="mt-8 px-8 py-3 rounded-xl bg-white text-black font-bold hover:bg-gray-200 transition-all active:scale-95"
+                                >
+                                    Xóa tất cả bộ lọc
+                                </button>
+                            </motion.div>
+                        )}
+                    </>
+                )}
+
+                {/* Actors Grid */}
+                {searchTab === 'actors' && (
+                    <div className="space-y-8 animate-in fade-in duration-300">
+                        {isLoadingActors ? (
+                            <div className="flex items-center justify-center min-h-[300px]">
+                                <div className="w-8 h-8 border-4 border-white/20 border-t-white rounded-full animate-spin" />
+                            </div>
+                        ) : actors.length === 0 ? (
+                            <div className="text-center py-20 text-zinc-500 text-sm">
+                                Không tìm thấy diễn viên nào phù hợp.
+                            </div>
+                        ) : (
+                            <>
+                                <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 gap-2 sm:gap-4 lg:gap-5">
+                                    {actors.map((actor: any) => (
+                                        <NavigationLink
+                                            key={actor.id}
+                                            href={`/actors/${actor.id}`}
+                                            className="group relative aspect-[3/4] w-full rounded-lg overflow-hidden transition-all duration-300 hover:scale-105 cursor-pointer shadow-md"
+                                        >
+                                            <div className="absolute inset-0 z-0">
+                                                {actor.profileUrl ? (
+                                                    <img
+                                                        src={actor.profileUrl}
+                                                        alt={actor.name}
+                                                        className="w-full h-full object-cover object-top transition-all duration-300 group-hover:brightness-110"
+                                                    />
+                                                ) : (
+                                                    <div className="w-full h-full relative">
+                                                        <CinematicFallback />
+                                                    </div>
+                                                )}
+                                            </div>
+                                            <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/95 via-black/50 to-transparent z-10 transition-colors duration-300 group-hover:from-red-950/95" />
+                                            <div className="absolute bottom-0 left-0 right-0 p-3 z-20 flex flex-col justify-end min-h-[50%]">
+                                                <h3 className="font-extrabold text-white text-xs sm:text-sm leading-tight line-clamp-2 text-center group-hover:text-white transition-colors">
+                                                    {actor.name}
+                                                </h3>
+                                                <span className="text-[9px] uppercase font-bold tracking-widest text-zinc-400 text-center mt-1 opacity-80">
+                                                    {actor.knownForDepartment || 'Acting'}
+                                                </span>
+                                            </div>
+                                        </NavigationLink>
+                                    ))}
+                                </div>
+
+                                {actorTotalPages > 1 && (
+                                    <div className="mt-8">
+                                        <SimplePagination
+                                            currentPage={actorPage}
+                                            totalPages={actorTotalPages}
+                                            onPageChange={(page) => {
+                                                window.scrollTo({ top: 0, behavior: 'smooth' });
+                                                setActorPage(page);
+                                            }}
+                                            isLoading={isLoadingActors}
+                                        />
+                                    </div>
+                                )}
+                            </>
+                        )}
+                    </div>
+                )}
+
+                {/* Companies Grid */}
+                {searchTab === 'companies' && (
+                    <div className="space-y-8 animate-in fade-in duration-300">
+                        {isLoadingCompanies ? (
+                            <div className="flex items-center justify-center min-h-[300px]">
+                                <div className="w-8 h-8 border-4 border-white/20 border-t-white rounded-full animate-spin" />
+                            </div>
+                        ) : companies.length === 0 ? (
+                            <div className="text-center py-20 text-zinc-500 text-sm">
+                                Không tìm thấy nhà sản xuất nào phù hợp.
+                            </div>
+                        ) : (
+                            <>
+                                <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 gap-2 sm:gap-4 lg:gap-5">
+                                    {companies.map((company: any) => (
+                                        <NavigationLink
+                                            key={company.id}
+                                            href={`/production-companies/${company.id}`}
+                                            className="group flex flex-col items-center bg-zinc-900/30 border border-white/10 hover:border-white rounded-lg p-3 transition-all duration-300 hover:-translate-y-1 cursor-pointer"
+                                        >
+                                            <div className="w-full aspect-[4/3] relative flex items-center justify-center bg-white rounded border border-white/5 p-3 mb-3 shadow-[0_0_15px_rgba(255,255,255,0.05)] transition-all group-hover:shadow-[0_0_20px_rgba(255,255,255,0.15)]">
+                                                {company.logoUrl ? (
+                                                    <img
+                                                        src={company.logoUrl}
+                                                        alt={company.name}
+                                                        className="w-full h-full object-contain filter transition-all group-hover:scale-105"
+                                                    />
+                                                ) : (
+                                                    <Building2 className="w-8 h-8 text-zinc-300 group-hover:text-zinc-500 transition-colors" />
+                                                )}
+                                            </div>
+                                            <h3 className="font-bold text-center text-xs sm:text-sm text-white group-hover:text-red-500 transition-colors line-clamp-2 w-full">
+                                                {company.name}
+                                            </h3>
+                                            {company.originCountry && (
+                                                <span className="text-[9px] bg-zinc-800 text-zinc-400 font-extrabold uppercase tracking-widest px-2 py-0.5 rounded mt-1 border border-white/5 group-hover:border-white/20 transition-all">
+                                                    {company.originCountry}
+                                                </span>
+                                            )}
+                                        </NavigationLink>
+                                    ))}
+                                </div>
+
+                                {companyTotalPages > 1 && (
+                                    <div className="mt-12">
+                                        <SimplePagination
+                                            currentPage={companyPage}
+                                            totalPages={companyTotalPages}
+                                            onPageChange={(page) => {
+                                                window.scrollTo({ top: 0, behavior: 'smooth' });
+                                                setCompanyPage(page);
+                                            }}
+                                            isLoading={isLoadingCompanies}
+                                        />
+                                    </div>
+                                )}
+                            </>
+                        )}
+                    </div>
                 )}
             </div>
         </div>

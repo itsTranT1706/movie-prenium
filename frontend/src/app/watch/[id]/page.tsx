@@ -112,6 +112,12 @@ export default async function WatchPage({
         console.error('[WatchPage] Error fetching curated TOP10:', error);
     }
 
+    const collectionPromise = serverApi.getMovieCollection(movie.id)
+        .catch(err => {
+            console.error('[WatchPage] Failed to fetch collection:', err);
+            return null;
+        });
+
     return (
         <SplashIntro>
             <WatchPageClient
@@ -121,6 +127,7 @@ export default async function WatchPage({
                 topWeeklyMovies={topWeeklyMovies}
                 currentServerId={finalServerId}
                 currentEpisodeId={finalEpisodeId}
+                collectionPromise={collectionPromise}
             />
         </SplashIntro>
     );

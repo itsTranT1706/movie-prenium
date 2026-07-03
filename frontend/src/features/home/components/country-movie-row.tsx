@@ -2,7 +2,7 @@
 
 import { useState, useId } from 'react';
 import Link from 'next/link';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, Languages } from 'lucide-react';
 import { HoverPreviewCard, CarouselNavigation, CinematicFallback } from '@/shared/components/ui';
 import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
 import { formatLanguageBadges, getBadgeColor } from '@/shared/lib/utils/movie';
@@ -21,6 +21,7 @@ interface CountryMovie {
     gradientColor?: string;
     quality?: string;
     lang?: string;
+    isBilingual?: boolean;
     isNew?: boolean;
     episodeCurrent?: string;
     logoUrl?: string;
@@ -107,8 +108,8 @@ function CountryMovieRow({
             {/* Right: Swiper */}
             <div className="flex-1 w-full min-w-0 relative group">
                 <CarouselNavigation 
-                    prevClassName={prevClass}
-                    nextClassName={nextClass}
+                    prevClassName={`${prevClass} !left-2 opacity-0 group-hover:opacity-100 transition-all`}
+                    nextClassName={`${nextClass} !right-2 opacity-0 group-hover:opacity-100 transition-all`}
                 />
 
                 <Swiper
@@ -126,7 +127,7 @@ function CountryMovieRow({
                     className="w-full"
                 >
                     {movies.map((movie, index) => {
-                        const langBadges = formatLanguageBadges(movie.lang);
+                        const langBadges = formatLanguageBadges(movie.lang, movie.isBilingual);
                         return (
                             <SwiperSlide key={movie.id}>
                                 <HoverPreviewCard
@@ -157,10 +158,21 @@ function CountryMovieRow({
                                             <div className={`absolute inset-0 bg-gradient-to-t ${movie.gradientColor || gradientFrom} via-transparent to-black/40 opacity-60 group-hover/card:opacity-40 transition-opacity`} />
 
                                             {/* Quality badge — top left */}
-                                            {movie.quality && (
-                                                <span className="absolute top-0 left-0 px-2 py-1 bg-black/60 backdrop-blur-md text-white text-[10px] font-bold tracking-wider rounded-br-2xl shadow-sm uppercase border-r border-b border-white/10">
-                                                    {movie.quality}
-                                                </span>
+                                            {(movie.quality || movie.isBilingual) && (
+                                                movie.isBilingual ? (
+                                                    <div className="absolute top-0 left-0 flex items-center overflow-hidden rounded-br-xl text-[9px] font-black uppercase tracking-wider bg-black/85 border-r border-b border-white/10">
+                                                        <span className="bg-gradient-to-r from-purple-500/30 via-purple-600/15 to-transparent text-purple-300 pl-2.5 pr-4 py-1 [clip-path:polygon(0_0,100%_0,85%_100%,0_100%)] flex items-center justify-center">
+                                                            <Languages className="w-[16px] h-[16px] text-purple-300/90 stroke-[2.5]" />
+                                                        </span>
+                                                        <span className="text-white px-1.5 py-1 -ml-1.5 pl-2">
+                                                            {movie.quality || 'HD'}
+                                                        </span>
+                                                    </div>
+                                                ) : (
+                                                    <span className="absolute top-0 left-0 px-2 py-1 bg-black/60 backdrop-blur-md text-white text-[10px] font-bold tracking-wider rounded-br-2xl shadow-sm uppercase border-r border-b border-white/10">
+                                                        {movie.quality}
+                                                    </span>
+                                                )
                                             )}
 
                                             {/* Language + episode badges — bottom center */}

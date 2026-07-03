@@ -198,14 +198,11 @@ export function EpisodeTabs({
     if (!seasons.length) return null;    return (
         <div className="relative mt-0.5 z-10">
 
-            <div
-                className="w-full mx-auto relative z-10"
-                style={{ maxWidth: '75%' }}
-            >
+            <div className="w-full mx-auto relative z-10">
                 {/* Signature Rounded container */}
-                <div className="relative bg-black/40 backdrop-blur-md border border-white/10 rounded-3xl shadow-2xl overflow-hidden">
+                <div className="relative bg-black/40 backdrop-blur-md rounded-md shadow-2xl overflow-visible">
                     {/* Subtle top glow */}
-                    <div className="absolute inset-0 bg-gradient-to-b from-white/[0.05] to-transparent rounded-3xl pointer-events-none" />
+                    <div className="absolute inset-0 bg-gradient-to-b from-white/[0.05] to-transparent rounded-md pointer-events-none" />
  
                     <div className="relative px-6 py-5">
                         {/* Header with Season Selector */}

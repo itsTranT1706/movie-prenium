@@ -12,6 +12,7 @@ interface CountryMovie {
     gradientColor?: string;
     quality?: string;
     lang?: string;
+    isBilingual?: boolean;
     isNew?: boolean;
     episodeCurrent?: string;
     logoUrl?: string;
@@ -53,6 +54,7 @@ export async function CountryMoviesWrapper() {
         episodeCurrent: movie.episodeCurrent,
         logoUrl: movie.logoUrl,
         provider: movie.provider,
+        isBilingual: movie.isBilingual,
     }));
 
     // Map Chinese movies
@@ -71,6 +73,7 @@ export async function CountryMoviesWrapper() {
         episodeCurrent: movie.episodeCurrent,
         logoUrl: movie.logoUrl,
         provider: movie.provider,
+        isBilingual: movie.isBilingual,
     }));
 
     // Map US/UK movies
@@ -89,6 +92,7 @@ export async function CountryMoviesWrapper() {
         episodeCurrent: movie.episodeCurrent,
         logoUrl: movie.logoUrl,
         provider: movie.provider,
+        isBilingual: movie.isBilingual,
     }));
 
     return (

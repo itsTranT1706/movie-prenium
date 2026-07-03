@@ -265,6 +265,17 @@ export const serverApi = {
     },
 
     /**
+     * Get movie collection (parts/seasons)
+     * @param id - ID of the movie
+     */
+    async getMovieCollection(id: string): Promise<any | null> {
+        // Backend endpoint expects movie ID, wait, is it movie ID or slug?
+        // Let's use the raw id passed from page parameter
+        const result = await serverFetch<any>(`/collections/movie/${id}`);
+        return result.data || null;
+    },
+
+    /**
      * Get curated movies by listKey (e.g., THEATER)
      */
     async getCuratedMovies(listKey: string, activeOnly: boolean = true, limit?: number, page?: number): Promise<{ movies: CuratedMovie[], total: number }> {

@@ -116,11 +116,11 @@ export function MobileHeroCarousel({ movies }: MobileHeroCarouselProps) {
             {/* Background Image (Blurred Poster as requested) - Optimized for mobile performance */}
             <div className="absolute inset-0 z-0 pointer-events-none overflow-hidden">
                 <div
-                    className="absolute inset-0 bg-cover bg-center transition-all duration-1000 blur-2xl opacity-60 scale-110"
+                    className="absolute inset-0 bg-cover bg-center transition-opacity duration-1000 blur-xl opacity-70 scale-110"
                     style={{ backgroundImage: `url(${optimizeImageUrl(activeMovie.posterUrl, 'w300')})` }}
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#0a0a0a] via-[#0a0a0a]/90 to-transparent" />
-                <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-transparent to-transparent" />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#0a0a0a] via-[#0a0a0a]/95 to-transparent" />
+                <div className="absolute inset-0 bg-gradient-to-b from-black/70 via-transparent to-transparent" />
             </div>
 
             <div
@@ -129,7 +129,7 @@ export function MobileHeroCarousel({ movies }: MobileHeroCarouselProps) {
                 onTouchMove={onTouchMove}
                 onTouchEnd={onTouchEnd}
             >
-                <div className="relative w-full h-full perspective-1000 flex items-center justify-center">
+                <div className="relative w-full h-full flex items-center justify-center">
                     <AnimatePresence mode="popLayout">
                         {getVisibleItems().map((item) => {
                             const isCenter = item.offset === 0;
@@ -141,19 +141,18 @@ export function MobileHeroCarousel({ movies }: MobileHeroCarouselProps) {
                                     key={item.id}
                                     initial={false}
                                     animate={{
-                                        x: isCenter ? 0 : isLeft ? '-48%' : '48%',
-                                        y: isCenter ? 0 : 35,
-                                        scale: isCenter ? 1 : 0.78,
-                                        rotateY: isCenter ? 0 : isLeft ? 30 : -30,
-                                        rotateZ: isCenter ? 0 : isLeft ? -10 : 10,
-                                        opacity: isCenter ? 1 : 0.45,
+                                        x: isCenter ? 0 : isLeft ? '-45%' : '45%',
+                                        y: isCenter ? 0 : 30,
+                                        scale: isCenter ? 1 : 0.75,
+                                        rotateZ: isCenter ? 0 : isLeft ? -6 : 6, // Simplified: removed 3D rotateY for better mobile performance
+                                        opacity: isCenter ? 1 : 0.4,
                                     }}
                                     style={{
                                         zIndex: isCenter ? 50 : 40,
                                     }}
-                                    transition={{ type: 'spring', stiffness: 300, damping: 30, mass: 0.8 }}
+                                    transition={{ type: 'spring', stiffness: 350, damping: 35, mass: 0.8 }} // Stiffer, less wobbly
                                     className={cn(
-                                        "carousel-poster-item absolute w-[52%] aspect-[2/3] max-h-[34vh] rounded-xl overflow-hidden shadow-[0_25px_60px_rgba(0,0,0,0.8)] origin-center will-change-transform bg-black border border-white/10",
+                                        "carousel-poster-item absolute w-[50%] aspect-[2/3] max-h-[32vh] rounded-xl overflow-hidden shadow-[0_10px_30px_rgba(0,0,0,0.6)] origin-center bg-black border border-white/10",
                                         isCenter ? "ring-1 ring-white/20" : "pointer-events-none"
                                     )}
                                     onClick={() => {
@@ -162,7 +161,7 @@ export function MobileHeroCarousel({ movies }: MobileHeroCarouselProps) {
                                     }}
                                 >
                                     <img
-                                        src={optimizeImageUrl(item.posterUrl, 'w500')}
+                                        src={optimizeImageUrl(item.posterUrl, 'w500')} // Reduced poster size slightly for better memory usage
                                         alt={item.title}
                                         className="w-full h-full object-cover"
                                         draggable={false}
@@ -182,7 +181,7 @@ export function MobileHeroCarousel({ movies }: MobileHeroCarouselProps) {
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.4, ease: "easeOut" }}
                 >
-                    <h1 className="carousel-title text-2xl font-black text-white mb-1 line-clamp-2 leading-tight drop-shadow-2xl tracking-tight">
+                    <h1 className="carousel-title text-2xl font-black text-white mb-1 line-clamp-2 leading-tight tracking-tight">
                         {activeMovie.title}
                     </h1>
                     

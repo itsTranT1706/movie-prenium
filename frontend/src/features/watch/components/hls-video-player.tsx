@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import Hls from 'hls.js';
-import { ChevronRight, ChevronLeft, Sun, AlertTriangle, Mic, Loader2, Check } from 'lucide-react';
+import { ChevronRight, ChevronLeft, ChevronDown, Sun, AlertTriangle, Mic, Loader2, Check, Subtitles, Gauge, Upload, Settings } from 'lucide-react';
 import {
   PlayIcon, PauseIcon, SeekBackward10Icon, SeekForward10Icon,
   VolumeUpIcon, VolumeMuteIcon, FullscreenIcon, ExitFullscreenIcon,
@@ -14,6 +14,8 @@ import { SkipIntroButton } from './skip-intro-button';
 import { useAuth } from '@/features/auth';
 import { watchHistoryService } from '@/features/movies/api/watch-history.service';
 import { formatServerName } from '@/shared/lib/utils';
+import { formatTime, parseSRT, findCueByTime } from '@/shared/lib/subtitle-utils';
+import { BilingualTimelineSidebar } from './bilingual-timeline-sidebar';
 
 interface EpisodeItem {
   id: string;
@@ -21,6 +23,53 @@ interface EpisodeItem {
   name?: string;
   posterUrl?: string;
 }
+
+const SettingsSelect = ({ value, onChange, options }: { value: string, onChange: (v: string) => void, options: {value: string, label: string}[] }) => {
+  const [isOpen, setIsOpen] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        setIsOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const selectedOption = options.find(o => o.value === value) || options[0];
+
+  return (
+    <div className="relative" ref={dropdownRef}>
+      <div 
+        onClick={(e) => { e.stopPropagation(); setIsOpen(!isOpen); }}
+        className="w-full bg-transparent hover:bg-white/10 text-white text-[11px] p-2 rounded-lg outline-none cursor-pointer transition-colors border border-white/50 flex items-center justify-between"
+      >
+        <span className="truncate">{selectedOption?.label}</span>
+        <ChevronDown size={14} className={`transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+      </div>
+      
+      {isOpen && (
+        <div className="absolute top-full left-0 right-0 mt-1 bg-black/90 backdrop-blur-md border border-white/20 rounded-lg overflow-hidden z-50 shadow-xl">
+          {options.map((option) => (
+            <div
+              key={option.value}
+              onClick={(e) => {
+                e.stopPropagation();
+                onChange(option.value);
+                setIsOpen(false);
+              }}
+              className={`px-3 py-2 text-[11px] text-white cursor-pointer hover:bg-white/20 transition-colors ${value === option.value ? 'bg-white/10 font-bold text-yellow-500' : ''}`}
+            >
+              {option.label}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
 
 interface HlsVideoPlayerProps {
   m3u8Url: string;
@@ -43,12 +92,20 @@ interface HlsVideoPlayerProps {
   logoUrl?: string;
   genres?: string[];
   originalTitle?: string;
+  description?: string;
   serverName?: string;
   serverDisplayName?: string;
   servers?: { id: string; name: string }[];
   onServerSelect?: (serverId: string) => void;
   onFullscreenChange?: (isFullscreen: boolean) => void;
+  mediaType?: string;
+  releaseYear?: string | number;
+  movieDuration?: number | string;
+  rating?: number;
+  dbSubtitles?: any[];
+  children?: React.ReactNode;
 }
+
 
 export function HlsVideoPlayer({
   m3u8Url,
@@ -71,11 +128,18 @@ export function HlsVideoPlayer({
   logoUrl,
   genres = [],
   originalTitle,
+  description,
   serverName,
   serverDisplayName,
   servers = [],
   onServerSelect,
-  onFullscreenChange
+  onFullscreenChange,
+  mediaType,
+  releaseYear,
+  movieDuration,
+  rating,
+  dbSubtitles = [],
+  children
 }: HlsVideoPlayerProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -84,6 +148,13 @@ export function HlsVideoPlayer({
   const panelScrollContainerRef = useRef<HTMLDivElement>(null);
   const preservedTimeRef = useRef<number>(0);
   const wasPlayingRef = useRef<boolean>(false);
+
+  const currentAdOffsetRef = useRef<number>(0);
+  const handleCueClick = useCallback((cueStart: number) => {
+    if (videoRef.current) {
+      videoRef.current.currentTime = cueStart + currentAdOffsetRef.current;
+    }
+  }, []);
 
   // Authentication & Episode details
   const { isAuthenticated } = useAuth();
@@ -96,19 +167,36 @@ export function HlsVideoPlayer({
   const [isBuffering, setIsBuffering] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
+  const [bufferedEnd, setBufferedEnd] = useState(0);
+  const [isAdActive, setIsAdActive] = useState(false);
+  const [adSkipTarget, setAdSkipTarget] = useState<number | null>(null);
   const [volume, setVolume] = useState(1);
   const [isMuted, setIsMuted] = useState(false);
   const [playbackRate, setPlaybackRate] = useState(1);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showControls, setShowControls] = useState(true);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [settingsView, setSettingsView] = useState<'main' | 'speed' | 'subtitle' | 'subtitle-style'>('main');
+  const [subtitleStatus, setSubtitleStatus] = useState<string>('off');
+  const [subColor, setSubColor] = useState<string>('white');
+  const [subBgOpacity, setSubBgOpacity] = useState<number>(65);
+  const [subSize, setSubSize] = useState<number>(24);
+  const [subPosition, setSubPosition] = useState<number>(5);
+  const [subFont, setSubFont] = useState<string>('sans-serif');
+  const [subEdge, setSubEdge] = useState<string>('shadow');
+  const [localSubtitleUrl, setLocalSubtitleUrl] = useState<string | null>(null);
+  const [subtitleCues, setSubtitleCues] = useState<{ start: number; end: number; text: string }[]>([]);
+  const [currentSubtitleText, setCurrentSubtitleText] = useState<string>('');
+  const [isLoadingSubtitle, setIsLoadingSubtitle] = useState<boolean>(false);
+  const subtitleCacheRef = useRef<Map<string, { start: number; end: number; text: string }[]>>(new Map());
+  const subtitleInputRef = useRef<HTMLInputElement>(null);
   const [isServerDropdownOpen, setIsServerDropdownOpen] = useState(false);
+  const [isBilingualSidebarOpen, setIsBilingualSidebarOpen] = useState(false);
   const [showEpisodePanel, setShowEpisodePanel] = useState(false);
   const [hasError, setHasError] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
   // Floating buttons state
-  const [showSkipIntro, setShowSkipIntro] = useState(false);
   const [showAutoNext, setShowAutoNext] = useState(false);
 
   // Mobile specific gestures
@@ -208,23 +296,82 @@ export function HlsVideoPlayer({
       // Mobile: buffer nhẹ nhàng vì RAM giới hạn, mạng biến động (4G), tránh bị kill tab
       const hlsConfig = isMobile
         ? {
-            maxBufferLength: 30,        // Mục tiêu đệm trước 30 giây
-            maxMaxBufferLength: 120,    // Cho phép tối đa 2 phút
-            maxBufferSize: 20 * 1000 * 1000, // Tối đa 20MB RAM
-            enableWorker: true,
-            lowLatencyMode: false,
-          }
-        : {
-            maxBufferLength: 120,       // Mục tiêu đệm trước 2 phút
-            maxMaxBufferLength: 600,    // Cho phép tối đa 10 phút nếu mạng khỏe
+            maxBufferLength: 60,        // Mục tiêu đệm trước 60 giây
+            maxMaxBufferLength: 300,    // Cho phép tối đa 5 phút
             maxBufferSize: 60 * 1000 * 1000, // Tối đa 60MB RAM
             enableWorker: true,
             lowLatencyMode: false,
+            backBufferLength: 300,      // Giữ lại 5 phút đã xem
+            fragLoadingTimeOut: 60000,
+            manifestLoadingTimeOut: 30000,
+            levelLoadingTimeOut: 30000,
+            abrEwmaDefaultEstimate: 500000,
+            startLevel: -1,
+            maxBufferHole: 1.0,
+          }
+        : {
+            maxBufferLength: 300,       // Mục tiêu đệm trước 5 phút
+            maxMaxBufferLength: 1800,   // Cho phép tối đa 30 phút nếu mạng khỏe
+            maxBufferSize: 300 * 1000 * 1000, // Tối đa 300MB RAM
+            enableWorker: true,
+            lowLatencyMode: false,
+            backBufferLength: 1800,     // Giữ lại 30 phút đã xem (tua lại đỡ phải tải)
+            fragLoadingTimeOut: 60000,
+            manifestLoadingTimeOut: 30000,
+            levelLoadingTimeOut: 30000,
+            abrEwmaDefaultEstimate: 500000,
+            startLevel: -1,
+            maxBufferHole: 1.0,
           };
       const hls = new Hls(hlsConfig);
       hlsRef.current = hls;
       hls.loadSource(m3u8Url);
       hls.attachMedia(video);
+
+      hls.on(Hls.Events.LEVEL_LOADED, (event, data) => {
+        const fragments = data.details.fragments || [];
+        
+        // Check for common patterns indicating KKPhim CDN structure
+        const hasPattern = (f: any) => f.url && (f.url.includes('segment_') || f.url.includes('/v7/'));
+        const patternCount = fragments.filter(hasPattern).length;
+        const totalSegments = fragments.length;
+        
+        // If the playlist has mixed segment patterns, determine which is the minority (ads) and majority (movie)
+        if (patternCount > 0 && patternCount < totalSegments) {
+          const patternIsAd = patternCount < (totalSegments / 2);
+          fragments.forEach((f: any) => {
+            const matches = hasPattern(f);
+            f.isAd = patternIsAd ? matches : !matches;
+          });
+        } else {
+          // Uniform playlist, no ads detected
+          fragments.forEach((f: any) => {
+            f.isAd = false;
+          });
+        }
+      });
+
+      hls.on(Hls.Events.FRAG_CHANGED, (event, data) => {
+        const fragment = data.frag;
+        const isAd = (fragment as any).isAd || false;
+        
+        if (isAd) {
+          setIsAdActive(true);
+          
+          // Find next main content segment to get skip target
+          const fragments = hls.levels[hls.currentLevel]?.details?.fragments || [];
+          const nextMainFrag = fragments.find((f: any) => !f.isAd && f.start > fragment.start);
+          if (nextMainFrag) {
+            setAdSkipTarget(nextMainFrag.start);
+          } else {
+            // Fallback: Skip 30s
+            setAdSkipTarget(video.currentTime + 30);
+          }
+        } else {
+          setIsAdActive(false);
+          setAdSkipTarget(null);
+        }
+      });
 
       // Restore time after new stream is ready - READ FROM REFS ONLY (for server switch)
       const timeToRestore = preservedTimeRef.current;
@@ -565,6 +712,12 @@ export function HlsVideoPlayer({
   useEffect(() => { isPlayingRef.current = isPlaying; }, [isPlaying]);
   useEffect(() => { isSettingsOpenRef.current = isSettingsOpen; }, [isSettingsOpen]);
 
+  useEffect(() => {
+    if (!isSettingsOpen) {
+      setTimeout(() => setSettingsView('main'), 200);
+    }
+  }, [isSettingsOpen]);
+
   const triggerControlsTimeout = useCallback(() => {
     if (controlsTimeoutRef.current) {
       clearTimeout(controlsTimeoutRef.current);
@@ -627,6 +780,98 @@ export function HlsVideoPlayer({
     }
   }, [showEpisodePanel, episodeId]);
 
+
+  const handleLocalSubtitleUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (localSubtitleUrl) {
+      URL.revokeObjectURL(localSubtitleUrl);
+      setLocalSubtitleUrl(null);
+    }
+
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const text = ev.target?.result as string;
+      const cues = parseSRT(text);
+      setSubtitleCues(cues);
+      setSubtitleStatus('local');
+    };
+    reader.readAsText(file, 'UTF-8');
+
+    e.target.value = '';
+    setIsSettingsOpen(false);
+  };
+
+  // Update ad offset and displayed subtitle on each timeupdate
+  useEffect(() => {
+    // 1. Calculate accumulated ad time to offset subtitles
+    let adOffset = 0;
+    if (hlsRef.current && hlsRef.current.levels && hlsRef.current.levels.length > 0) {
+      let fragments = hlsRef.current.levels[Math.max(0, hlsRef.current.currentLevel)]?.details?.fragments;
+      if (!fragments) {
+        const levelWithDetails = hlsRef.current.levels.find((l: any) => l.details && l.details.fragments);
+        fragments = levelWithDetails ? levelWithDetails.details?.fragments ?? [] : [];
+      }
+      adOffset = fragments
+        .filter((f: any) => f.isAd && f.start < currentTime)
+        .reduce((sum: number, f: any) => sum + f.duration, 0);
+    }
+    
+    // Update ref so child components (like BilingualTimelineSidebar) get the latest offset
+    currentAdOffsetRef.current = adOffset;
+
+    // 2. Update local subtitle
+    if (subtitleStatus === 'off' || subtitleCues.length === 0 || isAdActive) {
+      setCurrentSubtitleText('');
+      return;
+    }
+    
+    const realContentTime = currentTime - adOffset;
+    const cue = findCueByTime(subtitleCues, realContentTime);
+    setCurrentSubtitleText(cue ? cue.text : '');
+  }, [currentTime, subtitleCues, subtitleStatus, isAdActive]);
+
+  // Preload default subtitle and fetch selected subtitle
+  useEffect(() => {
+    // Preload default subtitle if available and not already cached
+    const defaultSub = dbSubtitles.find(s => s.isDefault);
+    if (defaultSub?.id && !subtitleCacheRef.current.has(defaultSub.id)) {
+      const proxyUrl = `/api/v1/subtitles/proxy/${defaultSub.id}`;
+      fetch(proxyUrl)
+        .then(res => res.text())
+        .then(text => {
+          const cues = parseSRT(text);
+          subtitleCacheRef.current.set(defaultSub.id, cues);
+        })
+        .catch(err => console.error('Failed to preload default subtitle', err));
+    }
+
+    // Fetch selected subtitle
+    if (subtitleStatus === 'off' || subtitleStatus === 'local' || subtitleStatus === 'vi' || subtitleStatus === 'en') return;
+    const sub = dbSubtitles.find(s => s.id === subtitleStatus);
+    if (!sub || !sub.id) return;
+
+    // Check cache first
+    if (subtitleCacheRef.current.has(sub.id)) {
+      setSubtitleCues(subtitleCacheRef.current.get(sub.id)!);
+      return;
+    }
+
+    // Not in cache, fetch it
+    const proxyUrl = `/api/v1/subtitles/proxy/${sub.id}`;
+    setIsLoadingSubtitle(true);
+    fetch(proxyUrl)
+      .then(res => res.text())
+      .then(text => {
+        const cues = parseSRT(text);
+        setSubtitleCues(cues);
+        subtitleCacheRef.current.set(sub.id, cues);
+      })
+      .catch(err => console.error('Failed to load subtitle', err))
+      .finally(() => setIsLoadingSubtitle(false));
+  }, [subtitleStatus, dbSubtitles]);
+
   // Playback handlers
   const handlePlayPause = useCallback(() => {
     const video = videoRef.current;
@@ -648,6 +893,38 @@ export function HlsVideoPlayer({
     setCurrentTime(time);
     triggerControlsTimeout();
   }, [triggerControlsTimeout]);
+
+  const updateBuffered = useCallback(() => {
+    if (videoRef.current) {
+      const video = videoRef.current;
+      const buffered = video.buffered;
+      const dur = video.duration || 0;
+      if (buffered.length > 0 && dur > 0) {
+        let currentBufferedEnd = 0;
+        for (let i = 0; i < buffered.length; i++) {
+          if (video.currentTime >= buffered.start(i) && video.currentTime <= buffered.end(i)) {
+            currentBufferedEnd = buffered.end(i);
+            break;
+          }
+        }
+        if (currentBufferedEnd === 0 && buffered.length > 0) {
+          currentBufferedEnd = buffered.end(buffered.length - 1);
+        }
+        setBufferedEnd(currentBufferedEnd);
+      }
+    }
+  }, []);
+
+  const handleSkipAd = useCallback(() => {
+    const video = videoRef.current;
+    if (video) {
+      const target = adSkipTarget !== null ? adSkipTarget : video.currentTime + 30;
+      video.currentTime = target;
+      setCurrentTime(target);
+      setIsAdActive(false);
+      setAdSkipTarget(null);
+    }
+  }, [adSkipTarget]);
 
   const handleTimelineMouseMove = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -687,7 +964,6 @@ export function HlsVideoPlayer({
     if (!video) return;
     video.playbackRate = rate;
     setPlaybackRate(rate);
-    setIsSettingsOpen(false);
   }, []);
 
   const seekBackward10 = useCallback(() => {
@@ -807,12 +1083,8 @@ export function HlsVideoPlayer({
     }
   }, [isFullscreen, isIOS, isMobile, useNativeApplePlayer]);
 
-  // Handle floating buttons visibility (Skip Intro & Auto Next)
+  // Handle floating buttons visibility (Auto Next)
   useEffect(() => {
-    // Skip Intro: 14:58 to 15:29
-    const introActive = currentTime >= 898 && currentTime <= 929;
-    setShowSkipIntro((prev) => (prev !== introActive ? introActive : prev));
-
     // Auto Next: >= 94% duration (Only for series with a next episode)
     if (duration > 0 && hasNextEpisode) {
       const progress = (currentTime / duration) * 100;
@@ -1207,20 +1479,6 @@ export function HlsVideoPlayer({
     setShowResumePrompt(false);
   }, [savedTime]);
 
-  // Format time (s -> mm:ss or hh:mm:ss)
-  const formatTime = (seconds: number) => {
-    if (isNaN(seconds)) return '00:00';
-    const hrs = Math.floor(seconds / 3600);
-    const mins = Math.floor((seconds % 3600) / 60);
-    const secs = Math.floor(seconds % 60);
-
-    const pad = (num: number) => String(num).padStart(2, '0');
-
-    if (hrs > 0) {
-      return `${hrs}:${pad(mins)}:${pad(secs)}`;
-    }
-    return `${pad(mins)}:${pad(secs)}`;
-  };
 
   // Next episode overlay status
   const timeRemaining = duration - currentTime;
@@ -1237,9 +1495,9 @@ export function HlsVideoPlayer({
         userSelect: 'none',
         WebkitTapHighlightColor: 'transparent'
       }}
-      className={`hls-player-container ${isFullscreen && isIOS && !useNativeApplePlayer ? 'fixed inset-0 z-[9999] h-[100dvh] w-[100dvw] hls-player-fake-fullscreen' : 'relative w-full h-full'} overflow-hidden select-none bg-black text-white ${isFullscreen
-          ? (!isIOS ? 'h-[100dvh] w-[100dvw]' : '')
-          : 'rounded-xl shadow-2xl'
+      className={`hls-player-container ${!showControls && isPlaying ? 'cursor-none' : ''} ${isFullscreen && isIOS && !useNativeApplePlayer ? 'fixed inset-0 z-[9999] h-[100dvh] w-[100dvw] hls-player-fake-fullscreen' : 'relative w-full h-full'} ${!isMobile && isBilingualSidebarOpen ? '' : 'overflow-hidden'} select-none text-white ${isFullscreen
+          ? (!isIOS ? 'h-[100dvh] w-[100dvw] bg-black' : 'bg-black')
+          : 'bg-transparent'
         }`}
       onMouseMove={!isMobile ? triggerControlsTimeout : undefined}
       onMouseLeave={!isMobile ? () => isPlaying && !isSettingsOpen && !isServerDropdownOpen && !showEpisodePanel && setShowControls(false) : undefined}
@@ -1251,11 +1509,13 @@ export function HlsVideoPlayer({
       }}
       onContextMenu={(e) => e.preventDefault()}
     >
-      <div className="hls-player-inner w-full h-full relative">
+      <div className={`flex flex-col gap-4 ${!isMobile && isBilingualSidebarOpen ? 'w-[calc(100%-436px)]' : 'w-full'} ${isFullscreen ? 'h-full' : ''} ${isMobile && isBilingualSidebarOpen ? 'flex-col-reverse' : ''}`}>
+        <div className={`hls-player-inner relative w-full bg-black overflow-hidden ${isFullscreen ? 'h-full rounded-none' : 'aspect-video max-h-[85vh] rounded-md shadow-2xl'}`}>
         {/* Video Element */}
         <video
           ref={videoRef}
-          className="w-full h-full object-contain cursor-pointer"
+          crossOrigin="anonymous"
+          className={`w-full h-full object-contain ${!showControls && isPlaying ? 'cursor-none' : 'cursor-pointer'}`}
           poster={posterUrl}
           preload="auto"
           playsInline
@@ -1274,12 +1534,14 @@ export function HlsVideoPlayer({
           onCanPlay={() => setIsBuffering(false)}
           onLoadStart={() => setIsBuffering(true)}
           onLoadedData={() => setIsBuffering(false)}
+          onProgress={updateBuffered}
           onTimeUpdate={() => {
             if (videoRef.current) {
               const time = videoRef.current.currentTime;
               const dur = videoRef.current.duration || 0;
               setCurrentTime(time);
               setDuration(dur);
+              updateBuffered();
               if (onTimeUpdate) onTimeUpdate(time, dur);
             }
           }}
@@ -1287,6 +1549,54 @@ export function HlsVideoPlayer({
             if (videoRef.current) setDuration(videoRef.current.duration || 0);
           }}
         />
+
+        {/* Subtitle Loading Indicator */}
+        {subtitleStatus !== 'off' && isLoadingSubtitle && (
+          <div
+            className="absolute left-0 right-0 z-[5] flex justify-center pointer-events-none transition-[bottom] duration-300"
+            style={{
+              bottom: showControls ? `calc(${subPosition}% + 64px)` : `${subPosition}%`
+            }}
+          >
+            <div className="px-3 py-1 rounded-md bg-black/80 text-white text-sm flex items-center gap-2">
+              <svg className="w-4 h-4 animate-spin" viewBox="0 0 24 24">
+                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none"/>
+                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
+              </svg>
+              Đang tải phụ đề...
+            </div>
+          </div>
+        )}
+
+        {/* Custom Subtitle Overlay */}
+        {subtitleStatus !== 'off' && currentSubtitleText && !isLoadingSubtitle && (
+          <div
+            className="absolute left-0 right-0 z-[5] flex justify-center pointer-events-none transition-[bottom] duration-300 will-change-[bottom]"
+            style={{
+              bottom: showControls ? `calc(${subPosition}% + 64px)` : `${subPosition}%`
+            }}
+          >
+            <div
+              className="px-3 py-1 rounded-md text-center"
+              style={{
+                color: subColor,
+                background: `rgba(0,0,0,${subBgOpacity / 100})`,
+                fontFamily: subFont,
+                fontWeight: subFont.includes('Arial Narrow') ? '700' : 'normal',
+                fontSize: isMobile ? `${Math.max(12, subSize * 0.8)}px` : `${subSize}px`,
+                lineHeight: '1.5',
+                maxWidth: '85%',
+                WebkitTextStroke: subEdge === 'stroke' ? '1.5px black' : 'unset',
+                textShadow: subEdge === 'shadow' ? '0 1px 4px rgba(0,0,0,0.9), 0 0 2px rgba(0,0,0,0.9)' : subEdge === 'stroke' ? '2px 2px 4px rgba(0,0,0,0.5)' : 'none',
+                whiteSpace: 'pre-line',
+                transform: 'translateZ(0)',
+                willChange: 'contents',
+              }}
+            >
+              {currentSubtitleText}
+            </div>
+          </div>
+        )}
 
         {/* Loading/Buffering Spinner */}
         <AnimatePresence>
@@ -1465,28 +1775,54 @@ export function HlsVideoPlayer({
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.3 }}
-              className="absolute inset-0 bg-black/75 z-10 flex flex-col justify-center pl-12 md:pl-20 pr-8 pointer-events-none select-none"
+              className="absolute inset-0 bg-black/75 z-10 flex flex-col justify-end pb-[8%] sm:pb-[10%] lg:pb-[12%] pl-6 sm:pl-10 md:pl-16 lg:pl-20 pr-8 pointer-events-none select-none"
             >
-              <div className="flex flex-col items-start max-w-[70%] md:max-w-[60%] animate-in fade-in slide-in-from-left-8 duration-[400ms] ease-out">
+              <div className="flex flex-col items-start max-w-[90%] sm:max-w-[80%] lg:max-w-[60%] animate-in fade-in slide-in-from-left-8 duration-[400ms] ease-out">
                 {/* Row 1: Logo or Fallback Title */}
                 {logoUrl ? (
                   <img
                     src={logoUrl}
                     alt={title}
-                    className="max-w-[320px] md:max-w-[400px] max-h-[110px] md:max-h-[150px] object-contain mb-4 filter drop-shadow-[0_8px_16px_rgba(0,0,0,0.65)]"
+                    className="max-w-[180px] sm:max-w-[240px] md:max-w-[320px] lg:max-w-[400px] max-h-[60px] sm:max-h-[80px] md:max-h-[110px] lg:max-h-[150px] object-contain mb-2 sm:mb-4 filter drop-shadow-[0_8px_16px_rgba(0,0,0,0.65)]"
                   />
                 ) : (
-                  <h2 className="text-3xl md:text-5xl lg:text-5xl font-black text-white mb-2 drop-shadow-[0_8px_24px_rgba(0,0,0,0.85)] tracking-tight leading-tight uppercase line-clamp-2">{title}</h2>
+                  <h2 className="text-xl sm:text-3xl md:text-4xl lg:text-5xl font-black text-white mb-1 sm:mb-2 drop-shadow-[0_8px_24px_rgba(0,0,0,0.85)] tracking-tight leading-tight uppercase line-clamp-2">{title}</h2>
                 )}
 
                 {/* Row 2: Original Title */}
                 {originalTitle && originalTitle !== title && (
-                  <div className="text-lg md:text-xl lg:text-2xl font-medium text-zinc-400 mb-2 drop-shadow-[0_2px_4px_rgba(0,0,0,0.6)] leading-tight line-clamp-2">{originalTitle}</div>
+                  <div className="text-sm sm:text-base md:text-lg lg:text-2xl font-medium text-zinc-400 mb-1 sm:mb-2 drop-shadow-[0_2px_4px_rgba(0,0,0,0.6)] leading-tight line-clamp-2">{originalTitle}</div>
                 )}
 
-                {/* Row 3: Current Episode */}
-                {episodeName && (
-                  <div className="text-base md:text-lg lg:text-xl font-bold text-zinc-100 drop-shadow-[0_2px_4px_rgba(0,0,0,0.6)] truncate w-full">{episodeName}</div>
+                {/* Row 3: Movie/Episode Info */}
+                <div className="text-xs sm:text-sm md:text-base lg:text-lg font-medium text-zinc-300 drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)] truncate w-full mb-1">
+                  {mediaType === 'movie' || mediaType === 'single' || !mediaType ? (
+                    [
+                      releaseYear,
+                      movieDuration ? `${movieDuration} phút` : null,
+                      rating ? `⭐ ${rating}` : null
+                    ].filter(Boolean).join(' · ')
+                  ) : (
+                    [
+                      serverDisplayName?.includes('Mùa') || serverDisplayName?.includes('Phần') || serverDisplayName?.includes('Season') ? serverDisplayName : null,
+                      `Tập ${episodeNumber || 1}`,
+                      movieDuration ? `${movieDuration} phút` : null
+                    ].filter(Boolean).join(' · ')
+                  )}
+                </div>
+
+                {/* Row 3.5: Episode Title */}
+                {mediaType !== 'movie' && mediaType !== 'single' && episodeName && episodeName.replace(new RegExp(`^Tập ${episodeNumber || 1}( - )?`), '').trim() && (
+                  <div className="text-sm sm:text-base md:text-xl lg:text-2xl font-bold text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)] truncate w-full mb-1 sm:mb-3">
+                    {episodeName.replace(new RegExp(`^Tập ${episodeNumber || 1}( - )?`), '').trim()}
+                  </div>
+                )}
+
+                {/* Row 4: Description */}
+                {description && (
+                  <div className="text-[10px] sm:text-xs md:text-sm lg:text-base font-normal text-zinc-300 drop-shadow-[0_2px_4px_rgba(0,0,0,0.6)] line-clamp-2 sm:line-clamp-3 lg:line-clamp-4 leading-relaxed mt-1 sm:mt-2 max-w-[100%] sm:max-w-[95%] lg:max-w-[85%]">
+                    {description}
+                  </div>
                 )}
               </div>
             </motion.div>
@@ -1504,6 +1840,7 @@ export function HlsVideoPlayer({
               onTouchStart={handleControlInteraction}
               onTouchEnd={handleControlInteraction}
               onClick={handleControlInteraction}
+              onDoubleClick={handleControlInteraction}
             >
               {/* Rewind Button */}
               <motion.button
@@ -1584,6 +1921,7 @@ export function HlsVideoPlayer({
             onTouchStart={handleControlInteraction}
             onTouchEnd={handleControlInteraction}
             onClick={handleControlInteraction}
+            onDoubleClick={handleControlInteraction}
           >
             {/* Dark gradient band */}
             <div className="absolute inset-0 bg-gradient-to-b from-black/90 via-black/60 to-transparent pointer-events-none" />
@@ -1602,28 +1940,7 @@ export function HlsVideoPlayer({
                 )}
                 
                 <div className={`flex flex-col gap-0.5 ${isMobile && !isFullscreen ? 'pl-1' : 'pl-3'}`}>
-                  {isMobile ? (
-                    episodeNumber ? (
-                      <h1 className="text-sm font-black text-white tracking-wide">
-                        Tập {episodeNumber}
-                      </h1>
-                    ) : null
-                  ) : (
-                    <>
-                      <h1 className={`${isMobile ? 'text-sm' : 'text-base'} font-black text-white tracking-wide truncate max-w-sm leading-tight flex items-center gap-1.5`}>
-                        <span>{title}</span>
-                        {episodeNumber && (
-                          <span className="opacity-60 font-medium flex items-center gap-1.5">
-                            <span className="text-[10px]">●</span>
-                            <span>Tập {episodeNumber}</span>
-                          </span>
-                        )}
-                      </h1>
-                      {episodeName && (
-                        <span className={`${isMobile ? 'text-xs' : 'text-[13px]'} font-medium text-zinc-400 truncate max-w-sm leading-tight`}>{episodeName}</span>
-                      )}
-                    </>
-                  )}
+                  {/* Removed title and episode as requested */}
                 </div>
               </div>
 
@@ -1651,6 +1968,7 @@ export function HlsVideoPlayer({
             onTouchStart={handleControlInteraction}
             onTouchEnd={handleControlInteraction}
             onClick={handleControlInteraction}
+            onDoubleClick={handleControlInteraction}
           >
             {/* Progress Bar & Time */}
             <div className="flex items-center gap-3 w-full">
@@ -1668,9 +1986,17 @@ export function HlsVideoPlayer({
                   onChange={handleSeek}
                   className="w-full h-1 bg-white/20 rounded-lg appearance-none cursor-pointer accent-red-600 outline-none transition-all focus:outline-none focus:ring-0"
                   style={{
-                    background: `linear-gradient(to right, #dc2626 0%, #dc2626 ${duration ? (currentTime / duration) * 100 : 0
-                      }%, rgba(255, 255, 255, 0.2) ${duration ? (currentTime / duration) * 100 : 0
-                      }%, rgba(255, 255, 255, 0.2) 100%)`,
+                    background: (() => {
+                      const playedPercent = duration ? (currentTime / duration) * 100 : 0;
+                      const bufferedPercent = duration ? Math.max(playedPercent, (bufferedEnd / duration) * 100) : 0;
+                      return `linear-gradient(to right, 
+                        #dc2626 0%, 
+                        #dc2626 ${playedPercent}%, 
+                        rgba(255, 255, 255, 0.4) ${playedPercent}%, 
+                        rgba(255, 255, 255, 0.4) ${bufferedPercent}%, 
+                        rgba(255, 255, 255, 0.15) ${bufferedPercent}%, 
+                        rgba(255, 255, 255, 0.15) 100%)`;
+                    })()
                   }}
                 />
 
@@ -1805,7 +2131,7 @@ export function HlsVideoPlayer({
                           initial={{ opacity: 0, scale: 0.95, y: 10 }}
                           animate={{ opacity: 1, scale: 1, y: 0 }}
                           exit={{ opacity: 0, scale: 0.95, y: 5 }}
-                          className="absolute bottom-full mb-2 right-0 bg-zinc-950/95 border border-white/10 rounded-xl p-3 shadow-2xl z-30 min-w-[150px] max-h-[200px] overflow-y-auto backdrop-blur-md flex flex-col gap-1.5 custom-scrollbar"
+                          className="absolute bottom-full mb-2 right-0 bg-black/40 border border-white/10 rounded-xl p-3 shadow-2xl z-30 min-w-[150px] max-h-[200px] overflow-y-auto backdrop-blur-xl flex flex-col gap-1.5 custom-scrollbar"
                           onClick={(e) => e.stopPropagation()}
                           onTouchStart={(e) => e.stopPropagation()}
                           onTouchEnd={(e) => e.stopPropagation()}
@@ -1825,11 +2151,11 @@ export function HlsVideoPlayer({
                                   onServerSelect(srv.id);
                                   setIsServerDropdownOpen(false);
                                 }}
-                                className={`w-full flex items-center justify-between px-2 py-1.5 text-left rounded text-[10px] font-bold transition-all cursor-pointer ${isActive ? 'bg-white text-black shadow-lg' : 'text-zinc-400 hover:bg-white/10 hover:text-white'
+                                className={`w-full flex items-center justify-between px-2 py-1.5 text-left rounded text-[10px] font-bold transition-all cursor-pointer ${isActive ? 'bg-white/10 text-white' : 'text-zinc-400 hover:bg-white/10 hover:text-white'
                                   }`}
                               >
                                 <span>{formatServerName(srv.name)}</span>
-                                {isActive && <Check size={12} strokeWidth={3} className="text-black" />}
+                                {isActive && <Check size={14} strokeWidth={3} className="text-yellow-500" />}
                               </button>
                             );
                           })}
@@ -1873,24 +2199,306 @@ export function HlsVideoPlayer({
                         initial={{ opacity: 0, scale: 0.95, y: 10 }}
                         animate={{ opacity: 1, scale: 1, y: 0 }}
                         exit={{ opacity: 0, scale: 0.95, y: 5 }}
-                        className="absolute bottom-full mb-2 right-0 bg-zinc-950/95 border border-white/10 rounded-xl p-3 shadow-2xl z-30 min-w-[130px] max-h-[140px] overflow-y-auto backdrop-blur-md flex flex-col gap-1.5 custom-scrollbar"
+                        className={`absolute bottom-full mb-2 right-0 bg-black/60 border border-white/5 rounded-md p-2 shadow-2xl z-30 ${settingsView === 'subtitle' || settingsView === 'subtitle-style' ? 'w-[420px]' : 'w-[300px]'} backdrop-blur-xl flex flex-col overflow-hidden transition-all duration-300`}
                         onClick={(e) => e.stopPropagation()}
                         onTouchStart={(e) => e.stopPropagation()}
                         onTouchEnd={(e) => e.stopPropagation()}
+                        onDoubleClick={(e) => e.stopPropagation()}
                       >
-                        {[0.5, 0.75, 1.0, 1.25, 1.5, 2.0].map((rate) => (
-                          <button
-                            key={rate}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleSpeedChange(rate);
-                            }}
-                            className={`w-full flex items-center justify-between px-2 py-1 text-left rounded text-[10px] font-bold transition-all cursor-pointer ${playbackRate === rate ? 'bg-white text-black' : 'text-zinc-400 hover:bg-white/10 hover:text-white'
-                              }`}
-                          >
-                            <span>{rate === 1.0 ? 'Bình thường' : `${rate}x`}</span>
-                          </button>
-                        ))}
+                        <AnimatePresence mode="wait">
+                          {settingsView === 'main' ? (
+                            <motion.div
+                              key="main"
+                              initial={{ x: -10, opacity: 0 }}
+                              animate={{ x: 0, opacity: 1 }}
+                              exit={{ x: -10, opacity: 0 }}
+                              transition={{ duration: 0.15 }}
+                              className="flex flex-col"
+                            >
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setSettingsView('subtitle');
+                                }}
+                                className="w-full flex items-center justify-between px-4 py-3 text-left rounded-xl text-xs font-bold transition-all cursor-pointer text-zinc-200 hover:bg-white/10 hover:text-white"
+                              >
+                                <div className="flex items-center gap-3">
+                                  <Subtitles size={16} />
+                                  <span>Phụ đề</span>
+                                </div>
+                                <div className="flex items-center gap-1 text-zinc-400">
+                                  <span>{subtitleStatus === 'off' ? 'Tắt' : subtitleStatus === 'local' ? 'Sub tải lên' : (dbSubtitles.find(s => s.id === subtitleStatus)?.label || dbSubtitles.find(s => s.id === subtitleStatus)?.language || 'Tiếng Anh')}</span>
+                                  <ChevronRight size={16} />
+                                </div>
+                              </button>
+                              
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setSettingsView('speed');
+                                }}
+                                className="w-full flex items-center justify-between px-4 py-3 text-left rounded-xl text-xs font-bold transition-all cursor-pointer text-zinc-200 hover:bg-white/10 hover:text-white"
+                              >
+                                <div className="flex items-center gap-3">
+                                  <Gauge size={16} className="text-zinc-400" />
+                                  <span>Tốc độ phát</span>
+                                </div>
+                                <div className="flex items-center gap-1 text-zinc-400">
+                                  <span>{playbackRate === 1.0 ? 'Chuẩn' : `${playbackRate}x`}</span>
+                                  <ChevronRight size={16} />
+                                </div>
+                              </button>
+                            </motion.div>
+                          ) : settingsView === 'speed' ? (
+                            <motion.div
+                              key="speed"
+                              initial={{ x: 10, opacity: 0 }}
+                              animate={{ x: 0, opacity: 1 }}
+                              exit={{ x: 10, opacity: 0 }}
+                              transition={{ duration: 0.15 }}
+                              className="flex flex-col pb-2"
+                            >
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setSettingsView('main');
+                                }}
+                                className="w-full flex items-center gap-3 px-4 py-3 mb-2 border-b border-white/10 text-left rounded-t-xl text-sm font-black transition-all cursor-pointer text-white hover:bg-white/5"
+                              >
+                                <ChevronLeft size={18} strokeWidth={3} />
+                                <span>Tốc độ phát</span>
+                              </button>
+
+                              {/* Current Speed Text */}
+                              <div className="text-center font-bold text-lg text-white mb-4">
+                                {playbackRate.toFixed(2)}x
+                              </div>
+
+                              {/* Slider Row */}
+                              <div className="flex items-center gap-4 px-4 mb-6">
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleSpeedChange(Math.max(0.25, playbackRate - 0.05));
+                                  }}
+                                  className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white text-2xl shrink-0 transition-colors cursor-pointer"
+                                >
+                                  -
+                                </button>
+                                
+                                <input
+                                  type="range"
+                                  min="0.25"
+                                  max="3"
+                                  step="0.05"
+                                  value={playbackRate}
+                                  onChange={(e) => handleSpeedChange(parseFloat(e.target.value))}
+                                  className="w-full h-1 bg-white/20 rounded-lg appearance-none cursor-pointer accent-white outline-none transition-all focus:outline-none focus:ring-0"
+                                  onClick={(e) => e.stopPropagation()}
+                                  onTouchStart={(e) => e.stopPropagation()}
+                                />
+
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleSpeedChange(Math.min(3.0, playbackRate + 0.05));
+                                  }}
+                                  className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white text-xl shrink-0 transition-colors cursor-pointer"
+                                >
+                                  +
+                                </button>
+                              </div>
+
+                              {/* Quick Pills */}
+                              <div className="flex items-start justify-center gap-2 px-2">
+                                {[1.0, 1.25, 1.5, 2.0, 3.0].map((rate) => (
+                                  <div key={rate} className="flex flex-col items-center gap-1">
+                                    <button
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleSpeedChange(rate);
+                                      }}
+                                      className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all ${
+                                        playbackRate === rate ? 'bg-white/20 text-white' : 'bg-white/5 text-zinc-300 hover:bg-white/10'
+                                      } flex items-center gap-1 cursor-pointer`}
+                                    >
+                                      {rate === 3.0 && (
+                                        <span className="bg-red-600 text-white text-[8px] px-1 rounded font-black">P</span>
+                                      )}
+                                      {rate.toString().replace('.', ',')}
+                                    </button>
+                                    {rate === 1.0 && (
+                                      <span className="text-[10px] text-zinc-400 font-medium">Chuẩn</span>
+                                    )}
+                                  </div>
+                                ))}
+                              </div>
+                            </motion.div>
+                          ) : (settingsView === 'subtitle' || settingsView === 'subtitle-style') ? (
+                            <motion.div
+                              key="subtitle-container"
+                              initial={{ x: 10, opacity: 0 }}
+                              animate={{ x: 0, opacity: 1 }}
+                              exit={{ x: 10, opacity: 0 }}
+                              transition={{ duration: 0.15 }}
+                              className="flex flex-col pb-2"
+                            >
+                              <div className="flex items-center justify-between px-4 py-3 mb-2 border-b border-white/10">
+                                <div className="flex items-center gap-2">
+                                  <button onClick={(e) => { e.stopPropagation(); setSettingsView('main'); }} className="flex items-center gap-1 text-sm font-black text-white hover:text-yellow-400 transition-colors cursor-pointer">
+                                    <ChevronLeft size={18} strokeWidth={3} /> Phụ đề
+                                  </button>
+                                </div>
+                                <div className="flex items-center gap-1 bg-transparent rounded-full p-1 border border-white/50">
+                                  <button onClick={(e) => { e.stopPropagation(); if(subtitleStatus === 'off') setSubtitleStatus(dbSubtitles[0]?.id || 'local'); }} className={`px-3 py-1 rounded-full text-[10px] font-bold transition-colors cursor-pointer ${subtitleStatus !== 'off' ? 'bg-white text-black shadow-sm' : 'text-white hover:bg-white/20'}`}>Bật</button>
+                                  <button onClick={(e) => { e.stopPropagation(); setIsBilingualSidebarOpen(!isBilingualSidebarOpen); setIsSettingsOpen(false); }} className={`px-3 py-1 rounded-full text-[10px] font-bold transition-colors cursor-pointer ${isBilingualSidebarOpen ? 'bg-white text-black shadow-sm' : 'text-white hover:bg-white/20'}`}>Song ngữ</button>
+                                  <button onClick={(e) => { e.stopPropagation(); setSubtitleStatus('off'); }} className={`px-3 py-1 rounded-full text-[10px] font-bold transition-colors cursor-pointer ${subtitleStatus === 'off' ? 'bg-white text-black shadow-sm' : 'text-white hover:bg-white/20'}`}>Tắt</button>
+                                  <button onClick={(e) => { e.stopPropagation(); setSettingsView(settingsView === 'subtitle' ? 'subtitle-style' : 'subtitle'); }} className={`w-6 h-6 ml-1 flex items-center justify-center rounded-full transition-colors cursor-pointer border ${settingsView === 'subtitle-style' ? 'bg-transparent border-white text-white' : 'border-transparent text-white hover:border-white/50'}`}>
+                                    <Settings size={12} />
+                                  </button>
+                                </div>
+                              </div>
+
+                              <div className="flex flex-col md:flex-row gap-4 p-4 max-h-[350px] overflow-y-auto custom-scrollbar">
+                                {settingsView === 'subtitle' ? (
+                                  <>
+                                    <div className="flex-1 flex flex-col gap-2">
+                                      <div className="text-[10px] text-zinc-400 font-bold uppercase tracking-wider mb-1">Phụ đề 1</div>
+                                      <div className="bg-transparent rounded-xl border border-white/50 p-1 flex flex-col gap-0.5">
+                                        <input type="file" ref={subtitleInputRef} accept=".vtt,.srt" className="hidden" onChange={handleLocalSubtitleUpload} />
+                                        {dbSubtitles.map((sub) => (
+                                          <button
+                                            key={sub.id}
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              setSubtitleStatus(sub.id);
+                                            }}
+                                            className={`w-full flex items-center justify-between px-3 py-2 text-left rounded-lg text-xs font-bold transition-all cursor-pointer ${subtitleStatus === sub.id ? 'bg-white/20 text-white shadow-sm' : 'text-white hover:bg-white/10 border border-transparent'}`}
+                                          >
+                                            <span>{sub.label || sub.language}</span>
+                                            {subtitleStatus === sub.id && <Check size={14} strokeWidth={3} />}
+                                          </button>
+                                        ))}
+                                        {localSubtitleUrl && (
+                                          <button
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              setSubtitleStatus('local');
+                                            }}
+                                            className={`w-full flex items-center justify-between px-3 py-2 text-left rounded-lg text-xs font-bold transition-all cursor-pointer ${subtitleStatus === 'local' ? 'bg-white/20 text-white shadow-sm' : 'text-white hover:bg-white/10 border border-transparent'}`}
+                                          >
+                                            <span>Tệp tải lên</span>
+                                            {subtitleStatus === 'local' && <Check size={14} strokeWidth={3} />}
+                                          </button>
+                                        )}
+                                        {dbSubtitles.length === 0 && !localSubtitleUrl && (
+                                           <div className="w-full text-center py-4 text-xs text-zinc-500 font-bold">Chưa có bản dịch nào</div>
+                                        )}
+                                      </div>
+                                      <button onClick={(e) => { e.stopPropagation(); subtitleInputRef.current?.click(); }} className="w-full flex items-center justify-center gap-2 px-3 py-2 mt-2 text-center rounded-lg text-xs font-bold transition-all cursor-pointer bg-transparent border border-white/50 text-white hover:bg-white/20">
+                                        <Upload size={14} /> Tải Sub lên
+                                      </button>
+                                    </div>
+                                    <div className="flex-1 flex flex-col gap-2 border-l border-white/10 pl-4">
+                                      <div className="text-[10px] text-zinc-500 font-bold uppercase tracking-wider mb-1">Phụ đề 2 (Song ngữ)</div>
+                                      <div className="bg-transparent rounded-xl border border-white/50 p-1 flex flex-col gap-0.5 opacity-50 pointer-events-none">
+                                        {dbSubtitles.map((sub) => (
+                                          <button
+                                            key={sub.id}
+                                            className={`w-full flex items-center justify-between px-3 py-2 text-left rounded-lg text-xs font-bold transition-all text-white`}
+                                          >
+                                            <span>{sub.label || sub.language}</span>
+                                          </button>
+                                        ))}
+                                        {dbSubtitles.length === 0 && (
+                                           <div className="w-full text-center py-4 text-xs text-zinc-500 font-bold">Chưa có bản dịch nào</div>
+                                        )}
+                                      </div>
+                                    </div>
+                                  </>
+                                ) : (
+                                  <div className="w-full flex flex-col gap-4">
+                                    <div className="flex gap-4">
+                                      <div className="flex-1">
+                                        <div className="text-[10px] text-zinc-500 mb-1.5 font-semibold tracking-wide">Màu chữ</div>
+                                        <div className="flex gap-2">
+                                          {['white', 'black', 'yellow', '#00e5ff', '#ff0055'].map(c => (
+                                            <button key={c} onClick={(e)=>{e.stopPropagation();setSubColor(c);}} className={`w-7 h-7 rounded-full border-2 flex items-center justify-center cursor-pointer transition-transform hover:scale-110 ${subColor === c ? 'border-yellow-500 shadow-[0_0_10px_rgba(234,179,8,0.5)]' : 'border-white/20'}`} style={{backgroundColor: c}}>
+                                              {subColor === c && <Check size={14} className={c === 'white' || c === 'yellow' || c === '#00e5ff' ? 'text-black' : 'text-white'} />}
+                                            </button>
+                                          ))}
+                                        </div>
+                                      </div>
+                                      <div className="flex-1">
+                                        <div className="text-[10px] text-zinc-500 mb-1 font-semibold tracking-wide">Font</div>
+                                        <SettingsSelect
+                                          value={subFont}
+                                          onChange={setSubFont}
+                                          options={[
+                                            { value: 'sans-serif', label: 'Mặc định' },
+                                            { value: 'serif', label: 'Có chân' },
+                                            { value: '"Oswald", "Roboto Condensed", "Arial Narrow", sans-serif', label: 'Nét đậm' }
+                                          ]}
+                                        />
+                                      </div>
+                                    </div>
+
+                                    <div className="flex gap-4">
+                                      <div className="flex-1">
+                                        <div className="flex justify-between items-center mb-1">
+                                          <div className="text-[10px] text-zinc-500 font-semibold tracking-wide">Nền</div>
+                                        </div>
+                                        <div className="flex gap-2">
+                                          {[
+                                            { l: 'Mờ', v: 65 },
+                                            { l: 'Đậm', v: 95 },
+                                            { l: 'Tắt', v: 0 }
+                                          ].map(bg => (
+                                            <button key={bg.v} onClick={(e)=>{e.stopPropagation();setSubBgOpacity(bg.v);}} className={`flex-1 py-1.5 rounded-lg text-[10px] font-bold border transition-all cursor-pointer ${subBgOpacity === bg.v ? 'bg-white text-black border-white' : 'bg-transparent border-white/50 text-white hover:bg-white/10'}`}>
+                                              {bg.l}
+                                            </button>
+                                          ))}
+                                        </div>
+                                      </div>
+                                      <div className="flex-1">
+                                        <div className="text-[10px] text-zinc-500 mb-1 font-semibold tracking-wide">Viền</div>
+                                        <SettingsSelect
+                                          value={subEdge}
+                                          onChange={setSubEdge}
+                                          options={[
+                                            { value: 'shadow', label: 'Đổ bóng' },
+                                            { value: 'stroke', label: 'Viền cứng' },
+                                            { value: 'none', label: 'Không' }
+                                          ]}
+                                        />
+                                      </div>
+                                    </div>
+
+                                    <div>
+                                      <div className="flex justify-between items-center mb-1">
+                                        <div className="text-[10px] text-zinc-500 font-semibold tracking-wide">Cỡ chữ chính</div>
+                                        <div className="text-[10px] font-bold text-white bg-white/10 px-1.5 py-0.5 rounded">{subSize}px</div>
+                                      </div>
+                                      <input
+                                        type="range" min="12" max="54" step="1" value={subSize} onChange={(e) => setSubSize(parseInt(e.target.value))} onClick={(e) => e.stopPropagation()} className="w-full h-1 bg-white/20 rounded-lg appearance-none cursor-pointer accent-white outline-none"
+                                      />
+                                    </div>
+
+                                    <div>
+                                      <div className="flex justify-between items-center mb-1">
+                                        <div className="text-[10px] text-zinc-500 font-semibold tracking-wide">Vị trí dòng</div>
+                                        <div className="text-[10px] font-bold text-white bg-white/10 px-1.5 py-0.5 rounded">{subPosition}%</div>
+                                      </div>
+                                      <input
+                                        type="range" min="-20" max="80" step="1" value={subPosition} onChange={(e) => setSubPosition(parseInt(e.target.value))} onClick={(e) => e.stopPropagation()} className="w-full h-1 bg-white/20 rounded-lg appearance-none cursor-pointer accent-white outline-none"
+                                      />
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
+                            </motion.div>
+                          ) : null}
+                        </AnimatePresence>
                       </motion.div>
                     )}
                   </AnimatePresence>
@@ -1915,22 +2523,18 @@ export function HlsVideoPlayer({
             ? `right-4 ${showControls ? 'bottom-20' : 'bottom-6'}`
             : `right-8 ${showControls ? 'bottom-28' : 'bottom-8'}`
           }`}>
-          {/* Skip Intro Button */}
+          {/* HLS Stream Ad Skip Button */}
           <SkipIntroButton
-            isVisible={showSkipIntro}
+            isVisible={isAdActive}
             label="Bỏ qua quảng cáo"
-            onAction={() => {
-              if (videoRef.current) {
-                videoRef.current.currentTime = 932;
-                setCurrentTime(932);
-              }
-            }}
+            onAction={handleSkipAd}
             isMobile={isMobile}
             isFullscreen={isFullscreen}
             isPlaying={isPlaying}
-            duration={3}
+            duration={5}
             className="relative !bottom-0 !right-0 mb-2"
           />
+
 
           {/* Auto Next Episode Button */}
           <SkipIntroButton
@@ -2114,6 +2718,7 @@ export function HlsVideoPlayer({
                           onClick={(e) => {
                             e.stopPropagation();
                             handleSpeedChange(rate);
+                            setIsSettingsOpen(false);
                           }}
                           className={`px-2 py-1.5 rounded-lg text-center text-[10px] font-black transition-all cursor-pointer ${
                             isActive
@@ -2174,6 +2779,33 @@ export function HlsVideoPlayer({
         )}
       </AnimatePresence>
     </div>
+    {!isFullscreen && children}
+  </div>
+    {isMobile ? (
+      isBilingualSidebarOpen && (
+        <div className="bg-black/80 backdrop-blur-xl border-t border-white/5 w-full h-[60vh] flex-shrink-0 overflow-hidden">
+          <BilingualTimelineSidebar 
+            isOpen={true} 
+            onClose={() => setIsBilingualSidebarOpen(false)} 
+            currentTime={currentTime} 
+            adOffset={currentAdOffsetRef.current} 
+            isAdActive={isAdActive}
+            onSeek={handleCueClick}
+            dbSubtitles={dbSubtitles}
+          />
+        </div>
+      )
+    ) : (
+      <BilingualTimelineSidebar 
+        isOpen={isBilingualSidebarOpen} 
+        onClose={() => setIsBilingualSidebarOpen(false)} 
+        currentTime={currentTime} 
+        adOffset={currentAdOffsetRef.current} 
+        isAdActive={isAdActive}
+        onSeek={handleCueClick}
+        dbSubtitles={dbSubtitles}
+      />
+    )}
   </div>
 );
 }

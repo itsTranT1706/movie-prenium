@@ -209,7 +209,7 @@ export const WatchPartyControls = () => {
                 
                 <button 
                     onClick={() => {
-                        const code = room?.name || room?.title || room?.id;
+                        const code = room?.publicCode || room?.id;
                         if (code) {
                             navigator.clipboard.writeText(code);
                             toast.success(`Đã sao chép mã phòng: ${code}`);

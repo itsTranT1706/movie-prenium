@@ -17,7 +17,8 @@ import {
     FolderTree,
     FileText,
     BellRing,
-    Users
+    Users,
+    Subtitles
 } from 'lucide-react';
 import { cn } from '@/shared/lib/utils';
 
@@ -26,6 +27,7 @@ const navItems = [
     { name: 'Quản lý người dùng', href: '/admin/users', icon: Users },
     { name: 'Banner chính', href: '/admin/banners', icon: Images },
     { name: 'Danh sách phim', href: '/admin/curated', icon: Clapperboard },
+    { name: 'Quản lý Phụ đề', href: '/admin/subtitles', icon: Subtitles },
     { name: 'Danh sách Review', href: '/admin/reviews', icon: FileText },
     { name: 'Gửi thông báo', href: '/admin/notifications', icon: BellRing },
     { name: 'Viết Review', href: '/admin/reviews/new', icon: PenTool },

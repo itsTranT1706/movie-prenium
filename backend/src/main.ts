@@ -12,6 +12,9 @@ async function bootstrap() {
   const configService = app.get(ConfigService);
   const port = configService.get<number>('app.port', 3001);
 
+  // Enable shutdown hooks to properly close database connections (Prisma) on reload
+  app.enableShutdownHooks();
+
   await app.listen(port);
   console.log(`🚀 Backend running on http://localhost:${port}`);
 }

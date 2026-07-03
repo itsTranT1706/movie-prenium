@@ -2,6 +2,7 @@ import React from 'react';
 import { NotificationItem } from './NotificationItem';
 import { Notification } from '../api/notification.service';
 import { Loader2, Clapperboard, Trash2, CheckCheck } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 
 interface NotificationDropdownProps {
   notifications: Notification[];
@@ -12,6 +13,7 @@ interface NotificationDropdownProps {
   onMarkAllAsRead: () => void;
   onDeleteAll: () => void;
   onFetchMore: () => void;
+  onClose?: () => void;
 }
 
 export const NotificationDropdown: React.FC<NotificationDropdownProps> = ({
@@ -23,7 +25,11 @@ export const NotificationDropdown: React.FC<NotificationDropdownProps> = ({
   onMarkAllAsRead,
   onDeleteAll,
   onFetchMore,
+  onClose,
 }) => {
+  const router = useRouter();
+  const displayedNotifications = notifications.slice(0, 3);
+
   return (
     <div className="absolute top-full right-0 mt-2 w-80 sm:w-[400px] z-50 animate-in fade-in slide-in-from-top-1 duration-200">
       <div className="bg-black border border-white/20 shadow-[0_20px_50px_rgba(0,0,0,0.8)] overflow-hidden flex flex-col max-h-[480px] rounded-none">
@@ -81,34 +87,15 @@ export const NotificationDropdown: React.FC<NotificationDropdownProps> = ({
             .scrollbar-hide::-webkit-scrollbar-thumb:hover { background: #444; }
           `}} />
           
-          {notifications.length > 0 ? (
-            <div className="flex flex-col">
-              <div className="divide-y divide-white/5">
-                {notifications.map((notification) => (
-                  <NotificationItem
-                    key={notification.id}
-                    notification={notification}
-                    onClick={onMarkAsRead}
-                  />
-                ))}
-              </div>
-              
-              {hasMore && (
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onFetchMore();
-                  }}
-                  className="w-full py-4 text-[10px] font-black text-zinc-500 hover:text-white hover:bg-white/5 transition-all border-t border-white/5 uppercase tracking-[0.15em]"
-                  disabled={isLoading}
-                >
-                  {isLoading ? (
-                    <Loader2 className="w-3 h-3 animate-spin mx-auto" />
-                  ) : (
-                    'Xem thêm thông báo'
-                  )}
-                </button>
-              )}
+          {displayedNotifications.length > 0 ? (
+            <div className="divide-y divide-white/5">
+              {displayedNotifications.map((notification) => (
+                <NotificationItem
+                  key={notification.id}
+                  notification={notification}
+                  onClick={onMarkAsRead}
+                />
+              ))}
             </div>
           ) : (
             <div className="py-24 text-center flex flex-col items-center gap-4 bg-black">
@@ -122,6 +109,20 @@ export const NotificationDropdown: React.FC<NotificationDropdownProps> = ({
             </div>
           )}
         </div>
+
+        {/* Footer (Fixed/Sticky at the bottom) */}
+        {notifications.length > 0 && (
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              router.push('/profile?tab=notifications');
+              if (onClose) onClose();
+            }}
+            className="w-full py-4 text-[10px] font-black text-zinc-500 hover:text-white hover:bg-white/5 transition-all border-t border-white/5 uppercase tracking-[0.15em] text-center bg-[#0a0a0a] shrink-0"
+          >
+            Xem thêm thông báo
+          </button>
+        )}
       </div>
     </div>
   );

@@ -82,9 +82,19 @@ export function parseWatchUrlId(urlId: string): string {
         return urlId;
     }
 
+    // Only strip trailing suffix if it looks like a legacy short hash (≤6 alphanumeric chars)
+    // This avoids accidentally stripping parts of slugs like "movie-name.2024"
     const dotIndex = urlId.lastIndexOf('.');
     if (dotIndex === -1) return urlId;
-    return urlId.slice(0, dotIndex);
+
+    const suffix = urlId.slice(dotIndex + 1);
+    if (/^[a-z0-9]{1,6}$/i.test(suffix) && !/^\d{4}$/.test(suffix)) {
+        // Looks like a hash (not a 4-digit year like 2024), strip it
+        return urlId.slice(0, dotIndex);
+    }
+
+    // Otherwise return as-is (slug with dot is valid, e.g. "movie.2024")
+    return urlId;
 }
 
 /**

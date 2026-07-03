@@ -7,6 +7,8 @@ import { MediaType, CrawlerStatus } from '@prisma/client';
 import { PrismaService } from '@/shared/infrastructure/prisma';
 import { Redis } from '@upstash/redis';
 import { UPSTASH_REDIS_CLIENT } from '@/shared/infrastructure/redis/upstash-redis.module';
+import { CollectionGroupingService } from '@/modules/collection/domain/services/collection-grouping.service';
+import { ProcessMovieForCollectionUseCase } from '@/modules/collection/application/use-cases/process-movie-for-collection.use-case';
 
 interface KKPhimMovie {
   _id: string;
@@ -58,6 +60,7 @@ export class MovieCatalogJob implements OnApplicationBootstrap {
     private readonly configService: ConfigService,
     @Inject(UPSTASH_REDIS_CLIENT)
     private readonly redis: Redis,
+    private readonly processMovieForCollectionUseCase: ProcessMovieForCollectionUseCase,
   ) {
     this.baseUrl = this.configService.get<string>('kkphim.baseUrl') || 'https://phimapi.com';
     this.cdnImageUrl = this.configService.get<string>('kkphim.cdnImageUrl') || 'https://phimimg.com';
@@ -375,7 +378,7 @@ export class MovieCatalogJob implements OnApplicationBootstrap {
   /**
    * Đưa phim từ KKPhim vào DB (Tìm trước theo externalId/slug rồi update hoặc create)
    */
-  private async upsertMovie(item: KKPhimMovie) {
+  public async upsertMovie(item: KKPhimMovie) {
     try {
       // Xác định media type
       let mediaType: MediaType = MediaType.MOVIE;
@@ -394,13 +397,7 @@ export class MovieCatalogJob implements OnApplicationBootstrap {
       const externalId = item.tmdb?.id ? String(item.tmdb.id) : null;
       let existing: any = null;
 
-      if (externalId) {
-        existing = await this.prisma.movie.findUnique({
-          where: { externalId },
-        });
-      }
-
-      if (!existing && item.slug) {
+      if (item.slug) {
         existing = await this.prisma.movie.findFirst({
           where: { slug: item.slug },
         });
@@ -431,13 +428,14 @@ export class MovieCatalogJob implements OnApplicationBootstrap {
         modifiedAt: modifiedTime,
       };
 
+      let savedMovie;
       if (existing) {
-        await this.prisma.movie.update({
+        savedMovie = await this.prisma.movie.update({
           where: { id: existing.id },
           data,
         });
       } else {
-        await this.prisma.movie.create({
+        savedMovie = await this.prisma.movie.create({
           data: {
             id: uuidv4(),
             provider: 'kkphim',
@@ -445,8 +443,13 @@ export class MovieCatalogJob implements OnApplicationBootstrap {
           },
         });
       }
+
+      // Delegate collection processing to the dedicated UseCase
+      await this.processMovieForCollectionUseCase.execute(savedMovie.id);
+
     } catch (err) {
       this.logger.error(`❌ [MovieCatalogJob] Failed to upsert movie ${item.slug}: ${err.message}`);
+      throw err;
     }
   }
 

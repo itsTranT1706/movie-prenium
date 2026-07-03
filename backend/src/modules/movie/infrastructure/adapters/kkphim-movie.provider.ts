@@ -63,7 +63,7 @@ interface KKPhimSearchResponse {
   status: string;
   data: {
     items: KKPhimMovie[];
-    params: { pagination: { totalPages: number; currentPage: number } };
+    params: { pagination: { totalPages: number; currentPage: number; totalItems?: number } };
     APP_DOMAIN_CDN_IMAGE?: string;
   };
 }
@@ -123,6 +123,33 @@ export class KKPhimMovieProvider implements MovieProviderPort {
     } catch (error) {
       this.logger.error(`Search failed: ${error.message}`);
       return [];
+    }
+  }
+
+  async searchMoviesWithCount(query: string, page = 1): Promise<{ items: Movie[]; total: number }> {
+    try {
+      const url = `${this.baseUrl}/v1/api/tim-kiem?keyword=${encodeURIComponent(query)}&page=${page}`;
+      this.logger.debug(`Searching with count: ${url}`);
+
+      const response =
+        await this.httpService.axiosRef.get<KKPhimSearchResponse>(url);
+
+      if (response.data?.status !== 'success' || !response.data?.data?.items) {
+        return { items: [], total: 0 };
+      }
+
+      const cdnUrl =
+        response.data.data.APP_DOMAIN_CDN_IMAGE || this.cdnImageUrl;
+      const items = response.data.data.items.map((movie) =>
+        this.mapToMovie(movie, undefined, cdnUrl),
+      );
+      
+      const total = response.data.data.params?.pagination?.totalItems || items.length;
+
+      return { items, total };
+    } catch (error) {
+      this.logger.error(`Search with count failed: ${error.message}`);
+      return { items: [], total: 0 };
     }
   }
 

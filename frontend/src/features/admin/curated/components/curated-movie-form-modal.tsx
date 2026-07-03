@@ -89,7 +89,7 @@ export const CuratedMovieFormModal: React.FC<CuratedMovieFormModalProps> = ({
         setShowResults(true);
         try {
             const results = await apiClient.searchMovies(searchQuery);
-            setSearchResults(results.data || []);
+            setSearchResults(results.data?.items || []);
         } catch (error) {
             console.error('Search error:', error);
             toast.error('Lỗi khi tìm kiếm phim');

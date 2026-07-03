@@ -246,7 +246,7 @@ export default function ActorDetailPage() {
                                 </div>
                             ) : (
                                 /* Vertical Timeline View */
-                                <MoviesTimeline movies={displayMovies} />
+                                <MoviesTimeline movies={displayMovies} alignWithSidebar={true} />
                             )
                         ) : (
                             <div className="py-20 text-center">

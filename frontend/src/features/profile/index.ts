@@ -19,6 +19,7 @@ export { ProfileSidebar } from './components/ProfileSidebar';
 export { ProfileTabs } from './components/ProfileTabs';
 export type { ProfileTab } from './components/ProfileTabs';
 export { WatchlistSection } from './components/WatchlistSection';
+export { NotificationsSection } from './components/NotificationsSection';
 
 
 export { ResponsiveMovieGrid } from './components/ResponsiveMovieGrid';

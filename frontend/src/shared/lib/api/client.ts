@@ -60,6 +60,9 @@ export const apiClient = {
 
     // Movies
     searchMovies: movieService.searchMovies.bind(movieService),
+    searchActors: movieService.searchActors.bind(movieService),
+    searchCompanies: movieService.searchCompanies.bind(movieService),
+    searchUnified: movieService.searchUnified.bind(movieService),
     getPopularMovies: movieService.getPopularMovies.bind(movieService),
     getCinemaMovies: movieService.getCinemaMovies.bind(movieService),
     getMovieStreams: movieService.getMovieStreams.bind(movieService),

@@ -33,7 +33,7 @@ export function GenreTags({ genres, className, variant = 'pill' }: GenreTagsProp
             {genres.map((genre) => (
                 <span
                     key={genre}
-                    className="shrink-0 px-3 py-1 bg-zinc-800/50 border border-white/10 text-gray-300 text-xs font-medium rounded-full hover:bg-white/10 hover:border-white/20 hover:text-white transition-all cursor-default backdrop-blur-sm"
+                    className="shrink-0 px-3 py-1 bg-transparent border border-white text-white text-xs font-medium rounded-full hover:bg-white/10 hover:border-white/80 transition-all cursor-default"
                 >
                     {genre}
                 </span>

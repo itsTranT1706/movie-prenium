@@ -108,6 +108,12 @@ export default async function MovieDetailPage({ params }: { params: Promise<{ id
             return [];
         });
 
+    const collectionPromise = serverApi.getMovieCollection(movie.id)
+        .catch(err => {
+            console.error('[MovieDetailPage] Failed to fetch collection:', err);
+            return null;
+        });
+
     return (
         <MovieDetailClient
             movie={movie}
@@ -116,6 +122,7 @@ export default async function MovieDetailPage({ params }: { params: Promise<{ id
             castPromise={castPromise}
             similarMoviesPromise={similarMoviesPromise}
             topWeeklyMoviesPromise={topWeeklyMoviesPromise}
+            collectionPromise={collectionPromise}
         />
     );
 }

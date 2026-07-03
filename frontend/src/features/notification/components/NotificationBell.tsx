@@ -91,6 +91,7 @@ export const NotificationBell: React.FC = () => {
           onMarkAllAsRead={markAllAsRead}
           onDeleteAll={deleteAll}
           onFetchMore={fetchNextPage}
+          onClose={() => setIsOpen(false)}
         />
       )}
     </div>

@@ -5,6 +5,7 @@ export * from './filter-movies.use-case';
 export * from './react-to-movie.use-case';
 export * from './get-reaction-stats.use-case';
 export * from './get-movie-cast.use-case';
-export * from './get-movies-by-actor.use-case';
 export * from './get-actor-profile.use-case';
+export * from './get-movies-by-actor.use-case';
+export * from './unified-search.usecase';
 export * from './get-movie-collection.use-case';

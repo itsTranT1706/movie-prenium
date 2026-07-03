@@ -4,6 +4,7 @@ import React from 'react';
 import { NotificationItem } from '@/features/notification/components/NotificationItem';
 import { Notification } from '@/features/notification/api/notification.service';
 import { Loader2, Clapperboard, Trash2, CheckCheck, X } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 
 interface MobileNotificationProps {
   isOpen: boolean;
@@ -30,6 +31,7 @@ export const MobileNotification: React.FC<MobileNotificationProps> = ({
   onDeleteAll,
   onFetchMore,
 }) => {
+  const router = useRouter();
   if (!isOpen) return null;
 
   return (
@@ -97,38 +99,19 @@ export const MobileNotification: React.FC<MobileNotificationProps> = ({
         {/* List of Notification Items */}
         <div className="overflow-y-auto flex-1 bg-transparent scrollbar-hide">
           {notifications.length > 0 ? (
-            <div className="flex flex-col">
-              <div className="divide-y divide-white/5" onClick={() => {
-                // Keep modal open unless they clicked outside, but close on tap for better feel if they want
-              }}>
-                {notifications.map((notification) => (
-                  <NotificationItem
-                    key={notification.id}
-                    notification={notification}
-                    onClick={(id) => {
-                      onMarkAsRead(id);
-                      onClose(); // Automatically close after choosing a notification to direct them to watch
-                    }}
-                  />
-                ))}
-              </div>
-              
-              {hasMore && (
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onFetchMore();
+            <div className="divide-y divide-white/5" onClick={() => {
+              // Keep modal open unless they clicked outside, but close on tap for better feel if they want
+            }}>
+              {notifications.slice(0, 3).map((notification) => (
+                <NotificationItem
+                  key={notification.id}
+                  notification={notification}
+                  onClick={(id) => {
+                    onMarkAsRead(id);
+                    onClose(); // Automatically close after choosing a notification to direct them to watch
                   }}
-                  className="w-full py-4 text-[10px] font-black text-zinc-500 hover:text-white hover:bg-white/5 transition-all border-t border-white/5 uppercase tracking-[0.15em]"
-                  disabled={isLoading}
-                >
-                  {isLoading ? (
-                    <Loader2 className="w-4 h-4 animate-spin mx-auto" />
-                  ) : (
-                    'Xem thêm thông báo'
-                  )}
-                </button>
-              )}
+                />
+              ))}
             </div>
           ) : (
             <div className="py-20 text-center flex flex-col items-center gap-4 bg-transparent">
@@ -142,6 +125,20 @@ export const MobileNotification: React.FC<MobileNotificationProps> = ({
             </div>
           )}
         </div>
+
+        {/* Footer (Fixed/Sticky at the bottom) */}
+        {notifications.length > 0 && (
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              router.push('/profile?tab=notifications');
+              onClose();
+            }}
+            className="w-full py-4 text-[10px] font-black text-zinc-500 hover:text-white hover:bg-white/5 transition-all border-t border-white/5 uppercase tracking-[0.15em] text-center bg-black shrink-0"
+          >
+            Xem thêm thông báo
+          </button>
+        )}
       </div>
     </div>
   );

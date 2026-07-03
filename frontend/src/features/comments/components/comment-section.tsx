@@ -8,6 +8,44 @@ import { CommentItem } from './comment-item';
 import { CommentForm } from './comment-form';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { CommentIcon } from '@/shared/components/icons/phephim-icons';
+import { TabSwitcher, type TabItem } from '@/shared/components/ui';
+import { movieService } from '@/features/movies/api/movie.service';
+import { MessageSquare, Star } from 'lucide-react';
+
+const REACTIONS = [
+    {
+        id: 'MASTERPIECE',
+        label: 'Masterpiece',
+        score: 10,
+        icon: '/rate/rate-5.webp',
+        color: 'text-white',
+        gradient: 'from-white/80 to-zinc-400'
+    },
+    {
+        id: 'LOVE',
+        label: 'Love it',
+        score: 8,
+        icon: '/rate/rate-4.webp',
+        color: 'text-rose-400',
+        gradient: 'from-rose-300 to-pink-500'
+    },
+    {
+        id: 'GOOD',
+        label: 'Good',
+        score: 6,
+        icon: '/rate/rate-3.webp',
+        color: 'text-emerald-400',
+        gradient: 'from-emerald-300 to-teal-500'
+    },
+    {
+        id: 'MEH',
+        label: 'Meh',
+        score: 4,
+        icon: '/rate/rate-2.webp',
+        color: 'text-gray-400',
+        gradient: 'from-gray-300 to-slate-500'
+    }
+];
 
 interface CommentSectionProps {
     movieId: string;
@@ -25,6 +63,7 @@ export function CommentSection({ movieId }: CommentSectionProps) {
     const queryClient = useQueryClient();
 
     const [highlightedId, setHighlightedId] = useState<string | null>(null);
+    const [activeTab, setActiveTab] = useState<'comments' | 'reviews'>('comments');
 
     // Query to fetch comments
     const { data: comments = [], isLoading: loading } = useQuery<Comment[]>({
@@ -39,6 +78,24 @@ export function CommentSection({ movieId }: CommentSectionProps) {
         queryFn: () => apiClient.getCommentCount(movieId),
         staleTime: 5000,
     });
+
+    const { data: reactionStats, isLoading: loadingStats } = useQuery({
+        queryKey: ['reactionStats', movieId],
+        queryFn: () => movieService.getReactionStats(movieId),
+        staleTime: 5000,
+    });
+    const reviews = reactionStats?.success ? reactionStats.data?.reviews || [] : [];
+
+    useEffect(() => {
+        const handleSwitchTab = (e: Event) => {
+            const customEvent = e as CustomEvent;
+            if (customEvent.detail === 'reviews') {
+                setActiveTab('reviews');
+            }
+        };
+        window.addEventListener('switch-comment-tab', handleSwitchTab);
+        return () => window.removeEventListener('switch-comment-tab', handleSwitchTab);
+    }, []);
 
     // Handle deep linking / scroll to comment
     useEffect(() => {
@@ -305,69 +362,155 @@ export function CommentSection({ movieId }: CommentSectionProps) {
         replyCommentMutation.mutate({ parentId, content, isSpoiler, imageUrl, type, repliedToUserId });
     }, [user]);
 
+    const tabs = [
+        { value: 'comments', label: 'Bình luận', icon: <MessageSquare className="w-4 h-4" /> },
+        { value: 'reviews', label: 'Đánh giá', icon: <Star className="w-4 h-4" /> },
+    ] satisfies TabItem<'comments' | 'reviews'>[];
+
     return (
         <div>
-            <div className="flex flex-col mb-8">
-                <div className="flex items-baseline gap-3 mb-1">
-                    <h2 className="text-2xl font-bold text-white tracking-tight flex items-center gap-2">
-                        <CommentIcon size={36} strokeWidth={1} className="text-white" />
-                        Cộng đồng thảo luận
-                    </h2>
-                    {commentCount > 0 && (
-                        <span className="text-sm font-medium text-zinc-500">
-                            {commentCount.toLocaleString()} bình luận
-                        </span>
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
+                <div className="flex flex-col">
+                    <div className="flex items-baseline gap-3 mb-1">
+                        <h2 className="text-2xl font-bold text-white tracking-tight flex items-center gap-2">
+                            <CommentIcon size={36} strokeWidth={1} className="text-white" />
+                            Cộng đồng thảo luận
+                        </h2>
+                        {activeTab === 'comments' && commentCount > 0 && (
+                            <span className="text-sm font-medium text-zinc-500">
+                                {commentCount.toLocaleString()} bình luận
+                            </span>
+                        )}
+                        {activeTab === 'reviews' && reviews.length > 0 && (
+                            <span className="text-sm font-medium text-zinc-500">
+                                {reviews.length.toLocaleString()} đánh giá
+                            </span>
+                        )}
+                    </div>
+                    <p className="text-zinc-500 text-sm">
+                        {activeTab === 'comments' 
+                            ? 'Hãy cùng chia sẻ cảm xúc và góc nhìn của mình nhé!' 
+                            : 'Cùng xem mọi người đánh giá thế nào về bộ phim này nhé!'}
+                    </p>
+                </div>
+                
+                <TabSwitcher tabs={tabs} value={activeTab} onChange={setActiveTab} />
+            </div>
+
+            {activeTab === 'comments' ? (
+                <>
+                    {/* Comment Input */}
+                    <div className="mb-6">
+                        <CommentForm
+                            onSubmit={handleSubmitComment}
+                            submitting={submitCommentMutation.isPending}
+                            placeholder="Chia sẻ ngay cảm nhận của mình nhé..."
+                        />
+                    </div>
+
+                    {/* Comments List */}
+                    <div className="space-y-0">
+                        {loading ? (
+                            <div className="text-center py-8">
+                                <div className="inline-block w-6 h-6 border-2 border-white/20 border-t-white rounded-full animate-spin" />
+                            </div>
+                        ) : comments.length === 0 ? (
+                            <div className="flex flex-col items-center justify-center py-6 text-center animate-in fade-in slide-in-from-bottom-4 duration-700">
+                                <div className="mb-2">
+                                    <img src="/svg_comment.png" alt="No comments" className="w-40 h-auto opacity-100" />
+                                </div>
+                                <h3 className="text-xl font-bold text-zinc-200 mb-2 tracking-tight">
+                                    Chưa có bình luận nào
+                                </h3>
+                                <p className="text-zinc-500 text-sm max-w-xs leading-relaxed">
+                                    Hãy là người đầu tiên chia sẻ cảm nhận của mình về bộ phim này nhé!
+                                </p>
+                            </div>
+                        ) : (
+                            comments.map((comment, index) => (
+                                <div key={comment.id}>
+                                    <CommentItem
+                                        comment={comment}
+                                        onDelete={handleDeleteComment}
+                                        onEdit={handleEditComment}
+                                        onReply={handleReplyComment}
+                                        highlightedId={highlightedId}
+                                    />
+                                    {index < comments.length - 1 && (
+                                        <div className="border-t border-white/5" />
+                                    )}
+                                </div>
+                            ))
+                        )}
+                    </div>
+                </>
+            ) : (
+                // Reviews Tab
+                <div className="space-y-4 animate-in fade-in duration-300">
+                    {loadingStats ? (
+                        <div className="text-center py-8">
+                            <div className="inline-block w-6 h-6 border-2 border-white/20 border-t-white rounded-full animate-spin" />
+                        </div>
+                    ) : reviews.length === 0 ? (
+                        <div className="flex flex-col items-center justify-center py-6 text-center animate-in fade-in slide-in-from-bottom-4 duration-700">
+                            <div className="mb-2">
+                                <img src="/review-section.png" alt="No reviews" className="w-40 h-auto opacity-100" />
+                            </div>
+                            <h3 className="text-xl font-bold text-zinc-200 mb-2 tracking-tight">
+                                Chưa có đánh giá nào
+                            </h3>
+                            <p className="text-zinc-500 text-sm max-w-xs leading-relaxed">
+                                Hãy gửi Reaction của bạn ở trên để đóng góp đánh giá đầu tiên nhé!
+                            </p>
+                        </div>
+                    ) : (
+                        <div className="space-y-4">
+                            {reviews.map((review, index) => (
+                                <div key={review.id} className="flex gap-4 pb-5 pt-1 border-b border-white/5 last:border-0 last:pb-0 animate-in fade-in slide-in-from-bottom-2 duration-300" style={{ animationDelay: `${index * 50}ms` }}>
+                                    {/* Cột 1: Avatar */}
+                                    <div className="flex-shrink-0">
+                                        {review.userAvatar ? (
+                                            <img src={review.userAvatar} alt={review.userName} className="w-12 h-12 rounded-full object-cover" />
+                                        ) : (
+                                            <div className="w-12 h-12 rounded-full bg-white/10 flex items-center justify-center text-lg font-bold text-white uppercase">
+                                                {review.userName?.[0] || '?'}
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    {/* Cột 2: Content */}
+                                    <div className="flex-grow min-w-0 flex flex-col gap-1.5">
+                                        {/* Hàng 1: User info & Reaction badge */}
+                                        <div className="flex items-center gap-2 flex-wrap">
+                                            <span className="text-sm font-bold text-white">{review.userName}</span>
+                                            {REACTIONS.find(r => r.id === review.reaction) && (
+                                                <div className="flex items-center gap-1.5 bg-white/5 px-2.5 py-1 rounded-full border border-white/5 ml-1">
+                                                    <img
+                                                        src={REACTIONS.find(r => r.id === review.reaction)?.icon}
+                                                        alt="Reaction"
+                                                        className="w-4 h-4 object-contain"
+                                                    />
+                                                    <span className="text-xs text-white/70 font-semibold">
+                                                        {REACTIONS.find(r => r.id === review.reaction)?.label}
+                                                    </span>
+                                                </div>
+                                            )}
+                                            <span className="text-xs text-white/30 ml-auto font-medium">
+                                                {new Date(review.createdAt).toLocaleDateString()}
+                                            </span>
+                                        </div>
+
+                                        {/* Hàng 2: Review text */}
+                                        <p className="text-[15px] text-zinc-200/90 font-medium leading-relaxed italic pt-0.5">
+                                            "{review.review}"
+                                        </p>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
                     )}
                 </div>
-                <p className="text-zinc-500 text-sm">
-                    Hãy cùng chia sẻ cảm xúc và góc nhìn của mình nhé!
-                </p>
-            </div>
-
-            {/* Comment Input */}
-            <div className="mb-6">
-                <CommentForm
-                    onSubmit={handleSubmitComment}
-                    submitting={submitCommentMutation.isPending}
-                    placeholder="Chia sẻ ngay cảm nhận của mình nhé..."
-                />
-            </div>
-
-            {/* Comments List */}
-            <div className="space-y-0">
-                {loading ? (
-                    <div className="text-center py-8">
-                        <div className="inline-block w-6 h-6 border-2 border-white/20 border-t-white rounded-full animate-spin" />
-                    </div>
-                ) : comments.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center py-6 text-center animate-in fade-in slide-in-from-bottom-4 duration-700">
-                        <div className="mb-2">
-                            <img src="/svg_comment.png" alt="No comments" className="w-40 h-auto opacity-100" />
-                        </div>
-                        <h3 className="text-xl font-bold text-zinc-200 mb-2 tracking-tight">
-                            Chưa có bình luận nào
-                        </h3>
-                        <p className="text-zinc-500 text-sm max-w-xs leading-relaxed">
-                            Hãy là người đầu tiên chia sẻ cảm nhận của mình về bộ phim này nhé!
-                        </p>
-                    </div>
-                ) : (
-                    comments.map((comment, index) => (
-                        <div key={comment.id}>
-                            <CommentItem
-                                comment={comment}
-                                onDelete={handleDeleteComment}
-                                onEdit={handleEditComment}
-                                onReply={handleReplyComment}
-                                highlightedId={highlightedId}
-                            />
-                            {index < comments.length - 1 && (
-                                <div className="border-t border-white/5" />
-                            )}
-                        </div>
-                    ))
-                )}
-            </div>
+            )}
         </div>
     );
 }

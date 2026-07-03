@@ -14,9 +14,8 @@ interface CarouselNavigationProps {
 }
 
 /**
- * Premium Sidebar Navigation Buttons
- * Styled as tall, narrow sidebar buttons with glassmorphism
- * Requires "group" class on parent container to show/hide on hover
+ * Compact Circular Navigation Buttons
+ * Small, round buttons with minimal design
  */
 export function CarouselNavigation({ 
     onPrev, 
@@ -27,7 +26,7 @@ export function CarouselNavigation({
     prevId,
     nextId
 }: CarouselNavigationProps) {
-    const baseBtnClass = "absolute top-1/2 -translate-y-1/2 z-50 w-12 md:w-14 h-20 md:h-28 bg-black/50 backdrop-blur-md text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all duration-300 hover:bg-black/80 hover:scale-x-110 active:scale-95";
+    const baseBtnClass = "absolute top-1/2 -translate-y-1/2 z-50 w-4 h-16 md:w-6 md:h-20 bg-white/80 text-gray-800 flex items-center justify-center opacity-100 transition-all duration-200 hover:bg-white rounded-full";
     
     return (
         <div className={cn("absolute inset-0 pointer-events-none z-40", containerClassName)}>
@@ -37,13 +36,13 @@ export function CarouselNavigation({
                 onClick={onPrev}
                 className={cn(
                     baseBtnClass, 
-                    "left-0 -translate-x-2 group-hover:translate-x-0 rounded-r-2xl pointer-events-auto", 
+                    "-left-6 md:-left-8 lg:-left-12 pointer-events-auto", 
                     prevClassName,
                     prevId
                 )}
                 aria-label="Previous"
             >
-                <ChevronLeft className="w-8 h-8 md:w-10 md:h-10" />
+                <ChevronLeft className="w-5 h-5 md:w-6 md:h-6" />
             </button>
 
             {/* Right Button */}
@@ -52,13 +51,13 @@ export function CarouselNavigation({
                 onClick={onNext}
                 className={cn(
                     baseBtnClass, 
-                    "right-0 translate-x-2 group-hover:translate-x-0 rounded-l-2xl pointer-events-auto", 
+                    "-right-6 md:-right-8 lg:-right-12 pointer-events-auto", 
                     nextClassName,
                     nextId
                 )}
                 aria-label="Next"
             >
-                <ChevronRight className="w-8 h-8 md:w-10 md:h-10" />
+                <ChevronRight className="w-5 h-5 md:w-6 md:h-6" />
             </button>
         </div>
     );

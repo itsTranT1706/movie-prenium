@@ -15,6 +15,7 @@ import {
   FavoritesSection,
   WatchlistSection,
   AccountSettingsSection,
+  NotificationsSection,
   type ProfileTab,
   type ViewingStats,
   type WatchingItem,
@@ -55,7 +56,7 @@ export default function ProfilePage() {
 
   useEffect(() => {
     const tabParam = searchParams.get('tab');
-    if (tabParam && ['favorites', 'continue-watching', 'settings', 'watchlists'].includes(tabParam)) {
+    if (tabParam && ['favorites', 'continue-watching', 'settings', 'watchlists', 'notifications'].includes(tabParam)) {
       setActiveTab(tabParam as ProfileTab);
     }
   }, [searchParams]);
@@ -277,6 +278,10 @@ export default function ProfilePage() {
 
           {activeTab === 'watchlists' && (
             <WatchlistSection />
+          )}
+
+          {activeTab === 'notifications' && (
+            <NotificationsSection />
           )}
 
 

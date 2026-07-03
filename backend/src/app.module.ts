@@ -31,6 +31,8 @@ import { ImageModule } from './modules/image/image.module';
 import { ReviewsModule } from './modules/reviews/infrastructure/reviews.module';
 import { NotificationModule } from './modules/notification/infrastructure/notification.module';
 import { WatchlistModule } from './modules/watchlist/infrastructure/watchlist.module';
+import { CollectionModule } from './modules/collection/collection.module';
+import { SubtitleModule } from './modules/subtitle/subtitle.module';
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -60,6 +62,8 @@ import { WatchlistModule } from './modules/watchlist/infrastructure/watchlist.mo
     ReviewsModule,
     NotificationModule,
     WatchlistModule,
+    CollectionModule,
+    SubtitleModule,
   ],
   controllers: [],
   providers: [],

@@ -319,10 +319,10 @@ const triggerExplosion = () => {
                                     : "border-gray-500 hover:border-white bg-white/10 hover:bg-white/20 text-white"
                               )
                             : cn(
-                                "w-[52px] h-[52px] md:w-11 md:h-11 border backdrop-blur-md",
+                                "w-[52px] h-[52px] md:w-11 md:h-11 border-2",
                                 isMovieInAnyList
-                                    ? "bg-black/40 text-white border-white hover:bg-white/10"
-                                    : "bg-black/40 text-white hover:bg-white/10 border-white/20 hover:border-white/50"
+                                    ? "bg-transparent text-white border-white hover:bg-white/10"
+                                    : "bg-transparent text-white hover:bg-white/10 border-white/20 hover:border-white/50"
                               ),
                         className
                     )}

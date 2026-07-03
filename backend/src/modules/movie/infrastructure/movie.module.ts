@@ -5,6 +5,8 @@ import {
   MOVIE_REPOSITORY,
   MOVIE_PROVIDER,
   REACTION_REPOSITORY,
+  ACTOR_REPOSITORY,
+  PRODUCTION_COMPANY_REPOSITORY,
 } from '../domain';
 import {
   SearchMoviesUseCase,
@@ -17,6 +19,7 @@ import {
   GetMoviesByActorUseCase,
   GetActorProfileUseCase,
   GetMovieCollectionUseCase,
+  UnifiedSearchUseCase,
 } from '../application';
 import {
   PrismaMovieRepository,
@@ -26,14 +29,19 @@ import {
   StreamingProviderRegistry,
   PrismaReactionRepository,
 } from './adapters';
+import { PrismaActorRepository } from './repositories/prisma-actor.repository';
+import { PrismaProductionCompanyRepository } from './repositories/prisma-production-company.repository';
 import { MovieSyncCronService } from './services/movie-sync.cron';
 import { MovieCatalogJob } from './services/movie-catalog.job';
 import { ActorSyncService } from './services/actor-sync.service';
+import { BilingualCacheService } from './services/bilingual-cache.service';
 import { MovieController, MovieReactionController } from './controllers';
 import { MovieCatalogJobController } from './controllers/movie-catalog-job.controller';
 
+import { CollectionModule } from '@/modules/collection/collection.module';
+
 @Module({
-  imports: [HttpModule],
+  imports: [HttpModule, CollectionModule],
   controllers: [MovieController, MovieReactionController, MovieCatalogJobController],
 
   providers: [
@@ -47,11 +55,20 @@ import { MovieCatalogJobController } from './controllers/movie-catalog-job.contr
     GetMoviesByActorUseCase,
     GetActorProfileUseCase,
     GetMovieCollectionUseCase,
+    UnifiedSearchUseCase,
 
     // Repository binding (Port -> Adapter)
     {
       provide: MOVIE_REPOSITORY,
       useClass: PrismaMovieRepository,
+    },
+    {
+      provide: ACTOR_REPOSITORY,
+      useClass: PrismaActorRepository,
+    },
+    {
+      provide: PRODUCTION_COMPANY_REPOSITORY,
+      useClass: PrismaProductionCompanyRepository,
     },
 
     // Movie Provider - KKPhim as primary metadata source
@@ -86,6 +103,9 @@ import { MovieCatalogJobController } from './controllers/movie-catalog-job.contr
 
     // Background Catalog Sync Job
     MovieCatalogJob,
+
+    // Bilingual Cache
+    BilingualCacheService,
   ],
   exports: [
     MOVIE_REPOSITORY,
@@ -97,6 +117,7 @@ import { MovieCatalogJobController } from './controllers/movie-catalog-job.contr
     MovieSyncCronService,
     ActorSyncService,
     MovieCatalogJob,
+    BilingualCacheService,
   ],
 })
 export class MovieModule {}

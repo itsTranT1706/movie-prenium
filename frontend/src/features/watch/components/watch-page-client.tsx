@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { Heart, Plus, Star, Calendar, Clock, Users, Loader2, Check } from 'lucide-react';
-import { NavigationLink, ExpandableText, MovieMetaBadges, GenreTags, AddToWatchlistButton, PhePhimTooltip } from '@/shared/components/ui';
+import { NavigationLink, ExpandableText, MovieMetaBadges, GenreTags, AddToWatchlistButton, PhePhimTooltip, MovieStatusBadge } from '@/shared/components/ui';
 import { WatchTogetherIcon } from '@/shared/components/icons';
 import { toast } from 'sonner';
 import { RoomCreationModal } from '@/features/watch-together/components/room-creation-modal';
@@ -28,6 +28,7 @@ interface WatchPageClientProps {
     topWeeklyMovies: any[];
     currentServerId?: string;
     currentEpisodeId?: string;
+    collectionPromise?: Promise<any | null>;
 }
 
 export function WatchPageClient({
@@ -36,7 +37,8 @@ export function WatchPageClient({
     comments,
     topWeeklyMovies,
     currentServerId = 'server1',
-    currentEpisodeId = 'e1'
+    currentEpisodeId = 'e1',
+    collectionPromise
 }: WatchPageClientProps) {
 
     // Helper to format server name for display
@@ -62,6 +64,7 @@ export function WatchPageClient({
     const playerRef = useRef<HTMLDivElement>(null);
     const isDesktop = useMediaQuery('(min-width: 1024px)');
     const [isMounted, setIsMounted] = useState(false);
+    const [isFullscreen, setIsFullscreen] = useState(false);
 
     useEffect(() => {
         setIsMounted(true);
@@ -87,16 +90,40 @@ export function WatchPageClient({
     const [activeEpisodeId, setActiveEpisodeId] = useState(currentEpisodeId);
     const activeEpisodeIdRef = useRef(activeEpisodeId);
     
+    // Find the current server and episode
+    const currentServer = seasons.find(s => s.id === activeServerId) || seasons[0];
+    const currentEpisode = currentServer?.episodes.find((ep: any) => ep.id === activeEpisodeId);
+    const episodeNumber = currentEpisode ? currentEpisode.number : 1;
+
+    const [dbSubtitles, setDbSubtitles] = useState<any[]>([]);
+
     useEffect(() => {
         setActiveServerId(currentServerId);
         setActiveEpisodeId(currentEpisodeId);
         activeEpisodeIdRef.current = activeEpisodeId;
     }, [currentServerId, currentEpisodeId]);
 
-    // Find the current server and episode
-    const currentServer = seasons.find(s => s.id === activeServerId) || seasons[0];
-    const currentEpisode = currentServer?.episodes.find((ep: any) => ep.id === activeEpisodeId);
-    const episodeNumber = currentEpisode ? currentEpisode.number : 1;
+    // Fetch subtitles when movie or episode changes
+    useEffect(() => {
+        const fetchSubtitles = async () => {
+            try {
+                let url = `/subtitles/${movie.id}`;
+                if (movie.mediaType === 'series' && episodeNumber) {
+                    url += `?episodeNumber=${episodeNumber}`;
+                }
+                const response = await apiClient.get(url);
+                console.log('--- SUBTITLE API RESPONSE ---', url, response);
+                const data = (response as any)?.data || response;
+                setDbSubtitles(Array.isArray(data) ? data : []);
+            } catch (error) {
+                console.error('Failed to fetch subtitles:', error);
+            }
+        };
+        if (movie?.id) {
+            fetchSubtitles();
+        }
+    }, [movie?.id, episodeNumber, movie?.mediaType]);
+
     const episodeName = currentEpisode
         ? (currentEpisode.name && currentEpisode.name !== `Tập ${currentEpisode.number}`
             ? `Tập ${currentEpisode.number} - ${currentEpisode.name}`
@@ -154,56 +181,25 @@ export function WatchPageClient({
 
     // Auto-scroll to player on mount with robust handling
     useEffect(() => {
-        // Disable browser scroll restoration to ensure we can control initial scroll
         if ('scrollRestoration' in window.history) {
             window.history.scrollRestoration = 'manual';
         }
 
-        const scrollToPlayer = (attempts = 0) => {
+        let attempts = 0;
+        const interval = setInterval(() => {
             if (playerRef.current) {
-                const element = playerRef.current;
-                // Calculate accurate position
-                // We use offsetTop + parent offsets or getBoundingClientRect + scrollY
-                // Goal: Center the element in viewport
-                // Target ScrollY = AbsoluteTop - (ViewportHeight - ElementHeight) / 2
-
-                const elementRect = element.getBoundingClientRect();
-                const absoluteElementTop = elementRect.top + window.scrollY;
-                const elementHeight = elementRect.height;
-                const viewportHeight = window.innerHeight;
-
-                // Calculate position to center the player in the viewport
-                // Goal: elementTop = (viewportHeight - elementHeight) / 2
-                // ScrollY = absoluteElementTop - (viewportHeight - elementHeight) / 2
-                let targetPosition = absoluteElementTop - (viewportHeight - elementHeight) / 2;
-
-                // Ensure we don't scroll past the top (if element is larger than viewport or very close to top)
-                // Also respect the header offset so we don't hide the player under the header if centering puts it too high
-                const headerOffset = 80;
-                if (targetPosition < absoluteElementTop - headerOffset) {
-                    targetPosition = absoluteElementTop - headerOffset;
-                }
-
-                // Check distance and scroll
-                if (Math.abs(window.scrollY - targetPosition) > 5) { // lowered threshold
-                    window.scrollTo({
-                        top: targetPosition,
-                        behavior: 'smooth'
-                    });
-                }
-
-                // Retry a few times to ensure layout stability (e.g. images loading)
-                if (attempts < 5) {
-                    setTimeout(() => scrollToPlayer(attempts + 1), 300 + (attempts * 100));
-                }
+                // Once the player is rendered, scroll to it smoothly
+                playerRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                clearInterval(interval);
+            } else if (attempts > 20) {
+                // Stop trying after 2 seconds (100ms * 20)
+                clearInterval(interval);
             }
-        };
-
-        // Initial attempt - wait a bit longer for layout
-        const timer = setTimeout(() => scrollToPlayer(), 300);
+            attempts++;
+        }, 100);
 
         return () => {
-            clearTimeout(timer);
+            clearInterval(interval);
             // Restore default behavior on unmount
             if ('scrollRestoration' in window.history) {
                 window.history.scrollRestoration = 'auto';
@@ -290,14 +286,7 @@ export function WatchPageClient({
                 {/* Video Player Section */}
                 <div className="relative bg-[#0a0a0a] pb-8 pt-4">
                     <div ref={playerRef} className="w-full flex flex-col items-center scroll-mt-28">
-                        <div className="w-full px-4 md:px-12">
-                            <div className="mb-3">
-                                <h1 className="text-white text-lg font-semibold">{movie.title}</h1>
-                                {movie.originalTitle && movie.originalTitle !== movie.title && (
-                                    <p className="text-gray-400 text-sm">{movie.originalTitle}</p>
-                                )}
-                            </div>
-                        </div>
+                        {/* Title removed per user request */}
 
                         <div className="w-full">
                             {/* Curved Video Player */}
@@ -318,11 +307,18 @@ export function WatchPageClient({
                                 onNextEpisode={handleNextEpisode}
                                 logoUrl={movie.logoUrl}
                                 genres={movie.genres}
-                                  originalTitle={movie.originalTitle}
-                                   serverName={activeServerId}
-                                   serverDisplayName={formatServerName(currentServer?.name)}
-                                   servers={seasons.map((s: any) => ({ id: s.id, name: s.name }))}
-onServerSelect={(sId) => {
+                                originalTitle={movie.originalTitle}
+                                description={movie.description}
+                                serverName={activeServerId}
+                                serverDisplayName={formatServerName(currentServer?.name)}
+                                servers={seasons.map((s: any) => ({ id: s.id, name: s.name }))}
+                                onFullscreenChange={setIsFullscreen}
+                                mediaType={movie.mediaType}
+                                releaseYear={new Date(movie.releaseDate).getFullYear()}
+                                movieDuration={movie.duration}
+                                rating={movie.rating}
+                                dbSubtitles={dbSubtitles}
+                                onServerSelect={(sId) => {
                                     const currentEpisode = activeEpisodes.find((ep: any) => ep.id === activeEpisodeIdRef.current);
                                     const currentEpNum = currentEpisode?.number;
 
@@ -338,40 +334,40 @@ onServerSelect={(sId) => {
                                     if (targetEpId) {
                                         setActiveEpisodeId(targetEpId);
                                         activeEpisodeIdRef.current = targetEpId;
-// Save watch history for the new server
-                                         const srvName = newSeason?.name || '';
-                                         watchHistoryService.addWatchHistory(movie.id, currentEpNum, movie, srvId, formatServerName(srvName))
-                                             .catch(err => console.warn('[WatchPageClient] Failed to save watch history:', err));
+                                        // Save watch history for the new server
+                                        const srvName = newSeason?.name || '';
+                                        watchHistoryService.addWatchHistory(movie.id, currentEpNum, movie, srvId, formatServerName(srvName))
+                                            .catch(err => console.warn('[WatchPageClient] Failed to save watch history:', err));
                                     } else {
                                         console.warn('[WatchPageClient] No episodes found for server:', sId);
                                     }
                                     const newUrl = `/watch/${getWatchUrlId(movie)}?server=${srvId}${targetEpId ? `&episode=${targetEpId}` : ''}`;
                                     window.history.pushState({ ...window.history.state, as: newUrl, url: newUrl }, '', newUrl);
                                 }}
-                            />
-
-                            {/* Episode Tabs - Overlapping the video */}
-                            <EpisodeTabs
-                                movieId={movie.id}
-                                externalId={movie.externalId}
-                                slug={movie.slug}
-                                provider={movie.provider}
-                                seasons={seasons}
-                                currentSeasonId={activeServerId}
-                                currentEpisodeId={activeEpisodeId}
-                                onEpisodeSelect={handleEpisodeSelect}
-                                onSeasonSelect={(sId) => {
-                                    const newSeason = seasons.find(s => s.id === sId);
-                                    const srvId = newSeason?.id || sId;
-                                    setActiveServerId(srvId);
-                                    const firstEpId = newSeason?.episodes?.[0]?.id || '';
-                                    if (firstEpId) {
-                                        setActiveEpisodeId(firstEpId);
-                                    }
-                                    const newUrl = `/watch/${getWatchUrlId(movie)}?server=${srvId}${firstEpId ? `&episode=${firstEpId}` : ''}`;
-                                    window.history.pushState({ ...window.history.state, as: newUrl, url: newUrl }, '', newUrl);
-                                }}
-                            />
+                            >
+                                {/* Episode Tabs - Perfectly aligned below video */}
+                                <EpisodeTabs
+                                    movieId={movie.id}
+                                    externalId={movie.externalId}
+                                    slug={movie.slug}
+                                    provider={movie.provider}
+                                    seasons={seasons}
+                                    currentSeasonId={activeServerId}
+                                    currentEpisodeId={activeEpisodeId}
+                                    onEpisodeSelect={handleEpisodeSelect}
+                                    onSeasonSelect={(sId) => {
+                                        const newSeason = seasons.find(s => s.id === sId);
+                                        const srvId = newSeason?.id || sId;
+                                        setActiveServerId(srvId);
+                                        const firstEpId = newSeason?.episodes?.[0]?.id || '';
+                                        if (firstEpId) {
+                                            setActiveEpisodeId(firstEpId);
+                                        }
+                                        const newUrl = `/watch/${getWatchUrlId(movie)}?server=${srvId}${firstEpId ? `&episode=${firstEpId}` : ''}`;
+                                        window.history.pushState({ ...window.history.state, as: newUrl, url: newUrl }, '', newUrl);
+                                    }}
+                                />
+                            </CurvedVideoPlayer>
                         </div>
                     </div>
                 </div>
@@ -381,8 +377,8 @@ onServerSelect={(sId) => {
                     <div className="w-full py-6">
                         <div className="mb-6">
                             <div className="flex gap-6 mb-4">
-                                <div className="hidden lg:block flex-shrink-0 w-32">
-                                    <img src={movie.posterUrl} alt={movie.title} className="w-full rounded" />
+                                <div className="hidden lg:block flex-shrink-0 w-48">
+                                    <img src={movie.posterUrl} alt={movie.title} className="w-full rounded-lg shadow-lg" />
                                 </div>
 
                                 <div className="flex-1">
@@ -407,10 +403,15 @@ onServerSelect={(sId) => {
                                         releaseDate={movie.releaseDate}
                                         duration={movie.duration}
                                         quality={movie.quality || 'HD'}
+                                        isBilingual={movie.isBilingual}
                                         className="mb-4"
                                     />
 
                                     <GenreTags genres={movie.genres} />
+
+                                    <div className="mt-4 mb-4">
+                                        <MovieStatusBadge status={movie.status} episodeCurrent={movie.episodeCurrent} />
+                                    </div>
 
                                     {movie.description && (
                                         <ExpandableText
@@ -501,7 +502,14 @@ onServerSelect={(sId) => {
                         {/* Comments and Sidebar */}
                         <div className="border-t border-white/10 pt-6">
                             <div className="flex flex-col lg:flex-row gap-8">
-                                <div className="flex-1 min-w-0">
+                                <div id="comments-section" className="flex-1 min-w-0">
+                                    {collectionPromise && (
+                                        <ErrorBoundary fallback={null}>
+                                            <Suspense fallback={<div className="h-48 bg-white/5 rounded-xl animate-pulse mb-8" />}>
+                                                <MovieCollectionSuspended promise={collectionPromise} activeMovieId={movie.id} />
+                                            </Suspense>
+                                        </ErrorBoundary>
+                                    )}
                                     <CommentSection movieId={getWatchUrlId(movie) || movie.slug || movie.id} />
                                 </div>
 
@@ -515,5 +523,51 @@ onServerSelect={(sId) => {
             </div>
         )}
     </>
+    );
+}
+
+import { ErrorBoundary, MovieRow } from '@/shared/components/ui';
+import { Suspense, use } from 'react';
+
+function MovieCollectionSuspended({ promise, activeMovieId }: { promise: Promise<any | null>, activeMovieId?: string }) {
+    const collection = use(promise);
+    if (!collection || !collection.movies || collection.movies.length <= 1) return null;
+    
+    const formattedMovies = collection.movies.map((m: any) => ({
+        id: m.id,
+        externalId: m.externalId,
+        slug: m.slug,
+        title: m.title,
+        originalTitle: m.originalTitle || '',
+        posterUrl: m.posterUrl,
+        backdropUrl: m.backdropUrl,
+        backdrops: m.backdrops,
+        year: m.releaseDate ? new Date(m.releaseDate).getFullYear() : undefined,
+        quality: m.quality || 'HD',
+        provider: m.provider || 'kkphim',
+        rating: m.rating,
+        lang: m.lang,
+        episodeCurrent: m.episodeCurrent,
+    }));
+
+    return (
+        <div className="-mt-6 mb-8 relative overflow-hidden rounded-b-xl border-b border-white/10 bg-black/40">
+            {collection.backdropUrl && (
+                <div className="absolute inset-0 z-0 pointer-events-none">
+                    <img src={collection.backdropUrl} alt={collection.name} className="w-full h-full object-cover opacity-20" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-background via-background/60 to-transparent" />
+                    <div className="absolute inset-0 bg-gradient-to-r from-background via-transparent to-transparent opacity-80" />
+                </div>
+            )}
+            <div className="relative z-10 p-6 pt-8">
+                <h3 className="text-xl font-bold text-white tracking-tight mb-6 flex items-center gap-2">
+                     <div className="w-1.5 h-6 bg-red-600 rounded-full" />
+                    {collection.name}
+                </h3>
+                <div className="-mx-4 md:mx-0">
+                    <MovieRow title="" movies={formattedMovies} fluid={true} layout="backdrop" activeMovieId={activeMovieId} />
+                </div>
+            </div>
+        </div>
     );
 }

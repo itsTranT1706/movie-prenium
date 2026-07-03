@@ -11,6 +11,7 @@ import { useAuth } from '@/features/auth';
 import { useFavorite } from '@/shared/hooks/use-favorite';
 import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
 import { useQuery } from '@tanstack/react-query';
+import { watchHistoryService } from '@/features/movies/api/watch-history.service';
 
 export interface MoviePreviewData {
     id: string;
@@ -148,6 +149,33 @@ export function HoverPreviewCard({
     const trailerUrl = movieDetail?.trailerUrl || movie.trailerUrl;
     const logoUrl = movieDetail?.logoUrl || movie.logoUrl;
     const isDataLoaded = !needsMoreData || (!isQueryLoading && (!!movieDetail || !debouncedIsHovered));
+
+    // Fetch continue watching history globally
+    const { data: continueWatchingItems = [] } = useQuery<any[]>({
+        queryKey: ['watch-history', 'continue-watching'],
+        queryFn: () => watchHistoryService.getContinueWatching(20),
+        enabled: isAuthenticated,
+    });
+
+    const watchProgress = continueWatchingItems.find((item: any) => {
+        const m = item.movie;
+        if (!m) return false;
+        return (
+            (m.id && effectiveId && m.id === effectiveId) ||
+            (m.externalId && movie.externalId && m.externalId === movie.externalId) ||
+            (m.slug && movie.slug && m.slug === movie.slug) ||
+            (m.id && movie.externalId && m.id === movie.externalId) ||
+            (m.externalId && effectiveId && m.externalId === effectiveId)
+        );
+    });
+
+    const progressPercent = (() => {
+        if (!watchProgress) return 0;
+        const wt = watchProgress.watchedTime ?? 0;
+        const dur = watchProgress.duration ?? 0;
+        if (!dur) return 0;
+        return Math.min(100, Math.round((wt / dur) * 100));
+    })();
 
     const displayMovie = {
         ...movie,
@@ -310,6 +338,8 @@ export function HoverPreviewCard({
                                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                                 style={{ border: 'none', minWidth: '140%', minHeight: '140%' }}
                             />
+                            {/* Intercept all clicks and taps so YouTube controls are never triggered */}
+                            <div className="absolute inset-0 z-10 bg-transparent" />
                         </div>
                     )}
 
@@ -347,15 +377,19 @@ export function HoverPreviewCard({
                     {(displayMovie.originalTitle || displayMovie.subtitle) && (displayMovie.originalTitle || displayMovie.subtitle) !== displayMovie.title && (
                         <p className="text-sm text-gray-400 mb-2 line-clamp-1">{displayMovie.originalTitle || displayMovie.subtitle}</p>
                     )}
-
                     {/* Action Buttons */}
                     <div className="flex items-center gap-2 mb-4">
                         <NavigationLink
-                            href={`/watch/${getWatchUrlId(displayMovie as any) || displayMovie.slug || displayMovie.id}`}
-                            className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-white hover:bg-gray-200 text-black font-semibold text-sm rounded transition-colors"
+                            href={watchProgress ? `/watch/${getWatchUrlId(displayMovie as any) || displayMovie.slug || displayMovie.id}${watchProgress.episodeNumber ? `?ep=${watchProgress.episodeNumber}` : ''}${watchProgress.serverName ? `&sv=${watchProgress.serverName}` : ''}` : `/watch/${getWatchUrlId(displayMovie as any) || displayMovie.slug || displayMovie.id}`}
+                            className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-white hover:bg-gray-200 text-black font-semibold text-sm rounded transition-colors relative overflow-hidden"
                         >
+                            {watchProgress && (
+                                <div className="absolute bottom-0 left-0 right-0 h-1 bg-black/10">
+                                    <div className="h-full bg-red-600 transition-all duration-300" style={{ width: `${progressPercent}%` }} />
+                                </div>
+                            )}
                             <Play className="w-4 h-4 fill-black" />
-                            <span>Xem ngay</span>
+                            <span>{watchProgress ? (watchProgress.episodeNumber ? `Tiếp tục T${watchProgress.episodeNumber}` : 'Tiếp tục') : 'Xem ngay'}</span>
                         </NavigationLink>
 
                         <button

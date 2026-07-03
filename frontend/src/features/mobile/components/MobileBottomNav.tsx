@@ -156,7 +156,7 @@ export function MobileBottomNav() {
         try {
             const response = await apiClient.searchMovies(trimmedQuery);
             if (response.success && response.data) {
-                setSearchResults(response.data);
+                setSearchResults(response.data?.items || []);
             } else {
                 setSearchResults([]);
             }

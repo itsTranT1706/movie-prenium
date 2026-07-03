@@ -3,7 +3,7 @@
 import { useState, useEffect, useMemo, use, Suspense } from 'react';
 import dynamic from 'next/dynamic';
 import { Play, Plus, Check, Star, Clock, Calendar, ArrowLeft, AlertCircle, Loader2, Bell, BellRing, Heart } from 'lucide-react';
-import { NavigationLink, LazySection, ExpandableText, MovieMetaBadges, MovieRow, GenreTags, AddToWatchlistButton, PhePhimTooltip, ErrorBoundary } from '@/shared/components/ui';
+import { NavigationLink, LazySection, ExpandableText, MovieMetaBadges, MovieRow, GenreTags, AddToWatchlistButton, PhePhimTooltip, ErrorBoundary, MovieStatusBadge } from '@/shared/components/ui';
 import { toast } from 'sonner';
 
 const CommentSection = dynamic(() => import('@/features/comments').then(mod => mod.CommentSection), {
@@ -36,6 +36,7 @@ interface MovieDetailClientProps {
     similarMoviesPromise?: Promise<any[]>;
     topWeeklyMoviesPromise: Promise<any[]>;
     castPromise: Promise<any[]>;
+    collectionPromise?: Promise<any | null>;
 }
 
 
@@ -46,6 +47,7 @@ export function MovieDetailClient({
     similarMoviesPromise,
     topWeeklyMoviesPromise,
     castPromise,
+    collectionPromise,
 }: MovieDetailClientProps) {
     const { user, isAuthenticated } = useAuth();
     const requireAuth = useRequireAuth();
@@ -53,6 +55,7 @@ export function MovieDetailClient({
     const isMdOrLarger = useMediaQuery('(min-width: 768px)');
     const isXlOrLarger = useMediaQuery('(min-width: 1280px)');
     const [watchProgress, setWatchProgress] = useState<WatchHistoryItem | null>(null);
+    const [activeContentTab, setActiveContentTab] = useState<'episodes' | 'cast' | 'gallery' | 'collection'>('episodes');
 
     useEffect(() => {
         setMounted(true);
@@ -66,10 +69,11 @@ export function MovieDetailClient({
                 const m = (item as any).movie;
                 if (!m) return false;
                 return (
-                    m.id === movie.id ||
-                    m.externalId === movie.externalId ||
-                    m.slug === movie.slug ||
-                    m.id === movie.externalId
+                    (m.id && movie.id && m.id === movie.id) ||
+                    (m.externalId && movie.externalId && m.externalId === movie.externalId) ||
+                    (m.slug && movie.slug && m.slug === movie.slug) ||
+                    (m.id && movie.externalId && m.id === movie.externalId) ||
+                    (m.externalId && movie.id && m.externalId === movie.id)
                 );
             });
             if (found) {
@@ -310,10 +314,15 @@ export function MovieDetailClient({
                                 releaseDate={movie.releaseDate}
                                 duration={movie.duration}
                                 quality={movie.quality}
+                                isBilingual={movie.isBilingual}
                                 className="flex-nowrap md:flex-wrap justify-center md:justify-start overflow-x-auto pb-2 md:pb-0 scrollbar-hide mb-4"
                             />
 
                             <GenreTags genres={movie.genres} className="flex-nowrap md:flex-wrap justify-center md:justify-start overflow-x-auto pb-2 md:pb-0 scrollbar-hide" />
+
+                            <div className="flex justify-center md:justify-start mt-2 mb-4">
+                                <MovieStatusBadge status={movie.status} episodeCurrent={movie.episodeCurrent} />
+                            </div>
 
                             {/* Description */}
                             {movie.description && (
@@ -367,13 +376,11 @@ export function MovieDetailClient({
                                         <span>Sắp chiếu</span>
                                     </button>
                                 )}
-                                <div className={cn(
-                                    "flex flex-row gap-3 items-center",
-                                    !isMdOrLarger && "w-full justify-start gap-0 py-2 my-4 border-y border-white/5"
-                                )}>
-                                    {!isMdOrLarger ? (
-                                        <>
-                                            {/* Netflix Style Favorite Button */}
+                                
+                                {/* Desktop: Action buttons right after CTA */}
+                                {isMdOrLarger && (
+                                    <div className="flex flex-row gap-3 items-center">
+                                        <PhePhimTooltip text={isFavorite ? "Bỏ yêu thích" : "Yêu thích"} widthClass="w-max whitespace-nowrap">
                                             <button
                                                 onClick={async () => {
                                                     if (!isFavorite) {
@@ -385,208 +392,128 @@ export function MovieDetailClient({
                                                     await toggleFavorite();
                                                 }}
                                                 disabled={isLoadingFavorite}
-                                                className={cn(
-                                                    "flex flex-col items-center justify-center gap-1.5 px-6 py-2 transition-colors shrink-0",
-                                                    isFavorite ? "text-white" : "text-gray-400"
-                                                )}
+                                                className={`cursor-pointer flex items-center justify-center w-[52px] h-[52px] md:w-11 md:h-11 rounded-full transition-all shrink-0 border-2 relative ${isFavorite
+                                                    ? 'bg-transparent text-white border-white hover:bg-white/10'
+                                                    : 'bg-transparent text-white hover:bg-white/10 border-white/20 hover:border-white/50'
+                                                    } disabled:opacity-50 disabled:cursor-not-allowed`}
                                             >
-                                                <div className="relative">
-                                                    {isLoadingFavorite || !mounted ? (
-                                                        <Loader2 className="w-6 h-6 animate-spin" />
-                                                    ) : isFavorite ? (
-                                                        <Check className="w-6 h-6" />
-                                                    ) : (
-                                                        <Heart className="w-6 h-6" />
-                                                    )}
-                                                    {/* Particle Explosion */}
-                                                    {particles.map((p) => {
-                                                        const rad = (p.angle * Math.PI) / 180;
-                                                        const x = Math.cos(rad) * p.distance;
-                                                        const y = Math.sin(rad) * p.distance;
-                                                        return (
-                                                            <span
-                                                                key={p.id}
-                                                                className={cn("absolute rounded-full pointer-events-none animate-particle-pop z-[1000]", p.color)}
-                                                                style={{
-                                                                    left: '50%',
-                                                                    top: '50%',
-                                                                    width: `${p.size}px`,
-                                                                    height: `${p.size}px`,
-                                                                    marginLeft: `${-p.size/2}px`,
-                                                                    marginTop: `${-p.size/2}px`,
-                                                                    '--pop-x': `${x}px`,
-                                                                    '--pop-y': `${y}px`,
-                                                                    animationDelay: `${p.delay}s`,
-                                                                } as React.CSSProperties}
-                                                            />
-                                                        );
-                                                    })}
-                                                </div>
-                                                <span className="text-[10px] font-medium whitespace-nowrap">
-                                                    {isFavorite ? 'Đã thích' : 'Yêu thích'}
-                                                </span>
+                                                {isLoadingFavorite || !mounted ? (
+                                                    <Loader2 className="w-5 h-5 animate-spin" />
+                                                ) : isFavorite ? (
+                                                    <Check className="w-5 h-5" />
+                                                ) : (
+                                                    <Heart className="w-5 h-5" />
+                                                )}
+
+                                                {/* Particle Explosion */}
+                                                {particles.map((p) => {
+                                                    const rad = (p.angle * Math.PI) / 180;
+                                                    const x = Math.cos(rad) * p.distance;
+                                                    const y = Math.sin(rad) * p.distance;
+                                                    return (
+                                                        <span
+                                                            key={p.id}
+                                                            className={cn("absolute rounded-full pointer-events-none animate-particle-pop z-[1000]", p.color)}
+                                                            style={{
+                                                                left: '50%',
+                                                                top: '50%',
+                                                                width: `${p.size}px`,
+                                                                height: `${p.size}px`,
+                                                                marginLeft: `${-p.size/2}px`,
+                                                                marginTop: `${-p.size/2}px`,
+                                                                '--pop-x': `${x}px`,
+                                                                '--pop-y': `${y}px`,
+                                                                animationDelay: `${p.delay}s`,
+                                                            } as React.CSSProperties}
+                                                        />
+                                                    );
+                                                })}
                                             </button>
+                                        </PhePhimTooltip>
+                                    
+                                        <PhePhimTooltip text="Danh sách xem" widthClass="w-max whitespace-nowrap">
+                                            <AddToWatchlistButton movie={movie} variant="circle" />
+                                        </PhePhimTooltip>
 
-                                            {/* Netflix Style Watchlist Button */}
-                                            <AddToWatchlistButton movie={movie} variant="netflix-tab" className="px-6" />
-
-                                            {/* Netflix Style Bell Button */}
-                                            {isFavorite && (movie.mediaType === 'TV' || movie.mediaType === 'tv' || movie.mediaType === 'series' || (seasons && seasons.length > 0) || isUpcoming) && (
-                                                <button
-                                                    onClick={() => {
-                                                        if (isUpcoming) {
-                                                            toggleAvailabilityNotification();
-                                                        } else {
-                                                            toggleNotification();
-                                                        }
-                                                        setShowBellTooltip(false);
-                                                    }}
-                                                    disabled={isLoadingNotify || !mounted}
-                                                    className={cn(
-                                                        "flex flex-col items-center justify-center gap-1.5 px-6 py-2 transition-colors shrink-0 relative",
-                                                        (isUpcoming ? notifyWhenAvailable : notifyOnNewEpisode) ? "text-red-500" : "text-gray-400"
-                                                    )}
-                                                >
-                                                    {isLoadingNotify ? (
-                                                        <Loader2 className="w-6 h-6 animate-spin" />
-                                                    ) : (isUpcoming ? notifyWhenAvailable : notifyOnNewEpisode) ? (
-                                                        <BellRing className="w-6 h-6" />
-                                                    ) : (
-                                                        <Bell className="w-6 h-6" />
-                                                    )}
-                                                    <span className="text-[10px] font-medium whitespace-nowrap">Thông báo</span>
-                                                </button>
-                                            )}
-                                        </>
-                                    ) : (
-                                        <>
-                                            <PhePhimTooltip text={isFavorite ? "Bỏ yêu thích" : "Yêu thích"} widthClass="w-max whitespace-nowrap">
-                                                <button
-                                                    onClick={async () => {
-                                                        if (!isFavorite) {
-                                                            setIsJustAdded(true);
-                                                            triggerExplosion();
-                                                        } else {
-                                                            setIsJustAdded(false);
-                                                        }
-                                                        await toggleFavorite();
-                                                    }}
-                                                    disabled={isLoadingFavorite}
-                                                    className={`cursor-pointer flex items-center justify-center w-[52px] h-[52px] md:w-11 md:h-11 rounded-full transition-all shrink-0 border relative ${isFavorite
-                                                        ? 'bg-black/40 text-white border-white hover:bg-white/10'
-                                                        : 'bg-black/40 text-white hover:bg-white/10 border-white/20 hover:border-white/50'
-                                                        } disabled:opacity-50 disabled:cursor-not-allowed`}
-                                                >
-                                                    {isLoadingFavorite || !mounted ? (
-                                                        <Loader2 className="w-5 h-5 animate-spin" />
-                                                    ) : isFavorite ? (
-                                                        <Check className="w-5 h-5" />
-                                                    ) : (
-                                                        <Heart className="w-5 h-5" />
-                                                    )}
-
-                                                    {/* Particle Explosion */}
-                                                    {particles.map((p) => {
-                                                        const rad = (p.angle * Math.PI) / 180;
-                                                        const x = Math.cos(rad) * p.distance;
-                                                        const y = Math.sin(rad) * p.distance;
-                                                        return (
-                                                            <span
-                                                                key={p.id}
-                                                                className={cn("absolute rounded-full pointer-events-none animate-particle-pop z-[1000]", p.color)}
-                                                                style={{
-                                                                    left: '50%',
-                                                                    top: '50%',
-                                                                    width: `${p.size}px`,
-                                                                    height: `${p.size}px`,
-                                                                    marginLeft: `${-p.size/2}px`,
-                                                                    marginTop: `${-p.size/2}px`,
-                                                                    '--pop-x': `${x}px`,
-                                                                    '--pop-y': `${y}px`,
-                                                                    animationDelay: `${p.delay}s`,
-                                                                } as React.CSSProperties}
-                                                            />
-                                                        );
-                                                    })}
-                                                </button>
-                                            </PhePhimTooltip>
-                                        
-                                            <PhePhimTooltip text="Danh sách xem" widthClass="w-max whitespace-nowrap">
-                                                <AddToWatchlistButton movie={movie} variant="circle" />
-                                            </PhePhimTooltip>
-
-                                            {/* Nút Chuông Premium (Chỉ hiện khi đã thích & là phim bộ hoặc phim sắp chiếu) */}
-                                            {isFavorite && (movie.mediaType === 'TV' || movie.mediaType === 'tv' || movie.mediaType === 'series' || (seasons && seasons.length > 0) || isUpcoming) && (
-                                                <div className="relative w-[52px] h-[52px] md:w-11 md:h-11 shrink-0">
-                                                    <AnimatePresence>
-                                                        {showBellTooltip && (
-                                                            <motion.div
-                                                                initial={{ opacity: 0, y: 8, scale: 0.95 }}
-                                                                animate={{ opacity: 1, y: 0, scale: 1 }}
-                                                                exit={{ opacity: 0, y: 6, scale: 0.95 }}
-                                                                transition={{ type: 'spring', stiffness: 450, damping: 16, delay: 0.5 }}
-                                                                onClick={() => setShowBellTooltip(false)}
-                                                                className="absolute bottom-full mb-3 left-0 md:left-1/2 md:-translate-x-1/2 z-50 w-max whitespace-nowrap bg-[#1a1a1a]/95 backdrop-blur-md text-zinc-200 font-medium text-xs px-3.5 py-2 rounded-lg border border-white/10 shadow-[0_8px_30px_rgba(0,0,0,0.85)] cursor-pointer select-none flex items-center gap-1.5"
-                                                            >
-                                                                <span>{isUpcoming ? 'Bật nhận thông báo khi phim ra mắt nhé 🔔' : 'Bật nhận thông báo tập mới nhé 🔔'}</span>
-                                                                {/* Triangle pointing down */}
-                                                                <div className="absolute top-full left-[20px] md:left-1/2 md:-translate-x-1/2 border-x-[6px] border-x-transparent border-t-[6px] border-t-[#1a1a1a]/95" />
-                                                            </motion.div>
-                                                        )}
-                                                    </AnimatePresence>
-
-                                                    <PhePhimTooltip 
-                                                        text={isUpcoming 
-                                                            ? (notifyWhenAvailable ? 'Tắt thông báo phim ra mắt' : 'Bật thông báo phim ra mắt')
-                                                            : (notifyOnNewEpisode ? 'Tắt thông báo tập mới' : 'Bật thông báo tập mới')
-                                                        }
-                                                        widthClass="w-max whitespace-nowrap"
-                                                    >
-                                                        <motion.button
-                                                            initial={{ scale: 0.8, opacity: 0 }}
-                                                            animate={{ scale: 1, opacity: 1 }}
-                                                            transition={{ type: 'spring', stiffness: 450, damping: 16 }}
-                                                            onClick={() => {
-                                                                if (isUpcoming) {
-                                                                    toggleAvailabilityNotification();
-                                                                } else {
-                                                                    toggleNotification();
-                                                                }
-                                                                setShowBellTooltip(false);
-                                                            }}
-                                                            disabled={isLoadingNotify || !mounted}
-                                                            className={`
-                                                                group cursor-pointer relative flex items-center justify-center w-[52px] h-[52px] md:w-11 md:h-11 rounded-lg md:rounded-full shrink-0 transition-colors duration-300
-                                                                ${(isUpcoming ? notifyWhenAvailable : notifyOnNewEpisode) 
-                                                                    ? 'bg-red-500/10 border border-red-500/30 hover:bg-red-500/20 hover:border-red-500/50 shadow-[0_0_15px_rgba(239,68,68,0.15)]' 
-                                                                    : 'bg-white/10 hover:bg-white/20 border border-white/10'
-                                                                }
-                                                                disabled:opacity-50 disabled:cursor-not-allowed
-                                                            `}
+                                        {/* Nút Chuông Premium (Chỉ hiện khi đã thích & là phim bộ hoặc phim sắp chiếu) */}
+                                        {isFavorite && (movie.mediaType === 'TV' || movie.mediaType === 'tv' || movie.mediaType === 'series' || (seasons && seasons.length > 0) || isUpcoming) && (
+                                            <div className="relative w-[52px] h-[52px] md:w-11 md:h-11 shrink-0">
+                                                <AnimatePresence>
+                                                    {showBellTooltip && (
+                                                        <motion.div
+                                                            initial={{ opacity: 0, y: 8, scale: 0.95 }}
+                                                            animate={{ opacity: 1, y: 0, scale: 1 }}
+                                                            exit={{ opacity: 0, y: 6, scale: 0.95 }}
+                                                            transition={{ type: 'spring', stiffness: 450, damping: 16, delay: 0.5 }}
+                                                            onClick={() => setShowBellTooltip(false)}
+                                                            className="absolute bottom-full mb-3 left-0 md:left-1/2 md:-translate-x-1/2 z-50 w-max whitespace-nowrap bg-[#1a1a1a]/95 backdrop-blur-md text-zinc-200 font-medium text-xs px-3.5 py-2 rounded-lg border border-white/10 shadow-[0_8px_30px_rgba(0,0,0,0.85)] cursor-pointer select-none flex items-center gap-1.5"
                                                         >
-                                                            {isLoadingNotify ? (
-                                                                <Loader2 className="w-5 h-5 animate-spin text-white" />
-                                                            ) : (isUpcoming ? notifyWhenAvailable : notifyOnNewEpisode) ? (
-                                                                <>
-                                                                    {/* Hiệu ứng pulse tỏa sáng */}
-                                                                    <span className="absolute inset-0 rounded-lg md:rounded-full animate-ping opacity-15 bg-red-500"></span>
-                                                                    <BellRing className="w-5 h-5 text-red-500 drop-shadow-md group-hover:scale-110 transition-transform" />
-                                                                </>
-                                                            ) : (
-                                                                <Bell className="w-5 h-5 text-white/70 group-hover:text-white group-hover:rotate-12 transition-transform" />
-                                                            )}
-                                                        </motion.button>
-                                                    </PhePhimTooltip>
-                                                </div>
-                                            )}
-                                        </>
-                                    )}
-                                </div>
+                                                            <span>{isUpcoming ? 'Bật nhận thông báo khi phim ra mắt nhé 🔔' : 'Bật nhận thông báo tập mới nhé 🔔'}</span>
+                                                            {/* Triangle pointing down */}
+                                                            <div className="absolute top-full left-[20px] md:left-1/2 md:-translate-x-1/2 border-x-[6px] border-x-transparent border-t-[6px] border-t-[#1a1a1a]/95" />
+                                                        </motion.div>
+                                                    )}
+                                                </AnimatePresence>
+
+                                                <PhePhimTooltip 
+                                                    text={isUpcoming 
+                                                        ? (notifyWhenAvailable ? 'Tắt thông báo phim ra mắt' : 'Bật thông báo phim ra mắt')
+                                                        : (notifyOnNewEpisode ? 'Tắt thông báo tập mới' : 'Bật thông báo tập mới')
+                                                    }
+                                                    widthClass="w-max whitespace-nowrap"
+                                                >
+                                                    <motion.button
+                                                        initial={{ scale: 0.8, opacity: 0 }}
+                                                        animate={{ scale: 1, opacity: 1 }}
+                                                        transition={{ type: 'spring', stiffness: 450, damping: 16 }}
+                                                        onClick={() => {
+                                                            if (isUpcoming) {
+                                                                toggleAvailabilityNotification();
+                                                            } else {
+                                                                toggleNotification();
+                                                            }
+                                                            setShowBellTooltip(false);
+                                                        }}
+                                                        disabled={isLoadingNotify || !mounted}
+                                                        className={`
+                                                            group cursor-pointer relative flex items-center justify-center w-[52px] h-[52px] md:w-11 md:h-11 rounded-lg md:rounded-full shrink-0 transition-colors duration-300
+                                                            ${(isUpcoming ? notifyWhenAvailable : notifyOnNewEpisode) 
+                                                                ? 'bg-red-500/10 border border-red-500/30 hover:bg-red-500/20 hover:border-red-500/50 shadow-[0_0_15px_rgba(239,68,68,0.15)]' 
+                                                                : 'bg-white/10 hover:bg-white/20 border border-white/10'
+                                                            }
+                                                            disabled:opacity-50 disabled:cursor-not-allowed
+                                                        `}
+                                                    >
+                                                        {isLoadingNotify ? (
+                                                            <Loader2 className="w-5 h-5 animate-spin text-white" />
+                                                        ) : (isUpcoming ? notifyWhenAvailable : notifyOnNewEpisode) ? (
+                                                            <>
+                                                                {/* Hiệu ứng pulse tỏa sáng */}
+                                                                <span className="absolute inset-0 rounded-lg md:rounded-full animate-ping opacity-15 bg-red-500"></span>
+                                                                <BellRing className="w-5 h-5 text-red-500 drop-shadow-md group-hover:scale-110 transition-transform" />
+                                                            </>
+                                                        ) : (
+                                                            <Bell className="w-5 h-5 text-white/70 group-hover:text-white group-hover:rotate-12 transition-transform" />
+                                                        )}
+                                                    </motion.button>
+                                                </PhePhimTooltip>
+                                            </div>
+                                        )}
+                                    </div>
+                                )}
                             </div>
 
-                            {/* Credits */}
-                            {(movie.director || movie.cast) && (
+                            {/* Mobile: Credits before action buttons | Desktop: Credits stays here */}
+                            {!isMdOrLarger && (movie.director || movie.country || movie.cast) && (
                                 <div className="space-y-2 text-sm max-w-xl mb-6">
+                                    {movie.country && (Array.isArray(movie.country) ? movie.country.length > 0 : movie.country) && (
+                                        <div className="text-gray-400 flex gap-1">
+                                            <span className="text-gray-500 shrink-0">Quốc gia:</span>
+                                            <span className="text-white">
+                                                {Array.isArray(movie.country) ? movie.country.join(', ') : movie.country}
+                                            </span>
+                                        </div>
+                                    )}
                                     {movie.director && (
                                         <div className="text-gray-400 flex gap-1">
                                             <span className="text-gray-500 shrink-0">Đạo diễn:</span>
@@ -607,63 +534,134 @@ export function MovieDetailClient({
                                 </div>
                             )}
 
-                            {/* Cast List - Compact in Center Column */}
-                            <div className="-ml-1">
-                                <ErrorBoundary fallback={
-                                    <div className="p-4 rounded-lg bg-white/5 text-zinc-500 text-xs mt-4">
-                                        Không thể tải danh sách diễn viên.
-                                    </div>
-                                }>
-                                    <Suspense fallback={
-                                        <div className="animate-pulse flex flex-wrap gap-3 mt-4 pt-4">
-                                            {[...Array(6)].map((_, i) => (
-                                                <div key={i} className="flex flex-col items-center gap-1.5 w-16">
-                                                    <div className="w-16 h-16 rounded-full bg-zinc-800" />
-                                                    <div className="w-12 h-2 bg-zinc-800 rounded mt-1" />
-                                                </div>
-                                            ))}
+                            {/* Mobile: Action buttons | Desktop: Nothing */}
+                            {!isMdOrLarger && (
+                                <div className="flex flex-row gap-3 items-center w-full justify-start gap-0 py-2 border-y border-white/5">
+                                    {/* Netflix Style Favorite Button */}
+                                    <button
+                                        onClick={async () => {
+                                            if (!isFavorite) {
+                                                setIsJustAdded(true);
+                                                triggerExplosion();
+                                            } else {
+                                                setIsJustAdded(false);
+                                            }
+                                            await toggleFavorite();
+                                        }}
+                                        disabled={isLoadingFavorite}
+                                        className={cn(
+                                            "flex flex-col items-center justify-center gap-1.5 px-6 py-2 transition-colors shrink-0",
+                                            isFavorite ? "text-white" : "text-gray-400"
+                                        )}
+                                    >
+                                        <div className="relative">
+                                            {isLoadingFavorite || !mounted ? (
+                                                <Loader2 className="w-6 h-6 animate-spin" />
+                                            ) : isFavorite ? (
+                                                <Check className="w-6 h-6" />
+                                            ) : (
+                                                <Heart className="w-6 h-6" />
+                                            )}
+                                            {/* Particle Explosion */}
+                                            {particles.map((p) => {
+                                                const rad = (p.angle * Math.PI) / 180;
+                                                const x = Math.cos(rad) * p.distance;
+                                                const y = Math.sin(rad) * p.distance;
+                                                return (
+                                                    <span
+                                                        key={p.id}
+                                                        className={cn("absolute rounded-full pointer-events-none animate-particle-pop z-[1000]", p.color)}
+                                                        style={{
+                                                            left: '50%',
+                                                            top: '50%',
+                                                            width: `${p.size}px`,
+                                                            height: `${p.size}px`,
+                                                            marginLeft: `${-p.size/2}px`,
+                                                            marginTop: `${-p.size/2}px`,
+                                                            '--pop-x': `${x}px`,
+                                                            '--pop-y': `${y}px`,
+                                                            animationDelay: `${p.delay}s`,
+                                                        } as React.CSSProperties}
+                                                    />
+                                                );
+                                            })}
                                         </div>
-                                    }>
-                                        <MovieCastListSuspended movieId={movie.id} externalId={movie.externalId} promise={castPromise} />
-                                    </Suspense>
-                                </ErrorBoundary>
-                            </div>
+                                        <span className="text-[10px] font-medium whitespace-nowrap">
+                                            {isFavorite ? 'Đã thích' : 'Yêu thích'}
+                                        </span>
+                                    </button>
 
-                            {/* Mobile/Tablet: Community Pulse & Gallery (hidden on xl+) */}
+                                    {/* Netflix Style Watchlist Button */}
+                                    <AddToWatchlistButton movie={movie} variant="netflix-tab" className="px-6" />
+
+                                    {/* Netflix Style Bell Button */}
+                                    {isFavorite && (movie.mediaType === 'TV' || movie.mediaType === 'tv' || movie.mediaType === 'series' || (seasons && seasons.length > 0) || isUpcoming) && (
+                                        <button
+                                            onClick={() => {
+                                                if (isUpcoming) {
+                                                    toggleAvailabilityNotification();
+                                                } else {
+                                                    toggleNotification();
+                                                }
+                                                setShowBellTooltip(false);
+                                            }}
+                                            disabled={isLoadingNotify || !mounted}
+                                            className={cn(
+                                                "flex flex-col items-center justify-center gap-1.5 px-6 py-2 transition-colors shrink-0 relative",
+                                                (isUpcoming ? notifyWhenAvailable : notifyOnNewEpisode) ? "text-red-500" : "text-gray-400"
+                                            )}
+                                        >
+                                            {isLoadingNotify ? (
+                                                <Loader2 className="w-6 h-6 animate-spin" />
+                                            ) : (isUpcoming ? notifyWhenAvailable : notifyOnNewEpisode) ? (
+                                                <BellRing className="w-6 h-6" />
+                                            ) : (
+                                                <Bell className="w-6 h-6" />
+                                            )}
+                                            <span className="text-[10px] font-medium whitespace-nowrap">Thông báo</span>
+                                        </button>
+                                    )}
+                                </div>
+                            )}
+
+                            {/* Desktop: Credits */}
+                            {isMdOrLarger && (movie.director || movie.country || movie.cast) && (
+                                <div className="space-y-2 text-sm max-w-xl mb-6">
+                                    {movie.country && (Array.isArray(movie.country) ? movie.country.length > 0 : movie.country) && (
+                                        <div className="text-gray-400 flex gap-1">
+                                            <span className="text-gray-500 shrink-0">Quốc gia:</span>
+                                            <span className="text-white">
+                                                {Array.isArray(movie.country) ? movie.country.join(', ') : movie.country}
+                                            </span>
+                                        </div>
+                                    )}
+                                    {movie.director && (
+                                        <div className="text-gray-400 flex gap-1">
+                                            <span className="text-gray-500 shrink-0">Đạo diễn:</span>
+                                            <span className="text-white" dangerouslySetInnerHTML={{ __html: movie.director }} />
+                                        </div>
+                                    )}
+                                    {movie.cast && (
+                                        <div className="text-gray-400 flex gap-1">
+                                            <span className="text-gray-500 shrink-0">Diễn viên:</span>
+                                            <span
+                                                className="text-white"
+                                                dangerouslySetInnerHTML={{
+                                                    __html: Array.isArray(movie.cast) ? movie.cast.join(', ') : movie.cast
+                                                }}
+                                            />
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+
+
+
+                            {/* Mobile/Tablet: Community Pulse (hidden on xl+) */}
                             <div className="xl:hidden mt-6 space-y-6">
                                 {isMdOrLarger && (
                                     <CommunityPulse movie={movie} comments={comments} />
                                 )}
-
-                                {/* Gallery for mobile - simplified layout */}
-                                <div className="overflow-hidden rounded-xl">
-                                    <Gallery3DCarousel items={[
-                                        ...(movie.trailerUrl ? [{
-                                            id: 'trailer',
-                                            type: 'video' as const,
-                                            url: movie.trailerUrl,
-                                            title: 'Trailer',
-                                            rating: movie.rating,
-                                            category: movie.genres?.[0],
-                                            duration: '2:30'
-                                        }] : []),
-                                        ...(movie.backdrops?.slice(0, 5).map((url: string, i: number) => ({
-                                            id: `backdrop-${i}`,
-                                            type: 'image' as const,
-                                            url: url,
-                                            title: `Backdrop ${i + 1}`,
-                                            rating: movie.rating,
-                                            category: movie.genres?.[0]
-                                        })) || []),
-                                        ...(!movie.backdrops?.length ? [{
-                                            id: 'poster',
-                                            type: 'image' as const,
-                                            url: movie.posterUrl,
-                                            title: movie.title,
-                                            rating: movie.rating
-                                        }] : [])
-                                    ]} />
-                                </div>
                             </div>
                         </div>
 
@@ -709,79 +707,190 @@ export function MovieDetailClient({
                     </div>
                 </div>
 
+{/* Main Content Section with 2 Columns */}
+                <div className="container mx-auto max-w-[1200px] px-4 md:px-6 mt-0 md:mt-12">
+                    <div className="pt-0 md:pt-8">
+                        {/* Tab header container that spans across and has border-b acting as the divider */}
+                        <div className="flex items-center gap-4 border-b border-white/10 pb-0.5 mb-4 md:mb-8">
+                            <button
+                                onClick={() => setActiveContentTab('episodes')}
+                                className={`text-base font-bold transition-all relative pb-3 px-2 -mb-[3px] ${
+                                    activeContentTab === 'episodes'
+                                        ? 'text-white border-b-2 border-white'
+                                        : 'text-zinc-500 hover:text-white'
+                                }`}
+                            >
+                                Tập phim
+                            </button>
+                            
+                            <div className="w-[1.5px] h-3.5 bg-white/20 self-center mb-3" />
 
-                {/* Main Content Section with 2 Columns */}
-                <div className="container mx-auto max-w-[1200px] px-4 md:px-6 mt-12">
-                    <div className="border-t border-white/10 pt-8">
+                            {/* Desktop: Diễn viên chính | Mobile: Gallery */}
+                            {isXlOrLarger ? (
+                                <button
+                                    onClick={() => setActiveContentTab('cast')}
+                                    className={`text-base font-bold transition-all relative pb-3 px-2 -mb-[3px] ${
+                                        activeContentTab === 'cast'
+                                            ? 'text-white border-b-2 border-white'
+                                            : 'text-zinc-500 hover:text-white'
+                                    }`}
+                                >
+                                    Diễn viên chính
+                                </button>
+                            ) : (
+                                <button
+                                    onClick={() => setActiveContentTab('gallery')}
+                                    className={`text-base font-bold transition-all relative pb-3 px-2 -mb-[3px] ${
+                                        activeContentTab === 'gallery'
+                                            ? 'text-white border-b-2 border-white'
+                                            : 'text-zinc-500 hover:text-white'
+                                    }`}
+                                >
+                                    Gallery
+                                </button>
+                            )}
+                            
+                            {collectionPromise && (
+                                <Suspense fallback={null}>
+                                    <CollectionTabButtonSuspended 
+                                        promise={collectionPromise} 
+                                        isActive={activeContentTab === 'collection'} 
+                                        onClick={() => setActiveContentTab('collection')} 
+                                    />
+                                </Suspense>
+                            )}
+                        </div>
+
                         <div className="flex flex-col lg:flex-row gap-8 lg:gap-0">
                             {/* Left Column: Episodes + Comments */}
                             <div className="flex-1 min-w-0 lg:pr-8">
-                                {seasons && seasons.length > 0 ? (
-                                    <EpisodeSelector
-                                        movieId={movie.id}
-                                        externalId={movie.externalId}
-                                        slug={movie.slug}
-                                        provider={movie.provider}
-                                        seasons={seasons}
-                                        currentSeasonId="server1"
-                                        currentEpisodeId="e1"
-                                        showSubtitleToggle={true}
-                                        showAutoPlay={false}
-                                        basePath="movies"
-                                        mediaType={movie?.mediaType}
-                                        movieTitle={movie?.title}
-                                        backdropUrl={displayBackdrop}
-                                    />
-                                ) : (
-                                    <div>
-                                        <div className="flex gap-3 bg-white/5 border border-white/10 rounded-lg p-4 mb-6 backdrop-blur-sm">
-                                            <AlertCircle className="w-5 h-5 text-white/60 shrink-0 mt-0.5" />
-                                            <div className="space-y-1">
-                                                <h4 className="text-sm font-medium text-white">Thông báo</h4>
-                                                <p className="text-sm text-zinc-400 leading-relaxed">
-                                                    Nếu phim bạn cần tìm chưa có, vui lòng sử dụng chức năng tìm kiếm để tìm bản khác phù hợp hơn.
-                                                </p>
-                                            </div>
-                                        </div>
-                                        <h3 className="text-2xl font-bold text-white tracking-tight mb-4">Các bản chiếu</h3>
-                                        <div className="relative overflow-hidden rounded-xl bg-[#1e1e1e] border border-white/10 w-full max-w-[300px]">
-                                            <div className="aspect-[2.2/1] relative">
-                                                {/* Background Image with Overlay */}
-                                                <div className="absolute inset-0 z-0">
-                                                    <img
-                                                        src={displayBackdrop}
-                                                        alt={movie?.title}
-                                                        className="w-full h-full object-cover opacity-50"
-                                                    />
-                                                    <div className="absolute inset-0 bg-gradient-to-r from-[#202020] via-[#202020]/95 to-transparent" />
-                                                </div>
 
-                                                <div className="relative z-10 p-4 h-full flex flex-col justify-center items-start">
-                                                    {/* Badge */}
-                                                    <div className="flex items-center gap-1.5 mb-2 px-2 py-0.5 bg-indigo-500/20 border border-indigo-500/30 rounded text-[10px] font-semibold text-indigo-200">
-                                                        <Clock className="w-3 h-3" />
-                                                        <span>Sắp chiếu</span>
+                                {activeContentTab === 'episodes' ? (
+                                    seasons && seasons.length > 0 ? (
+                                        <EpisodeSelector
+                                            movieId={movie.id}
+                                            externalId={movie.externalId}
+                                            slug={movie.slug}
+                                            provider={movie.provider}
+                                            seasons={seasons}
+                                            currentSeasonId="server1"
+                                            currentEpisodeId="e1"
+                                            showSubtitleToggle={true}
+                                            showAutoPlay={false}
+                                            basePath="movies"
+                                            mediaType={movie?.mediaType}
+                                            movieTitle={movie?.title}
+                                            backdropUrl={displayBackdrop}
+                                        />
+                                    ) : (
+                                        <div>
+                                            <div className="flex gap-3 bg-white/5 border border-white/10 rounded-lg p-4 mb-6 backdrop-blur-sm">
+                                                <AlertCircle className="w-5 h-5 text-white/60 shrink-0 mt-0.5" />
+                                                <div className="space-y-1">
+                                                    <h4 className="text-sm font-medium text-white">Thông báo</h4>
+                                                    <p className="text-sm text-zinc-400 leading-relaxed">
+                                                        Nếu phim bạn cần tìm chưa có, vui lòng sử dụng chức năng tìm kiếm để tìm bản khác phù hợp hơn.
+                                                    </p>
+                                                </div>
+                                            </div>
+                                            <h3 className="text-2xl font-bold text-white tracking-tight mb-4">Các bản chiếu</h3>
+                                            <div className="relative overflow-hidden rounded-xl bg-[#1e1e1e] border border-white/10 w-full max-w-[300px]">
+                                                <div className="aspect-[2.2/1] relative">
+                                                    {/* Background Image with Overlay */}
+                                                    <div className="absolute inset-0 z-0">
+                                                        <img
+                                                            src={displayBackdrop}
+                                                            alt={movie?.title}
+                                                            className="w-full h-full object-cover opacity-50"
+                                                        />
+                                                        <div className="absolute inset-0 bg-gradient-to-r from-[#202020] via-[#202020]/95 to-transparent" />
                                                     </div>
 
-                                                    {/* Title */}
-                                                    <h4 className="text-sm font-bold text-white mb-3 line-clamp-1 pr-8">
-                                                        {movie?.title}
-                                                    </h4>
+                                                    <div className="relative z-10 p-4 h-full flex flex-col justify-center items-start">
+                                                        {/* Badge */}
+                                                        <div className="flex items-center gap-1.5 mb-2 px-2 py-0.5 bg-indigo-500/20 border border-indigo-500/30 rounded text-[10px] font-semibold text-indigo-200">
+                                                            <Clock className="w-3 h-3" />
+                                                            <span>Sắp chiếu</span>
+                                                        </div>
 
-                                                    {/* Button */}
-                                                    <button disabled className="px-3 py-1.5 bg-white/10 text-white/50 text-[10px] font-bold rounded cursor-not-allowed border border-white/5">
-                                                        Đang cập nhật
-                                                    </button>
+                                                        {/* Title */}
+                                                        <h4 className="text-sm font-bold text-white mb-3 line-clamp-1 pr-8">
+                                                            {movie?.title}
+                                                        </h4>
+
+                                                        {/* Button */}
+                                                        <button disabled className="px-3 py-1.5 bg-white/10 text-white/50 text-[10px] font-bold rounded cursor-not-allowed border border-white/5">
+                                                            Đang cập nhật
+                                                        </button>
+                                                    </div>
                                                 </div>
                                             </div>
                                         </div>
+                                    )
+                                ) : (activeContentTab === 'cast' && isXlOrLarger) ? (
+                                    <div className="mb-8">
+                                        <ErrorBoundary fallback={
+                                            <div className="p-4 rounded-lg bg-white/5 text-zinc-500 text-xs">
+                                                Không thể tải danh sách diễn viên.
+                                            </div>
+                                        }>
+                                            <Suspense fallback={
+                                                <div className="animate-pulse flex flex-wrap gap-3">
+                                                    {[...Array(6)].map((_, i) => (
+                                                        <div key={i} className="flex flex-col items-center gap-1.5 w-16">
+                                                            <div className="w-16 h-16 rounded-full bg-zinc-800" />
+                                                            <div className="w-12 h-2 bg-zinc-800 rounded mt-1" />
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            }>
+                                                <MovieCastListSuspended movieId={movie.id} externalId={movie.externalId} promise={castPromise} />
+                                            </Suspense>
+                                        </ErrorBoundary>
                                     </div>
+                                ) : activeContentTab === 'gallery' ? (
+                                    <div className="mb-8 overflow-visible">
+                                        <Gallery3DCarousel items={[
+                                            ...(movie.trailerUrl ? [{
+                                                id: 'trailer',
+                                                type: 'video' as const,
+                                                url: movie.trailerUrl,
+                                                title: 'Trailer',
+                                                rating: movie.rating,
+                                                category: movie.genres?.[0],
+                                                duration: '2:30'
+                                            }] : []),
+                                            ...(movie.backdrops?.slice(0, 5).map((url: string, i: number) => ({
+                                                id: `backdrop-${i}`,
+                                                type: 'image' as const,
+                                                url: url,
+                                                title: `Backdrop ${i + 1}`,
+                                                rating: movie.rating,
+                                                category: movie.genres?.[0]
+                                            })) || []),
+                                            ...(!movie.backdrops?.length ? [{
+                                                id: 'poster',
+                                                type: 'image' as const,
+                                                url: movie.posterUrl,
+                                                title: movie.title,
+                                                rating: movie.rating
+                                            }] : [])
+                                        ]} />
+                                    </div>
+                                ) : (
+                                    collectionPromise && (
+                                        <ErrorBoundary fallback={null}>
+                                            <Suspense fallback={<div className="h-48 bg-white/5 rounded-xl animate-pulse mb-8" />}>
+                                                <MovieCollectionSuspended promise={collectionPromise} activeMovieId={movie.id} />
+                                            </Suspense>
+                                        </ErrorBoundary>
+                                    )
                                 )}
 
                                 {/* Comments Section */}
                                 {isMdOrLarger && (
-                                    <div className="mt-12 pt-8 border-t border-white/10">
-                                        <CommentSection movieId={movie?.externalId || movie?.id} />
+                                    <div id="comments-section" className="mt-12 pt-8 border-t border-white/10">
+                                        <CommentSection movieId={getWatchUrlId(movie) || movie?.slug || movie?.id} />
                                     </div>
                                 )}
                             </div>
@@ -830,7 +939,7 @@ function TrailerEmbed({ url, title }: { url: string; title: string }) {
     if (!url) return null;
 
     const videoId = getYouTubeVideoId(url);
-    const embedUrl = videoId ? `https://www.youtube.com/embed/${videoId}` : url;
+    const embedUrl = videoId ? `https://www.youtube.com/embed/${videoId}?controls=0&rel=0&modestbranding=1` : url;
 
     // Only render if it looks like a valid embeddable URL or we extracted an ID
     if (!videoId && !url.includes('embed')) return null;
@@ -862,5 +971,70 @@ function MovieCastListSuspended({ movieId, externalId, promise }: { movieId: str
 function TopWeeklyMoviesSuspended({ promise }: { promise: Promise<any[]> }) {
     const resolvedMovies = use(promise);
     return <TopWeeklyMoviesSidebar movies={resolvedMovies} title="Bảng xếp hạng Top 10" />;
+}
+
+function MovieCollectionSuspended({ promise, activeMovieId }: { promise: Promise<any | null>, activeMovieId?: string }) {
+    const collection = use(promise);
+    if (!collection || !collection.movies || collection.movies.length <= 1) return null;
+    
+    // Convert collection movies to MovieRow format
+    const formattedMovies = collection.movies.map((m: any) => ({
+        id: m.id,
+        externalId: m.externalId,
+        slug: m.slug,
+        title: m.title,
+        originalTitle: m.originalTitle || '',
+        posterUrl: m.posterUrl,
+        backdropUrl: m.backdropUrl,
+        backdrops: m.backdrops,
+        year: m.releaseDate ? new Date(m.releaseDate).getFullYear() : undefined,
+        quality: m.quality || 'HD',
+        provider: m.provider || 'kkphim',
+        rating: m.rating,
+        lang: m.lang,
+        episodeCurrent: m.episodeCurrent,
+    }));
+
+    return (
+        <div className="-mt-8 mb-8 relative overflow-hidden rounded-b-xl border-b border-white/10 bg-black/40">
+            {collection.backdropUrl && (
+                <div className="absolute inset-0 z-0 pointer-events-none">
+                    <img src={collection.backdropUrl} alt={collection.name} className="w-full h-full object-cover opacity-20" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-background via-background/60 to-transparent" />
+                    <div className="absolute inset-0 bg-gradient-to-r from-background via-transparent to-transparent opacity-80" />
+                </div>
+            )}
+            <div className="relative z-10 p-6 pt-8">
+                <h3 className="text-xl font-bold text-white tracking-tight mb-6 flex items-center gap-2">
+                    <div className="w-1.5 h-6 bg-red-600 rounded-full" />
+                    {collection.name}
+                </h3>
+                <div className="-mx-4 md:mx-0">
+                    <MovieRow title="" movies={formattedMovies} fluid={true} layout="backdrop" activeMovieId={activeMovieId} />
+                </div>
+            </div>
+        </div>
+    );
+}
+
+function CollectionTabButtonSuspended({ promise, isActive, onClick }: { promise: Promise<any | null>, isActive: boolean, onClick: () => void }) {
+    const collection = use(promise);
+    if (!collection || !collection.movies || collection.movies.length <= 1) return null;
+
+    return (
+        <>
+            <div className="w-[1.5px] h-3.5 bg-white/20 self-center mb-3" />
+            <button
+                onClick={onClick}
+                className={`text-base font-bold transition-all relative pb-3 px-2 -mb-[3px] ${
+                    isActive
+                        ? 'text-white border-b-2 border-white'
+                        : 'text-zinc-500 hover:text-white'
+                }`}
+            >
+                Phần liên quan
+            </button>
+        </>
+    );
 }
 

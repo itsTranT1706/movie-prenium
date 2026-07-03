@@ -265,7 +265,7 @@ export function MobileWatchPlayer({
                 onMouseMove={() => setShowControls(true)}
                 onTouchStart={() => setShowControls(true)}
             >
-                <div className="video-content-holder relative w-full aspect-video overflow-hidden shadow-2xl origin-top">
+                <div className="video-content-holder relative w-full aspect-[16/10] overflow-hidden shadow-2xl origin-top">
                     {!useEmbed && m3u8Url ? (
                         <HlsVideoPlayer
                             key={`${currentEpisodeId}_${m3u8Url}`}

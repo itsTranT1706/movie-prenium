@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { Play, ChevronRight } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
+import { PlayIcon } from '@/shared/components/icons';
 import { Movie } from '@/types';
 import { CinematicFallback } from '@/shared/components/ui';
 
@@ -68,7 +69,7 @@ export default function ContinueWatching({ items, isLoggedIn }: ContinueWatching
                 {/* Header */}
                 <div className="flex justify-between items-center mb-3">
                     <h2 className="text-lg sm:text-xl md:text-2xl lg:text-3xl font-extrabold text-white flex items-center gap-3 uppercase tracking-widest border-l-4 border-[#ff2020] pl-4 shadow-black drop-shadow-lg leading-tight">
-                        <Play className="w-6 h-6 md:w-8 md:h-8 text-red-600 fill-red-600" />
+                        <PlayIcon size={24} className="text-red-600" />
                         <span>Continue Watching</span>
                     </h2>
                     <Link
@@ -99,7 +100,7 @@ export default function ContinueWatching({ items, isLoggedIn }: ContinueWatching
                                     {/* Play overlay */}
                                     <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                                         <div className="w-12 h-12 rounded-full bg-white/20 backdrop-blur-sm border border-white/50 flex items-center justify-center">
-                                            <Play className="w-5 h-5 text-white fill-white ml-0.5" />
+                                            <PlayIcon size={20} className="text-white" />
                                         </div>
                                     </div>
 

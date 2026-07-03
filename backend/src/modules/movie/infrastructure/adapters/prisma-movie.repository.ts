@@ -17,7 +17,7 @@ export class PrismaMovieRepository implements MovieRepositoryPort {
     if (!externalId || externalId === 'undefined' || externalId === 'null' || externalId.trim() === '') {
       return null;
     }
-    const movie = await this.prisma.movie.findUnique({ where: { externalId } });
+    const movie = await this.prisma.movie.findFirst({ where: { externalId } });
     if (!movie) return null;
     return this.toDomain(movie);
   }
@@ -33,7 +33,7 @@ export class PrismaMovieRepository implements MovieRepositoryPort {
     if (!externalId || externalId === 'undefined' || externalId === 'null' || externalId.trim() === '') {
       return null;
     }
-    const movie = await this.prisma.movie.findUnique({ where: { externalId } });
+    const movie = await this.prisma.movie.findFirst({ where: { externalId } });
 
     if (!movie) return null;
 
@@ -123,22 +123,30 @@ export class PrismaMovieRepository implements MovieRepositoryPort {
     // Strictly validate externalId: must be numeric (TMDB ID)
     const externalId = (rawExternalId && /^\d+$/.test(rawExternalId)) ? rawExternalId : null;
 
-    // Check if movie already exists in cache (first by externalId if present, then by slug)
+    // Check if movie already exists in cache
     let existing: any = null;
-    if (externalId) {
-      existing = await this.prisma.movie.findUnique({
-        where: { externalId },
-      });
-    } else if (entity.slug) {
+
+    // Look up by slug (most accurate for KKPhim where each season has a distinct slug)
+    if (entity.slug) {
       existing = await this.prisma.movie.findFirst({
         where: { slug: entity.slug },
       });
     }
 
+    let targetSlug = entity.slug || existing?.slug || undefined;
+
+    // Prevent Unique constraint violation on update/create:
+    // If the targetSlug is taken by a DIFFERENT movie, we append a suffix to avoid crash
+    if (targetSlug) {
+      const conflict = await this.prisma.movie.findFirst({ where: { slug: targetSlug } });
+      if (conflict && conflict.id !== existing?.id) {
+        targetSlug = `${targetSlug}-${externalId || Math.floor(Math.random() * 10000)}`;
+      }
+    }
+
     const data = {
       externalId,
-      // Preserve existing slug if new one is not available
-      slug: entity.slug || existing?.slug || undefined,
+      slug: targetSlug,
       title: entity.title,
       originalTitle: entity.originalTitle,
       mediaType: entity.mediaType === 'movie' ? MediaType.MOVIE : MediaType.TV,
@@ -162,6 +170,12 @@ export class PrismaMovieRepository implements MovieRepositoryPort {
       provider: entity.provider,
       streamUrl: entity.streamUrl,
       status: entity.status,
+      episodeCurrent: entity.episodeCurrent,
+      quality: entity.quality,
+      lang: entity.lang,
+      // If we have an updatedAt from KKPhim, let's use it to update modifiedAt or updatedAt
+      // updatedAt in Prisma is often auto-managed, but we can set modifiedAt if it exists
+      modifiedAt: entity.updatedAt,
     };
 
     let movie;

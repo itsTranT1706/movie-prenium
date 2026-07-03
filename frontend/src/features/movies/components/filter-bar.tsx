@@ -92,9 +92,9 @@ export function FilterBar({ filters, onFilterChange, className }: FilterBarProps
                         transition={{ duration: 0.3, ease: [0.23, 1, 0.32, 1] }}
                         className="overflow-hidden"
                     >
-                        <div className="bg-black/95 backdrop-blur-3xl border border-solid border-white/20 rounded-md shadow-2xl overflow-hidden">
+                        <div className="bg-transparent border border-solid border-white/5 rounded-md overflow-hidden">
                             {/* Simple Minimalist Header */}
-                            <div className="px-4 md:px-5 py-3 md:py-4 border-b border-solid border-white/10 flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
+                            <div className="px-4 md:px-5 py-3 md:py-4 border-b border-solid border-white/5 flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
                                 <div className="flex items-center gap-2 shrink-0">
                                     <SlidersHorizontal className="w-4 h-4 text-white" />
                                     <span className="text-sm font-bold text-white whitespace-nowrap">Tùy chỉnh bộ lọc</span>
@@ -117,7 +117,7 @@ export function FilterBar({ filters, onFilterChange, className }: FilterBarProps
                                 </div>
                             </div>
 
-                            <div className="p-5 space-y-3.5">
+                            <div className="flex flex-col">
                                 {/* Quốc gia */}
                                 <FilterRow label="Quốc gia">
                                     <FilterOption
@@ -205,10 +205,10 @@ export function FilterBar({ filters, onFilterChange, className }: FilterBarProps
                             </div>
 
                             {/* Bottom Actions */}
-                            <div className="px-4 md:px-5 py-3 md:py-4 bg-white/[0.02] border-t border-solid border-white/10 flex flex-wrap items-center gap-2 md:gap-3">
+                            <div className="px-4 md:px-5 py-3 md:py-4 bg-white/[0.02] border-t border-solid border-white/5 flex flex-wrap items-center gap-2 md:gap-3">
                                 <button
                                     onClick={handleApply}
-                                    className="flex-1 md:flex-none flex items-center justify-center gap-2 px-4 md:px-6 py-2 md:py-2 bg-white hover:bg-zinc-200 text-black font-semibold rounded-md transition-all active:scale-95 shadow-[0_0_20px_rgba(255,255,255,0.05)] text-sm whitespace-nowrap"
+                                    className="flex-1 md:flex-none flex items-center justify-center gap-2 px-4 md:px-6 py-2 md:py-2 bg-white hover:bg-zinc-200 text-black font-semibold rounded-md transition-all active:scale-95 shadow-[0_0_20px_rgba(255,255,255,0.05)] text-sm whitespace-nowrap cursor-pointer"
                                 >
                                     Lọc kết quả
                                     <ArrowRight className="w-3.5 h-3.5" />
@@ -216,7 +216,7 @@ export function FilterBar({ filters, onFilterChange, className }: FilterBarProps
                                 
                                 <button
                                     onClick={() => setIsOpen(false)}
-                                    className="flex-1 md:flex-none px-4 md:px-6 py-2 md:py-2 bg-white/5 hover:bg-white/10 text-white font-semibold rounded-md border border-solid border-white/20 transition-all text-sm whitespace-nowrap"
+                                    className="flex-1 md:flex-none px-4 md:px-6 py-2 md:py-2 bg-white/5 hover:bg-white/10 text-white font-semibold rounded-md border border-solid border-white/20 transition-all text-sm whitespace-nowrap cursor-pointer"
                                 >
                                     Đóng
                                 </button>
@@ -224,7 +224,7 @@ export function FilterBar({ filters, onFilterChange, className }: FilterBarProps
                                 {isFilterActive && (
                                     <button
                                         onClick={resetFilters}
-                                        className="w-full md:w-auto md:ml-auto mt-2 md:mt-0 flex items-center justify-center md:justify-start gap-2 text-sm font-semibold text-gray-500 hover:text-white transition-colors py-1 md:py-0"
+                                        className="w-full md:w-auto md:ml-auto mt-2 md:mt-0 flex items-center justify-center md:justify-start gap-2 text-sm font-semibold text-gray-500 hover:text-white transition-colors py-1 md:py-0 cursor-pointer"
                                     >
                                         <RotateCcw className="w-3 h-3" />
                                         Reset Filters
@@ -241,9 +241,9 @@ export function FilterBar({ filters, onFilterChange, className }: FilterBarProps
 
 function FilterRow({ label, children }: { label: string, children: React.ReactNode }) {
     return (
-        <div className="border-b border-solid border-white/10 pb-3 last:border-0 last:pb-0">
-            <span className="text-sm font-semibold text-white/60 w-28 shrink-0 mt-0.5 block mb-1">{label}</span>
-            <div className="flex flex-wrap gap-x-2 gap-y-1.5">
+        <div className="px-4 md:px-5 py-4 border-b border-dashed border-white/5 last:border-0 flex flex-col md:flex-row md:items-start">
+            <span className="text-sm font-semibold text-white/60 w-24 shrink-0 mt-1 mb-2 md:mb-0 md:mr-4">{label}:</span>
+            <div className="flex flex-wrap gap-x-2 gap-y-2 flex-1">
                 {children}
             </div>
         </div>
@@ -257,8 +257,8 @@ function FilterOption({ label, isActive, onClick }: { label: string, isActive: b
             className={cn(
                 "text-sm transition-all relative py-1 px-3 rounded-md",
                 isActive 
-                    ? "bg-white text-black font-bold ring-1 ring-white ring-offset-[2px] ring-offset-black shadow-[0_0_10px_rgba(255,255,255,0.2)]" 
-                    : "border border-transparent text-zinc-500 hover:text-white hover:bg-white/5 font-medium"
+                    ? "bg-transparent text-white font-normal border border-white/20" 
+                    : "border border-transparent text-zinc-500 hover:text-white font-normal cursor-pointer"
             )}
         >
             {label}

@@ -39,40 +39,43 @@ model User {
 }
 
 model Movie {
-  id               String         @id @default(uuid())
-  externalId       String?        @unique
-  title            String
-  mediaType        MediaType      @default(MOVIE)
-  description      String?
-  posterUrl        String?
-  backdropUrl      String?
-  releaseDate      DateTime?
-  duration         Int?
-  rating           Float?
-  genres           String[]
-  provider         String         @default("tmdb")
-  streamUrl        String?
-  createdAt        DateTime       @default(now())
-  updatedAt        DateTime       @updatedAt
-  imdbId           String?
-  originalLanguage String?
-  originalTitle    String?
-  trailerUrl       String?
-  backdrops        String[]
-  logoUrl          String?
-  posters          String[]
-  slug             String?
-  status           String?
-  episodeCurrent   String?
-  time             String?
-  quality          String?
-  lang             String?
-  modifiedAt       DateTime?
-  favorites        Favorite[]
-  watchHistory     WatchHistory[]
-  watchlistMovies  WatchlistMovie[]
-  actors           Actor[]
+  id                  String              @id @default(uuid())
+  externalId          String?
+  title               String
+  mediaType           MediaType           @default(MOVIE)
+  description         String?
+  posterUrl           String?
+  backdropUrl         String?
+  releaseDate         DateTime?
+  duration            Int?
+  rating              Float?
+  genres              String[]
+  provider            String              @default("tmdb")
+  streamUrl           String?
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+  imdbId              String?
+  originalLanguage    String?
+  originalTitle       String?
+  trailerUrl          String?
+  backdrops           String[]
+  logoUrl             String?
+  posters             String[]
+  slug                String?
+  status              String?
+  episodeCurrent      String?
+  time                String?
+  quality             String?
+  lang                String?
+  modifiedAt          DateTime?
+  favorites           Favorite[]
+  watchHistory        WatchHistory[]
+  watchlistMovies     WatchlistMovie[]
+  actors              Actor[]
   productionCompanies ProductionCompany[]
+  collectionMovies    CollectionMovie[]
+  subtitles           Subtitle[]
+  isBilingual         Boolean             @default(false)
 
   @@index([slug])
   @@map("movies")
@@ -80,12 +83,12 @@ model Movie {
 }
 
 model Actor {
-  id                 String    @id @default(uuid())
-  externalId         String    @unique
+  id                 String   @id @default(uuid())
+  externalId         String   @unique
   name               String
   profileUrl         String?
   knownForDepartment String?
-  createdAt          DateTime  @default(now())
+  createdAt          DateTime @default(now())
   movies             Movie[]
 
   @@map("actors")
@@ -93,14 +96,14 @@ model Actor {
 }
 
 model ProductionCompany {
-  id            String    @id @default(uuid())
-  externalId    String    @unique // TMDB Company ID
+  id            String   @id @default(uuid())
+  externalId    String   @unique // TMDB Company ID
   name          String
   logoUrl       String?
   backdropUrl   String?
   originCountry String?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
   movies        Movie[]
 
   @@map("production_companies")
@@ -131,7 +134,6 @@ enum AvailabilityStatus {
 
   @@schema("public")
 }
-
 
 model Watchlist {
   id          String           @id @default(uuid())
@@ -186,19 +188,19 @@ model WatchHistory {
 }
 
 model Comment {
-  id        String        @id @default(uuid())
-  userId    String
-  movieId   String
-  parentId  String?
-  content   String
-  isSpoiler Boolean       @default(false)
-  upvotes   Int           @default(0)
-  downvotes Int           @default(0)
-  createdAt DateTime      @default(now())
-  updatedAt DateTime      @updatedAt
-  imageUrl  String?
-  type      MessageType   @default(TEXT)
-  votes     CommentVote[]
+  id              String        @id @default(uuid())
+  userId          String
+  movieId         String
+  parentId        String?
+  content         String
+  isSpoiler       Boolean       @default(false)
+  upvotes         Int           @default(0)
+  downvotes       Int           @default(0)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  imageUrl        String?
+  type            MessageType   @default(TEXT)
+  votes           CommentVote[]
   parent          Comment?      @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
   replies         Comment[]     @relation("CommentReplies")
   user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -260,30 +262,30 @@ model MovieReaction {
 }
 
 model TopBanner {
-  id            String    @id @default(uuid())
-  externalId    String?   @unique
-  title         String
-  originalTitle String?
-  mediaType     MediaType @default(MOVIE)
-  description   String?
-  posterUrl     String?
-  backdropUrl   String?
-  logoUrl       String?
-  trailerUrl    String?
-  releaseDate   DateTime?
-  duration      Int?
-  rating        Float?
-  genres        String[]
+  id             String    @id @default(uuid())
+  externalId     String?   @unique
+  title          String
+  originalTitle  String?
+  mediaType      MediaType @default(MOVIE)
+  description    String?
+  posterUrl      String?
+  backdropUrl    String?
+  logoUrl        String?
+  trailerUrl     String?
+  releaseDate    DateTime?
+  duration       Int?
+  rating         Float?
+  genres         String[]
   episodeCurrent String?
-  quality       String?
-  lang          String?
-  order         Int       @default(0)
-  isActive      Boolean   @default(true)
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
-  backdrops     String[]
-  posters       String[]
-  slug          String?
+  quality        String?
+  lang           String?
+  order          Int       @default(0)
+  isActive       Boolean   @default(true)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  backdrops      String[]
+  posters        String[]
+  slug           String?
 
   @@index([slug])
   @@map("top_banners")
@@ -291,34 +293,34 @@ model TopBanner {
 }
 
 model CuratedMovie {
-  id            String      @id @default(uuid())
-  externalId    String?
-  slug          String?
-  title         String
-  originalTitle String?
-  mediaType     MediaType   @default(MOVIE)
-  description   String?
-  posterUrl     String?
-  backdropUrl   String?
-  logoUrl       String?
-  trailerUrl    String?
-  releaseDate   DateTime?
-  duration      Int?
-  rating        Float?
-  genres        String[]
+  id             String      @id @default(uuid())
+  externalId     String?
+  slug           String?
+  title          String
+  originalTitle  String?
+  mediaType      MediaType   @default(MOVIE)
+  description    String?
+  posterUrl      String?
+  backdropUrl    String?
+  logoUrl        String?
+  trailerUrl     String?
+  releaseDate    DateTime?
+  duration       Int?
+  rating         Float?
+  genres         String[]
   episodeCurrent String?
-  quality       String?
-  lang          String?
-  backdrops     String[]
-  posters       String[]
-  order         Int         @default(0)
-  listKey       String
-  isActive      Boolean     @default(true)
-  createdAt     DateTime    @default(now())
-  updatedAt     DateTime    @updatedAt
-  ageRating     String?
-  category      String?
-  list          CuratedList @relation(fields: [listKey], references: [key], onDelete: Cascade)
+  quality        String?
+  lang           String?
+  backdrops      String[]
+  posters        String[]
+  order          Int         @default(0)
+  listKey        String
+  isActive       Boolean     @default(true)
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+  ageRating      String?
+  category       String?
+  list           CuratedList @relation(fields: [listKey], references: [key], onDelete: Cascade)
 
   @@unique([listKey, externalId])
   @@index([listKey, order])
@@ -408,8 +410,6 @@ model WatchTogetherMessage {
   @@map("watch_together_messages")
   @@schema("public")
 }
-
-
 
 model crawler_state {
   id          String        @id @default("ophim_full_sync")
@@ -534,17 +534,17 @@ enum SyncType {
 }
 
 model ReviewCategory {
-  id          String       @id @default(uuid())
+  id          String          @id @default(uuid())
   name        String
-  slug        String       @unique
+  slug        String          @unique
   description String?
   logo        String?
   color       String?
-  order       Int          @default(0)
-  isActive    Boolean      @default(true)
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
-  posts       ReviewPost[] @relation("PostToCategory")
+  order       Int             @default(0)
+  isActive    Boolean         @default(true)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  posts       ReviewPost[]    @relation("PostToCategory")
   sections    ReviewSection[]
 
   @@map("review_categories")
@@ -552,19 +552,19 @@ model ReviewCategory {
 }
 
 model ReviewSection {
-  id          String         @id @default(uuid())
-  name        String
-  slug        String
-  description String?
-  layoutType  String         @default("SPOTLIGHT")
-  order       Int            @default(0)
-  isActive    Boolean        @default(true)
-  categoryId  String
-  createdAt   DateTime       @default(now())
-  updatedAt   DateTime       @updatedAt
+  id              String         @id @default(uuid())
+  name            String
+  slug            String
+  description     String?
+  layoutType      String         @default("SPOTLIGHT")
+  order           Int            @default(0)
+  isActive        Boolean        @default(true)
+  categoryId      String
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
   backgroundColor String?
-  category    ReviewCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
-  posts       ReviewPost[]
+  category        ReviewCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  posts           ReviewPost[]
 
   @@unique([categoryId, slug])
   @@index([categoryId, order])
@@ -573,29 +573,29 @@ model ReviewSection {
 }
 
 model ReviewPost {
-  id          String           @id @default(uuid())
-  title       String
-  slug        String           @unique
-  content     String           @db.Text
-  thumbnail   String?
-  backdrop    String?
-  logoUrl     String?
-  images      String[] // For gallery/slideshow
-  color       String? // Custom theme color
-  excerpt     String?
-  viewCount   Int              @default(0)
-  isFeatured  Boolean          @default(false)
-  status      ReviewPostStatus @default(DRAFT)
-  movieSlug   String? // Link to public.Movie.slug or MovieStandard.slug
-  tmdbId      Int? // For enrichment from TMDB
-  createdAt   DateTime         @default(now())
-  updatedAt   DateTime         @updatedAt
-  authorId    String
-  sectionId   String?
-  categories  ReviewCategory[] @relation("PostToCategory")
-  section     ReviewSection?   @relation(fields: [sectionId], references: [id], onDelete: SetNull)
-  comments    ReviewComment[]
-  likes       ReviewLike[]
+  id         String           @id @default(uuid())
+  title      String
+  slug       String           @unique
+  content    String           @db.Text
+  thumbnail  String?
+  backdrop   String?
+  logoUrl    String?
+  images     String[] // For gallery/slideshow
+  color      String? // Custom theme color
+  excerpt    String?
+  viewCount  Int              @default(0)
+  isFeatured Boolean          @default(false)
+  status     ReviewPostStatus @default(DRAFT)
+  movieSlug  String? // Link to public.Movie.slug or MovieStandard.slug
+  tmdbId     Int? // For enrichment from TMDB
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+  authorId   String
+  sectionId  String?
+  categories ReviewCategory[] @relation("PostToCategory")
+  section    ReviewSection?   @relation(fields: [sectionId], references: [id], onDelete: SetNull)
+  comments   ReviewComment[]
+  likes      ReviewLike[]
 
   @@index([slug])
   @@index([movieSlug])
@@ -654,14 +654,14 @@ enum LikeType {
 model Notification {
   id        String   @id @default(uuid())
   userId    String
-  type      String   // SYSTEM, BADGE_EARNED, REPLY_COMMENT...
+  type      String // SYSTEM, BADGE_EARNED, REPLY_COMMENT...
   title     String
   message   String
-  data      Json?    // Extra metadata like linkUrl, iconUrl...
+  data      Json? // Extra metadata like linkUrl, iconUrl...
   isRead    Boolean  @default(false)
   createdAt DateTime @default(now())
 
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, isRead])
   @@index([userId, createdAt])
@@ -672,8 +672,8 @@ model Notification {
 model MovieSyncState {
   id            String   @id @default(uuid())
   movieSlug     String   @unique // KKPhim slug
-  tmdbId        String?  // TMDB ID (Optional)
-  latestEpisode String   // Ví dụ: "Tập 12"
+  tmdbId        String? // TMDB ID (Optional)
+  latestEpisode String // Ví dụ: "Tập 12"
   modifiedTime  DateTime // Giá trị modified.time từ API
   updatedAt     DateTime @updatedAt
 
@@ -682,18 +682,65 @@ model MovieSyncState {
 }
 
 model CronJobLog {
-  id              String    @id @default(uuid())
-  jobName         String    // Tên Job (VD: "MovieSyncCron")
-  status          String    // Trạng thái: "RUNNING", "SUCCESS", "FAILED"
-  startedAt       DateTime  @default(now())
-  completedAt     DateTime?
-  durationMs      Int?      // Tổng thời gian chạy (milliseconds)
-  processedCount  Int       @default(0) // Số lượng phim đã quét
-  alertCount      Int       @default(0) // Số lượng tập mới phát hiện được
-  errorMessage    String?   @db.Text    // Chi tiết lỗi nếu bị crash/FAILED
-  
+  id             String    @id @default(uuid())
+  jobName        String // Tên Job (VD: "MovieSyncCron")
+  status         String // Trạng thái: "RUNNING", "SUCCESS", "FAILED"
+  startedAt      DateTime  @default(now())
+  completedAt    DateTime?
+  durationMs     Int? // Tổng thời gian chạy (milliseconds)
+  processedCount Int       @default(0) // Số lượng phim đã quét
+  alertCount     Int       @default(0) // Số lượng tập mới phát hiện được
+  errorMessage   String?   @db.Text // Chi tiết lỗi nếu bị crash/FAILED
+
   @@index([jobName, startedAt])
   @@map("cron_job_logs")
   @@schema("public")
 }
 
+model Collection {
+  id               String            @id @default(uuid())
+  tmdbId           String?           @unique
+  name             String
+  slug             String            @unique
+  description      String?
+  posterUrl        String?
+  backdropUrl      String?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  collectionMovies CollectionMovie[]
+
+  @@index([tmdbId])
+  @@map("collections")
+  @@schema("public")
+}
+
+model CollectionMovie {
+  id           String     @id @default(uuid())
+  collectionId String
+  movieId      String
+  order        Int        @default(0)
+  collection   Collection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  movie        Movie      @relation(fields: [movieId], references: [id], onDelete: Cascade)
+
+  @@unique([collectionId, movieId])
+  @@map("collection_movies")
+  @@schema("public")
+}
+
+model Subtitle {
+  id            String   @id @default(uuid())
+  movieId       String
+  episodeNumber Int?
+  language      String
+  label         String
+  url           String
+  isDefault     Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  movie Movie @relation(fields: [movieId], references: [id], onDelete: Cascade)
+
+  @@index([movieId, episodeNumber])
+  @@map("subtitles")
+  @@schema("public")
+}

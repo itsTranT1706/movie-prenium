@@ -328,6 +328,7 @@ export const useNotifications = () => {
     notifications,
     unreadCount,
     isLoading: isLoading || isFetchingNextPage,
+    isFetchingNextPage,
     hasMore,
     fetchNotifications: () => {}, // Handled by useInfiniteQuery internally
     fetchNextPage,

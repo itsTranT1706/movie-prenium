@@ -17,9 +17,11 @@ import {
   GetActorProfileUseCase,
   GetMovieCollectionUseCase,
   GetMoviesByActorUseCase,
+  UnifiedSearchUseCase,
 } from '../../application';
 import { KKPhimMovieProvider, TMDBMovieProvider } from '../adapters';
 import { MovieSyncCronService } from '../services/movie-sync.cron';
+import { BilingualCacheService } from '../services/bilingual-cache.service';
 import { PrismaService } from '@/shared/infrastructure/prisma/prisma.service';
 
 /**
@@ -41,10 +43,12 @@ export class MovieController {
     private readonly getMovieCollectionUseCase: GetMovieCollectionUseCase,
     private readonly getActorProfileUseCase: GetActorProfileUseCase,
     private readonly getMoviesByActorUseCase: GetMoviesByActorUseCase,
+    private readonly unifiedSearchUseCase: UnifiedSearchUseCase,
     private readonly kkphimProvider: KKPhimMovieProvider,
     private readonly tmdbProvider: TMDBMovieProvider,
     private readonly movieSyncCronService: MovieSyncCronService,
     private readonly prisma: PrismaService,
+    private readonly bilingualCacheService: BilingualCacheService,
   ) { }
 
   @Get('sync/force')
@@ -81,7 +85,11 @@ export class MovieController {
   }
 
   @Get('search')
-  async searchMovies(@Query('q') query: string, @Query('page') page = 1) {
+  async searchMovies(
+    @Query('q') query: string,
+    @Query('page') page = 1,
+    @Query('limit') limit?: number,
+  ) {
     const result = await this.searchMoviesUseCase.execute({
       query,
       page: Number(page),
@@ -94,10 +102,115 @@ export class MovieController {
       );
     }
 
+    let items = result.value.items;
+    if (limit) {
+      items = items.slice(0, Number(limit));
+    }
+
     return {
       success: true,
-      data: result.value.map((movie) => this.toResponse(movie)),
+      data: {
+        items: items.map((movie) => this.toResponse(movie)),
+        total: result.value.total,
+      },
     };
+  }
+
+  @Get('search/unified')
+  async searchUnified(@Query('q') query: string) {
+    const result = await this.unifiedSearchUseCase.execute({ query });
+    if (result.isFailure) {
+      throw new HttpException(
+        result.error.message,
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
+
+    return {
+      success: true,
+      data: {
+        ...result.value,
+        movies: result.value.movies.map((movie) => this.toResponse(movie)),
+      },
+    };
+  }
+
+  @Get('search/actors')
+  async searchActors(
+    @Query('q') query: string,
+    @Query('page') page = 1,
+    @Query('limit') limit = 20,
+  ) {
+    try {
+      const pageNum = Number(page);
+      const limitNum = Number(limit);
+      const offset = (pageNum - 1) * limitNum;
+      const where = query 
+        ? { name: { contains: query, mode: 'insensitive' as const } } 
+        : {};
+
+      const [actors, total] = await Promise.all([
+        this.prisma.actor.findMany({
+          where,
+          orderBy: { name: 'asc' },
+          skip: offset,
+          take: limitNum,
+        }),
+        this.prisma.actor.count({ where }),
+      ]);
+
+      return {
+        success: true,
+        data: {
+          items: actors,
+          total,
+        },
+      };
+    } catch (error) {
+      throw new HttpException(
+        `Failed to search actors: ${error.message}`,
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
+  }
+
+  @Get('search/companies')
+  async searchCompanies(
+    @Query('q') query: string,
+    @Query('page') page = 1,
+    @Query('limit') limit = 20,
+  ) {
+    try {
+      const pageNum = Number(page);
+      const limitNum = Number(limit);
+      const offset = (pageNum - 1) * limitNum;
+      const where = query 
+        ? { name: { contains: query, mode: 'insensitive' as const } } 
+        : {};
+
+      const [companies, total] = await Promise.all([
+        this.prisma.productionCompany.findMany({
+          where,
+          orderBy: { name: 'asc' },
+          skip: offset,
+          take: limitNum,
+        }),
+        this.prisma.productionCompany.count({ where }),
+      ]);
+
+      return {
+        success: true,
+        data: {
+          items: companies,
+          total,
+        },
+      };
+    } catch (error) {
+      throw new HttpException(
+        `Failed to search production companies: ${error.message}`,
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
   }
 
   @Get('filter')
@@ -540,6 +653,7 @@ export class MovieController {
       slug: movie.slug,
       logoUrl: movie.logoUrl,
       trailerUrl: movie.trailerUrl,
+      isBilingual: movie.slug ? this.bilingualCacheService.isBilingual(movie.slug) : false,
     };
   }
 
@@ -573,6 +687,7 @@ export class MovieController {
       lang: movie.lang || '',
       episodeCurrent: movie.episodeCurrent || '',
       provider: movie.provider,
+      isBilingual: movie.slug ? this.bilingualCacheService.isBilingual(movie.slug) : false,
     };
   }
 }

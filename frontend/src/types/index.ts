@@ -104,3 +104,21 @@ export interface CuratedMovie extends Movie {
     listKey: string;
     ageRating?: string;
 }
+
+export interface UnifiedSearchResponse {
+    movies: Movie[];
+    actors: any[];
+    productionCompanies: any[];
+    totals?: {
+        movies: number;
+        actors: number;
+        productionCompanies: number;
+    };
+}
+
+export interface PaginatedResponse<T> {
+    items: T[];
+    total: number;
+    page: number;
+    limit: number;
+}

@@ -141,7 +141,13 @@ export const SyncVideoPlayer: React.FC<SyncVideoPlayerProps> = ({
                     html: `<div title="Tua lùi 10s" style="display:flex;align-items:center;justify-content:center;width:26px;height:36px;opacity:0.85;cursor:pointer;transition:all 0.2s;margin:0 -4px 0 8px" onmouseenter="this.style.opacity='1';this.style.transform='scale(1.1)'" onmouseleave="this.style.opacity='0.85';this.style.transform='scale(1)'">${renderToStaticMarkup(<SeekBackward10Icon size={22} color="white" />)}</div>`,
                     click: function (art: any) {
                         if (art && art.currentTime !== undefined) {
-                            art.currentTime = Math.max(0, art.currentTime - 10);
+                            const newTime = Math.max(0, art.currentTime - 10);
+                            art.currentTime = newTime;
+                            if (typeof art.seek === 'function') {
+                                art.seek(newTime);
+                            } else {
+                                art.seek = newTime;
+                            }
                         }
                     },
                 }] : []),
@@ -152,7 +158,13 @@ export const SyncVideoPlayer: React.FC<SyncVideoPlayerProps> = ({
                     html: `<div title="Tua tiến 10s" style="display:flex;align-items:center;justify-content:center;width:26px;height:36px;opacity:0.85;cursor:pointer;transition:all 0.2s;margin:0 0 0 -4px" onmouseenter="this.style.opacity='1';this.style.transform='scale(1.1)'" onmouseleave="this.style.opacity='0.85';this.style.transform='scale(1)'">${renderToStaticMarkup(<SeekForward10Icon size={22} color="white" />)}</div>`,
                     click: function (art: any) {
                         if (art && art.currentTime !== undefined && art.duration) {
-                            art.currentTime = Math.min(art.duration, art.currentTime + 10);
+                            const newTime = Math.min(art.duration, art.currentTime + 10);
+                            art.currentTime = newTime;
+                            if (typeof art.seek === 'function') {
+                                art.seek(newTime);
+                            } else {
+                                art.seek = newTime;
+                            }
                         }
                     },
                 }] : []),
@@ -464,13 +476,25 @@ export const SyncVideoPlayer: React.FC<SyncVideoPlayerProps> = ({
             leftZone.addEventListener('dblclick', (e) => {
                 e.preventDefault();
                 e.stopPropagation();
-                art.seek = Math.max(0, art.currentTime - 10);
+                const newTime = Math.max(0, art.currentTime - 10);
+                art.currentTime = newTime;
+                if (typeof (art as any).seek === 'function') {
+                    (art as any).seek(newTime);
+                } else {
+                    (art as any).seek = newTime;
+                }
             });
 
             rightZone.addEventListener('dblclick', (e) => {
                 e.preventDefault();
                 e.stopPropagation();
-                art.seek = Math.min(art.duration, art.currentTime + 10);
+                const newTime = Math.min(art.duration, art.currentTime + 10);
+                art.currentTime = newTime;
+                if (typeof (art as any).seek === 'function') {
+                    (art as any).seek(newTime);
+                } else {
+                    (art as any).seek = newTime;
+                }
             });
 
             art.layers.add({ name: 'seek-zone-left', html: leftZone });

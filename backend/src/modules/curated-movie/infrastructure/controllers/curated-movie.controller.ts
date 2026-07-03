@@ -1,3 +1,4 @@
+import { PrismaService } from '@/shared/infrastructure/prisma';
 import {
     Controller,
     Get,
@@ -22,6 +23,7 @@ import {
     BulkDeleteCuratedMoviesUseCase,
 } from '../../application';
 import { RolesGuard, Roles, TierGuard, JwtAuthGuard } from '@/modules/auth/infrastructure/guards';
+import { BilingualCacheService } from '@/modules/movie/infrastructure/services/bilingual-cache.service';
 
 // @UseGuards(TierGuard)
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -37,7 +39,22 @@ export class CuratedMovieController {
         private readonly getCountrySectionsUseCase: GetCountrySectionsUseCase,
         private readonly refreshCuratedMovieUseCase: RefreshCuratedMovieUseCase,
         private readonly bulkDeleteCuratedMoviesUseCase: BulkDeleteCuratedMoviesUseCase,
+        private readonly prisma: PrismaService,
+        private readonly bilingualCacheService: BilingualCacheService,
     ) { }
+
+    private async enrichMoviesWithBilingualFlag(movies: any[]) {
+        if (!movies || movies.length === 0) return movies;
+        
+        return movies.map(m => {
+            const slug = m.slug || m.movie?.slug;
+            const isBilingual = slug ? this.bilingualCacheService.isBilingual(slug) : false;
+            return {
+                ...m,
+                isBilingual: m.isBilingual || isBilingual || false
+            };
+        });
+    }
 
     // Admin: Bulk add movies to curated list
     @Post('bulk')
@@ -83,9 +100,17 @@ export class CuratedMovieController {
             return { success: false, error: result.error?.message };
         }
 
+        const enrichedKorea = await this.enrichMoviesWithBilingualFlag(result.value!.korea);
+        const enrichedChina = await this.enrichMoviesWithBilingualFlag(result.value!.china);
+        const enrichedUsuk = await this.enrichMoviesWithBilingualFlag(result.value!.usuk);
+
         return {
             success: true,
-            data: result.value,
+            data: {
+                korea: enrichedKorea,
+                china: enrichedChina,
+                usuk: enrichedUsuk,
+            },
         };
     }
 
@@ -115,9 +140,11 @@ export class CuratedMovieController {
             return { success: false, error: result.error?.message };
         }
 
+        const enrichedData = await this.enrichMoviesWithBilingualFlag(result.value as any[]);
+
         return {
             success: true,
-            data: result.value,
+            data: enrichedData,
             pagination: (result as any).pagination,
         };
     }
@@ -137,9 +164,11 @@ export class CuratedMovieController {
             return { success: false, error: result.error?.message };
         }
 
+        const enrichedData = await this.enrichMoviesWithBilingualFlag(result.value as any[]);
+
         return {
             success: true,
-            data: result.value,
+            data: enrichedData,
         };
     }
 

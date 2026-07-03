@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Play, ChevronRight, Trash2, X } from 'lucide-react';
+import { ChevronRight, Trash2, X } from 'lucide-react';
+import { PlayIcon } from '@/shared/components/icons';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { NavigationLink, ViewAllLink, CinematicFallback } from '@/shared/components/ui';
@@ -155,7 +156,7 @@ export function ContinueWatchingWrapper() {
                 <div className="w-full px-4 md:px-12 lg:px-16 2xl:px-12">
                     <div className="flex justify-between items-center mb-3">
                         <h2 className="text-lg sm:text-xl md:text-2xl lg:text-3xl font-extrabold text-white flex items-center gap-3 uppercase tracking-widest border-l-4 border-[#ff2020] pl-4 shadow-black drop-shadow-lg leading-tight">
-                            <Play className="w-6 h-6 md:w-8 md:h-8 text-red-600 fill-red-600" />
+                            <PlayIcon size={24} className="text-red-600" />
                             <span>Continue Watching</span>
                         </h2>
                     </div>

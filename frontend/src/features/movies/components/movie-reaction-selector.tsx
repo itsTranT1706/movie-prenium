@@ -19,25 +19,25 @@ const REACTIONS = [
         id: 'MASTERPIECE',
         label: 'Masterpiece',
         score: 10,
-        icon: 'https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/master/Emojis/Smilies/Star-Struck.png',
+        icon: '/rate/rate-5.webp',
     },
     {
         id: 'LOVE',
         label: 'Love it',
         score: 8,
-        icon: 'https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/master/Emojis/Smilies/Smiling%20Face%20with%20Hearts.png',
+        icon: '/rate/rate-4.webp',
     },
     {
         id: 'GOOD',
         label: 'Good',
         score: 6,
-        icon: 'https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/master/Emojis/Hand%20gestures/Thumbs%20Up.png',
+        icon: '/rate/rate-3.webp',
     },
     {
         id: 'MEH',
         label: 'Meh',
         score: 4,
-        icon: 'https://raw.githubusercontent.com/Tarikul-Islam-Anik/Animated-Fluent-Emojis/master/Emojis/Smilies/Neutral%20Face.png',
+        icon: '/rate/rate-2.webp',
     }
 ];
 
@@ -215,9 +215,9 @@ export function MovieReactionSelector({ movieId, movieTitle, moviePoster, movieB
                                         </div>
                                         <button
                                             onClick={handleClose}
-                                            className="p-1.5 text-white/50 hover:text-white transition-colors bg-black/20 rounded-full backdrop-blur-md"
+                                            className="w-8 h-8 text-black bg-white rounded-lg hover:bg-white/90 transition-all flex items-center justify-center shadow-lg border-none"
                                         >
-                                            <X className="w-4 h-4" />
+                                            <X className="w-4 h-4 stroke-[2.5]" />
                                         </button>
                                     </div>
                                 </div>

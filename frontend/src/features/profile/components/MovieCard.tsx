@@ -4,7 +4,8 @@ import React, { useState } from 'react';
 import { Movie } from '@/types';
 import { NavigationLink } from '@/shared/components/ui';
 import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
-import { Play, Trash2, Info, X } from 'lucide-react';
+import { Trash2, Info, X } from 'lucide-react';
+import { PlayIcon } from '@/shared/components/icons';
 
 /**
  * MovieCard Component
@@ -127,17 +128,17 @@ export const MovieCard: React.FC<MovieCardProps> = ({
         )}
 
         {/* Action overlay - Always visible */}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/25 to-transparent flex flex-col justify-end p-3">
+        <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/25 to-transparent flex flex-col justify-end p-3 pb-1.5">
           {/* Quick actions */}
-          <div className="flex gap-2 mb-2">
+          <div className="flex gap-2 mb-0.5">
             {onPlay ? (
               <NavigationLink
                 href={`/watch/${movieLink}${metadata?.serverName || metadata?.episode ? '?' : ''}${metadata?.serverName ? `server=${encodeURIComponent(metadata.serverName || '')}` : ''}${metadata?.serverName && metadata?.episode ? '&' : ''}${metadata?.episode ? `episode=e${metadata.episode.match(/\d+/)?.[0] || '1'}` : ''}${metadata?.serverName || metadata?.episode ? '&' : '?'}resume=true`}
                 loadingType="fade"
-                className="w-9 h-9 rounded-full bg-white hover:bg-white/90 flex items-center justify-center profile-transition-fast"
+                className="flex items-center justify-center text-white/90 hover:text-white transition-all hover:scale-110 duration-200"
                 title="Xem phim"
               >
-                <Play className="w-4 h-4 text-black fill-black" />
+                <PlayIcon size={36} />
               </NavigationLink>
             ) : (
               <NavigationLink

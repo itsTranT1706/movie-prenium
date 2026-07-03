@@ -21,11 +21,12 @@ interface MovieRowProps {
     fluid?: boolean;
     layout?: 'poster' | 'backdrop';
     titleGradient?: string;
+    activeMovieId?: string;
 }
 
 // Navigation button style removed as it's now handled by CarouselNavigation component
 
-export default function MovieRow({ title, href, movies, isLoading, fluid = false, layout = 'poster', titleGradient }: MovieRowProps) {
+export default function MovieRow({ title, href, movies, isLoading, fluid = false, layout = 'poster', titleGradient, activeMovieId }: MovieRowProps) {
     const uid = useId().replace(/:/g, '');
     const prevClass = `nav-prev-${uid}`;
     const nextClass = `nav-next-${uid}`;
@@ -41,7 +42,7 @@ export default function MovieRow({ title, href, movies, isLoading, fluid = false
                     <div className="flex gap-2 lg:gap-3 overflow-hidden">
                         {[...Array(8)].map((_, i) => (
                             <div key={i} className={`flex-shrink-0 ${layout === 'backdrop' ? 'w-[200px] lg:w-[240px]' : 'w-[130px] lg:w-[160px]'}`}>
-                                <div className={`${layout === 'backdrop' ? 'aspect-[16/10]' : 'aspect-[2/3]'} bg-gray-800 rounded-md animate-pulse`} />
+                                <div className={`${layout === 'backdrop' ? 'aspect-[16/9]' : 'aspect-[2/3]'} bg-gray-800 rounded-md animate-pulse`} />
                                 <div className="mt-1.5 h-3 bg-gray-800 rounded w-3/4 animate-pulse" />
                             </div>
                         ))}
@@ -102,7 +103,11 @@ export default function MovieRow({ title, href, movies, isLoading, fluid = false
                     >
                         {movies.map((movie) => (
                             <SwiperSlide key={movie.id} style={{ height: 'auto' }}>
-                                <MovieCard movie={movie} layout={layout} />
+                                <MovieCard 
+                                    movie={movie} 
+                                    layout={layout} 
+                                    isActive={activeMovieId ? (movie.id === activeMovieId || movie.slug === activeMovieId || movie.externalId === activeMovieId) : false}
+                                />
                             </SwiperSlide>
                         ))}
                     </Swiper>

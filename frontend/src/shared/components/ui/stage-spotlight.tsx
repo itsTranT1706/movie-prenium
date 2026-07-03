@@ -192,44 +192,13 @@ export function StageSpotlight({
     const mult = INTENSITY_MULTIPLIER[intensity];
 
     return (
-        <div className="stage-spotlight hidden lg:block">
-            {/* Soft ambient glow at top */}
+        <div className="stage-spotlight hidden lg:block pointer-events-none absolute inset-0">
+            {/* Single smooth ambient glow at top */}
             <div
-                className="absolute top-0 left-1/2 -translate-x-1/2 w-[120%] h-[300px]"
+                className="absolute top-0 left-0 w-full h-[600px]"
                 style={{
-                    background: `radial-gradient(ellipse 60% 100% at 50% 0%, ${scheme.glow}, ${scheme.glowMid} 50%, transparent 100%)`,
-                    animation: 'glow-pulse 3s ease-in-out infinite alternate',
-                    opacity: mult,
-                }}
-            />
-
-            {/* Center spotlight beam */}
-            <div
-                className="absolute top-[-10%] w-full h-[70%]"
-                style={{
-                    background: `radial-gradient(ellipse 50% 100% at 50% 0%, ${scheme.beam}, ${scheme.beamMid} 30%, ${scheme.beamEnd} 50%, transparent 70%)`,
-                    animation: 'spotlight-pulse 4s ease-in-out infinite',
-                    opacity: mult,
-                }}
-            />
-
-            {/* Left spotlight beam */}
-            <div
-                className="absolute top-[-15%] left-[-10%] w-1/2 h-[80%] -rotate-[15deg]"
-                style={{
-                    background: `radial-gradient(ellipse 80% 100% at 30% 0%, ${scheme.left}, ${scheme.leftMid} 40%, transparent 70%)`,
-                    animation: 'spotlight-pulse 5s ease-in-out 1s infinite',
-                    opacity: mult,
-                }}
-            />
-
-            {/* Right spotlight beam */}
-            <div
-                className="absolute top-[-15%] right-[-10%] w-1/2 h-[80%] rotate-[15deg]"
-                style={{
-                    background: `radial-gradient(ellipse 80% 100% at 70% 0%, ${scheme.right}, ${scheme.rightMid} 40%, transparent 70%)`,
-                    animation: 'spotlight-pulse 5s ease-in-out 2s infinite',
-                    opacity: mult,
+                    background: `radial-gradient(ellipse 120% 100% at 50% -10%, ${scheme.glow}, ${scheme.glowMid} 50%, transparent 100%)`,
+                    opacity: mult * 3,
                 }}
             />
 
@@ -247,8 +216,7 @@ export function StageSpotlight({
                             radial-gradient(1px 1px at 70% 20%, ${scheme.particles[5]} 0%, transparent 100%)
                         `,
                         backgroundSize: '200px 200px',
-                        animation: 'particle-float 20s linear infinite',
-                        opacity: 0.5 * mult,
+                        opacity: 0.3 * mult,
                     }}
                 />
             )}

@@ -188,12 +188,14 @@ export function Gallery3DCarousel({ items }: Gallery3DCarouselProps) {
                                     isCenter ? (
                                         <>
                                             <iframe
-                                                src={`https://www.youtube.com/embed/${getYouTubeVideoId(item.url)}?autoplay=1&mute=${isMuted ? 1 : 0}&controls=0&loop=1&playlist=${getYouTubeVideoId(item.url)}&rel=0`}
+                                                src={`https://www.youtube.com/embed/${getYouTubeVideoId(item.url)}?autoplay=1&mute=${isMuted ? 1 : 0}&controls=0&loop=1&playlist=${getYouTubeVideoId(item.url)}&rel=0&modestbranding=1`}
                                                 title={item.title}
                                                 className="w-full h-full pointer-events-none"
                                                 allowFullScreen
                                                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                                             />
+                                            {/* Intercept clicks to block YouTube overlays */}
+                                            <div className="absolute inset-0 z-30 bg-transparent" />
                                             {/* Mute Toggle Button */}
                                             <button
                                                 onClick={toggleMute}
@@ -313,7 +315,7 @@ export function Gallery3DCarousel({ items }: Gallery3DCarouselProps) {
                             <div className="relative z-10 w-full h-full">
                                 {normalizedItems[selectedItemIndex].type === 'video' ? (
                                     <iframe
-                                        src={`https://www.youtube.com/embed/${getYouTubeVideoId(normalizedItems[selectedItemIndex].url)}?autoplay=1&controls=1&rel=0`}
+                                        src={`https://www.youtube.com/embed/${getYouTubeVideoId(normalizedItems[selectedItemIndex].url)}?autoplay=1&controls=0&rel=0&modestbranding=1`}
                                         title={normalizedItems[selectedItemIndex].title}
                                         className="w-full h-full border-0"
                                         allowFullScreen

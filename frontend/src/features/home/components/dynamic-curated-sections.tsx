@@ -50,6 +50,7 @@ async function CuratedSection({ list }: { list: any }) {
             lang: movie.lang || 'Vietsub',
             episodeCurrent: movie.episodeCurrent,
             quality: movie.quality || 'HD',
+            isBilingual: movie.isBilingual,
         }));
  
         // Render based on layout type

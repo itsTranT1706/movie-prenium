@@ -10,10 +10,12 @@ import { MovieCastDTO } from '../dtos/movie-cast.dto';
 import { TMDBMovieProvider } from '../../infrastructure/adapters/tmdb-movie.provider';
 import { KKPhimMovieProvider } from '../../infrastructure/adapters';
 import { PrismaService } from '@/shared/infrastructure/prisma';
+import { TMDBApiClient } from '@/shared/infrastructure/tmdb';
 
 @Injectable()
 export class GetMovieCastUseCase {
   private readonly logger = new Logger(GetMovieCastUseCase.name);
+  private readonly latinRegex = /^[\u0000-\u024F\u1E00-\u1EFF\s\.\-\']+$/;
 
   constructor(
     private readonly kkphimProvider: KKPhimMovieProvider,
@@ -21,6 +23,7 @@ export class GetMovieCastUseCase {
     @Inject(MOVIE_REPOSITORY)
     private readonly movieRepository: MovieRepositoryPort,
     private readonly prisma: PrismaService,
+    private readonly tmdbClient: TMDBApiClient,
   ) {}
 
   async execute(movieId: string): Promise<Result<MovieCastDTO[]>> {
@@ -35,6 +38,14 @@ export class GetMovieCastUseCase {
         const tmdbCast = await this.tmdbProvider.getMovieCast(tmdbId, mediaType);
         
         if (tmdbCast && tmdbCast.length > 0) {
+          // Trigger background sync: using setTimeout to completely detach from current request cycle
+          // Ensures it does not run concurrently with user's action and block the event loop
+          setTimeout(() => {
+            this.syncActorsToDatabase(movieId, tmdbCast).catch((err) => {
+              this.logger.error(`Failed to sync actors to db for movie ${movieId}: ${err.message}`);
+            });
+          }, 0);
+
           return Result.ok(tmdbCast);
         }
       }
@@ -106,5 +117,81 @@ export class GetMovieCastUseCase {
           order: index,
         }),
     );
+  }
+
+  private isValidLatinName(name: string | undefined): boolean {
+    if (!name) return false;
+    return this.latinRegex.test(name);
+  }
+
+  private async syncActorsToDatabase(movieId: string, cast: MovieCastDTO[]): Promise<void> {
+    try {
+      // 1. Find local movie
+      const dbMovie = await this.movieRepository.findBySlug(movieId);
+      if (!dbMovie) return; 
+
+      // 2. Limit to top 20 cast members to avoid DB bloat
+      const topCast = cast.slice(0, 20);
+      const actorDbIds: string[] = [];
+
+      for (const actor of topCast) {
+        let finalName: string | null = null;
+
+        // Check if current names are Latin
+        if (this.isValidLatinName(actor.name)) {
+          finalName = actor.name;
+        } else if (this.isValidLatinName(actor.originalName)) {
+          finalName = actor.originalName;
+        } else {
+          // Fallback: Fetch TMDB person details to find an alternative Latin name
+          try {
+            const personDetails = await this.tmdbClient.getPersonDetails(actor.id);
+            if (personDetails && personDetails.also_known_as) {
+              const latinName = personDetails.also_known_as.find(n => this.isValidLatinName(n));
+              if (latinName) finalName = latinName;
+            }
+          } catch (e: any) {
+            this.logger.warn(`Failed to fetch TMDB person details for actor ${actor.id}: ${e.message}`);
+          }
+        }
+
+        // If no valid Latin name found, skip this actor
+        if (!finalName) {
+          this.logger.debug(`Skipping actor ${actor.id} (${actor.name}) - No valid Latin name found`);
+          continue;
+        }
+
+        // Upsert actor
+        const externalId = actor.id.toString();
+        const dbActor = await this.prisma.actor.upsert({
+          where: { externalId },
+          update: {
+            name: finalName,
+            profileUrl: actor.profileUrl || null,
+          },
+          create: {
+            externalId,
+            name: finalName,
+            profileUrl: actor.profileUrl || null,
+          },
+        });
+        actorDbIds.push(dbActor.id);
+      }
+
+      // 3. Connect to the movie
+      if (actorDbIds.length > 0) {
+        await this.prisma.movie.update({
+          where: { id: dbMovie.id },
+          data: {
+            actors: {
+              connect: actorDbIds.map((id) => ({ id })),
+            },
+          },
+        });
+        this.logger.log(`Synced ${actorDbIds.length} actors for movie ${dbMovie.title}`);
+      }
+    } catch (error) {
+      this.logger.error(`Error syncing actors for movie ${movieId}:`, error);
+    }
   }
 }

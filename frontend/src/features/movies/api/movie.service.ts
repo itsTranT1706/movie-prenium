@@ -1,10 +1,23 @@
 import BaseApiClient from '@/shared/lib/api/base-client';
-import { Movie, MovieWithSources, StreamSource, MovieCast, ActorProfile } from '@/types';
+import { Movie, MovieWithSources, StreamSource, MovieCast, ActorProfile, UnifiedSearchResponse, PaginatedResponse } from '@/types';
 import { parseWatchUrlId } from '@/shared/lib/utils/movie-url';
 
 class MovieService extends BaseApiClient {
-    async searchMovies(query: string, page = 1) {
-        return this.request<Movie[]>(`/movies/search?q=${encodeURIComponent(query)}&page=${page}`);
+    async searchMovies(query: string, page = 1, limit?: number) {
+        const limitParam = limit ? `&limit=${limit}` : '';
+        return this.request<PaginatedResponse<Movie>>(`/movies/search?q=${encodeURIComponent(query)}&page=${page}${limitParam}`);
+    }
+
+    async searchActors(query: string, page = 1, limit = 4) {
+        return this.request<PaginatedResponse<any>>(`/movies/search/actors?q=${encodeURIComponent(query)}&page=${page}&limit=${limit}`);
+    }
+
+    async searchCompanies(query: string, page = 1, limit = 4) {
+        return this.request<PaginatedResponse<any>>(`/movies/search/companies?q=${encodeURIComponent(query)}&page=${page}&limit=${limit}`);
+    }
+
+    async searchUnified(query: string) {
+        return this.request<UnifiedSearchResponse>(`/movies/search/unified?q=${encodeURIComponent(query)}`);
     }
 
     async getPopularMovies(page = 1) {

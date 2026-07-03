@@ -1,8 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
-import { ChevronDown } from 'lucide-react';
-import { SeriesHeroCarousel } from '@/features/movies/components/series-hero-carousel';
+import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { MoviesGrid } from '@/features/movies';
 import { SimplePagination } from '@/features/movies/components/simple-pagination';
 import { apiClient } from '@/shared/lib/api';
@@ -28,10 +27,31 @@ const defaultFilters: FilterState = {
 };
 
 export function SeriesPageClient({ categoriesWithData }: SeriesPageClientProps) {
-    const [selectedIndex, setSelectedIndex] = useState(0);
+    const searchParams = useSearchParams();
+    const typeParam = searchParams.get('type');
+    
+    const getInitialIndex = () => {
+        if (typeParam) {
+            const index = categoriesWithData.findIndex(c => c.slug === typeParam);
+            if (index !== -1) return index;
+        }
+        return 0;
+    };
+
+    const [selectedIndex, setSelectedIndex] = useState(getInitialIndex());
     const [currentPage, setCurrentPage] = useState(1);
-    const [isDropdownOpen, setIsDropdownOpen] = useState(false);
     const [filters, setFilters] = useState<FilterState>(defaultFilters);
+
+    useEffect(() => {
+        if (typeParam) {
+            const index = categoriesWithData.findIndex(c => c.slug === typeParam);
+            if (index !== -1 && index !== selectedIndex) {
+                setSelectedIndex(index);
+                setCurrentPage(1);
+                setFilters(defaultFilters);
+            }
+        }
+    }, [typeParam, categoriesWithData]);
 
     const activeCategory = categoriesWithData[selectedIndex];
 
@@ -45,7 +65,7 @@ export function SeriesPageClient({ categoriesWithData }: SeriesPageClientProps) 
             if (hasActiveFilters(filters)) {
                 response = await apiClient.filterMovies({
                     ...filters,
-                    type: activeCategory.slug,
+                    type: filters.type || activeCategory.slug,
                     page: currentPage,
                     limit
                 });
@@ -88,7 +108,6 @@ export function SeriesPageClient({ categoriesWithData }: SeriesPageClientProps) 
         setSelectedIndex(index);
         setCurrentPage(1);
         setFilters(defaultFilters);
-        setIsDropdownOpen(false);
     };
 
     const handlePageChange = (page: number) => {
@@ -108,88 +127,7 @@ export function SeriesPageClient({ categoriesWithData }: SeriesPageClientProps) 
 
     return (
         <div className="relative">
-            {/* Minimalist Dropdown Floating Under Header (Desktop) */}
-            <div className="absolute top-24 left-4 md:left-12 lg:left-20 z-40 hidden md:block">
-                <div className="relative">
-                    <button
-                        onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-                        className="flex items-center gap-2 bg-black border border-white/60 text-white px-4 py-1.5 hover:bg-white/10 transition-colors text-sm font-bold uppercase tracking-wider"
-                    >
-                        <span>{activeCategory.name}</span>
-                        <ChevronDown className={cn("w-4 h-4 transition-transform duration-300", isDropdownOpen && "rotate-180")} />
-                    </button>
-
-                    {isDropdownOpen && (
-                        <>
-                            <div 
-                                className="fixed inset-0 z-40" 
-                                onClick={() => setIsDropdownOpen(false)} 
-                            />
-                            <div className="absolute top-full left-0 mt-1 w-48 bg-black/95 border border-white/20 shadow-2xl z-50 py-1">
-                                {categoriesWithData.map((category, idx) => (
-                                    <button
-                                        key={category.slug}
-                                        onClick={() => handleCategoryChange(idx)}
-                                        className={cn(
-                                            "w-full text-left px-4 py-2.5 text-sm font-semibold transition-colors uppercase tracking-wide",
-                                            selectedIndex === idx 
-                                                ? "bg-white/10 text-white" 
-                                                : "text-zinc-400 hover:text-white hover:bg-white/10"
-                                        )}
-                                    >
-                                        {category.name}
-                                    </button>
-                                ))}
-                            </div>
-                        </>
-                    )}
-                </div>
-            </div>
-
-            {/* Mobile Dropdown */}
-            <div className="md:hidden mt-20 px-4 relative z-40 mb-4">
-                <div className="relative">
-                    <button
-                        onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-                        className="flex items-center justify-between w-full bg-black border border-white/60 text-white px-4 py-2.5 hover:bg-white/10 transition-colors text-sm font-bold uppercase tracking-wider"
-                    >
-                        <span>{activeCategory.name}</span>
-                        <ChevronDown className={cn("w-4 h-4 transition-transform duration-300", isDropdownOpen && "rotate-180")} />
-                    </button>
-
-                    {isDropdownOpen && (
-                        <>
-                            <div 
-                                className="fixed inset-0 z-40" 
-                                onClick={() => setIsDropdownOpen(false)} 
-                            />
-                            <div className="absolute top-full left-0 w-full mt-1 bg-black/95 border border-white/20 shadow-2xl z-50 py-1">
-                                {categoriesWithData.map((category, idx) => (
-                                    <button
-                                        key={category.slug}
-                                        onClick={() => handleCategoryChange(idx)}
-                                        className={cn(
-                                            "w-full text-left px-4 py-3 text-sm font-semibold transition-colors uppercase tracking-wide",
-                                            selectedIndex === idx 
-                                                ? "bg-white/10 text-white" 
-                                                : "text-zinc-400 hover:text-white hover:bg-white/10"
-                                        )}
-                                    >
-                                        {category.name}
-                                    </button>
-                                ))}
-                            </div>
-                        </>
-                    )}
-                </div>
-            </div>
-
-            {/* Banner (only passing 1 category so it stays static) */}
-            <div className="hidden md:block">
-                <SeriesHeroCarousel categories={[activeCategory]} />
-            </div>
-
-            <div className="container relative z-10 px-4 md:px-6 md:-mt-12 lg:-mt-20 pb-12" id="series-movie-grid">
+            <div className="w-full max-w-[2000px] mx-auto relative z-10 px-4 sm:px-6 lg:px-8 pt-24 lg:pt-32 pb-12" id="series-movie-grid">
                 <div className="mb-6 flex flex-col gap-6">
                     <h2 className="text-xl lg:text-3xl font-black text-white uppercase tracking-widest border-l-4 border-[#ff2020] pl-4 shadow-black drop-shadow-lg leading-tight">
                         {activeCategory.name} Mới Nhất

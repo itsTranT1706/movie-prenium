@@ -62,10 +62,10 @@ export function SkipIntroButton({
             }}
             className={`z-30 bg-black/40 hover:bg-black/60 border-white active:scale-95 transition-all duration-200 cursor-pointer overflow-hidden rounded-[2px] pointer-events-auto flex items-center justify-center ${
               isMini
-                ? 'px-3.5 py-2 border-[1.5px]'
-                : 'px-6 py-2.5 border-[2.5px]'
+                ? 'px-4 py-2 border-[1.5px]'
+                : 'px-8 py-3 border-[2.5px]'
             } ${className}`}
-            style={{ minWidth: isMini ? '120px' : '180px' }}
+            style={{ minWidth: isMini ? '140px' : '200px' }}
           >
             {/* Progress fill layer */}
             <div 
@@ -76,9 +76,12 @@ export function SkipIntroButton({
               }}
             />
             {/* Label text with mix-blend-difference */}
-            <span className={`relative z-10 font-black uppercase tracking-widest text-white mix-blend-difference leading-none ${
-              isMini ? 'text-[8.5px]' : 'text-[10px]'
-            }`}>
+            <span 
+              className={`relative z-10 font-bold tracking-normal text-white mix-blend-difference leading-none ${
+                isMini ? 'text-[12px]' : 'text-[16px]'
+              }`}
+              style={{ fontFamily: '"SF Pro Display", "SF Pro Text", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif' }}
+            >
               {label}
             </span>
           </motion.button>

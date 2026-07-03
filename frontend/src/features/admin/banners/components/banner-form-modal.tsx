@@ -58,7 +58,7 @@ export function BannerFormModal({ isOpen, onClose, banner, onSuccess }: BannerFo
             try {
                 const response = await apiClient.searchMovies(searchQuery);
                 if (response.success && response.data) {
-                    setSearchResults(response.data.slice(0, 6));
+                    setSearchResults(response.data?.items?.slice(0, 6) || []);
                     setShowResults(true);
                 }
             } catch (error) {

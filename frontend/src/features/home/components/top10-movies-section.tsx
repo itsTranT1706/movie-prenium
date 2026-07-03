@@ -14,6 +14,7 @@ import {
 } from '@/shared/components/ui';
 import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
 import { formatLanguageBadges, getBadgeColor } from '@/shared/lib/utils/movie';
+import { Languages } from 'lucide-react';
 
 interface Top10Movie {
     id: string;
@@ -30,6 +31,7 @@ interface Top10Movie {
     duration?: string;
     quality?: string;
     lang?: string;
+    isBilingual?: boolean;
     isNew?: boolean;
     episodeCurrent?: string;
     logoUrl?: string;
@@ -172,25 +174,35 @@ function Top10Card({ movie, index }: { movie: Top10Movie, index: number }) {
                                 )}
 
                                 {/* Sophisticated Netflix-style Ribbon Badge */}
-                                {movie.quality && (
+                                {(movie.quality || movie.isBilingual) && (
                                     <div className={`absolute z-30 pointer-events-none w-36 h-7 flex items-center justify-center 
-                                        bg-red-600 border-y border-white/10
+                                        border-y border-white/10
                                         shadow-[0_8px_20px_rgba(0,0,0,0.4)]
                                         ${maskId === 'mask-odd'
                                             ? '-left-10 top-5 -rotate-45 origin-center'
                                             : '-right-10 top-5 rotate-45 origin-center'}`}
+                                        style={{
+                                            background: movie.isBilingual 
+                                                ? 'linear-gradient(115deg, rgba(139, 92, 246, 0.35) 0%, rgba(167, 139, 250, 0.1) 46%, #dc2626 50%)' 
+                                                : '#dc2626'
+                                        }}
                                     >
-                                        <span className="text-white font-black italic text-[10px] uppercase tracking-[0.4em] drop-shadow-[0_2px_4px_rgba(0,0,0,0.5)]">
-                                            {movie.quality}
+                                        <span className="text-white font-black italic text-[9px] uppercase tracking-[0.1em] drop-shadow-[0_2px_4px_rgba(0,0,0,0.5)] flex items-center gap-1">
+                                            {movie.isBilingual ? (
+                                                <>
+                                                    <Languages className="w-[16px] h-[16px] text-purple-200 stroke-[2.5]" />
+                                                    <span className="text-white text-[9px] font-black italic">/ {movie.quality || 'HD'}</span>
+                                                </>
+                                            ) : movie.quality}
                                         </span>
                                     </div>
                                 )}
 
                                 {/* Language/Episode Badges */}
-                                {formatLanguageBadges(movie.lang).length > 0 && (
+                                {formatLanguageBadges(movie.lang, movie.isBilingual).length > 0 && (
                                     <div className="absolute bottom-0 left-1/2 -translate-x-1/2 flex z-30">
                                         <div className="flex rounded-t-lg overflow-hidden ring-1 ring-black/40 shadow-2xl">
-                                            {formatLanguageBadges(movie.lang).map((badge) => (
+                                            {formatLanguageBadges(movie.lang, movie.isBilingual).map((badge) => (
                                                 <div
                                                     key={badge}
                                                     className={`px-2 py-2 ${getBadgeColor(badge)} text-white flex items-center gap-1 font-black text-[10px] shadow-inner`}

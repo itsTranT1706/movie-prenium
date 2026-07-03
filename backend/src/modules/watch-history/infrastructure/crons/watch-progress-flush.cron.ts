@@ -189,12 +189,15 @@ export class WatchProgressFlushCron {
       // Lịch sử xem phim sẽ được lưu giữ trọn đời trong cơ sở dữ liệu.
 
       // Gửi thông báo nhắc nhở thân thiện cho phim đang xem dở sau 5 ngày không tương tác
-      const fiveDaysAgo = new Date();
-      fiveDaysAgo.setDate(fiveDaysAgo.getDate() - 5);
-      const tenDaysAgo = new Date();
-      tenDaysAgo.setDate(tenDaysAgo.getDate() - 10);
+      // Chỉ chạy check reminder mỗi giờ một lần để tránh quá tải DB (connection pool limit)
+      const currentMinutes = new Date().getMinutes();
+      if (currentMinutes === 0) {
+        const fiveDaysAgo = new Date();
+        fiveDaysAgo.setDate(fiveDaysAgo.getDate() - 5);
+        const tenDaysAgo = new Date();
+        tenDaysAgo.setDate(tenDaysAgo.getDate() - 10);
 
-      const inactiveHistories = await this.prisma.watchHistory.findMany({
+        const inactiveHistories = await this.prisma.watchHistory.findMany({
         where: {
           completed: false,
           lastWatchedAt: {
@@ -252,8 +255,9 @@ export class WatchProgressFlushCron {
           }
         }
       }
+      }
 
-    } catch (error) {
+    } catch (error: any) {
       this.logger.error(`[CronJob] Failed to flush progress: ${error.message}`, error.stack);
     } finally {
       // Release the lock early so other tasks are not blocked next run

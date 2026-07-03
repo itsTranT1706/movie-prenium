@@ -42,6 +42,7 @@ export default async function Top10MoviesWrapper() {
             lang: movie.lang, // Use actual lang from API
             episodeCurrent: movie.episodeCurrent,
             quality: movie.quality || 'HD',
+            isBilingual: movie.isBilingual,
             provider: movie.provider,
         };
     });

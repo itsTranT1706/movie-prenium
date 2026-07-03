@@ -4,6 +4,9 @@ import { useState, useMemo, useRef } from 'react';
 import { Play, Plus, Info } from 'lucide-react';
 import { NavigationLink } from '@/shared/components/ui';
 import { optimizeImageUrl } from '@/shared/lib/utils/image-utils';
+import { useQuery } from '@tanstack/react-query';
+import { watchHistoryService } from '@/features/movies/api/watch-history.service';
+import { useAuth } from '@/features/auth';
 import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
 
 // Swiper
@@ -55,6 +58,15 @@ export default function HeroBanner({ movies, isLoading }: HeroBannerProps) {
         }));
     }, [movies]);
 
+    const { isAuthenticated } = useAuth();
+    
+    // Fetch continue watching history globally
+    const { data: continueWatchingItems = [] } = useQuery<any[]>({
+        queryKey: ['watch-history', 'continue-watching'],
+        queryFn: () => watchHistoryService.getContinueWatching(20),
+        enabled: isAuthenticated,
+    });
+
     const [activeIndex, setActiveIndex] = useState(0);
     const mainSwiperRef = useRef<SwiperType | null>(null);
 
@@ -96,7 +108,28 @@ export default function HeroBanner({ movies, isLoading }: HeroBannerProps) {
                 }}
                 className="w-full h-full"
             >
-                {featuredMovies.map((movie, index) => (
+                {featuredMovies.map((movie, index) => {
+                    const watchProgress = continueWatchingItems.find((item: any) => {
+                        const m = item.movie;
+                        if (!m) return false;
+                        return (
+                            (m.id && movie.id && m.id === movie.id) ||
+                            (m.externalId && movie.externalId && m.externalId === movie.externalId) ||
+                            (m.slug && movie.slug && m.slug === movie.slug) ||
+                            (m.id && movie.externalId && m.id === movie.externalId) ||
+                            (m.externalId && movie.id && m.externalId === movie.id)
+                        );
+                    });
+
+                    const progressPercent = (() => {
+                        if (!watchProgress) return 0;
+                        const wt = watchProgress.watchedTime ?? 0;
+                        const dur = watchProgress.duration ?? 0;
+                        if (!dur) return 0;
+                        return Math.min(100, Math.round((wt / dur) * 100));
+                    })();
+
+                    return (
                     <SwiperSlide key={movie.id}>
                         {/* === SLIDE CONTENT: Backdrop + Overlays + Content as ONE unit === */}
                         <div className="relative w-full h-full">
@@ -222,11 +255,16 @@ export default function HeroBanner({ movies, isLoading }: HeroBannerProps) {
                                     <div className="flex flex-col w-full gap-3">
                                         {getWatchUrlId(movie) ? (
                                             <NavigationLink
-                                                href={`/watch/${getWatchUrlId(movie)}`}
-                                                className="flex items-center justify-center gap-2 w-full px-8 py-3.5 bg-white hover:bg-gray-200 text-black font-bold text-base rounded-lg transition-all active:scale-95 shadow-lg"
+                                                href={watchProgress ? `/watch/${getWatchUrlId(movie)}${watchProgress.episodeNumber ? `?ep=${watchProgress.episodeNumber}` : ''}${watchProgress.serverName ? `&sv=${watchProgress.serverName}` : ''}` : `/watch/${getWatchUrlId(movie)}`}
+                                                className="flex items-center justify-center gap-2 w-full px-8 py-3.5 bg-white hover:bg-gray-200 text-black font-bold text-base rounded-lg transition-all active:scale-95 shadow-lg relative overflow-hidden"
                                             >
+                                                {watchProgress && (
+                                                    <div className="absolute bottom-0 left-0 right-0 h-1 bg-black/10">
+                                                        <div className="h-full bg-red-600 transition-all duration-300" style={{ width: `${progressPercent}%` }} />
+                                                    </div>
+                                                )}
                                                 <Play className="w-5 h-5 fill-black" />
-                                                <span>Xem Phim</span>
+                                                <span>{watchProgress ? (watchProgress.episodeNumber ? `Tiếp tục T${watchProgress.episodeNumber}` : 'Tiếp tục') : 'Xem Phim'}</span>
                                             </NavigationLink>
                                         ) : (
                                             <button
@@ -327,11 +365,16 @@ export default function HeroBanner({ movies, isLoading }: HeroBannerProps) {
                                         <div className="flex gap-3">
                                             {getWatchUrlId(movie) ? (
                                                 <NavigationLink
-                                                    href={`/watch/${getWatchUrlId(movie)}`}
-                                                    className="inline-flex items-center gap-2 px-6 lg:px-8 py-2 md:py-2.5 bg-white text-black font-bold text-xs md:text-sm rounded hover:bg-gray-200 transition-all active:scale-95"
+                                                    href={watchProgress ? `/watch/${getWatchUrlId(movie)}${watchProgress.episodeNumber ? `?ep=${watchProgress.episodeNumber}` : ''}${watchProgress.serverName ? `&sv=${watchProgress.serverName}` : ''}` : `/watch/${getWatchUrlId(movie)}`}
+                                                    className="inline-flex items-center gap-2 px-6 lg:px-8 py-2 md:py-2.5 bg-white text-black font-bold text-xs md:text-sm rounded hover:bg-gray-200 transition-all active:scale-95 relative overflow-hidden"
                                                 >
+                                                    {watchProgress && (
+                                                        <div className="absolute bottom-0 left-0 right-0 h-1 bg-black/10">
+                                                            <div className="h-full bg-red-600 transition-all duration-300" style={{ width: `${progressPercent}%` }} />
+                                                        </div>
+                                                    )}
                                                     <Play className="w-5 h-5 fill-black" />
-                                                    <span>Play</span>
+                                                    <span>{watchProgress ? (watchProgress.episodeNumber ? `Tiếp tục T${watchProgress.episodeNumber}` : 'Tiếp tục') : 'Play'}</span>
                                                 </NavigationLink>
                                             ) : (
                                                 <button
@@ -355,7 +398,7 @@ export default function HeroBanner({ movies, isLoading }: HeroBannerProps) {
                             </div>
                         </div>
                     </SwiperSlide>
-                ))}
+                )})}
             </Swiper>
 
             {/* =============== THUMBS STRIP (Desktop) =============== */}

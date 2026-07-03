@@ -15,6 +15,8 @@ import {
   KKPhimMovieProvider,
 } from '../../infrastructure/adapters';
 
+import { ProcessMovieForCollectionUseCase } from '@/modules/collection/application/use-cases/process-movie-for-collection.use-case';
+
 /**
  * Get Movie Details Use Case
  * 
@@ -33,6 +35,7 @@ export class GetMovieDetailsUseCase {
     private readonly movieRepository: MovieRepositoryPort,
     private readonly streamingRegistry: StreamingProviderRegistry,
     private readonly tmdbProvider: TMDBMovieProvider,
+    private readonly processMovieForCollectionUseCase: ProcessMovieForCollectionUseCase,
   ) { }
 
   private isTmdbId(identifier: string): boolean {
@@ -94,7 +97,7 @@ export class GetMovieDetailsUseCase {
             enrichedMovie = Movie.create(movie.id, {
               ...movie.getProps(),
               externalId: tmdbId,
-              originalTitle: tmdbData.originalTitle || movie.originalTitle,
+              originalTitle: movie.originalTitle || tmdbData.originalTitle,
               posterUrl: tmdbData.posterUrl || movie.posterUrl,
               backdropUrl: tmdbData.backdropUrl || movie.backdropUrl,
               logoUrl: tmdbData.logoUrl || movie.logoUrl,
@@ -115,6 +118,15 @@ export class GetMovieDetailsUseCase {
 
       // 4. Save/Cache
       const savedMovie = await this.movieRepository.save(enrichedMovie);
+
+      // 5. Trigger Collection Auto-Grouping
+      try {
+        if (savedMovie.mediaType === 'tv') {
+          await this.processMovieForCollectionUseCase.execute(savedMovie.id);
+        }
+      } catch (e) {
+        this.logger.error(`Failed to process collection for movie ${savedMovie.id}: ${e.message}`);
+      }
 
       return Result.ok({ movie: savedMovie, sources });
     } catch (error) {
