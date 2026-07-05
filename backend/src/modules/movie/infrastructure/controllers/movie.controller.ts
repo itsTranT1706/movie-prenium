@@ -84,6 +84,35 @@ export class MovieController {
     }
   }
 
+  @Get('search/local')
+  async searchLocalMovies(
+    @Query('q') query: string,
+    @Query('limit') limit?: number,
+  ) {
+    if (!query) {
+      return { success: true, data: { items: [], total: 0 } };
+    }
+
+    const movies = await this.prisma.movie.findMany({
+      where: {
+        OR: [
+          { title: { contains: query, mode: 'insensitive' } },
+          { originalTitle: { contains: query, mode: 'insensitive' } },
+        ],
+      },
+      take: limit ? Number(limit) : 10,
+      orderBy: { createdAt: 'desc' },
+    });
+
+    return {
+      success: true,
+      data: {
+        items: movies.map((m) => this.toResponse(m)),
+        total: movies.length,
+      },
+    };
+  }
+
   @Get('search')
   async searchMovies(
     @Query('q') query: string,

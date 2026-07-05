@@ -55,7 +55,7 @@ export default function SubtitlesManagementPage() {
     setIsSearching(true);
     searchTimeoutRef.current = setTimeout(async () => {
       try {
-        const { data } = await apiClient.get<{ items?: any[] }>(`/movies/search?q=${encodeURIComponent(query)}&limit=10`);
+        const { data } = await apiClient.get<{ items?: any[] }>(`/movies/search/local?q=${encodeURIComponent(query)}&limit=10`);
         setSearchResults(data?.items || []);
       } catch (error) {
         console.error('Search error', error);
