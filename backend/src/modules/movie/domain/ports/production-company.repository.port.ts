@@ -5,4 +5,6 @@ export interface IProductionCompanyRepository {
   count(query: string): Promise<number>;
 }
 
-export const PRODUCTION_COMPANY_REPOSITORY = Symbol('PRODUCTION_COMPANY_REPOSITORY');
+export const PRODUCTION_COMPANY_REPOSITORY = Symbol(
+  'PRODUCTION_COMPANY_REPOSITORY',
+);

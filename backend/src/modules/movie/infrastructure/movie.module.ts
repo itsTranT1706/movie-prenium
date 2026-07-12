@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { HttpModule } from '@nestjs/axios';
+import { ImageModule } from '@/modules/image/image.module';
 import { PrismaService } from '@/shared/infrastructure/prisma';
 import {
   MOVIE_REPOSITORY,
@@ -35,14 +36,18 @@ import { MovieSyncCronService } from './services/movie-sync.cron';
 import { MovieCatalogJob } from './services/movie-catalog.job';
 import { ActorSyncService } from './services/actor-sync.service';
 import { BilingualCacheService } from './services/bilingual-cache.service';
+import { MovieCacheService } from './services/movie-cache.service';
+import { MovieSaveQueue } from './services/movie-save-queue.service';
 import { MovieController, MovieReactionController } from './controllers';
 import { MovieCatalogJobController } from './controllers/movie-catalog-job.controller';
 
-import { CollectionModule } from '@/modules/collection/collection.module';
-
 @Module({
-  imports: [HttpModule, CollectionModule],
-  controllers: [MovieController, MovieReactionController, MovieCatalogJobController],
+  imports: [HttpModule, ImageModule],
+  controllers: [
+    MovieController,
+    MovieReactionController,
+    MovieCatalogJobController,
+  ],
 
   providers: [
     PrismaService,
@@ -106,6 +111,12 @@ import { CollectionModule } from '@/modules/collection/collection.module';
 
     // Bilingual Cache
     BilingualCacheService,
+
+    // Movie Cache Service
+    MovieCacheService,
+
+    // Movie Save Queue
+    MovieSaveQueue,
   ],
   exports: [
     MOVIE_REPOSITORY,

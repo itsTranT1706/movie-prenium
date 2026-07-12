@@ -20,15 +20,19 @@ export class MovieSyncCronService {
     @Inject(UPSTASH_REDIS_CLIENT)
     private readonly redis: Redis,
   ) {
-    this.baseUrl = this.configService.get<string>('kkphim.baseUrl') || 'https://phimapi.com';
+    this.baseUrl =
+      this.configService.get<string>('kkphim.baseUrl') || 'https://phimapi.com';
   }
 
   // Quét theo lịch trình cấu hình ở .env (Mặc định: 0h sáng và 12h trưa)
   @Cron(process.env.MOVIE_SYNC_CRON || CronExpression.EVERY_12_HOURS)
   async syncLatestMovies() {
-    const enableJobs = this.configService.get<string>('ENABLE_CRON_JOBS') === 'true';
+    const enableJobs =
+      this.configService.get<string>('ENABLE_CRON_JOBS') === 'true';
     if (!enableJobs) {
-      this.logger.debug('⏳ [CronJob] Skipping movie sync (Cron Jobs are disabled).');
+      this.logger.debug(
+        '⏳ [CronJob] Skipping movie sync (Cron Jobs are disabled).',
+      );
       return;
     }
 
@@ -39,16 +43,20 @@ export class MovieSyncCronService {
     });
 
     if (!locked) {
-      this.logger.debug('⏳ [CronJob] Skipping movie sync. Another instance has the lock.');
+      this.logger.debug(
+        '⏳ [CronJob] Skipping movie sync. Another instance has the lock.',
+      );
       return;
     }
 
-    this.logger.log('🤖 [CronJob] Starting movie sync with KKPhim (12-hour batch)...');
-    
+    this.logger.log(
+      '🤖 [CronJob] Starting movie sync with KKPhim (12-hour batch)...',
+    );
+
     // Khởi tạo bản ghi giám sát tiến trình
     let logRecord: any = null;
     const startTime = Date.now();
-    
+
     try {
       logRecord = await this.prisma.cronJobLog.create({
         data: {
@@ -57,7 +65,9 @@ export class MovieSyncCronService {
         },
       });
     } catch (dbError) {
-      this.logger.error(`❌ [CronJob] Failed to create audit log in DB: ${dbError.message}`);
+      this.logger.error(
+        `❌ [CronJob] Failed to create audit log in DB: ${dbError.message}`,
+      );
     }
 
     try {
@@ -73,11 +83,14 @@ export class MovieSyncCronService {
 
       // Nếu đã có vết quét cũ và vết đó chưa quá 3 ngày, ta dùng chính xác vết quét đó để quét bù.
       // Nếu chưa có vết hoặc server sập quá 3 ngày, ta chỉ lấy mốc 3 ngày trước làm điểm dừng an toàn.
-      const lastSyncTime = lastState && new Date(lastState.modifiedTime) > maxCutoff
-        ? new Date(lastState.modifiedTime) 
-        : maxCutoff;
+      const lastSyncTime =
+        lastState && new Date(lastState.modifiedTime) > maxCutoff
+          ? new Date(lastState.modifiedTime)
+          : maxCutoff;
 
-      this.logger.log(`🔍 [CronJob] Last sync watermark (12h schedule, 3d max-lookback): ${lastSyncTime.toISOString()}`);
+      this.logger.log(
+        `🔍 [CronJob] Last sync watermark (12h schedule, 3d max-lookback): ${lastSyncTime.toISOString()}`,
+      );
 
       // BEFORE loop: batch load all pending TMDB IDs into Map (1 query)
       const pendingFavorites = await this.prisma.favorite.findMany({
@@ -94,7 +107,9 @@ export class MovieSyncCronService {
       for (const fav of pendingFavorites) {
         // Nếu phim đã có slug sẵn trong hệ thống (đã ra mắt)
         if (fav.movie.slug) {
-          this.logger.log(`📢 [CronJob] Pending movie already has slug: ${fav.movie.title} (Slug: ${fav.movie.slug}). Triggering notification immediately.`);
+          this.logger.log(
+            `📢 [CronJob] Pending movie already has slug: ${fav.movie.title} (Slug: ${fav.movie.slug}). Triggering notification immediately.`,
+          );
           this.eventEmitter.emit('movie.available', {
             movieId: fav.movieId,
             tmdbId: fav.movie.externalId,
@@ -110,7 +125,9 @@ export class MovieSyncCronService {
         }
       }
 
-      this.logger.log(`🔍 [CronJob] Found ${watchedTmdbIds.size} pending movies waiting to be released`);
+      this.logger.log(
+        `🔍 [CronJob] Found ${watchedTmdbIds.size} pending movies waiting to be released`,
+      );
 
       let page = 1;
       let shouldContinue = true;
@@ -122,8 +139,14 @@ export class MovieSyncCronService {
         this.logger.log(`[CronJob] Fetching page ${page}: ${url}`);
 
         const response = await this.httpService.axiosRef.get(url);
-        if (!response.data?.status || !response.data?.items || response.data.items.length === 0) {
-          this.logger.log(`[CronJob] No items found on page ${page}. Stopping pagination.`);
+        if (
+          !response.data?.status ||
+          !response.data?.items ||
+          response.data.items.length === 0
+        ) {
+          this.logger.log(
+            `[CronJob] No items found on page ${page}. Stopping pagination.`,
+          );
           break;
         }
 
@@ -135,7 +158,9 @@ export class MovieSyncCronService {
 
           // So sánh time: Nếu thời gian sửa đổi cũ hơn hoặc bằng lần quét cuối, ta dừng hoàn toàn việc quét phân trang!
           if (modifiedTime.getTime() <= lastSyncTime.getTime()) {
-            this.logger.log(`🛑 [CronJob] Hit old movie processed at: ${modifiedTime.toISOString()} <= ${lastSyncTime.toISOString()}. Stopping pagination sync.`);
+            this.logger.log(
+              `🛑 [CronJob] Hit old movie processed at: ${modifiedTime.toISOString()} <= ${lastSyncTime.toISOString()}. Stopping pagination sync.`,
+            );
             shouldContinue = false;
             break;
           }
@@ -172,16 +197,18 @@ export class MovieSyncCronService {
               lang: item.lang || 'Vietsub',
             });
 
-            this.logger.log(`🎬 [CronJob] Movie available: ${item.name} (TMDB: ${kkTmdbId} → slug: ${item.slug})`);
+            this.logger.log(
+              `🎬 [CronJob] Movie available: ${item.name} (TMDB: ${kkTmdbId} → slug: ${item.slug})`,
+            );
 
             // Xóa khỏi Map để không xử lý trùng lặp trong trang tiếp theo
             watchedTmdbIds.delete(kkTmdbId);
           }
 
           const latestEpisodeStr = item.episode_current || '';
-          const isMovieCompleteFromStr = 
-            item.status === 'completed' || 
-            item.status === 'complete' || 
+          const isMovieCompleteFromStr =
+            item.status === 'completed' ||
+            item.status === 'complete' ||
             /hoàn\s*tất|hoan\s*tat|full/i.test(latestEpisodeStr);
 
           // Lưu hoặc cập nhật trạng thái đồng bộ bằng movieSlug
@@ -226,7 +253,8 @@ export class MovieSyncCronService {
 
           if (isTVSeries) {
             const isNewEpisode =
-              !existingState || existingState.latestEpisode !== latestEpisodeStr;
+              !existingState ||
+              existingState.latestEpisode !== latestEpisodeStr;
 
             if (isNewEpisode) {
               const episodeNumber = this.parseEpisodeNumber(latestEpisodeStr);
@@ -254,27 +282,35 @@ export class MovieSyncCronService {
           page++;
           // Giới hạn an toàn tránh loop vô tận nếu API bên thứ 3 gặp lỗi phản hồi sai phân trang
           if (page > 10) {
-            this.logger.warn('[CronJob] Pagination safety limit reached (> 10 pages). Stopping sync.');
+            this.logger.warn(
+              '[CronJob] Pagination safety limit reached (> 10 pages). Stopping sync.',
+            );
             break;
           }
         }
       }
 
-      this.logger.log(`✅ [CronJob] Sync completed. Processed ${totalProcessed} movies. Triggered ${newEpisodesFound} new episode alerts.`);
-      
+      this.logger.log(
+        `✅ [CronJob] Sync completed. Processed ${totalProcessed} movies. Triggered ${newEpisodesFound} new episode alerts.`,
+      );
+
       // Cập nhật log thành công
       if (logRecord) {
         const durationMs = Date.now() - startTime;
-        await this.prisma.cronJobLog.update({
-          where: { id: logRecord.id },
-          data: {
-            status: 'SUCCESS',
-            completedAt: new Date(),
-            durationMs,
-            processedCount: totalProcessed,
-            alertCount: newEpisodesFound,
-          },
-        }).catch(e => this.logger.error(`❌ Failed to update success log: ${e.message}`));
+        await this.prisma.cronJobLog
+          .update({
+            where: { id: logRecord.id },
+            data: {
+              status: 'SUCCESS',
+              completedAt: new Date(),
+              durationMs,
+              processedCount: totalProcessed,
+              alertCount: newEpisodesFound,
+            },
+          })
+          .catch((e) =>
+            this.logger.error(`❌ Failed to update success log: ${e.message}`),
+          );
       }
 
       return {
@@ -283,20 +319,27 @@ export class MovieSyncCronService {
         alerts: newEpisodesFound,
       };
     } catch (error) {
-      this.logger.error(`❌ [CronJob] Movie sync failed: ${error.message}`, error.stack);
-      
+      this.logger.error(
+        `❌ [CronJob] Movie sync failed: ${error.message}`,
+        error.stack,
+      );
+
       // Cập nhật log thất bại
       if (logRecord) {
         const durationMs = Date.now() - startTime;
-        await this.prisma.cronJobLog.update({
-          where: { id: logRecord.id },
-          data: {
-            status: 'FAILED',
-            completedAt: new Date(),
-            durationMs,
-            errorMessage: error.message || String(error),
-          },
-        }).catch(e => this.logger.error(`❌ Failed to update error log: ${e.message}`));
+        await this.prisma.cronJobLog
+          .update({
+            where: { id: logRecord.id },
+            data: {
+              status: 'FAILED',
+              completedAt: new Date(),
+              durationMs,
+              errorMessage: error.message || String(error),
+            },
+          })
+          .catch((e) =>
+            this.logger.error(`❌ Failed to update error log: ${e.message}`),
+          );
       }
 
       throw error;

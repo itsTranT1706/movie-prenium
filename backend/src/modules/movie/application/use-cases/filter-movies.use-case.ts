@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { Result } from '@/shared/domain';
-import { Movie, MOVIE_REPOSITORY, MovieRepositoryPort } from '../../domain';
+import { Movie } from '../../domain';
 import { KKPhimMovieProvider } from '../../infrastructure/adapters';
-import { Inject } from '@nestjs/common';
+import { MovieSaveQueue } from '../../infrastructure/services/movie-save-queue.service';
 
 export interface FilterMoviesDto {
   search?: string;
@@ -20,9 +20,8 @@ export interface FilterMoviesDto {
 export class FilterMoviesUseCase {
   constructor(
     private readonly kkphimProvider: KKPhimMovieProvider,
-    @Inject(MOVIE_REPOSITORY)
-    private readonly movieRepository: MovieRepositoryPort,
-  ) { }
+    private readonly saveQueue: MovieSaveQueue,
+  ) {}
 
   async execute(
     filters: FilterMoviesDto,
@@ -71,10 +70,14 @@ export class FilterMoviesUseCase {
 
         // Preserve type context if specified
         if (filters.type) {
-          if (filters.type === 'phim-bo' || filters.type === 'tv-shows' || filters.type === 'hoat-hinh') {
-            movies = movies.filter(m => m.mediaType === 'tv');
+          if (
+            filters.type === 'phim-bo' ||
+            filters.type === 'tv-shows' ||
+            filters.type === 'hoat-hinh'
+          ) {
+            movies = movies.filter((m) => m.mediaType === 'tv');
           } else if (filters.type === 'phim-le') {
-            movies = movies.filter(m => m.mediaType === 'movie');
+            movies = movies.filter((m) => m.mediaType === 'movie');
           }
         }
 
@@ -100,7 +103,9 @@ export class FilterMoviesUseCase {
         );
         movies = result.movies;
         apiTotalPages = result.totalPages || 1;
-        console.log(`Type filter (${filters.type}) returned ${movies.length} movies, ${apiTotalPages} total pages`);
+        console.log(
+          `Type filter (${filters.type}) returned ${movies.length} movies, ${apiTotalPages} total pages`,
+        );
       }
       // Priority 3: Genre filter (no type specified)
       else if (filters.genres && filters.genres.length >= 1) {
@@ -111,7 +116,10 @@ export class FilterMoviesUseCase {
             sortField: 'modified.time',
             sortType: 'desc',
             sortLang,
-            category: filters.genres.length > 1 ? filters.genres.slice(1).join(',') : undefined,
+            category:
+              filters.genres.length > 1
+                ? filters.genres.slice(1).join(',')
+                : undefined,
             country: filters.countries?.join(',') || undefined,
             year,
             limit,
@@ -119,7 +127,9 @@ export class FilterMoviesUseCase {
         );
         movies = result.movies;
         apiTotalPages = result.totalPages || 1;
-        console.log(`Genre filter (${filters.genres.join(', ')}) returned ${movies.length} movies, ${apiTotalPages} total pages`);
+        console.log(
+          `Genre filter (${filters.genres.join(', ')}) returned ${movies.length} movies, ${apiTotalPages} total pages`,
+        );
       }
       // Priority 4: Country filter (no type, no genre specified)
       else if (filters.countries && filters.countries.length >= 1) {
@@ -130,26 +140,42 @@ export class FilterMoviesUseCase {
             sortField: 'modified.time',
             sortType: 'desc',
             sortLang,
-            country: filters.countries.length > 1 ? filters.countries.slice(1).join(',') : undefined,
+            country:
+              filters.countries.length > 1
+                ? filters.countries.slice(1).join(',')
+                : undefined,
             year,
             limit,
           },
         );
         movies = result.movies;
         apiTotalPages = result.totalPages || 1;
-        console.log(`Country filter (${filters.countries.join(', ')}) returned ${movies.length} movies, ${apiTotalPages} total pages`);
+        console.log(
+          `Country filter (${filters.countries.join(', ')}) returned ${movies.length} movies, ${apiTotalPages} total pages`,
+        );
       }
       // Default: Get popular movies
       else {
-        const result = await this.kkphimProvider.getPopularMoviesWithPagination(page);
+        const result =
+          await this.kkphimProvider.getPopularMoviesWithPagination(page);
         movies = result.movies;
         apiTotalPages = result.totalPages;
-        console.log(`Popular movies returned ${movies.length} movies, ${apiTotalPages} total pages`);
+        console.log(
+          `Popular movies returned ${movies.length} movies, ${apiTotalPages} total pages`,
+        );
       }
 
       // Apply MINIMAL client-side filters only for criteria not supported by API
       let filteredMovies = movies;
       const initialCount = movies.length;
+
+      // Filter by year range if only yearFrom is specified
+      if (year && !filters.yearTo) {
+        filteredMovies = filteredMovies.filter((movie) => {
+          if (!movie.releaseDate) return true;
+          return movie.releaseDate.getFullYear() >= year;
+        });
+      }
 
       // Only filter by year range if yearTo is specified AND different from yearFrom
       if (filters.yearTo && filters.yearTo !== filters.yearFrom) {
@@ -160,11 +186,13 @@ export class FilterMoviesUseCase {
           const toYear = filters.yearTo!;
           return movieYear >= fromYear && movieYear <= toYear;
         });
-        console.log(
-          `Year range filter: ${initialCount} → ${filteredMovies.length} movies`,
-        );
       }
 
+      if (filteredMovies.length !== initialCount) {
+        console.log(
+          `Local filters applied: ${initialCount} → ${filteredMovies.length} movies`,
+        );
+      }
 
       console.log(`Final result: ${filteredMovies.length} movies`);
 
@@ -177,17 +205,8 @@ export class FilterMoviesUseCase {
         `Pagination: page ${page}/${totalPages}, showing ${total} movies`,
       );
 
-      // Save each movie to repository in the background for caching sequentially
-      // This prevents connection pool starvation and allows blazing fast responses
-      (async () => {
-        for (const movie of filteredMovies) {
-          try {
-            await this.movieRepository.save(movie);
-          } catch (err) {
-            console.error(`Failed to cache movie "${movie.title}" in background:`, err.message);
-          }
-        }
-      })();
+      // Push to save queue — non-blocking, debounced, batched
+      this.saveQueue.pushMany(movies);
 
       return Result.ok({
         movies: filteredMovies,
@@ -204,9 +223,7 @@ export class FilterMoviesUseCase {
   /**
    * Map frontend language filter to KKPhim sort_lang parameter
    */
-  private mapLanguageToSortLang(
-    languages?: string[],
-  ): string | undefined {
+  private mapLanguageToSortLang(languages?: string[]): string | undefined {
     if (!languages || languages.length === 0) return undefined;
 
     const result: string[] = [];
@@ -214,9 +231,15 @@ export class FilterMoviesUseCase {
       const lower = lang.toLowerCase();
       if (lower === 'vietsub' && !result.includes('vietsub')) {
         result.push('vietsub');
-      } else if ((lower === 'thuyet-minh' || lower === 'thuyết minh') && !result.includes('thuyet-minh')) {
+      } else if (
+        (lower === 'thuyet-minh' || lower === 'thuyết minh') &&
+        !result.includes('thuyet-minh')
+      ) {
         result.push('thuyet-minh');
-      } else if ((lower === 'long-tieng' || lower === 'lồng tiếng') && !result.includes('long-tieng')) {
+      } else if (
+        (lower === 'long-tieng' || lower === 'lồng tiếng') &&
+        !result.includes('long-tieng')
+      ) {
         result.push('long-tieng');
       }
     }

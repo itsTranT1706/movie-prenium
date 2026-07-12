@@ -16,13 +16,16 @@ export class SearchMoviesUseCase {
     private readonly movieRepository: MovieRepositoryPort,
   ) {}
 
-  async execute(input: SearchMoviesInput): Promise<Result<{ items: Movie[]; total: number }>> {
+  async execute(
+    input: SearchMoviesInput,
+  ): Promise<Result<{ items: Movie[]; total: number }>> {
     try {
       // Fetch movies from KKPhim provider (better Vietnamese search)
-      const { items: movies, total } = await this.kkphimProvider.searchMoviesWithCount(
-        input.query,
-        input.page || 1,
-      );
+      const { items: movies, total } =
+        await this.kkphimProvider.searchMoviesWithCount(
+          input.query,
+          input.page || 1,
+        );
 
       // Return movies directly to controller without blocking to save in DB
       return Result.ok({ items: movies, total });

@@ -32,17 +32,22 @@ export class GetMovieCastUseCase {
 
       // 1. Resolve TMDB ID (check KKPhim and DB)
       const tmdbId = await this.resolveTmdbId(movieId);
-      
+
       if (tmdbId) {
         const mediaType = await this.detectMediaType(movieId);
-        const tmdbCast = await this.tmdbProvider.getMovieCast(tmdbId, mediaType);
-        
+        const tmdbCast = await this.tmdbProvider.getMovieCast(
+          tmdbId,
+          mediaType,
+        );
+
         if (tmdbCast && tmdbCast.length > 0) {
           // Trigger background sync: using setTimeout to completely detach from current request cycle
           // Ensures it does not run concurrently with user's action and block the event loop
           setTimeout(() => {
             this.syncActorsToDatabase(movieId, tmdbCast).catch((err) => {
-              this.logger.error(`Failed to sync actors to db for movie ${movieId}: ${err.message}`);
+              this.logger.error(
+                `Failed to sync actors to db for movie ${movieId}: ${err.message}`,
+              );
             });
           }, 0);
 
@@ -52,11 +57,15 @@ export class GetMovieCastUseCase {
 
       // 2. Fallback to source names from KKPhim
       const kkMovie = await this.kkphimProvider.getMovieDetails(movieId);
-      const sourceNames = kkMovie ? this.normalizeCastToStringArray(kkMovie.cast) : [];
-      
+      const sourceNames = kkMovie
+        ? this.normalizeCastToStringArray(kkMovie.cast)
+        : [];
+
       return Result.ok(this.buildFallbackCast(sourceNames));
     } catch (error) {
-      this.logger.error(`Failed to get cast for movie ${movieId}: ${error.message}`);
+      this.logger.error(
+        `Failed to get cast for movie ${movieId}: ${error.message}`,
+      );
       return Result.fail(error as Error);
     }
   }
@@ -69,7 +78,10 @@ export class GetMovieCastUseCase {
         .filter(Boolean);
     }
     if (typeof cast === 'string' && cast.trim()) {
-      return cast.split(',').map((n) => n.trim()).filter(Boolean);
+      return cast
+        .split(',')
+        .map((n) => n.trim())
+        .filter(Boolean);
     }
     return [];
   }
@@ -124,11 +136,14 @@ export class GetMovieCastUseCase {
     return this.latinRegex.test(name);
   }
 
-  private async syncActorsToDatabase(movieId: string, cast: MovieCastDTO[]): Promise<void> {
+  private async syncActorsToDatabase(
+    movieId: string,
+    cast: MovieCastDTO[],
+  ): Promise<void> {
     try {
       // 1. Find local movie
       const dbMovie = await this.movieRepository.findBySlug(movieId);
-      if (!dbMovie) return; 
+      if (!dbMovie) return;
 
       // 2. Limit to top 20 cast members to avoid DB bloat
       const topCast = cast.slice(0, 20);
@@ -145,19 +160,27 @@ export class GetMovieCastUseCase {
         } else {
           // Fallback: Fetch TMDB person details to find an alternative Latin name
           try {
-            const personDetails = await this.tmdbClient.getPersonDetails(actor.id);
+            const personDetails = await this.tmdbClient.getPersonDetails(
+              actor.id,
+            );
             if (personDetails && personDetails.also_known_as) {
-              const latinName = personDetails.also_known_as.find(n => this.isValidLatinName(n));
+              const latinName = personDetails.also_known_as.find((n) =>
+                this.isValidLatinName(n),
+              );
               if (latinName) finalName = latinName;
             }
           } catch (e: any) {
-            this.logger.warn(`Failed to fetch TMDB person details for actor ${actor.id}: ${e.message}`);
+            this.logger.warn(
+              `Failed to fetch TMDB person details for actor ${actor.id}: ${e.message}`,
+            );
           }
         }
 
         // If no valid Latin name found, skip this actor
         if (!finalName) {
-          this.logger.debug(`Skipping actor ${actor.id} (${actor.name}) - No valid Latin name found`);
+          this.logger.debug(
+            `Skipping actor ${actor.id} (${actor.name}) - No valid Latin name found`,
+          );
           continue;
         }
 
@@ -188,7 +211,9 @@ export class GetMovieCastUseCase {
             },
           },
         });
-        this.logger.log(`Synced ${actorDbIds.length} actors for movie ${dbMovie.title}`);
+        this.logger.log(
+          `Synced ${actorDbIds.length} actors for movie ${dbMovie.title}`,
+        );
       }
     } catch (error) {
       this.logger.error(`Error syncing actors for movie ${movieId}:`, error);

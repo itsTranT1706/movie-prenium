@@ -4,7 +4,10 @@ import {
   MOVIE_REPOSITORY,
   MovieRepositoryPort,
 } from '../../domain';
-import { StreamingProviderRegistry, TMDBMovieProvider } from '../../infrastructure/adapters';
+import {
+  StreamingProviderRegistry,
+  TMDBMovieProvider,
+} from '../../infrastructure/adapters';
 import { Result } from '@/shared/domain';
 
 /**
@@ -38,7 +41,7 @@ export class GetMovieStreamsUseCase {
 
       // 1. Get movie details (from DB or TMDB) to get title and mediaType
       let movie = await this.movieRepository.findByExternalId(tmdbId);
-      
+
       // Fallback to TMDB if not in DB (e.g. from actor's movie list)
       if (!movie) {
         this.logger.debug(`Movie ${tmdbId} not in DB, fetching from TMDB...`);
@@ -60,7 +63,10 @@ export class GetMovieStreamsUseCase {
       const kkphimAdapter = this.streamingRegistry.getProviderByName('kkphim');
       if (kkphimAdapter) {
         try {
-          const kkSources = await kkphimAdapter.getStreamSources(tmdbId, movie.mediaType);
+          const kkSources = await kkphimAdapter.getStreamSources(
+            tmdbId,
+            movie.mediaType,
+          );
           if (kkSources) allSources.push(...kkSources);
         } catch (e) {
           this.logger.warn(`KKPhim stream fetch failed: ${e.message}`);
@@ -70,7 +76,9 @@ export class GetMovieStreamsUseCase {
       // 3. Handle other providers if needed (currently disabled as only KKPhim reliably supports TMDB ID)
 
       if (allSources.length === 0) {
-        this.logger.debug(`No streaming sources found for ${tmdbId} across all providers`);
+        this.logger.debug(
+          `No streaming sources found for ${tmdbId} across all providers`,
+        );
         return Result.fail(new Error('Streaming not available'));
       }
 

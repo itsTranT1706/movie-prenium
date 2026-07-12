@@ -1,8 +1,7 @@
 import { Controller, Get, Post, UseGuards } from '@nestjs/common';
-import { RolesGuard, Roles, JwtAuthGuard } from '@/modules/auth/infrastructure/guards';
+import { Roles } from '@/shared/infrastructure/auth/guards';
 import { MovieCatalogJob } from '../services/movie-catalog.job';
 
-@UseGuards(JwtAuthGuard, RolesGuard)
 @Roles('ADMIN')
 @Controller('admin/catalog-job')
 export class MovieCatalogJobController {
@@ -14,7 +13,8 @@ export class MovieCatalogJobController {
     this.movieCatalogJob.runFullScanBackground().catch(() => {});
     return {
       success: true,
-      message: 'Movie Catalog Full Scan has been started/resumed in the background.',
+      message:
+        'Movie Catalog Full Scan has been started/resumed in the background.',
     };
   }
 
@@ -23,7 +23,9 @@ export class MovieCatalogJobController {
     const paused = this.movieCatalogJob.pause();
     return {
       success: true,
-      message: paused ? 'Catalog job has been paused.' : 'Catalog job was not running.',
+      message: paused
+        ? 'Catalog job has been paused.'
+        : 'Catalog job was not running.',
     };
   }
 

@@ -25,7 +25,7 @@ export class TMDBMovieProvider implements MovieProviderPort {
     private readonly tmdbClient: TMDBApiClient,
     private readonly tmdbConfig: TMDBConfigService,
     private readonly configService: ConfigService,
-  ) { }
+  ) {}
 
   /**
    * Search movies by query string
@@ -146,7 +146,7 @@ export class TMDBMovieProvider implements MovieProviderPort {
             try {
               const details = await this.tmdbClient.getMovieDetails(
                 tmdbMovie.id,
-                'images,videos'
+                'images,videos',
               );
 
               const trailer =
@@ -162,10 +162,18 @@ export class TMDBMovieProvider implements MovieProviderPort {
                     (video.type === 'Trailer' || video.type === 'Teaser'),
                 );
 
-              const trailerUrl = trailer ? `${this.configService.get('youtube.watchUrl')}${trailer.key}` : undefined;
+              const trailerUrl = trailer
+                ? `${this.configService.get('youtube.watchUrl')}${trailer.key}`
+                : undefined;
 
               movies.push(
-                this.mapToMovie(details, false, trailerUrl, 'movie', details.images),
+                this.mapToMovie(
+                  details,
+                  false,
+                  trailerUrl,
+                  'movie',
+                  details.images,
+                ),
               );
             } catch (detailError) {
               this.logger.warn(
@@ -224,13 +232,13 @@ export class TMDBMovieProvider implements MovieProviderPort {
           const details =
             mediaType === 'tv'
               ? await this.tmdbClient.getTVShowDetails(
-                tmdbItem.id,
-                'images,videos',
-              )
+                  tmdbItem.id,
+                  'images,videos',
+                )
               : await this.tmdbClient.getMovieDetails(
-                tmdbItem.id,
-                'images,videos',
-              );
+                  tmdbItem.id,
+                  'images,videos',
+                );
 
           // Find trailer
           const trailer =
@@ -256,7 +264,13 @@ export class TMDBMovieProvider implements MovieProviderPort {
             );
           } else {
             movies.push(
-              this.mapToMovie(details, false, trailerUrl, 'movie', details.images),
+              this.mapToMovie(
+                details,
+                false,
+                trailerUrl,
+                'movie',
+                details.images,
+              ),
             );
           }
         } catch (detailError) {
@@ -428,9 +442,7 @@ export class TMDBMovieProvider implements MovieProviderPort {
       logoUrl: this.getBestLogoUrl(images?.logos, 'w500'),
       backdrops:
         images?.backdrops
-          ?.map(
-            (b) => this.tmdbConfig.getImageUrl(b.file_path, 'w780') || '',
-          )
+          ?.map((b) => this.tmdbConfig.getImageUrl(b.file_path, 'w780') || '')
           .filter(Boolean) || [],
       posters:
         images?.posters
@@ -472,9 +484,9 @@ export class TMDBMovieProvider implements MovieProviderPort {
     const duration =
       tvShow.episode_run_time && tvShow.episode_run_time.length > 0
         ? Math.round(
-          tvShow.episode_run_time.reduce((a, b) => a + b, 0) /
-          tvShow.episode_run_time.length,
-        )
+            tvShow.episode_run_time.reduce((a, b) => a + b, 0) /
+              tvShow.episode_run_time.length,
+          )
         : undefined;
 
     return Movie.create(uuidv4(), {
@@ -485,16 +497,11 @@ export class TMDBMovieProvider implements MovieProviderPort {
       mediaType: 'tv',
       description: tvShow.overview || undefined,
       posterUrl: this.tmdbConfig.getImageUrl(tvShow.poster_path),
-      backdropUrl: this.tmdbConfig.getImageUrl(
-        tvShow.backdrop_path,
-        'w1280',
-      ),
+      backdropUrl: this.tmdbConfig.getImageUrl(tvShow.backdrop_path, 'w1280'),
       logoUrl: this.getBestLogoUrl(images?.logos, 'w500'),
       backdrops:
         images?.backdrops
-          ?.map(
-            (b) => this.tmdbConfig.getImageUrl(b.file_path, 'w780') || '',
-          )
+          ?.map((b) => this.tmdbConfig.getImageUrl(b.file_path, 'w780') || '')
           .filter(Boolean) || [],
       posters:
         images?.posters
@@ -553,13 +560,17 @@ export class TMDBMovieProvider implements MovieProviderPort {
   /**
    * Get movie cast (credits)
    */
-  async getMovieCast(id: string, mediaType?: 'movie' | 'tv'): Promise<MovieCastDTO[]> {
+  async getMovieCast(
+    id: string,
+    mediaType?: 'movie' | 'tv',
+  ): Promise<MovieCastDTO[]> {
     this.logger.log(`Getting cast for ${mediaType || 'movie'}: ${id}`);
     try {
-      const credits = mediaType === 'tv' 
-        ? await this.tmdbClient.getTVShowCredits(id)
-        : await this.tmdbClient.getMovieCredits(id);
-        
+      const credits =
+        mediaType === 'tv'
+          ? await this.tmdbClient.getTVShowCredits(id)
+          : await this.tmdbClient.getMovieCredits(id);
+
       const cast = credits.cast.map(
         (c) =>
           new MovieCastDTO({
@@ -573,7 +584,9 @@ export class TMDBMovieProvider implements MovieProviderPort {
       );
       return cast;
     } catch (error) {
-      this.logger.error(`Failed to get cast for ${mediaType || 'movie'}: ${error}`);
+      this.logger.error(
+        `Failed to get cast for ${mediaType || 'movie'}: ${error}`,
+      );
       return [];
     }
   }
@@ -649,8 +662,13 @@ export class TMDBMovieProvider implements MovieProviderPort {
   /**
    * Get actor profile (details + movies)
    */
-  async getActorProfile(actorId: string, language: string = 'vi-VN'): Promise<any | null> {
-    this.logger.log(`Getting actor profile: ${actorId} with language ${language}`);
+  async getActorProfile(
+    actorId: string,
+    language: string = 'vi-VN',
+  ): Promise<any | null> {
+    this.logger.log(
+      `Getting actor profile: ${actorId} with language ${language}`,
+    );
     try {
       const [details, movies] = await Promise.all([
         this.tmdbClient.getPersonDetails(actorId, { language }),
@@ -688,7 +706,10 @@ export class TMDBMovieProvider implements MovieProviderPort {
         name: response.name,
         overview: response.overview,
         posterPath: this.tmdbConfig.getImageUrl(response.poster_path),
-        backdropPath: this.tmdbConfig.getImageUrl(response.backdrop_path, 'w1280'),
+        backdropPath: this.tmdbConfig.getImageUrl(
+          response.backdrop_path,
+          'w1280',
+        ),
         parts: response.parts.map((p: any) => this.mapToMovie(p)),
       };
     } catch (error) {

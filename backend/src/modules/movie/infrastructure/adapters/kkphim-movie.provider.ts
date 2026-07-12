@@ -63,7 +63,13 @@ interface KKPhimSearchResponse {
   status: string;
   data: {
     items: KKPhimMovie[];
-    params: { pagination: { totalPages: number; currentPage: number; totalItems?: number } };
+    params: {
+      pagination: {
+        totalPages: number;
+        currentPage: number;
+        totalItems?: number;
+      };
+    };
     APP_DOMAIN_CDN_IMAGE?: string;
   };
 }
@@ -96,7 +102,8 @@ export class KKPhimMovieProvider implements MovieProviderPort {
     private readonly configService: ConfigService,
   ) {
     this.baseUrl = this.configService.get<string>('kkphim.baseUrl') || '';
-    this.cdnImageUrl = this.configService.get<string>('kkphim.cdnImageUrl') || '';
+    this.cdnImageUrl =
+      this.configService.get<string>('kkphim.cdnImageUrl') || '';
   }
 
   /**
@@ -126,7 +133,10 @@ export class KKPhimMovieProvider implements MovieProviderPort {
     }
   }
 
-  async searchMoviesWithCount(query: string, page = 1): Promise<{ items: Movie[]; total: number }> {
+  async searchMoviesWithCount(
+    query: string,
+    page = 1,
+  ): Promise<{ items: Movie[]; total: number }> {
     try {
       const url = `${this.baseUrl}/v1/api/tim-kiem?keyword=${encodeURIComponent(query)}&page=${page}`;
       this.logger.debug(`Searching with count: ${url}`);
@@ -143,8 +153,9 @@ export class KKPhimMovieProvider implements MovieProviderPort {
       const items = response.data.data.items.map((movie) =>
         this.mapToMovie(movie, undefined, cdnUrl),
       );
-      
-      const total = response.data.data.params?.pagination?.totalItems || items.length;
+
+      const total =
+        response.data.data.params?.pagination?.totalItems || items.length;
 
       return { items, total };
     } catch (error) {
@@ -181,12 +192,70 @@ export class KKPhimMovieProvider implements MovieProviderPort {
     }
   }
 
-  /**
-   * Get movie details with episodes
-   * GET /phim/{slug}
-   * Returns both movie metadata and streaming sources with episodes
-   */
-  async getMovieWithEpisodes(slug: string): Promise<MovieDetailResult | null> {
+/**
+ * Get movie images from KKPhim images API
+ * GET /v1/api/phim/{slug}/images
+ * Returns TMDB images proxied through KKPhim
+ */
+async getMovieImages(
+  slug: string,
+): Promise<{ backdrops: string[]; posters: string[] } | null> {
+  try {
+    const url = `${this.baseUrl}/v1/api/phim/${slug}/images`;
+    this.logger.debug(`Getting images: ${url}`);
+
+    const response = await this.httpService.axiosRef.get<{
+      success: boolean;
+      data: {
+        image_sizes: {
+          backdrop: { w780: string };
+          poster: { w500: string };
+        };
+        images: Array<{
+          type: 'backdrop' | 'poster';
+          file_path: string;
+        }>;
+      };
+    }>(url);
+
+    if (!response.data?.success || !response.data?.data) {
+      return null;
+    }
+
+    const { image_sizes, images } = response.data.data;
+    if (!images || !Array.isArray(images)) {
+      return { backdrops: [], posters: [] };
+    }
+
+    const backdropBase = image_sizes?.backdrop?.w780 || '';
+    const posterBase = image_sizes?.poster?.w500 || '';
+
+    const backdrops: string[] = [];
+    const posters: string[] = [];
+
+    for (const img of images) {
+      if (img.type === 'backdrop' && backdropBase && img.file_path) {
+        backdrops.push(`${backdropBase}${img.file_path}`);
+      } else if (img.type === 'poster' && posterBase && img.file_path) {
+        posters.push(`${posterBase}${img.file_path}`);
+      }
+    }
+
+    return { backdrops, posters };
+  } catch (error) {
+    this.logger.warn(
+      `Get images failed for slug "${slug}": ${error.message}`,
+    );
+    return null;
+  }
+}
+
+/**
+ * Get movie details with episodes
+ * GET /phim/{slug}
+ * Returns both movie metadata and streaming sources with episodes
+ */
+async getMovieWithEpisodes(slug: string): Promise<MovieDetailResult | null> {
     try {
       const url = `${this.baseUrl}/phim/${slug}`;
       this.logger.debug(`Getting movie with episodes: ${url}`);
@@ -247,8 +316,6 @@ export class KKPhimMovieProvider implements MovieProviderPort {
     });
   }
 
-
-
   /**
    * Get popular/latest movies
    * GET /danh-sach/phim-moi-cap-nhat-v3?page={page}
@@ -277,9 +344,12 @@ export class KKPhimMovieProvider implements MovieProviderPort {
   /**
    * Get popular/latest movies with pagination metadata
    */
-  async getPopularMoviesWithPagination(
-    page = 1,
-  ): Promise<{ movies: Movie[]; totalPages: number; currentPage: number; totalItems: number }> {
+  async getPopularMoviesWithPagination(page = 1): Promise<{
+    movies: Movie[];
+    totalPages: number;
+    currentPage: number;
+    totalItems: number;
+  }> {
     try {
       const url = `${this.baseUrl}/danh-sach/phim-moi-cap-nhat-v3?page=${page}`;
       this.logger.debug(`Getting popular with pagination: ${url}`);
@@ -361,7 +431,8 @@ export class KKPhimMovieProvider implements MovieProviderPort {
         this.mapToMovie(movie, undefined, cdnUrl),
       );
       const totalPages = response.data.data.params?.pagination?.totalPages || 1;
-      const currentPage = response.data.data.params?.pagination?.currentPage || 1;
+      const currentPage =
+        response.data.data.params?.pagination?.currentPage || 1;
       return { movies, totalPages, currentPage };
     } catch (error) {
       this.logger.error(`Get by genre failed: ${error.message}`);
@@ -415,7 +486,8 @@ export class KKPhimMovieProvider implements MovieProviderPort {
         this.mapToMovie(movie, undefined, cdnUrl),
       );
       const totalPages = response.data.data.params?.pagination?.totalPages || 1;
-      const currentPage = response.data.data.params?.pagination?.currentPage || 1;
+      const currentPage =
+        response.data.data.params?.pagination?.currentPage || 1;
       return { movies, totalPages, currentPage };
     } catch (error) {
       this.logger.error(`Get by country failed: ${error.message}`);
@@ -582,7 +654,8 @@ export class KKPhimMovieProvider implements MovieProviderPort {
         this.mapToMovie(movie, undefined, cdnUrl),
       );
       const totalPages = response.data.data.params?.pagination?.totalPages || 1;
-      const currentPage = response.data.data.params?.pagination?.currentPage || 1;
+      const currentPage =
+        response.data.data.params?.pagination?.currentPage || 1;
       return { movies, totalPages, currentPage };
     } catch (error) {
       this.logger.error(`Get by type (advanced) failed: ${error.message}`);
@@ -729,7 +802,9 @@ export class KKPhimMovieProvider implements MovieProviderPort {
     const backdropUrl = this.buildImageUrl(kkphimMovie.thumb_url, imageCdn);
 
     return Movie.create(uuidv4(), {
-      externalId: kkphimMovie.tmdb?.id ? String(kkphimMovie.tmdb.id) : undefined,
+      externalId: kkphimMovie.tmdb?.id
+        ? String(kkphimMovie.tmdb.id)
+        : undefined,
       slug: kkphimMovie.slug,
       title: kkphimMovie.name,
       originalTitle: kkphimMovie.origin_name,
@@ -749,11 +824,23 @@ export class KKPhimMovieProvider implements MovieProviderPort {
       country,
       quality: kkphimMovie.quality || (kkphimMovie as any).movie?.quality || '',
       lang: kkphimMovie.lang || (kkphimMovie as any).movie?.lang || '',
-      episodeCurrent: kkphimMovie.episode_current || (kkphimMovie as any).movie?.episode_current || '',
+      episodeCurrent:
+        kkphimMovie.episode_current ||
+        (kkphimMovie as any).movie?.episode_current ||
+        '',
       provider: 'kkphim',
-      status: kkphimMovie.status 
-        ? (kkphimMovie.status === 'completed' || kkphimMovie.status === 'complete' ? 'complete' : 'ongoing')
-        : (/hoàn\s*tất|hoan\s*tat|full/i.test(kkphimMovie.episode_current || (kkphimMovie as any).movie?.episode_current || '') ? 'complete' : 'ongoing'),
+      status: kkphimMovie.status
+        ? kkphimMovie.status === 'completed' ||
+          kkphimMovie.status === 'complete'
+          ? 'complete'
+          : 'ongoing'
+        : /hoàn\s*tất|hoan\s*tat|full/i.test(
+              kkphimMovie.episode_current ||
+                (kkphimMovie as any).movie?.episode_current ||
+                '',
+            )
+          ? 'complete'
+          : 'ongoing',
       streamUrl: undefined, // Will be fetched separately via streaming adapter
       createdAt: now,
       updatedAt: kkphimMovie.modified?.time
@@ -772,7 +859,7 @@ export class KKPhimMovieProvider implements MovieProviderPort {
     cdnUrl: string,
   ): string | undefined {
     if (!path) return undefined;
-    
+
     let fullUrl = '';
     if (path.startsWith('http://') || path.startsWith('https://')) {
       fullUrl = path;
@@ -780,11 +867,6 @@ export class KKPhimMovieProvider implements MovieProviderPort {
       // Remove leading slash if present
       const cleanPath = path.startsWith('/') ? path.substring(1) : path;
       fullUrl = `${cdnUrl}/${cleanPath}`;
-    }
-
-    // Convert KKPhim images to WebP via their proxy API
-    if (fullUrl.includes('phimimg.com') && !fullUrl.includes('phimapi.com/image.php')) {
-      return `https://phimapi.com/image.php?url=${encodeURIComponent(fullUrl)}`;
     }
 
     return fullUrl;

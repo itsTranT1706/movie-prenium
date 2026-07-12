@@ -1,4 +1,9 @@
-import { Inject, Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
+import {
+  Inject,
+  Injectable,
+  Logger,
+  OnApplicationBootstrap,
+} from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { HttpService } from '@nestjs/axios';
 import { ConfigService } from '@nestjs/config';
@@ -7,8 +12,9 @@ import { MediaType, CrawlerStatus } from '@prisma/client';
 import { PrismaService } from '@/shared/infrastructure/prisma';
 import { Redis } from '@upstash/redis';
 import { UPSTASH_REDIS_CLIENT } from '@/shared/infrastructure/redis/upstash-redis.module';
-import { CollectionGroupingService } from '@/modules/collection/domain/services/collection-grouping.service';
-import { ProcessMovieForCollectionUseCase } from '@/modules/collection/application/use-cases/process-movie-for-collection.use-case';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { MovieSavedEvent } from '@/shared/domain/events/movie.events';
+import { ImageService } from '@/modules/image/image.service';
 
 interface KKPhimMovie {
   _id: string;
@@ -60,24 +66,36 @@ export class MovieCatalogJob implements OnApplicationBootstrap {
     private readonly configService: ConfigService,
     @Inject(UPSTASH_REDIS_CLIENT)
     private readonly redis: Redis,
-    private readonly processMovieForCollectionUseCase: ProcessMovieForCollectionUseCase,
+    private readonly eventEmitter: EventEmitter2,
+    private readonly imageService: ImageService,
   ) {
-    this.baseUrl = this.configService.get<string>('kkphim.baseUrl') || 'https://phimapi.com';
-    this.cdnImageUrl = this.configService.get<string>('kkphim.cdnImageUrl') || 'https://phimimg.com';
+    this.baseUrl =
+      this.configService.get<string>('kkphim.baseUrl') || 'https://phimapi.com';
+    this.cdnImageUrl =
+      this.configService.get<string>('kkphim.cdnImageUrl') ||
+      'https://phimimg.com';
   }
 
   async onApplicationBootstrap() {
-    this.logger.log('🚀 [MovieCatalogJob] Initializing Job on application start...');
-    
-    const enableJobs = this.configService.get<string>('ENABLE_CRON_JOBS') === 'true';
+    this.logger.log(
+      '🚀 [MovieCatalogJob] Initializing Job on application start...',
+    );
+
+    const enableJobs =
+      this.configService.get<string>('ENABLE_CRON_JOBS') === 'true';
     if (!enableJobs) {
-      this.logger.log('⏳ [MovieCatalogJob] Cron jobs/sync are disabled (ENABLE_CRON_JOBS=false). Skipping Full Scan.');
+      this.logger.log(
+        '⏳ [MovieCatalogJob] Cron jobs/sync are disabled (ENABLE_CRON_JOBS=false). Skipping Full Scan.',
+      );
       return;
     }
 
     // Tự động chạy scan ngầm khi khởi động server
     this.runFullScanBackground().catch((err) => {
-      this.logger.error(`❌ [MovieCatalogJob] Background Full Scan error: ${err.message}`, err.stack);
+      this.logger.error(
+        `❌ [MovieCatalogJob] Background Full Scan error: ${err.message}`,
+        err.stack,
+      );
     });
   }
 
@@ -97,20 +115,26 @@ export class MovieCatalogJob implements OnApplicationBootstrap {
     });
 
     if (!hasLock) {
-      this.logger.warn('⚠️ [MovieCatalogJob] Failed to acquire distributed lock for Full Scan. Another instance is running.');
+      this.logger.warn(
+        '⚠️ [MovieCatalogJob] Failed to acquire distributed lock for Full Scan. Another instance is running.',
+      );
       return;
     }
 
     const state = await this.getOrCreateState();
     if (state.status === CrawlerStatus.COMPLETED) {
-      this.logger.log('✅ [MovieCatalogJob] Full Scan was already COMPLETED. Incremental watch is active.');
+      this.logger.log(
+        '✅ [MovieCatalogJob] Full Scan was already COMPLETED. Incremental watch is active.',
+      );
       await this.redis.del(lockKey);
       return;
     }
 
     this.isProcessing = true;
     this.isPausedByAdmin = false;
-    this.logger.log(`🏁 [MovieCatalogJob] Starting Full Scan. Current Page: ${state.currentPage}`);
+    this.logger.log(
+      `🏁 [MovieCatalogJob] Starting Full Scan. Current Page: ${state.currentPage}`,
+    );
 
     try {
       await this.prisma.crawler_state.update({
@@ -129,7 +153,9 @@ export class MovieCatalogJob implements OnApplicationBootstrap {
         const result = await this.fetchPage(currentPage);
 
         if (!result || !result.items || result.items.length === 0) {
-          this.logger.warn(`⚠️ [MovieCatalogJob] No items found on page ${currentPage}. Retrying/Stopping.`);
+          this.logger.warn(
+            `⚠️ [MovieCatalogJob] No items found on page ${currentPage}. Retrying/Stopping.`,
+          );
           break;
         }
 
@@ -143,7 +169,9 @@ export class MovieCatalogJob implements OnApplicationBootstrap {
         }
 
         if (this.isPausedByAdmin) {
-          this.logger.log('⏸️ [MovieCatalogJob] Paused by administrator request.');
+          this.logger.log(
+            '⏸️ [MovieCatalogJob] Paused by administrator request.',
+          );
           break;
         }
 
@@ -175,7 +203,9 @@ export class MovieCatalogJob implements OnApplicationBootstrap {
               lastUpdated: new Date(),
             },
           });
-          this.logger.log('🎉 [MovieCatalogJob] Full Scan COMPLETED successfully!');
+          this.logger.log(
+            '🎉 [MovieCatalogJob] Full Scan COMPLETED successfully!',
+          );
           break;
         }
 
@@ -183,11 +213,16 @@ export class MovieCatalogJob implements OnApplicationBootstrap {
         await sleep(500); // Tránh bị block IP
       }
     } catch (error) {
-      this.logger.error(`❌ [MovieCatalogJob] Full Scan failed: ${error.message}`, error.stack);
-      await this.prisma.crawler_state.update({
-        where: { id: 'ophim_full_sync' },
-        data: { status: CrawlerStatus.FAILED, lastUpdated: new Date() },
-      }).catch(() => {});
+      this.logger.error(
+        `❌ [MovieCatalogJob] Full Scan failed: ${error.message}`,
+        error.stack,
+      );
+      await this.prisma.crawler_state
+        .update({
+          where: { id: 'ophim_full_sync' },
+          data: { status: CrawlerStatus.FAILED, lastUpdated: new Date() },
+        })
+        .catch(() => {});
     } finally {
       this.isProcessing = false;
       await this.redis.del(lockKey);
@@ -199,15 +234,20 @@ export class MovieCatalogJob implements OnApplicationBootstrap {
    */
   @Cron('*/30 * * * *')
   async runIncrementalWatch() {
-    const enableJobs = this.configService.get<string>('ENABLE_CRON_JOBS') === 'true';
+    const enableJobs =
+      this.configService.get<string>('ENABLE_CRON_JOBS') === 'true';
     if (!enableJobs) {
-      this.logger.debug('⏳ [MovieCatalogJob] Skipping Incremental Watch (Cron Jobs are disabled).');
+      this.logger.debug(
+        '⏳ [MovieCatalogJob] Skipping Incremental Watch (Cron Jobs are disabled).',
+      );
       return;
     }
 
     const state = await this.getOrCreateState();
     if (state.status !== CrawlerStatus.COMPLETED) {
-      this.logger.debug('⏳ [MovieCatalogJob] Skipping Incremental Watch (Full Scan is not COMPLETED yet).');
+      this.logger.debug(
+        '⏳ [MovieCatalogJob] Skipping Incremental Watch (Full Scan is not COMPLETED yet).',
+      );
       return;
     }
 
@@ -218,11 +258,15 @@ export class MovieCatalogJob implements OnApplicationBootstrap {
     });
 
     if (!locked) {
-      this.logger.debug('⏳ [MovieCatalogJob] Skipping Incremental Watch. Another instance has the lock.');
+      this.logger.debug(
+        '⏳ [MovieCatalogJob] Skipping Incremental Watch. Another instance has the lock.',
+      );
       return;
     }
 
-    this.logger.log('🔄 [MovieCatalogJob] Running 30-min Incremental Watch for new movies...');
+    this.logger.log(
+      '🔄 [MovieCatalogJob] Running 30-min Incremental Watch for new movies...',
+    );
 
     let logRecord: any = null;
     const startTime = Date.now();
@@ -243,11 +287,15 @@ export class MovieCatalogJob implements OnApplicationBootstrap {
 
       // Nếu không có phim nào, đặt mốc xa xưa
       const watermark = latestMovie?.updatedAt ?? new Date(0);
-      this.logger.log(`💧 [MovieCatalogJob] Watermark for incremental watch: ${watermark.toISOString()}`);
+      this.logger.log(
+        `💧 [MovieCatalogJob] Watermark for incremental watch: ${watermark.toISOString()}`,
+      );
 
       const result = await this.fetchPage(1);
       if (!result || !result.items || result.items.length === 0) {
-        this.logger.warn('⚠️ [MovieCatalogJob] Could not fetch page 1 for incremental sync.');
+        this.logger.warn(
+          '⚠️ [MovieCatalogJob] Could not fetch page 1 for incremental sync.',
+        );
         return;
       }
 
@@ -263,7 +311,9 @@ export class MovieCatalogJob implements OnApplicationBootstrap {
         }
       }
 
-      this.logger.log(`🔄 [MovieCatalogJob] Incremental Watch complete. Synced ${newOrUpdatedCount} updated/new movies.`);
+      this.logger.log(
+        `🔄 [MovieCatalogJob] Incremental Watch complete. Synced ${newOrUpdatedCount} updated/new movies.`,
+      );
 
       await this.prisma.cronJobLog.update({
         where: { id: logRecord.id },
@@ -275,17 +325,21 @@ export class MovieCatalogJob implements OnApplicationBootstrap {
         },
       });
     } catch (error) {
-      this.logger.error(`❌ [MovieCatalogJob] Incremental Watch failed: ${error.message}`);
+      this.logger.error(
+        `❌ [MovieCatalogJob] Incremental Watch failed: ${error.message}`,
+      );
       if (logRecord) {
-        await this.prisma.cronJobLog.update({
-          where: { id: logRecord.id },
-          data: {
-            status: 'FAILED',
-            completedAt: new Date(),
-            durationMs: Date.now() - startTime,
-            errorMessage: error.message,
-          },
-        }).catch(() => {});
+        await this.prisma.cronJobLog
+          .update({
+            where: { id: logRecord.id },
+            data: {
+              status: 'FAILED',
+              completedAt: new Date(),
+              durationMs: Date.now() - startTime,
+              errorMessage: error.message,
+            },
+          })
+          .catch(() => {});
       }
     } finally {
       await this.redis.del(lockKey);
@@ -364,13 +418,18 @@ export class MovieCatalogJob implements OnApplicationBootstrap {
   private async fetchPage(page: number): Promise<KKPhimListResponse | null> {
     try {
       const url = `${this.baseUrl}/danh-sach/phim-moi-cap-nhat-v3?page=${page}`;
-      const response = await this.httpService.axiosRef.get<KKPhimListResponse>(url, { timeout: 10000 });
+      const response = await this.httpService.axiosRef.get<KKPhimListResponse>(
+        url,
+        { timeout: 10000 },
+      );
       if (response.status === 200 && response.data?.status) {
         return response.data;
       }
       return null;
     } catch (error) {
-      this.logger.error(`Failed to fetch page ${page} from KKPhim: ${error.message}`);
+      this.logger.error(
+        `Failed to fetch page ${page} from KKPhim: ${error.message}`,
+      );
       return null;
     }
   }
@@ -389,8 +448,8 @@ export class MovieCatalogJob implements OnApplicationBootstrap {
       }
 
       // Xây dựng ảnh
-      const posterUrl = this.buildImageUrl(item.poster_url);
-      const backdropUrl = this.buildImageUrl(item.thumb_url);
+      const posterUrl = this.imageService.processExternalImageUrl(this.buildImageUrl(item.poster_url)) || null;
+      const backdropUrl = this.imageService.processExternalImageUrl(this.buildImageUrl(item.thumb_url)) || null;
 
       const modifiedTime = new Date(item.modified?.time || Date.now());
 
@@ -403,9 +462,9 @@ export class MovieCatalogJob implements OnApplicationBootstrap {
         });
       }
 
-      const isMovieComplete = 
-        item.status === 'completed' || 
-        item.status === 'complete' || 
+      const isMovieComplete =
+        item.status === 'completed' ||
+        item.status === 'complete' ||
         /hoàn\s*tất|hoan\s*tat|full/i.test(item.episode_current || '');
 
       const data = {
@@ -444,33 +503,24 @@ export class MovieCatalogJob implements OnApplicationBootstrap {
         });
       }
 
-      // Delegate collection processing to the dedicated UseCase
-      await this.processMovieForCollectionUseCase.execute(savedMovie.id);
-
+      // Delegate collection processing via event
+      this.eventEmitter.emit('movie.saved', new MovieSavedEvent(savedMovie.id, savedMovie.mediaType));
     } catch (err) {
-      this.logger.error(`❌ [MovieCatalogJob] Failed to upsert movie ${item.slug}: ${err.message}`);
+      this.logger.error(
+        `❌ [MovieCatalogJob] Failed to upsert movie ${item.slug}: ${err.message}`,
+      );
       throw err;
     }
   }
 
-  /**
-   * Build ảnh qua CDN và Proxy của KKPhim
-   */
   private buildImageUrl(path: string | undefined): string | null {
     if (!path) return null;
-    
-    let fullUrl = '';
+
     if (path.startsWith('http://') || path.startsWith('https://')) {
-      fullUrl = path;
-    } else {
-      const cleanPath = path.startsWith('/') ? path.substring(1) : path;
-      fullUrl = `${this.cdnImageUrl}/${cleanPath}`;
+      return path;
     }
 
-    if (fullUrl.includes('phimimg.com') && !fullUrl.includes('phimapi.com/image.php')) {
-      return `https://phimapi.com/image.php?url=${encodeURIComponent(fullUrl)}`;
-    }
-
-    return fullUrl;
+    const cleanPath = path.startsWith('/') ? path.substring(1) : path;
+    return `${this.cdnImageUrl}/${cleanPath}`;
   }
 }

@@ -17,7 +17,7 @@ export class BilingualCacheService implements OnModuleInit {
         where: { isBilingual: true },
         select: { slug: true },
       });
-      
+
       this.bilingualSlugs.clear();
       for (const movie of movies) {
         if (movie.slug) {

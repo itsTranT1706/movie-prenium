@@ -16,18 +16,20 @@ export class ActorSyncService {
    */
   async debugActorMovies(actorExternalId: string): Promise<any> {
     try {
-      const credits = await this.tmdbClient.getPersonMovieCredits(actorExternalId);
+      const credits =
+        await this.tmdbClient.getPersonMovieCredits(actorExternalId);
       return {
         actorId: actorExternalId,
         moviesCount: credits?.cast?.length || 0,
-        movies: credits?.cast?.map((c: any) => ({
-          id: c.id,
-          title: c.title,
-          original_title: c.original_title,
-          name: c.name,
-          original_name: c.original_name,
-          media_type: c.media_type,
-        })) || [],
+        movies:
+          credits?.cast?.map((c: any) => ({
+            id: c.id,
+            title: c.title,
+            original_title: c.original_title,
+            name: c.name,
+            original_name: c.original_name,
+            media_type: c.media_type,
+          })) || [],
       };
     } catch (error) {
       this.logger.error(`Debug failed: ${error.message}`);
@@ -38,7 +40,9 @@ export class ActorSyncService {
   /**
    * Syncs popular actors and maps their movies
    */
-  async syncPopularActors(limitPages = 1): Promise<{ processedActors: number; linkedMovies: number }> {
+  async syncPopularActors(
+    limitPages = 1,
+  ): Promise<{ processedActors: number; linkedMovies: number }> {
     this.logger.log(`Starting actor sync. Pages to fetch: ${limitPages}`);
     let processedActors = 0;
     let linkedMoviesCount = 0;
@@ -65,21 +69,44 @@ export class ActorSyncService {
           const knownForDepartment = actorData.known_for_department || null;
 
           // Nếu phát hiện tên có chữ tượng hình phi-Latinh
-          if (name && /[^\u0020-\u007E\u00A0-\u00FF\u0100-\u017F\u0180-\u024F\u1E00-\u1EFF\u0300-\u036F]/.test(name)) {
+          if (
+            name &&
+            /[^\u0020-\u007E\u00A0-\u00FF\u0100-\u017F\u0180-\u024F\u1E00-\u1EFF\u0300-\u036F]/.test(
+              name,
+            )
+          ) {
             try {
-              let details = await this.tmdbClient.getPersonDetails(externalId, { language: 'vi-VN' });
-              
+              let details = await this.tmdbClient.getPersonDetails(externalId, {
+                language: 'vi-VN',
+              });
+
               if (details) {
                 // Nếu tên tiếng Việt chứa chữ phi-Latinh hoặc rỗng, gọi lại bằng en-US
-                if (!details.name || /[^\u0020-\u007E\u00A0-\u00FF\u0100-\u017F\u0180-\u024F\u1E00-\u1EFF\u0300-\u036F]/.test(details.name)) {
-                  details = await this.tmdbClient.getPersonDetails(externalId, { language: 'en-US' });
+                if (
+                  !details.name ||
+                  /[^\u0020-\u007E\u00A0-\u00FF\u0100-\u017F\u0180-\u024F\u1E00-\u1EFF\u0300-\u036F]/.test(
+                    details.name,
+                  )
+                ) {
+                  details = await this.tmdbClient.getPersonDetails(externalId, {
+                    language: 'en-US',
+                  });
                 }
 
-                if (details.name && !/[^\u0020-\u007E\u00A0-\u00FF\u0100-\u017F\u0180-\u024F\u1E00-\u1EFF\u0300-\u036F]/.test(details.name)) {
+                if (
+                  details.name &&
+                  !/[^\u0020-\u007E\u00A0-\u00FF\u0100-\u017F\u0180-\u024F\u1E00-\u1EFF\u0300-\u036F]/.test(
+                    details.name,
+                  )
+                ) {
                   name = details.name;
                 } else if (details.also_known_as) {
-                  const latinName = details.also_known_as.find((n: string) => 
-                    n && !/[^\u0020-\u007E\u00A0-\u00FF\u0100-\u017F\u0180-\u024F\u1E00-\u1EFF\u0300-\u036F]/.test(n)
+                  const latinName = details.also_known_as.find(
+                    (n: string) =>
+                      n &&
+                      !/[^\u0020-\u007E\u00A0-\u00FF\u0100-\u017F\u0180-\u024F\u1E00-\u1EFF\u0300-\u036F]/.test(
+                        n,
+                      ),
                   );
                   if (latinName) name = latinName;
                 }
@@ -108,8 +135,11 @@ export class ActorSyncService {
           processedActors++;
 
           // 2. Fetch actor movie credits (combined_credits)
-          this.logger.debug(`Fetching credits for actor: ${name} (${externalId})`);
-          const credits = await this.tmdbClient.getPersonMovieCredits(externalId);
+          this.logger.debug(
+            `Fetching credits for actor: ${name} (${externalId})`,
+          );
+          const credits =
+            await this.tmdbClient.getPersonMovieCredits(externalId);
 
           if (credits && credits.cast && credits.cast.length > 0) {
             // Strictly match using original titles from TMDB (original_title for movies, original_name for TV shows)
@@ -119,7 +149,8 @@ export class ActorSyncService {
               const dateStr = c.release_date || c.first_air_date;
               if (title && dateStr) {
                 const year = new Date(dateStr).getFullYear();
-                if (!isNaN(year) && year >= 2000) { // Chỉ lấy phim từ năm 2000 trở đi
+                if (!isNaN(year) && year >= 2000) {
+                  // Chỉ lấy phim từ năm 2000 trở đi
                   movieMap.set(title.toLowerCase(), year);
                 }
               }
@@ -146,10 +177,12 @@ export class ActorSyncService {
               // Filter candidates where release year matches (allowing ±1 year difference for release date variances)
               const matchedMovies = candidates.filter((movie) => {
                 if (!movie.originalTitle || !movie.releaseDate) return false;
-                
+
                 const dbYear = new Date(movie.releaseDate).getFullYear();
-                const tmdbYear = movieMap.get(movie.originalTitle.toLowerCase());
-                
+                const tmdbYear = movieMap.get(
+                  movie.originalTitle.toLowerCase(),
+                );
+
                 if (dbYear && tmdbYear) {
                   return Math.abs(dbYear - tmdbYear) <= 1;
                 }
@@ -158,7 +191,7 @@ export class ActorSyncService {
 
               if (matchedMovies.length > 0) {
                 const movieConnects = matchedMovies.map((m) => ({ id: m.id }));
-                
+
                 // 4. Update Actor relationship with matched Movies
                 await this.prisma.actor.update({
                   where: { id: actor.id },
@@ -187,7 +220,10 @@ export class ActorSyncService {
       );
       return { processedActors, linkedMovies: linkedMoviesCount };
     } catch (error) {
-      this.logger.error(`Failed to sync popular actors: ${error.message}`, error.stack);
+      this.logger.error(
+        `Failed to sync popular actors: ${error.message}`,
+        error.stack,
+      );
       throw error;
     }
   }

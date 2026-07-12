@@ -7,7 +7,7 @@ import {
   HttpStatus,
   UseGuards,
 } from '@nestjs/common';
-import { RolesGuard, JwtAuthGuard, TierGuard } from '@/modules/auth/infrastructure/guards';
+import { TierGuard } from '@/shared/infrastructure/auth/guards';
 import {
   SearchMoviesUseCase,
   GetMovieStreamsUseCase,
@@ -22,16 +22,15 @@ import {
 import { KKPhimMovieProvider, TMDBMovieProvider } from '../adapters';
 import { MovieSyncCronService } from '../services/movie-sync.cron';
 import { BilingualCacheService } from '../services/bilingual-cache.service';
+import { MovieCacheService } from '../services/movie-cache.service';
 import { PrismaService } from '@/shared/infrastructure/prisma/prisma.service';
 
 /**
  * Movie Controller
- * 
+ *
  * Refactored to use KKPhim as the sole provider for lists and metadata.
  * Removed OPhim and multi-source aggregation dependencies.
  */
-// @UseGuards(TierGuard)
-@UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('movies')
 export class MovieController {
   constructor(
@@ -49,7 +48,8 @@ export class MovieController {
     private readonly movieSyncCronService: MovieSyncCronService,
     private readonly prisma: PrismaService,
     private readonly bilingualCacheService: BilingualCacheService,
-  ) { }
+    private readonly movieCache: MovieCacheService,
+  ) {}
 
   @Get('sync/force')
   async forceSyncMovies() {
@@ -174,8 +174,8 @@ export class MovieController {
       const pageNum = Number(page);
       const limitNum = Number(limit);
       const offset = (pageNum - 1) * limitNum;
-      const where = query 
-        ? { name: { contains: query, mode: 'insensitive' as const } } 
+      const where = query
+        ? { name: { contains: query, mode: 'insensitive' as const } }
         : {};
 
       const [actors, total] = await Promise.all([
@@ -213,8 +213,8 @@ export class MovieController {
       const pageNum = Number(page);
       const limitNum = Number(limit);
       const offset = (pageNum - 1) * limitNum;
-      const where = query 
-        ? { name: { contains: query, mode: 'insensitive' as const } } 
+      const where = query
+        ? { name: { contains: query, mode: 'insensitive' as const } }
         : {};
 
       const [companies, total] = await Promise.all([
@@ -255,13 +255,24 @@ export class MovieController {
     @Query('page') page = 1,
     @Query('limit') limit = 18,
   ) {
+    const cacheKey = this.movieCache.buildKey(
+      'filter', search || '', genres || '', countries || '',
+      yearFrom || '', yearTo || '', year || '', languages || '', type || '',
+      page, limit,
+    );
+
+    const cached = this.movieCache.get<{
+      movies: any[]; total: number; page: number; totalPages: number;
+    }>(cacheKey);
+    if (cached) return { success: true, data: cached.movies, pagination: { total: cached.total, page: cached.page, totalPages: cached.totalPages, limit } };
+
     const effectiveYearFrom = year || yearFrom;
     const filters = {
       search: search || undefined,
       genres: genres ? genres.split(',').filter(Boolean) : undefined,
       countries: countries ? countries.split(',').filter(Boolean) : undefined,
       yearFrom: effectiveYearFrom ? parseInt(effectiveYearFrom) : undefined,
-      yearTo: yearTo ? parseInt(yearTo) : (year ? parseInt(year) : undefined),
+      yearTo: yearTo ? parseInt(yearTo) : year ? parseInt(year) : undefined,
       languages: languages ? languages.split(',').filter(Boolean) : undefined,
       type: type || undefined,
       page: Number(page),
@@ -278,10 +289,15 @@ export class MovieController {
     }
 
     const { movies, total, page: currentPage, totalPages } = result.value;
+    const responseMovies = movies.map((movie) => this.toResponse(movie));
+
+    this.movieCache.set(cacheKey, {
+      movies: responseMovies, total, page: currentPage, totalPages,
+    });
 
     return {
       success: true,
-      data: movies.map((movie) => this.toResponse(movie)),
+      data: responseMovies,
       pagination: {
         total,
         page: currentPage,
@@ -293,13 +309,20 @@ export class MovieController {
 
   @Get('type/:type')
   async getMoviesByType(@Param('type') type: string, @Query('page') page = 1) {
+    const cacheKey = this.movieCache.buildKey('type', type, page);
+    const cached = this.movieCache.get<any[]>(cacheKey);
+    if (cached) return { success: true, data: cached, pagination: { total: cached.length, page, totalPages: 1, limit: 24 } };
+
     try {
       const { movies, totalPages, currentPage } =
         await this.kkphimProvider.getMoviesByType(type, Number(page));
 
+      const response = movies.map((movie) => this.toResponse(movie));
+      this.movieCache.set(cacheKey, response);
+
       return {
         success: true,
-        data: movies.map((movie) => this.toResponse(movie)),
+        data: response,
         pagination: {
           total: movies.length,
           page: currentPage,
@@ -316,14 +339,24 @@ export class MovieController {
   }
 
   @Get('genre/:genre')
-  async getMoviesByGenre(@Param('genre') genre: string, @Query('page') page = 1) {
+  async getMoviesByGenre(
+    @Param('genre') genre: string,
+    @Query('page') page = 1,
+  ) {
+    const cacheKey = this.movieCache.buildKey('genre', genre, page);
+    const cached = this.movieCache.get<any[]>(cacheKey);
+    if (cached) return { success: true, data: cached, pagination: { total: cached.length, page, totalPages: 1, limit: 24 } };
+
     try {
       const { movies, totalPages, currentPage } =
         await this.kkphimProvider.getMoviesByGenre(genre, Number(page));
 
+      const response = movies.map((movie) => this.toResponse(movie));
+      this.movieCache.set(cacheKey, response);
+
       return {
         success: true,
-        data: movies.map((movie) => this.toResponse(movie)),
+        data: response,
         pagination: {
           total: movies.length,
           page: currentPage,
@@ -340,14 +373,24 @@ export class MovieController {
   }
 
   @Get('country/:country')
-  async getMoviesByCountry(@Param('country') country: string, @Query('page') page = 1) {
+  async getMoviesByCountry(
+    @Param('country') country: string,
+    @Query('page') page = 1,
+  ) {
+    const cacheKey = this.movieCache.buildKey('country', country, page);
+    const cached = this.movieCache.get<any[]>(cacheKey);
+    if (cached) return { success: true, data: cached, pagination: { total: cached.length, page, totalPages: 1, limit: 24 } };
+
     try {
       const { movies, totalPages, currentPage } =
         await this.kkphimProvider.getMoviesByCountry(country, Number(page));
 
+      const response = movies.map((movie) => this.toResponse(movie));
+      this.movieCache.set(cacheKey, response);
+
       return {
         success: true,
-        data: movies.map((movie) => this.toResponse(movie)),
+        data: response,
         pagination: {
           total: movies.length,
           page: currentPage,
@@ -366,7 +409,10 @@ export class MovieController {
   /**
    * Helper to extract slug and TMDB ID from a URL identifier.
    */
-  private parseIdentifier(identifier: string): { slug: string; tmdbId?: string } {
+  private parseIdentifier(identifier: string): {
+    slug: string;
+    tmdbId?: string;
+  } {
     const tmdbMatch = identifier.match(/^(.+)\.tmdb\.([0-9a-z]+)$/i);
     if (tmdbMatch) {
       const slug = tmdbMatch[1];
@@ -412,7 +458,7 @@ export class MovieController {
   ) {
     const isPreview = preview === 'true';
     const { slug, tmdbId } = this.parseIdentifier(id);
-    
+
     const result = await this.getMovieDetailsUseCase.execute(slug, {
       preview: isPreview,
       tmdbIdEnrichment: tmdbId,
@@ -470,7 +516,10 @@ export class MovieController {
   async getMovieCollection(@Param('id') id: string) {
     const { tmdbId } = this.parseIdentifier(id);
     if (!tmdbId) {
-      throw new HttpException('TMDB ID required for collection', HttpStatus.BAD_REQUEST);
+      throw new HttpException(
+        'TMDB ID required for collection',
+        HttpStatus.BAD_REQUEST,
+      );
     }
 
     const result = await this.getMovieCollectionUseCase.execute(tmdbId);
@@ -506,8 +555,8 @@ export class MovieController {
       const limitNum = Number(limit);
       const offset = (pageNum - 1) * limitNum;
 
-      const where = search 
-        ? { name: { contains: search, mode: 'insensitive' as const } } 
+      const where = search
+        ? { name: { contains: search, mode: 'insensitive' as const } }
         : {};
 
       const [actors, total] = await Promise.all([
@@ -607,8 +656,8 @@ export class MovieController {
       const limitNum = Number(limit);
       const offset = (pageNum - 1) * limitNum;
 
-      const where = search 
-        ? { name: { contains: search, mode: 'insensitive' as const } } 
+      const where = search
+        ? { name: { contains: search, mode: 'insensitive' as const } }
         : {};
 
       const [companies, total] = await Promise.all([
@@ -644,20 +693,20 @@ export class MovieController {
     try {
       const company = await this.prisma.productionCompany.findFirst({
         where: {
-          OR: [
-            { id: companyId },
-            { externalId: companyId }
-          ]
+          OR: [{ id: companyId }, { externalId: companyId }],
         },
         include: {
           movies: {
             orderBy: { releaseDate: 'desc' },
-          }
-        }
+          },
+        },
       });
 
       if (!company) {
-        throw new HttpException('Production company not found', HttpStatus.NOT_FOUND);
+        throw new HttpException(
+          'Production company not found',
+          HttpStatus.NOT_FOUND,
+        );
       }
 
       return {
@@ -665,7 +714,7 @@ export class MovieController {
         data: {
           ...company,
           movies: company.movies.map((movie) => this.toResponse(movie)),
-        }
+        },
       };
     } catch (error) {
       if (error instanceof HttpException) throw error;
@@ -682,13 +731,19 @@ export class MovieController {
       slug: movie.slug,
       logoUrl: movie.logoUrl,
       trailerUrl: movie.trailerUrl,
-      isBilingual: movie.slug ? this.bilingualCacheService.isBilingual(movie.slug) : false,
+      isBilingual: movie.slug
+        ? this.bilingualCacheService.isBilingual(movie.slug)
+        : false,
     };
   }
 
   private toResponse(movie: any) {
-    const releaseDateObj = movie.releaseDate instanceof Date ? movie.releaseDate : 
-                       (movie.releaseDate ? new Date(movie.releaseDate) : null);
+    const releaseDateObj =
+      movie.releaseDate instanceof Date
+        ? movie.releaseDate
+        : movie.releaseDate
+          ? new Date(movie.releaseDate)
+          : null;
 
     return {
       id: movie.id,
@@ -704,7 +759,9 @@ export class MovieController {
       backdrops: movie.backdrops || [],
       posters: movie.posters || [],
       trailerUrl: movie.trailerUrl,
-      releaseDate: releaseDateObj ? releaseDateObj.getFullYear().toString() : undefined,
+      releaseDate: releaseDateObj
+        ? releaseDateObj.getFullYear().toString()
+        : undefined,
       year: releaseDateObj ? releaseDateObj.getFullYear() : undefined,
       duration: movie.duration,
       rating: movie.rating,
@@ -716,7 +773,9 @@ export class MovieController {
       lang: movie.lang || '',
       episodeCurrent: movie.episodeCurrent || '',
       provider: movie.provider,
-      isBilingual: movie.slug ? this.bilingualCacheService.isBilingual(movie.slug) : false,
+      isBilingual: movie.slug
+        ? this.bilingualCacheService.isBilingual(movie.slug)
+        : false,
     };
   }
 }

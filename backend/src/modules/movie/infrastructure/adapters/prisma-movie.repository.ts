@@ -14,7 +14,12 @@ export class PrismaMovieRepository implements MovieRepositoryPort {
   }
 
   async findByExternalId(externalId: string): Promise<Movie | null> {
-    if (!externalId || externalId === 'undefined' || externalId === 'null' || externalId.trim() === '') {
+    if (
+      !externalId ||
+      externalId === 'undefined' ||
+      externalId === 'null' ||
+      externalId.trim() === ''
+    ) {
       return null;
     }
     const movie = await this.prisma.movie.findFirst({ where: { externalId } });
@@ -30,7 +35,12 @@ export class PrismaMovieRepository implements MovieRepositoryPort {
   }
 
   async findByExternalIdWithCache(externalId: string): Promise<Movie | null> {
-    if (!externalId || externalId === 'undefined' || externalId === 'null' || externalId.trim() === '') {
+    if (
+      !externalId ||
+      externalId === 'undefined' ||
+      externalId === 'null' ||
+      externalId.trim() === ''
+    ) {
       return null;
     }
     const movie = await this.prisma.movie.findFirst({ where: { externalId } });
@@ -121,7 +131,8 @@ export class PrismaMovieRepository implements MovieRepositoryPort {
         : null;
 
     // Strictly validate externalId: must be numeric (TMDB ID)
-    const externalId = (rawExternalId && /^\d+$/.test(rawExternalId)) ? rawExternalId : null;
+    const externalId =
+      rawExternalId && /^\d+$/.test(rawExternalId) ? rawExternalId : null;
 
     // Check if movie already exists in cache
     let existing: any = null;
@@ -138,7 +149,9 @@ export class PrismaMovieRepository implements MovieRepositoryPort {
     // Prevent Unique constraint violation on update/create:
     // If the targetSlug is taken by a DIFFERENT movie, we append a suffix to avoid crash
     if (targetSlug) {
-      const conflict = await this.prisma.movie.findFirst({ where: { slug: targetSlug } });
+      const conflict = await this.prisma.movie.findFirst({
+        where: { slug: targetSlug },
+      });
       if (conflict && conflict.id !== existing?.id) {
         targetSlug = `${targetSlug}-${externalId || Math.floor(Math.random() * 10000)}`;
       }
@@ -195,6 +208,71 @@ export class PrismaMovieRepository implements MovieRepositoryPort {
     return this.toDomain(movie, entity);
   }
 
+  async saveBatch(movies: Movie[]): Promise<void> {
+    const slugs = movies
+      .map((m) => m.slug)
+      .filter((s): s is string => !!s);
+    if (slugs.length === 0) return;
+
+    const existingRecords = await this.prisma.movie.findMany({
+      where: { slug: { in: slugs } },
+      select: { id: true, slug: true, trailerUrl: true, description: true },
+    });
+    const existingBySlug = new Map(existingRecords.map((r) => [r.slug, r]));
+
+    const operations: any[] = [];
+
+    for (const entity of movies) {
+      if (!entity.slug) continue;
+      const existing = existingBySlug.get(entity.slug);
+
+      const rawExternalId =
+        entity.externalId && /^\d+$/.test(entity.externalId)
+          ? entity.externalId
+          : null;
+
+      const data = {
+        externalId: rawExternalId,
+        slug: entity.slug,
+        title: entity.title,
+        originalTitle: entity.originalTitle,
+        mediaType: entity.mediaType === 'movie' ? MediaType.MOVIE : MediaType.TV,
+        description: entity.description || existing?.description || undefined,
+        posterUrl: entity.posterUrl,
+        backdropUrl: entity.backdropUrl,
+        logoUrl: entity.logoUrl,
+        backdrops: entity.backdrops || [],
+        posters: entity.posters || [],
+        trailerUrl: entity.trailerUrl !== null ? entity.trailerUrl : existing?.trailerUrl || null,
+        releaseDate: entity.releaseDate,
+        duration: entity.duration,
+        rating: entity.rating,
+        genres: entity.genres,
+        provider: entity.provider,
+        streamUrl: entity.streamUrl,
+        status: entity.status,
+        episodeCurrent: entity.episodeCurrent,
+        quality: entity.quality,
+        lang: entity.lang,
+        modifiedAt: entity.updatedAt,
+      };
+
+      if (existing) {
+        operations.push(
+          this.prisma.movie.update({ where: { id: existing.id }, data }),
+        );
+      } else {
+        operations.push(
+          this.prisma.movie.create({ data: { id: entity.id, ...data } }),
+        );
+      }
+    }
+
+    if (operations.length > 0) {
+      await this.prisma.$transaction(operations);
+    }
+  }
+
   async delete(id: string): Promise<void> {
     await this.prisma.movie.delete({ where: { id } });
   }
@@ -235,7 +313,8 @@ export class PrismaMovieRepository implements MovieRepositoryPort {
       director: ephemeralEntity?.director,
       country: ephemeralEntity?.country,
       imdbId: raw.imdbId,
-      originalLanguage: raw.originalLanguage || ephemeralEntity?.originalLanguage,
+      originalLanguage:
+        raw.originalLanguage || ephemeralEntity?.originalLanguage,
     });
   }
 }

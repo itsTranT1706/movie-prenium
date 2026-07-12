@@ -8,9 +8,7 @@ export class StreamingProviderRegistry implements OnModuleInit {
   private readonly logger = new Logger(StreamingProviderRegistry.name);
   private providers: StreamingProviderPort[] = [];
 
-  private static readonly PROVIDER_CLASSES = [
-    KKPhimStreamingAdapter,
-  ];
+  private static readonly PROVIDER_CLASSES = [KKPhimStreamingAdapter];
 
   constructor(private readonly moduleRef: ModuleRef) {}
 
@@ -20,7 +18,9 @@ export class StreamingProviderRegistry implements OnModuleInit {
         const provider = this.moduleRef.get(ProviderClass, { strict: false });
         if (provider) {
           this.providers.push(provider);
-          this.logger.log(`Registered streaming provider: ${provider.providerName}`);
+          this.logger.log(
+            `Registered streaming provider: ${provider.providerName}`,
+          );
         }
       } catch {
         this.logger.warn(`Provider ${ProviderClass.name} not available`);
@@ -56,7 +56,9 @@ export class StreamingProviderRegistry implements OnModuleInit {
 
         return streams || [];
       } catch (error) {
-        this.logger.error(`Provider ${provider.providerName} failed for ${identifier}: ${error.message}`);
+        this.logger.error(
+          `Provider ${provider.providerName} failed for ${identifier}: ${error.message}`,
+        );
         return [];
       }
     });

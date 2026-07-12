@@ -1,13 +1,19 @@
-import { Controller, Post, Get, Body, Param, Request, UseGuards } from '@nestjs/common';
-import { TierGuard, JwtAuthGuard, RolesGuard } from '@/modules/auth/infrastructure/guards';
+import {
+  Controller,
+  Post,
+  Get,
+  Body,
+  Param,
+  Request,
+  UseGuards,
+} from '@nestjs/common';
+import { TierGuard } from '@/shared/infrastructure/auth/guards';
 import {
   ReactToMovieUseCase,
   GetReactionStatsUseCase,
 } from '../../application/use-cases';
 import { ReactionType } from '../../domain/entities/reaction.entity';
 
-// @UseGuards(TierGuard)
-@UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('movies/reactions')
 export class MovieReactionController {
   constructor(

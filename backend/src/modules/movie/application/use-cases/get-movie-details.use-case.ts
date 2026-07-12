@@ -14,12 +14,14 @@ import {
   TMDBMovieProvider,
   KKPhimMovieProvider,
 } from '../../infrastructure/adapters';
+import { ImageService } from '@/modules/image/image.service';
 
-import { ProcessMovieForCollectionUseCase } from '@/modules/collection/application/use-cases/process-movie-for-collection.use-case';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { MovieSavedEvent } from '@/shared/domain/events/movie.events';
 
 /**
  * Get Movie Details Use Case
- * 
+ *
  * Refactored Architecture:
  * 1. Metadata source: KKPhim (primary provider).
  * 2. TMDB is used for enrichment (images, trailers, rating).
@@ -35,8 +37,9 @@ export class GetMovieDetailsUseCase {
     private readonly movieRepository: MovieRepositoryPort,
     private readonly streamingRegistry: StreamingProviderRegistry,
     private readonly tmdbProvider: TMDBMovieProvider,
-    private readonly processMovieForCollectionUseCase: ProcessMovieForCollectionUseCase,
-  ) { }
+    private readonly eventEmitter: EventEmitter2,
+    private readonly imageService: ImageService,
+  ) {}
 
   private isTmdbId(identifier: string): boolean {
     return /^\d+$/.test(identifier);
@@ -58,19 +61,32 @@ export class GetMovieDetailsUseCase {
     options: { preview?: boolean; tmdbIdEnrichment?: string } = {},
   ): Promise<Result<MovieDetailResult | null>> {
     try {
-      this.logger.debug(`Fetching movie by slug: ${slug} (preview: ${options.preview})`);
+      this.logger.debug(
+        `Fetching movie by slug: ${slug} (preview: ${options.preview})`,
+      );
 
       // 1. Get metadata from KKPhim
       let movie = await this.kkphimProvider.getMovieDetails(slug);
 
       // If NOT found by slug, but we have a tmdbIdEnrichment, try looking up by TMDB ID on KKPhim!
       if (!movie && options.tmdbIdEnrichment) {
-        this.logger.debug(`Movie not found by slug "${slug}". Trying TMDB ID lookup for "${options.tmdbIdEnrichment}" on KKPhim.`);
-        movie = await this.kkphimProvider.getMovieDetailsByTmdbId(options.tmdbIdEnrichment, 'movie')
-          || await this.kkphimProvider.getMovieDetailsByTmdbId(options.tmdbIdEnrichment, 'tv');
-        
+        this.logger.debug(
+          `Movie not found by slug "${slug}". Trying TMDB ID lookup for "${options.tmdbIdEnrichment}" on KKPhim.`,
+        );
+        movie =
+          (await this.kkphimProvider.getMovieDetailsByTmdbId(
+            options.tmdbIdEnrichment,
+            'movie',
+          )) ||
+          (await this.kkphimProvider.getMovieDetailsByTmdbId(
+            options.tmdbIdEnrichment,
+            'tv',
+          ));
+
         if (movie && movie.slug) {
-          this.logger.debug(`Resolved correct KKPhim slug "${movie.slug}" for TMDB ID "${options.tmdbIdEnrichment}"`);
+          this.logger.debug(
+            `Resolved correct KKPhim slug "${movie.slug}" for TMDB ID "${options.tmdbIdEnrichment}"`,
+          );
           slug = movie.slug;
         }
       }
@@ -81,30 +97,55 @@ export class GetMovieDetailsUseCase {
 
       let enrichedMovie = movie;
 
-      // 2. Enrich with TMDB
-      const tmdbId = options.tmdbIdEnrichment || (movie.externalId && this.isTmdbId(movie.externalId) ? movie.externalId : null);
-      
+      // 2. Fetch images from KKPhim images API
+      const kkImages = await this.kkphimProvider.getMovieImages(slug);
+      if (kkImages) {
+        enrichedMovie = Movie.create(movie.id, {
+          ...movie.getProps(),
+          posterUrl: kkImages.posters.length
+            ? kkImages.posters[0]
+            : movie.posterUrl,
+          backdropUrl: kkImages.backdrops.length
+            ? kkImages.backdrops[0]
+            : movie.backdropUrl,
+          backdrops: kkImages.backdrops.length
+            ? kkImages.backdrops
+            : movie.backdrops,
+          posters: kkImages.posters.length
+            ? kkImages.posters
+            : movie.posters,
+        });
+      }
+
+      // 3. Enrich with TMDB (metadata only — images come from KKPhim)
+      const tmdbId =
+        options.tmdbIdEnrichment ||
+        (movie.externalId && this.isTmdbId(movie.externalId)
+          ? movie.externalId
+          : null);
+
       if (tmdbId) {
         try {
           let tmdbData: Movie | null = null;
           if (movie.mediaType === 'tv') {
-            tmdbData = await (this.tmdbProvider as any).getTVShowDetails?.(tmdbId);
+            tmdbData = await (this.tmdbProvider as any).getTVShowDetails?.(
+              tmdbId,
+            );
           } else {
             tmdbData = await this.tmdbProvider.getMovieDetails(tmdbId);
           }
 
           if (tmdbData) {
-            enrichedMovie = Movie.create(movie.id, {
-              ...movie.getProps(),
+            enrichedMovie = Movie.create(enrichedMovie.id, {
+              ...enrichedMovie.getProps(),
               externalId: tmdbId,
-              originalTitle: movie.originalTitle || tmdbData.originalTitle,
-              posterUrl: tmdbData.posterUrl || movie.posterUrl,
-              backdropUrl: tmdbData.backdropUrl || movie.backdropUrl,
-              logoUrl: tmdbData.logoUrl || movie.logoUrl,
-              backdrops: tmdbData.backdrops?.length ? tmdbData.backdrops : movie.backdrops,
-              posters: tmdbData.posters?.length ? tmdbData.posters : movie.posters,
-              rating: tmdbData.rating || movie.rating,
-              cast: tmdbData.cast?.length ? tmdbData.cast : movie.cast,
+              originalTitle:
+                enrichedMovie.originalTitle || tmdbData.originalTitle,
+              logoUrl: this.imageService.processExternalImageUrl(tmdbData.logoUrl) || enrichedMovie.logoUrl,
+              rating: tmdbData.rating || enrichedMovie.rating,
+              cast: tmdbData.cast?.length
+                ? tmdbData.cast
+                : enrichedMovie.cast,
               updatedAt: new Date(),
             });
           }
@@ -114,23 +155,27 @@ export class GetMovieDetailsUseCase {
       }
 
       // 3. Get streams ONLY from KKPhim
-      const sources = await this.streamingRegistry.getMovieStreams(slug, movie.mediaType);
+      const sources = await this.streamingRegistry.getMovieStreams(
+        slug,
+        movie.mediaType,
+      );
 
       // 4. Save/Cache
       const savedMovie = await this.movieRepository.save(enrichedMovie);
 
       // 5. Trigger Collection Auto-Grouping
-      try {
-        if (savedMovie.mediaType === 'tv') {
-          await this.processMovieForCollectionUseCase.execute(savedMovie.id);
-        }
-      } catch (e) {
-        this.logger.error(`Failed to process collection for movie ${savedMovie.id}: ${e.message}`);
+      if (savedMovie.mediaType === 'tv') {
+        this.eventEmitter.emit(
+          'movie.saved',
+          new MovieSavedEvent(savedMovie.id, savedMovie.mediaType),
+        );
       }
 
       return Result.ok({ movie: savedMovie, sources });
     } catch (error) {
-      this.logger.error(`Failed to fetch movie by slug ${slug}: ${error.message}`);
+      this.logger.error(
+        `Failed to fetch movie by slug ${slug}: ${error.message}`,
+      );
       return Result.fail(error as Error);
     }
   }
@@ -146,22 +191,30 @@ export class GetMovieDetailsUseCase {
       }
 
       // Resolve slug and metadata via KKPhim first!
-      const kkMovie = await this.kkphimProvider.getMovieDetailsByTmdbId(tmdbId, 'movie')
-        || await this.kkphimProvider.getMovieDetailsByTmdbId(tmdbId, 'tv');
+      const kkMovie =
+        (await this.kkphimProvider.getMovieDetailsByTmdbId(tmdbId, 'movie')) ||
+        (await this.kkphimProvider.getMovieDetailsByTmdbId(tmdbId, 'tv'));
 
       if (kkMovie && kkMovie.slug) {
-        this.logger.debug(`Resolved slug "${kkMovie.slug}" for TMDB ID "${tmdbId}" via KKPhim`);
+        this.logger.debug(
+          `Resolved slug "${kkMovie.slug}" for TMDB ID "${tmdbId}" via KKPhim`,
+        );
         return this.executeWithSlug(kkMovie.slug, options);
       }
 
       const tmdbData = await this.tmdbProvider.getMovieDetails(tmdbId);
       if (!tmdbData) return Result.fail(new Error('Movie not found on TMDB'));
 
-      const sources = await this.streamingRegistry.getMovieStreams('', tmdbData.mediaType);
+      const sources = await this.streamingRegistry.getMovieStreams(
+        '',
+        tmdbData.mediaType,
+      );
 
       return Result.ok({ movie: tmdbData, sources });
     } catch (error) {
-      this.logger.error(`Failed to fetch movie by TMDB ID ${tmdbId}: ${error.message}`);
+      this.logger.error(
+        `Failed to fetch movie by TMDB ID ${tmdbId}: ${error.message}`,
+      );
       return Result.fail(error as Error);
     }
   }

@@ -6,9 +6,7 @@ import { v4 as uuidv4 } from 'uuid';
 
 @Injectable()
 export class GetMoviesByActorUseCase {
-  constructor(
-    private readonly prisma: PrismaService,
-  ) {}
+  constructor(private readonly prisma: PrismaService) {}
 
   async execute(actorId: string): Promise<Result<Movie[]>> {
     try {

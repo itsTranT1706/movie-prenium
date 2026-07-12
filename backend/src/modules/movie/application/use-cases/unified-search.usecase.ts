@@ -1,7 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Result } from '@/shared/domain';
 import { SearchMoviesUseCase } from './search-movies.use-case';
-import { ACTOR_REPOSITORY, IActorRepository, PRODUCTION_COMPANY_REPOSITORY, IProductionCompanyRepository } from '../../domain';
+import {
+  ACTOR_REPOSITORY,
+  IActorRepository,
+  PRODUCTION_COMPANY_REPOSITORY,
+  IProductionCompanyRepository,
+} from '../../domain';
 
 export interface UnifiedSearchInput {
   query: string;
@@ -28,14 +33,22 @@ export class UnifiedSearchUseCase {
     private readonly productionCompanyRepository: IProductionCompanyRepository,
   ) {}
 
-  async execute(input: UnifiedSearchInput): Promise<Result<UnifiedSearchResult>> {
+  async execute(
+    input: UnifiedSearchInput,
+  ): Promise<Result<UnifiedSearchResult>> {
     try {
       if (!input.query) {
         return Result.ok({ productionCompanies: [], movies: [], actors: [] });
       }
 
       // Parallel fetch
-      const [moviesResult, actors, productionCompanies, actorsCount, companiesCount] = await Promise.all([
+      const [
+        moviesResult,
+        actors,
+        productionCompanies,
+        actorsCount,
+        companiesCount,
+      ] = await Promise.all([
         this.searchMoviesUseCase.execute({ query: input.query, page: 1 }),
         this.actorRepository.search(input.query, 4),
         this.productionCompanyRepository.search(input.query, 4),
@@ -43,7 +56,9 @@ export class UnifiedSearchUseCase {
         this.productionCompanyRepository.count(input.query),
       ]);
 
-      const movies = moviesResult.isSuccess ? moviesResult.value.items.slice(0, 4) : [];
+      const movies = moviesResult.isSuccess
+        ? moviesResult.value.items.slice(0, 4)
+        : [];
       const moviesCount = moviesResult.isSuccess ? moviesResult.value.total : 0;
 
       return Result.ok({
