@@ -1,4 +1,8 @@
-import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  BadRequestException,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../../shared/infrastructure/prisma/prisma.service';
 import { BilingualCacheService } from '../movie/infrastructure/services/bilingual-cache.service';
 import { v2 as cloudinary } from 'cloudinary';
@@ -69,11 +73,11 @@ export class SubtitleService {
   private getPublicIdFromUrl(url: string): string {
     const vMatch = url.match(/\/v\d+\/(.+)$/);
     if (vMatch) return vMatch[1];
-    
+
     // fallback
     const parts = url.split('/');
-    const folderAndFile = parts.slice(parts.length - 3).join('/'); 
-    return folderAndFile.split('.')[0]; 
+    const folderAndFile = parts.slice(parts.length - 3).join('/');
+    return folderAndFile.split('.')[0];
   }
 
   private async updateMovieBilingualStatus(movieId: string) {
@@ -83,13 +87,13 @@ export class SubtitleService {
     });
 
     // Count unique languages
-    const uniqueLangs = new Set(subtitles.map(s => s.language.toLowerCase()));
+    const uniqueLangs = new Set(subtitles.map((s) => s.language.toLowerCase()));
     const isBilingual = uniqueLangs.size >= 2;
 
     const movie = await this.prisma.movie.update({
       where: { id: movieId },
       data: { isBilingual },
-      select: { slug: true }
+      select: { slug: true },
     });
 
     if (movie?.slug) {
@@ -114,7 +118,7 @@ export class SubtitleService {
       orderBy: { language: 'asc' },
     });
 
-    return subtitles.map(sub => {
+    return subtitles.map((sub) => {
       const isAuth = sub.url.includes('/authenticated/');
       let finalUrl = sub.url;
 
@@ -150,9 +154,9 @@ export class SubtitleService {
     const isAuth = subtitle.url.includes('/authenticated/');
 
     try {
-      await cloudinary.uploader.destroy(publicId, { 
+      await cloudinary.uploader.destroy(publicId, {
         resource_type: 'raw',
-        type: isAuth ? 'authenticated' : 'upload'
+        type: isAuth ? 'authenticated' : 'upload',
       });
     } catch (e) {
       console.error('Failed to delete subtitle from Cloudinary', e);
@@ -177,9 +181,25 @@ export class SubtitleService {
     }
 
     try {
-      const response = await fetch(subtitle.url);
+      let fetchUrl = subtitle.url;
+      const isAuth = subtitle.url.includes('/authenticated/');
+
+      if (isAuth) {
+        const publicId = this.getPublicIdFromUrl(subtitle.url);
+        fetchUrl = cloudinary.utils.url(publicId, {
+          sign_url: true,
+          type: 'authenticated',
+          resource_type: 'raw',
+          secure: true,
+          expires_at: Math.floor(Date.now() / 1000) + 300, // Expires in 5 minutes
+        });
+      }
+
+      const response = await fetch(fetchUrl);
       if (!response.ok) {
-        throw new Error(`Failed to fetch from Cloudinary: ${response.statusText}`);
+        throw new Error(
+          `Failed to fetch from Cloudinary: ${response.statusText}`,
+        );
       }
       return await response.text();
     } catch (e) {

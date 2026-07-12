@@ -3,17 +3,16 @@ import { CollectionController } from './infrastructure/controllers/collection.co
 import { PrismaCollectionRepository } from './infrastructure/adapters/prisma-collection.repository';
 import { ProcessMovieForCollectionUseCase } from './application/use-cases/process-movie-for-collection.use-case';
 import { TMDBModule } from '../../shared/infrastructure/tmdb/tmdb.module';
+import { CollectionListener } from './infrastructure/listeners/collection.listener';
 
 @Module({
   imports: [TMDBModule],
   controllers: [CollectionController],
   providers: [
     PrismaCollectionRepository,
-    ProcessMovieForCollectionUseCase
+    ProcessMovieForCollectionUseCase,
+    CollectionListener,
   ],
-  exports: [
-    PrismaCollectionRepository,
-    ProcessMovieForCollectionUseCase
-  ]
+  exports: [PrismaCollectionRepository],
 })
 export class CollectionModule {}

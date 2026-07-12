@@ -3,6 +3,7 @@ import { OnEvent } from '@nestjs/event-emitter';
 import { PrismaService } from '@/shared/infrastructure/prisma';
 import { NotificationService } from '../../application/services/notification.service';
 import * as crypto from 'crypto';
+import { UserTierUpdatedEvent } from '@/shared/domain/events/user.events';
 
 @Injectable()
 export class NotificationListener {
@@ -22,10 +23,15 @@ export class NotificationListener {
     data?: any;
   }) {
     try {
-      this.logger.log(`🔔 Creating notification for user ${payload.userId} (type: ${payload.type})`);
+      this.logger.log(
+        `🔔 Creating notification for user ${payload.userId} (type: ${payload.type})`,
+      );
       await this.notificationService.create(payload);
     } catch (error) {
-      this.logger.error(`❌ Failed to create notification: ${error.message}`, error.stack);
+      this.logger.error(
+        `❌ Failed to create notification: ${error.message}`,
+        error.stack,
+      );
     }
   }
 
@@ -54,16 +60,13 @@ export class NotificationListener {
 
       // 2. Resolve Movie Slug (Prefer provided movieSlug, fallback to DB if missing)
       let movieSlug = payload.movieSlug;
-      
+
       if (!movieSlug) {
         const movie = await this.prisma.movie.findFirst({
-          where: { 
-            OR: [
-              { slug: payload.movieId },
-              { externalId: payload.movieId }
-            ]
+          where: {
+            OR: [{ slug: payload.movieId }, { externalId: payload.movieId }],
           },
-          select: { slug: true }
+          select: { slug: true },
         });
         movieSlug = movie?.slug || payload.movieId;
       }
@@ -76,35 +79,42 @@ export class NotificationListener {
         type: 'COMMENT_REPLY',
         title: 'Phản hồi mới 💬',
         message: `${replierName} đã trả lời bình luận của bạn: "${payload.content.substring(0, 50)}${payload.content.length > 50 ? '...' : ''}"`,
-        data: { 
+        data: {
           movieId: payload.movieId,
           commentId: payload.commentId,
           linkUrl: linkUrl,
         },
       });
 
-      this.logger.log(`💬 Reply notification sent to ${payload.parentAuthorId} from ${replierName}`);
+      this.logger.log(
+        `💬 Reply notification sent to ${payload.parentAuthorId} from ${replierName}`,
+      );
 
       // 4. Create notification for mentioned user (@user)
-      if (payload.repliedToUserId && 
-          payload.repliedToUserId !== payload.replierId && 
-          payload.repliedToUserId !== payload.parentAuthorId) {
-        
+      if (
+        payload.repliedToUserId &&
+        payload.repliedToUserId !== payload.replierId &&
+        payload.repliedToUserId !== payload.parentAuthorId
+      ) {
         await this.notificationService.create({
           userId: payload.repliedToUserId,
           type: 'COMMENT_REPLY',
           title: 'Phản hồi mới! 💬',
           message: `${replierName} đã trả lời bạn trong một bình luận.`,
-          data: { 
+          data: {
             movieId: payload.movieId,
             commentId: payload.commentId,
             linkUrl: linkUrl,
           },
         });
-        this.logger.log(`🏷️ Direct reply notification sent to ${payload.repliedToUserId}`);
+        this.logger.log(
+          `🏷️ Direct reply notification sent to ${payload.repliedToUserId}`,
+        );
       }
     } catch (error) {
-      this.logger.error(`❌ Failed to send reply notification: ${error.message}`);
+      this.logger.error(
+        `❌ Failed to send reply notification: ${error.message}`,
+      );
     }
   }
 
@@ -142,19 +152,18 @@ export class NotificationListener {
       });
 
       if (!comment) {
-        this.logger.warn(`⚠️ Comment ${payload.commentId} not found for upvote notification`);
+        this.logger.warn(
+          `⚠️ Comment ${payload.commentId} not found for upvote notification`,
+        );
         return;
       }
 
       // 3. Resolve Movie Slug and Title
       const movie = await this.prisma.movie.findFirst({
-        where: { 
-          OR: [
-            { slug: comment.movieId },
-            { externalId: comment.movieId }
-          ]
+        where: {
+          OR: [{ slug: comment.movieId }, { externalId: comment.movieId }],
         },
-        select: { slug: true, title: true }
+        select: { slug: true, title: true },
       });
       const movieSlug = movie?.slug || comment.movieId;
       const movieTitle = movie?.title || 'Phim';
@@ -184,7 +193,7 @@ export class NotificationListener {
         type: 'COMMENT_UPVOTE',
         title,
         message,
-        data: { 
+        data: {
           movieId: comment.movieId,
           commentId: payload.commentId,
           milestone: milestoneCount,
@@ -192,9 +201,13 @@ export class NotificationListener {
         },
       });
 
-      this.logger.log(`👍 Milestone ${milestoneCount} upvote notification sent to ${payload.authorId}`);
+      this.logger.log(
+        `👍 Milestone ${milestoneCount} upvote notification sent to ${payload.authorId}`,
+      );
     } catch (error) {
-      this.logger.error(`❌ Failed to send upvote notification: ${error.message}`);
+      this.logger.error(
+        `❌ Failed to send upvote notification: ${error.message}`,
+      );
     }
   }
 
@@ -235,9 +248,13 @@ export class NotificationListener {
         },
       });
 
-      this.logger.log(`🗑️ Unupvoted. Milestone ${brokenMilestone} broken. Removed ${deleteResult.count} upvote notifications for comment ${payload.commentId}`);
+      this.logger.log(
+        `🗑️ Unupvoted. Milestone ${brokenMilestone} broken. Removed ${deleteResult.count} upvote notifications for comment ${payload.commentId}`,
+      );
     } catch (error) {
-      this.logger.error(`❌ Failed to remove upvote notification: ${error.message}`);
+      this.logger.error(
+        `❌ Failed to remove upvote notification: ${error.message}`,
+      );
     }
   }
 
@@ -251,7 +268,9 @@ export class NotificationListener {
     isCompleted?: boolean;
   }) {
     try {
-      this.logger.log(`🎬 Episode released event received for movie: ${payload.movieId} (completed: ${payload.isCompleted})`);
+      this.logger.log(
+        `🎬 Episode released event received for movie: ${payload.movieId} (completed: ${payload.isCompleted})`,
+      );
 
       // 1. Lấy những người yêu thích phim này và CÓ BẬT CHUÔNG thông báo (notifyOnNewEpisode = true)
       const favoriteSubscribers = await this.prisma.favorite.findMany({
@@ -325,8 +344,12 @@ export class NotificationListener {
         isRead: false,
       }));
 
-      const created = await this.prisma.notification.createMany({ data: notifications });
-      this.logger.log(`✅ Bulk inserted ${created.count} EPISODE_RELEASE notifications successfully!`);
+      const created = await this.prisma.notification.createMany({
+        data: notifications,
+      });
+      this.logger.log(
+        `✅ Bulk inserted ${created.count} EPISODE_RELEASE notifications successfully!`,
+      );
 
       // Phát sự kiện SSE thời gian thực cho từng client
       notifications.forEach((notification) => {
@@ -336,7 +359,9 @@ export class NotificationListener {
         });
       });
     } catch (error) {
-      this.logger.error(`❌ Failed to send EPISODE_RELEASE notification: ${error.message}`);
+      this.logger.error(
+        `❌ Failed to send EPISODE_RELEASE notification: ${error.message}`,
+      );
     }
   }
 
@@ -349,7 +374,9 @@ export class NotificationListener {
     lang: string;
   }) {
     try {
-      this.logger.log(`🎬 Movie available event received for movie: ${payload.movieId}`);
+      this.logger.log(
+        `🎬 Movie available event received for movie: ${payload.movieId}`,
+      );
 
       // 1. Tìm tất cả người đăng ký nhận thông báo (chưa được notify)
       const subscribers = await this.prisma.favorite.findMany({
@@ -362,7 +389,9 @@ export class NotificationListener {
       });
 
       if (subscribers.length === 0) {
-        this.logger.log(`   └─ No active availability subscribers for movie ${payload.movieId}`);
+        this.logger.log(
+          `   └─ No active availability subscribers for movie ${payload.movieId}`,
+        );
         return;
       }
 
@@ -376,13 +405,18 @@ export class NotificationListener {
       const linkUrl = `/movies/${slug}`;
 
       // 3. Bulk insert notifications
-      const notifications = subscribers.map(sub => ({
+      const notifications = subscribers.map((sub) => ({
         id: crypto.randomUUID(),
         userId: sub.userId,
         type: 'MOVIE_AVAILABLE',
         title: '🎬 Phim bạn chờ đã có!',
         message: `"${payload.movieTitle}" đã xuất hiện trên hệ thống ${payload.lang}. Xem ngay thôi! 🍿`,
-        data: { movieId: payload.movieId, kkSlug: payload.kkSlug, linkUrl, posterUrl: movie?.posterUrl },
+        data: {
+          movieId: payload.movieId,
+          kkSlug: payload.kkSlug,
+          linkUrl,
+          posterUrl: movie?.posterUrl,
+        },
         isRead: false,
       }));
 
@@ -390,18 +424,46 @@ export class NotificationListener {
 
       // 4. Đánh dấu đã notify (tránh gửi lại)
       await this.prisma.favorite.updateMany({
-        where: { movieId: payload.movieId, notifyWhenAvailable: true, availabilityStatus: 'PENDING' },
+        where: {
+          movieId: payload.movieId,
+          notifyWhenAvailable: true,
+          availabilityStatus: 'PENDING',
+        },
         data: { availabilityStatus: 'NOTIFIED' },
       });
 
       // 5. Phát SSE real-time
-      notifications.forEach(n => this.notificationService.emitLive({ ...n, createdAt: new Date() }));
+      notifications.forEach((n) =>
+        this.notificationService.emitLive({ ...n, createdAt: new Date() }),
+      );
 
-      this.logger.log(`✅ Sent ${notifications.length} MOVIE_AVAILABLE notifications for "${payload.movieTitle}"`);
+      this.logger.log(
+        `✅ Sent ${notifications.length} MOVIE_AVAILABLE notifications for "${payload.movieTitle}"`,
+      );
     } catch (error) {
-      this.logger.error(`❌ Failed to send MOVIE_AVAILABLE notification: ${error.message}`);
+      this.logger.error(
+        `❌ Failed to send MOVIE_AVAILABLE notification: ${error.message}`,
+      );
+    }
+  }
+
+  @OnEvent('user.tier.updated', { async: true })
+  async handleUserTierUpdated(payload: UserTierUpdatedEvent) {
+    try {
+      this.logger.log(
+        `🔄 User ${payload.userId} tier updated to ${payload.newTier}. Sending notification.`,
+      );
+      await this.notificationService.create({
+        userId: payload.userId,
+        type: 'SYNC_LAYOUT',
+        title: 'Đồng bộ hóa giao diện 🔄',
+        message: 'Cấu hình giao diện của bạn đã được đồng bộ hóa thành công.',
+        data: {},
+      });
+    } catch (error) {
+      this.logger.error(
+        `❌ Failed to send SYNC_LAYOUT notification: ${error.message}`,
+      );
     }
   }
 }
-
-

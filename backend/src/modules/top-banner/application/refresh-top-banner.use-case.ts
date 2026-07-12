@@ -1,9 +1,6 @@
 import { Injectable, Inject, Logger } from '@nestjs/common';
-import {
-  TOP_BANNER_REPOSITORY,
-  TopBannerRepository,
-} from '../domain';
-import { KKPhimMovieProvider } from '@/modules/movie/infrastructure/adapters';
+import { TOP_BANNER_REPOSITORY, TopBannerRepository } from '../domain';
+import { MOVIE_PROVIDER, MovieProviderPort } from '@/modules/movie/domain';
 
 @Injectable()
 export class RefreshTopBannerUseCase {
@@ -12,7 +9,8 @@ export class RefreshTopBannerUseCase {
   constructor(
     @Inject(TOP_BANNER_REPOSITORY)
     private readonly topBannerRepository: TopBannerRepository,
-    private readonly kkphimProvider: KKPhimMovieProvider,
+    @Inject(MOVIE_PROVIDER)
+    private readonly movieProvider: MovieProviderPort,
   ) {}
 
   async execute(id: string) {
@@ -24,27 +22,38 @@ export class RefreshTopBannerUseCase {
       }
 
       if (!banner.slug) {
-        return { isFailure: true, error: { message: 'Banner has no slug to fetch from source' } };
+        return {
+          isFailure: true,
+          error: { message: 'Banner has no slug to fetch from source' },
+        };
       }
 
-      this.logger.log(`Refreshing top banner: ${banner.title} (slug: ${banner.slug})`);
+      this.logger.log(
+        `Refreshing top banner: ${banner.title} (slug: ${banner.slug})`,
+      );
 
-      const latest = await this.kkphimProvider.getMovieDetails(banner.slug);
+      const latest = await this.movieProvider.getMovieDetails(banner.slug);
 
       if (!latest) {
-        return { isFailure: true, error: { message: `Could not find "${banner.slug}" on any provider` } };
+        return {
+          isFailure: true,
+          error: { message: `Could not find "${banner.slug}" on any provider` },
+        };
       }
 
       const usedProvider = latest.provider ?? 'unknown';
       this.logger.log(`Got metadata from provider: ${usedProvider}`);
 
       // Convert Date to Year string if needed
-      const latestYear = (latest.releaseDate instanceof Date 
-        ? latest.releaseDate.getFullYear().toString() 
-        : latest.releaseDate) as string | undefined;
+      const latestYear = (
+        latest.releaseDate instanceof Date
+          ? latest.releaseDate.getFullYear().toString()
+          : latest.releaseDate
+      ) as string | undefined;
 
       const updated = await this.topBannerRepository.update(id, {
-        episodeCurrent: latest.episodeCurrent ?? banner.episodeCurrent ?? undefined,
+        episodeCurrent:
+          latest.episodeCurrent ?? banner.episodeCurrent ?? undefined,
         quality: latest.quality ?? banner.quality ?? undefined,
         lang: latest.lang ?? banner.lang ?? undefined,
         duration: latest.duration ?? banner.duration ?? undefined,
@@ -63,7 +72,9 @@ export class RefreshTopBannerUseCase {
       this.logger.error(`Refresh banner failed for id ${id}: ${error.message}`);
       return {
         isFailure: true,
-        error: { message: error.message || 'Failed to refresh banner from source' },
+        error: {
+          message: error.message || 'Failed to refresh banner from source',
+        },
       };
     }
   }

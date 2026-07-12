@@ -1,69 +1,90 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { HttpService } from '@nestjs/axios';
 import { ConfigService } from '@nestjs/config';
-import { firstValueFrom } from 'rxjs';
-import * as FormData from 'form-data';
+import { v2 as cloudinary } from 'cloudinary';
 import * as sharp from 'sharp';
 
 @Injectable()
 export class ImageService {
   private readonly logger = new Logger(ImageService.name);
-  private readonly apiKey: string;
-  private readonly apiUrl: string;
 
-  constructor(
-    private readonly httpService: HttpService,
-    private readonly configService: ConfigService,
-  ) {
-    this.apiKey = this.configService.get<string>('FREEIMAGE_API_KEY') || '';
-    this.apiUrl = this.configService.get<string>('FREEIMAGE_API_URL') || '';
-    
-    if (!this.apiKey) {
-      this.logger.warn('FREEIMAGE_API_KEY is not defined in .env');
+  constructor(private readonly configService: ConfigService) {
+    const cloud_name = this.configService.get<string>('CLOUDINARY_CLOUD_NAME');
+    const api_key = this.configService.get<string>('CLOUDINARY_API_KEY');
+    const api_secret = this.configService.get<string>('CLOUDINARY_API_SECRET');
+
+    if (!cloud_name || !api_key || !api_secret) {
+      this.logger.warn('Cloudinary credentials are not fully defined in .env');
     }
+
+    cloudinary.config({
+      cloud_name,
+      api_key,
+      api_secret,
+    });
   }
 
-  async uploadImage(file: any): Promise<string> {
+  /**
+   * Upload an image file buffer directly to Cloudinary via upload_stream
+   * @param file The file object from Multer
+   * @param folder Optional folder name on Cloudinary (defaults to 'general')
+   */
+  async uploadImage(file: any, folder: string = 'general'): Promise<string> {
     try {
       this.logger.log(`Processing image: ${file.originalname} (${file.size} bytes)`);
 
-      // 1. Convert to WebP and optimize
+      // 1. Convert to WebP and optimize with sharp to save bandwidth
       const webpBuffer = await sharp(file.buffer)
-        .webp({ quality: 80, effort: 4 }) // Effort 4 is a good balance between speed and compression
+        .webp({ quality: 80, effort: 4 })
         .toBuffer();
 
-      this.logger.log(`Image converted to WebP: ${webpBuffer.length} bytes (Reduced: ${Math.round((1 - webpBuffer.length / file.buffer.length) * 100)}%)`);
-
-      const formData = new FormData();
-      formData.append('key', this.apiKey);
-      formData.append('action', 'upload');
-      
-      // Ensure the filename has .webp extension
-      const originalName = file.originalname || 'upload.png';
-      const baseName = originalName.includes('.') 
-        ? originalName.substring(0, originalName.lastIndexOf('.')) 
-        : originalName;
-
-      formData.append('source', webpBuffer, {
-        filename: `${baseName}.webp`,
-        contentType: 'image/webp',
-      });
-      formData.append('format', 'json');
-
-      const response = await firstValueFrom(
-        this.httpService.post(this.apiUrl, formData, {
-          headers: formData.getHeaders(),
-        }),
+      this.logger.log(
+        `Image converted to WebP: ${webpBuffer.length} bytes (Reduced: ${Math.round((1 - webpBuffer.length / file.buffer.length) * 100)}%)`,
       );
 
-      if (response.data.status_code === 200 && response.data.image) {
-        return response.data.image.url;
-      }
-
-      throw new Error(response.data.status_txt || 'Upload failed');
+      // 2. Upload to Cloudinary via stream
+      return new Promise((resolve, reject) => {
+        const uploadStream = cloudinary.uploader.upload_stream(
+          { folder: folder || 'general', format: 'webp' },
+          (error, result) => {
+            if (error) return reject(error);
+            if (result) return resolve(result.secure_url);
+            reject(new Error('Unknown upload error'));
+          },
+        );
+        uploadStream.end(webpBuffer);
+      });
     } catch (error) {
       this.logger.error(`Failed to upload image: ${error.message}`);
       throw error;
+    }
+  }
+
+  /**
+   * Automatically process external image URLs to use Cloudinary Fetch API
+   * Zero delay (synchronous string manipulation).
+   */
+  processExternalImageUrl(url?: string | null): string | null | undefined {
+    if (!url) return url;
+
+    // Do not process internal paths, KKPhim, or already processed Cloudinary URLs
+    if (
+      url.startsWith('/') ||
+      url.includes('phimimg.com') ||
+      url.includes('kkphim') ||
+      url.includes('res.cloudinary.com')
+    ) {
+      return url;
+    }
+
+    try {
+      // Use Cloudinary fetch API to auto-convert to webp on the fly
+      return cloudinary.url(url, {
+        type: 'fetch',
+        fetch_format: 'webp',
+      });
+    } catch (e) {
+      this.logger.error(`Failed to process external image url: ${e.message}`);
+      return url;
     }
   }
 }

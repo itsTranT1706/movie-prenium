@@ -6,8 +6,8 @@ import {
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
-import { JwtAuthGuard } from '@/modules/auth/infrastructure/guards/jwt-auth.guard';
-import { RolesGuard, Roles } from '@/modules/auth/infrastructure/guards/roles.guard';
+
+import { Roles } from '@/shared/infrastructure/auth/guards';
 import { NotificationService } from '../../application/services/notification.service';
 
 interface SendNotificationDto {
@@ -20,7 +20,6 @@ interface SendNotificationDto {
 }
 
 @Controller('admin/notifications')
-@UseGuards(JwtAuthGuard, RolesGuard)
 @Roles('ADMIN')
 export class AdminNotificationController {
   constructor(private readonly notificationService: NotificationService) {}

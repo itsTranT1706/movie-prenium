@@ -104,9 +104,9 @@ export class NotificationService {
         type: data.type,
         title: data.title,
         message: data.message,
-        data: { 
-          linkUrl: data.linkUrl, 
-          iconUrl: data.iconUrl 
+        data: {
+          linkUrl: data.linkUrl,
+          iconUrl: data.iconUrl,
         },
       });
     }

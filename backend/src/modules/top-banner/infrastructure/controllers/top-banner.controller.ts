@@ -16,10 +16,8 @@ import {
   ReorderTopBannersUseCase,
   RefreshTopBannerUseCase,
 } from '../../application';
-import { RolesGuard, Roles, TierGuard, JwtAuthGuard } from '@/modules/auth/infrastructure/guards';
+import { Roles, TierGuard } from '@/shared/infrastructure/auth/guards';
 
-// @UseGuards(TierGuard)
-@UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('top-banners')
 export class TopBannerController {
   constructor(
@@ -33,7 +31,6 @@ export class TopBannerController {
 
   // Admin: Reorder banners
   @Post('reorder')
-  @UseGuards(RolesGuard)
   @Roles('ADMIN')
   async reorderBanners(@Body() body: { ids: string[] }) {
     const result = await this.reorderTopBannersUseCase.execute(body);
@@ -67,7 +64,6 @@ export class TopBannerController {
 
   // Admin: Get all banners (including inactive)
   @Get('admin')
-  @UseGuards(RolesGuard)
   @Roles('ADMIN')
   async getAllBanners() {
     const result = await this.getTopBannersUseCase.execute({
@@ -86,7 +82,6 @@ export class TopBannerController {
 
   // Admin: Create new banner
   @Post()
-  @UseGuards(RolesGuard)
   @Roles('ADMIN')
   async createBanner(@Body() body: any) {
     const result = await this.createTopBannerUseCase.execute(body);
@@ -104,7 +99,6 @@ export class TopBannerController {
 
   // Admin: Update banner
   @Put(':id')
-  @UseGuards(RolesGuard)
   @Roles('ADMIN')
   async updateBanner(@Param('id') id: string, @Body() body: any) {
     const result = await this.updateTopBannerUseCase.execute({ id, ...body });
@@ -122,7 +116,6 @@ export class TopBannerController {
 
   // Admin: Delete banner
   @Delete(':id')
-  @UseGuards(RolesGuard)
   @Roles('ADMIN')
   async deleteBanner(@Param('id') id: string) {
     const result = await this.deleteTopBannerUseCase.execute({ id });
@@ -139,7 +132,6 @@ export class TopBannerController {
 
   // Admin: Refresh a single banner's metadata from KKPhim
   @Post(':id/refresh')
-  @UseGuards(RolesGuard)
   @Roles('ADMIN')
   async refreshBanner(@Param('id') id: string) {
     const result = await this.refreshTopBannerUseCase.execute(id);

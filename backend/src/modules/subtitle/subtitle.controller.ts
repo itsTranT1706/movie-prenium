@@ -14,15 +14,14 @@ import {
 import { Response } from 'express';
 import { SubtitleService } from './subtitle.service';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { JwtAuthGuard, RolesGuard, Roles } from '@/modules/auth/infrastructure/guards';
-import { Public } from '@/modules/auth/infrastructure/decorators/public.decorator';
+import { Roles } from '@/shared/infrastructure/auth/guards';
+import { Public } from '@/shared/infrastructure/auth/decorators';
 
 @Controller('subtitles')
 export class SubtitleController {
   constructor(private readonly subtitleService: SubtitleService) {}
 
   @Post('upload')
-  @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('ADMIN')
   @UseInterceptors(FileInterceptor('file'))
   async uploadSubtitle(
@@ -68,7 +67,6 @@ export class SubtitleController {
   }
 
   @Delete(':id')
-  @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('ADMIN')
   async deleteSubtitle(@Param('id') id: string) {
     return this.subtitleService.deleteSubtitle(id);

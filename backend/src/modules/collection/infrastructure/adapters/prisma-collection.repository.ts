@@ -9,14 +9,14 @@ export class PrismaCollectionRepository implements CollectionRepositoryPort {
 
   async findByTmdbId(tmdbId: string): Promise<CollectionEntity | null> {
     const collection = await this.prisma.collection.findUnique({
-      where: { tmdbId }
+      where: { tmdbId },
     });
     return collection;
   }
 
   async findByName(name: string): Promise<CollectionEntity | null> {
     const collection = await this.prisma.collection.findFirst({
-      where: { name }
+      where: { name },
     });
     return collection;
   }
@@ -42,23 +42,23 @@ export class PrismaCollectionRepository implements CollectionRepositoryPort {
                 rating: true,
                 lang: true,
                 episodeCurrent: true,
-                externalId: true
-              }
-            }
+                externalId: true,
+              },
+            },
           },
-          orderBy: { order: 'asc' }
-        }
-      }
+          orderBy: { order: 'asc' },
+        },
+      },
     });
 
     if (!collection) return null;
 
     return {
       ...collection,
-      movies: collection.collectionMovies.map(cm => ({
+      movies: collection.collectionMovies.map((cm) => ({
         ...cm.movie,
-        order: cm.order
-      }))
+        order: cm.order,
+      })),
     };
   }
 
@@ -68,9 +68,9 @@ export class PrismaCollectionRepository implements CollectionRepositoryPort {
       this.prisma.collection.findMany({
         skip,
         take: limit,
-        orderBy: { createdAt: 'desc' }
+        orderBy: { createdAt: 'desc' },
       }),
-      this.prisma.collection.count()
+      this.prisma.collection.count(),
     ]);
 
     return {
@@ -79,13 +79,16 @@ export class PrismaCollectionRepository implements CollectionRepositoryPort {
         total,
         page,
         limit,
-        totalPages: Math.ceil(total / limit)
-      }
+        totalPages: Math.ceil(total / limit),
+      },
     };
   }
 
-  async upsert(collection: Partial<CollectionEntity>): Promise<CollectionEntity> {
-    const targetSlug = collection.slug || this.generateSlug(collection.name || '');
+  async upsert(
+    collection: Partial<CollectionEntity>,
+  ): Promise<CollectionEntity> {
+    const targetSlug =
+      collection.slug || this.generateSlug(collection.name || '');
 
     // 1. Cố gắng upsert bằng tmdbId trước (nếu có)
     if (collection.tmdbId) {
@@ -95,7 +98,7 @@ export class PrismaCollectionRepository implements CollectionRepositoryPort {
           update: {
             // Không nên update lại slug hay name nếu đã tồn tại, chỉ update các thông tin phụ
             posterUrl: collection.posterUrl,
-            backdropUrl: collection.backdropUrl
+            backdropUrl: collection.backdropUrl,
           },
           create: {
             name: collection.name || '',
@@ -103,15 +106,15 @@ export class PrismaCollectionRepository implements CollectionRepositoryPort {
             tmdbId: collection.tmdbId,
             posterUrl: collection.posterUrl,
             backdropUrl: collection.backdropUrl,
-            description: collection.description
-          }
+            description: collection.description,
+          },
         });
       } catch (error: any) {
-        // Lỗi P2002 ở đây thường do: TmdbId chưa tồn tại (nhảy vào create), 
+        // Lỗi P2002 ở đây thường do: TmdbId chưa tồn tại (nhảy vào create),
         // nhưng slug (tên gốc) thì đã bị Worker khác tạo trước đó với một tmdbId khác (hoặc ko có tmdbId).
         if (error.code === 'P2002') {
           const existingBySlug = await this.prisma.collection.findUnique({
-            where: { slug: targetSlug }
+            where: { slug: targetSlug },
           });
           if (existingBySlug) {
             // Collection đã tồn tại theo slug, ta cứ trả về cái này
@@ -121,28 +124,28 @@ export class PrismaCollectionRepository implements CollectionRepositoryPort {
         throw error;
       }
     }
-    
+
     // 2. Nếu không có tmdbId, gộp bằng slug (vì slug là unique)
     try {
       return await this.prisma.collection.upsert({
         where: { slug: targetSlug },
         update: {
           posterUrl: collection.posterUrl,
-          backdropUrl: collection.backdropUrl
+          backdropUrl: collection.backdropUrl,
         },
         create: {
           name: collection.name || '',
           slug: targetSlug,
           posterUrl: collection.posterUrl,
           backdropUrl: collection.backdropUrl,
-          description: collection.description
-        }
+          description: collection.description,
+        },
       });
     } catch (error: any) {
       // Bắt lỗi Race Condition: Nếu 2 request cùng upsert sinh ra lỗi P2002
       if (error.code === 'P2002') {
         const existing = await this.prisma.collection.findUnique({
-          where: { slug: targetSlug }
+          where: { slug: targetSlug },
         });
         if (existing) {
           return existing;
@@ -152,20 +155,24 @@ export class PrismaCollectionRepository implements CollectionRepositoryPort {
     }
   }
 
-  async addMovieToCollection(collectionId: string, movieId: string, order: number): Promise<void> {
+  async addMovieToCollection(
+    collectionId: string,
+    movieId: string,
+    order: number,
+  ): Promise<void> {
     await this.prisma.collectionMovie.upsert({
       where: {
         collectionId_movieId: {
           collectionId,
-          movieId
-        }
+          movieId,
+        },
       },
       update: { order },
       create: {
         collectionId,
         movieId,
-        order
-      }
+        order,
+      },
     });
   }
 
@@ -173,8 +180,8 @@ export class PrismaCollectionRepository implements CollectionRepositoryPort {
     const collection = await this.prisma.collection.findFirst({
       where: {
         collectionMovies: {
-          some: { movieId }
-        }
+          some: { movieId },
+        },
       },
       include: {
         collectionMovies: {
@@ -197,15 +204,15 @@ export class PrismaCollectionRepository implements CollectionRepositoryPort {
                 rating: true,
                 lang: true,
                 episodeCurrent: true,
-                externalId: true
-              }
-            }
+                externalId: true,
+              },
+            },
           },
           orderBy: {
-            order: 'asc'
-          }
-        }
-      }
+            order: 'asc',
+          },
+        },
+      },
     });
 
     if (!collection) return null;
@@ -213,10 +220,10 @@ export class PrismaCollectionRepository implements CollectionRepositoryPort {
     // Transform the data structure
     return {
       ...collection,
-      movies: collection.collectionMovies.map(cm => ({
+      movies: collection.collectionMovies.map((cm) => ({
         ...cm.movie,
-        order: cm.order
-      }))
+        order: cm.order,
+      })),
     };
   }
 

@@ -9,17 +9,16 @@ import {
   UseGuards,
   HttpCode,
   HttpStatus,
+  Body,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ImageService } from './image.service';
-import { JwtAuthGuard } from '../../modules/auth/infrastructure/guards/jwt-auth.guard';
 
 @Controller('images')
 export class ImageController {
   constructor(private readonly imageService: ImageService) {}
 
   @Post('upload')
-  @UseGuards(JwtAuthGuard)
   @HttpCode(HttpStatus.OK)
   @UseInterceptors(FileInterceptor('image'))
   async uploadImage(
@@ -33,13 +32,15 @@ export class ImageController {
       }),
     )
     file: any,
+    @Body('folder') folder?: string,
   ) {
     console.log('📬 [ImageController] Received file:', {
-        originalname: file.originalname,
-        mimetype: file.mimetype,
-        size: file.size
+      originalname: file.originalname,
+      mimetype: file.mimetype,
+      size: file.size,
+      folder: folder || 'general',
     });
-    const url = await this.imageService.uploadImage(file);
+    const url = await this.imageService.uploadImage(file, folder);
     return {
       success: true,
       data: { url },

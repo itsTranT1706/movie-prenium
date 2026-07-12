@@ -8,15 +8,15 @@ export class PrismaTopBannerRepository implements TopBannerRepository {
 
   private formatData(data: any) {
     const formatted = { ...data };
-    
+
     // If releaseDate is a string (year only), convert to Date for Prisma
     if (typeof data.releaseDate === 'string' && data.releaseDate) {
-        const year = parseInt(data.releaseDate, 10);
-        if (!isNaN(year)) {
-            formatted.releaseDate = new Date(year, 0, 1);
-        }
+      const year = parseInt(data.releaseDate, 10);
+      if (!isNaN(year)) {
+        formatted.releaseDate = new Date(year, 0, 1);
+      }
     } else if (data.releaseDate === null) {
-        formatted.releaseDate = null;
+      formatted.releaseDate = null;
     }
 
     return formatted;
@@ -68,8 +68,9 @@ export class PrismaTopBannerRepository implements TopBannerRepository {
 
   private mapToEntity(banner: any): TopBanner {
     // Convert Date to string (Year only) for Domain Entity
-    const releaseDate = banner.releaseDate instanceof Date 
-        ? banner.releaseDate.getFullYear().toString() 
+    const releaseDate =
+      banner.releaseDate instanceof Date
+        ? banner.releaseDate.getFullYear().toString()
         : banner.releaseDate;
 
     return {

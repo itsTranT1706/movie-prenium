@@ -10,7 +10,7 @@ export class CollectionController {
   @Get()
   async getCollections(
     @Query('page') page: string = '1',
-    @Query('limit') limit: string = '20'
+    @Query('limit') limit: string = '20',
   ) {
     try {
       const pageNum = parseInt(page) || 1;
@@ -19,13 +19,13 @@ export class CollectionController {
       return {
         success: true,
         data: result.data,
-        meta: result.meta
+        meta: result.meta,
       };
     } catch (error) {
       this.logger.error('Failed to get collections', error);
       return {
         success: false,
-        error: 'Failed to fetch collections'
+        error: 'Failed to fetch collections',
       };
     }
   }
@@ -37,18 +37,18 @@ export class CollectionController {
       if (!collection) {
         return {
           success: false,
-          error: 'Collection not found'
+          error: 'Collection not found',
         };
       }
       return {
         success: true,
-        data: collection
+        data: collection,
       };
     } catch (error) {
       this.logger.error(`Failed to get collection ${slug}`, error);
       return {
         success: false,
-        error: 'Failed to fetch collection details'
+        error: 'Failed to fetch collection details',
       };
     }
   }
@@ -56,16 +56,17 @@ export class CollectionController {
   @Get('movie/:movieId')
   async getCollectionForMovie(@Param('movieId') movieId: string) {
     try {
-      const collection = await this.collectionRepo.getCollectionForMovie(movieId);
+      const collection =
+        await this.collectionRepo.getCollectionForMovie(movieId);
       return {
         success: true,
-        data: collection
+        data: collection,
       };
     } catch (error) {
       this.logger.error(`Failed to get collection for movie ${movieId}`, error);
       return {
         success: false,
-        error: 'Failed to get collection'
+        error: 'Failed to get collection',
       };
     }
   }

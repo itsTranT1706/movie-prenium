@@ -1,8 +1,5 @@
 import { Injectable, Inject } from '@nestjs/common';
-import {
-  TOP_BANNER_REPOSITORY,
-  TopBannerRepository,
-} from '../domain';
+import { TOP_BANNER_REPOSITORY, TopBannerRepository } from '../domain';
 
 export interface ReorderTopBannersInput {
   ids: string[];
@@ -21,12 +18,12 @@ export class ReorderTopBannersUseCase {
   }> {
     try {
       // Update each banner's order based on its position in the array
-      // We do this sequentially to ensure database consistency, 
+      // We do this sequentially to ensure database consistency,
       // though a batch update would be more efficient if the repository supported it.
       await Promise.all(
-        input.ids.map((id, index) => 
-          this.topBannerRepository.update(id, { order: index })
-        )
+        input.ids.map((id, index) =>
+          this.topBannerRepository.update(id, { order: index }),
+        ),
       );
 
       return { isFailure: false };

@@ -1,7 +1,7 @@
 # AI Module
 
 > **⚠️ STUB MODULE - NOT IMPLEMENTED**
-> 
+>
 > This module contains ONLY interface definitions and placeholder comments.
 > No AI SDKs, models, or inference code is included.
 
@@ -21,13 +21,15 @@ When implemented, this module will provide:
 ## Integration Points
 
 Other modules will consume AI capabilities through defined ports:
+
 - `AIRecommendationPort` → Used by recommendation module
-- `ContentAnalysisPort` → Used by movie module  
+- `ContentAnalysisPort` → Used by movie module
 - `NaturalLanguagePort` → Used by search functionality
 
 ## Implementation Strategy
 
 When AI features are needed:
+
 1. Implement port interfaces in `infrastructure/adapters/`
 2. Register adapters in `ai.module.ts`
 3. Inject and use in consuming modules

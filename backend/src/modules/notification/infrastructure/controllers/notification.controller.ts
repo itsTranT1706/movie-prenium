@@ -29,9 +29,12 @@ export class NotificationController {
         (notification) =>
           notification.userId === userId || notification.userId === 'ALL',
       ),
-      map((notification) => ({
-        data: notification,
-      } as MessageEvent)),
+      map(
+        (notification) =>
+          ({
+            data: notification,
+          }) as MessageEvent,
+      ),
     );
   }
 
@@ -41,12 +44,14 @@ export class NotificationController {
       userId: req.user.userId,
       type: 'SYSTEM',
       title: 'Thông báo thử nghiệm 🚀',
-      message: 'Chúc mừng bro! Hệ thống bắn thông báo tự động đã chạy ngon lành.',
+      message:
+        'Chúc mừng bro! Hệ thống bắn thông báo tự động đã chạy ngon lành.',
       data: { linkUrl: '/profile' },
     });
     return {
       success: true,
-      message: 'Đã bắn 1 thông báo tới tài khoản của bro. Hãy check cái chuông!',
+      message:
+        'Đã bắn 1 thông báo tới tài khoản của bro. Hãy check cái chuông!',
     };
   }
 
@@ -56,7 +61,11 @@ export class NotificationController {
     @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
     @Query('limit', new DefaultValuePipe(20), ParseIntPipe) limit: number,
   ) {
-    const result = await this.notificationService.findAll(req.user.userId, page, limit);
+    const result = await this.notificationService.findAll(
+      req.user.userId,
+      page,
+      limit,
+    );
     return {
       success: true,
       data: result,
@@ -65,7 +74,9 @@ export class NotificationController {
 
   @Get('unread-count')
   async getUnreadCount(@Req() req: Request & { user: TokenPayload }) {
-    const count = await this.notificationService.getUnreadCount(req.user.userId);
+    const count = await this.notificationService.getUnreadCount(
+      req.user.userId,
+    );
     return {
       success: true,
       data: { count },
