@@ -8,7 +8,7 @@ import {
 import {
   PASSWORD_SERVICE,
   PasswordServicePort,
-} from '../../../../modules/auth/domain/ports/password.service.port';
+} from '@/shared/ports/password.port';
 
 @Injectable()
 export class CreateRoomUseCase {

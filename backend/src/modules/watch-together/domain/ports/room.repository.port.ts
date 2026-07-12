@@ -16,7 +16,11 @@ export interface IRoomRepository {
   findByPublicCode(publicCode: string): Promise<Room | null>;
   findPublicRooms(limit: number, offset: number): Promise<Room[]>;
   findByOwnerId(ownerId: string): Promise<Room[]>;
-  findRoomsByOwner(ownerId: string, limit: number, offset: number): Promise<Room[]>;
+  findRoomsByOwner(
+    ownerId: string,
+    limit: number,
+    offset: number,
+  ): Promise<Room[]>;
   update(id: string, data: Partial<Room>): Promise<Room>;
   delete(id: string): Promise<void>;
   updateSyncState(roomId: string, syncState: SyncState): Promise<void>;

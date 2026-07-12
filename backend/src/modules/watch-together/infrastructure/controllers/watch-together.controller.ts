@@ -9,7 +9,7 @@ import {
   Delete,
   UseGuards,
 } from '@nestjs/common';
-import { JwtAuthGuard, RolesGuard, TierGuard } from '@/modules/auth/infrastructure/guards';
+import { TierGuard } from '@/shared/infrastructure/auth/guards';
 import { CreateRoomUseCase } from '../../application/use-cases/create-room.use-case';
 import { GetRoomUseCase } from '../../application/use-cases/get-room.use-case';
 import { CreateRoomDto } from '../../application/dto/create-room.dto';
@@ -20,9 +20,6 @@ import { User } from '@prisma/client';
 import { GetPublicRoomsUseCase } from '../../application/use-cases/get-public-rooms.use-case';
 import { GetMyRoomsUseCase } from '../../application/use-cases/get-my-rooms.use-case';
 import { DeleteRoomUseCase } from '../../application/use-cases/delete-room.use-case';
-
-// @UseGuards(TierGuard)
-@UseGuards(JwtAuthGuard, RolesGuard)
 
 @Controller('watch-together')
 export class WatchTogetherController {

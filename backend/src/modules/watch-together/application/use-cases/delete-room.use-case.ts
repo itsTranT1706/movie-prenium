@@ -1,4 +1,9 @@
-import { Injectable, Inject, ForbiddenException, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  Inject,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import {
   IRoomRepository,
   ROOM_REPOSITORY,
@@ -13,7 +18,7 @@ export class DeleteRoomUseCase {
 
   async execute(roomId: string, userId: string): Promise<void> {
     const room = await this.roomRepository.findById(roomId);
-    
+
     if (!room) {
       throw new NotFoundException('Phòng không tồn tại');
     }

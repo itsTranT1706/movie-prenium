@@ -20,7 +20,7 @@ import { ParticipantRole, Prisma } from '@prisma/client';
 
 @Injectable()
 export class PrismaRoomRepository implements IRoomRepository {
-  constructor(private prisma: PrismaService) { }
+  constructor(private prisma: PrismaService) {}
 
   async create(data: CreateRoomData): Promise<Room> {
     const now = Date.now();
@@ -31,7 +31,9 @@ export class PrismaRoomRepository implements IRoomRepository {
     let attempts = 0;
     while (!isUnique && attempts < 10) {
       publicCode = Math.floor(100000 + Math.random() * 900000).toString(); // 6 digits
-      const existing = await this.prisma.watchTogetherRoom.findUnique({ where: { publicCode } });
+      const existing = await this.prisma.watchTogetherRoom.findUnique({
+        where: { publicCode },
+      });
       if (!existing) {
         isUnique = true;
       }
@@ -272,9 +274,9 @@ export class PrismaRoomRepository implements IRoomRepository {
     offset: number,
   ): Promise<Room[]> {
     const rooms = await this.prisma.watchTogetherRoom.findMany({
-      where: { 
+      where: {
         ownerId,
-        status: { not: RoomStatus.ENDED as any }
+        status: { not: RoomStatus.ENDED as any },
       },
       take: limit,
       skip: offset,
@@ -451,9 +453,9 @@ export class PrismaRoomRepository implements IRoomRepository {
       // Perform atomic decrement with safeguard
       // We use updateMany to include a condition that currentParticipants must be > 0
       await this.prisma.watchTogetherRoom.updateMany({
-        where: { 
+        where: {
           id: roomId,
-          currentParticipants: { gt: 0 } 
+          currentParticipants: { gt: 0 },
         },
         data: { currentParticipants: { decrement: 1 } },
       });
@@ -533,7 +535,10 @@ export class PrismaRoomRepository implements IRoomRepository {
       visibility: prismaRoom.visibility as RoomVisibility,
       password: prismaRoom.password,
       maxParticipants: prismaRoom.maxParticipants,
-      currentParticipants: prismaRoom.participants?.length ?? prismaRoom._count?.participants ?? prismaRoom.currentParticipants,
+      currentParticipants:
+        prismaRoom.participants?.length ??
+        prismaRoom._count?.participants ??
+        prismaRoom.currentParticipants,
       status: prismaRoom.status as RoomStatus,
       agoraChannelName: prismaRoom.agoraChannelName,
       createdAt: prismaRoom.createdAt,
@@ -568,9 +573,9 @@ export class PrismaRoomRepository implements IRoomRepository {
       joinedAt: prismaParticipant.joinedAt,
       user: prismaParticipant.user
         ? {
-          name: prismaParticipant.user.name,
-          avatar: prismaParticipant.user.avatar,
-        }
+            name: prismaParticipant.user.name,
+            avatar: prismaParticipant.user.avatar,
+          }
         : undefined,
     };
   }
@@ -585,9 +590,9 @@ export class PrismaRoomRepository implements IRoomRepository {
       createdAt: prismaMessage.createdAt,
       user: prismaMessage.user
         ? {
-          name: prismaMessage.user.name,
-          avatar: prismaMessage.user.avatar,
-        }
+            name: prismaMessage.user.name,
+            avatar: prismaMessage.user.avatar,
+          }
         : undefined,
     };
   }

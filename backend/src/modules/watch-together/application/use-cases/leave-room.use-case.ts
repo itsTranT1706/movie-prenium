@@ -15,9 +15,13 @@ export class LeaveRoomUseCase {
     private readonly roomRepository: IRoomRepository,
     @Inject(ROOM_SYNC_SERVICE)
     private readonly roomSyncService: IRoomSyncService,
-  ) { }
+  ) {}
 
-  async execute(userId: string, roomId: string, isIntentionalClose: boolean = false): Promise<void> {
+  async execute(
+    userId: string,
+    roomId: string,
+    isIntentionalClose: boolean = false,
+  ): Promise<void> {
     // 1. Get room to check owner
     const room = await this.roomRepository.findById(roomId);
     if (!room) {
@@ -34,7 +38,7 @@ export class LeaveRoomUseCase {
 
     // 2. Remove participant regardless of owner status
     await this.roomRepository.removeParticipant(userId, roomId);
-    
+
     if (room.ownerId === userId) {
       // Broadcast host-left if you want special UI handling
       await this.roomSyncService.broadcastParticipantLeft(roomId, userId);

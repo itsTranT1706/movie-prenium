@@ -35,12 +35,14 @@ import { RoomCacheService } from '../services/room-cache.service';
 })
 @Injectable()
 export class WatchTogetherGateway
-  implements OnGatewayConnection, OnGatewayDisconnect {
+  implements OnGatewayConnection, OnGatewayDisconnect
+{
   @WebSocketServer()
   public server: Server;
 
   private heartbeatIntervals: Map<string, NodeJS.Timeout> = new Map();
-  private clientRoomMap: Map<string, { userId: string; roomId: string }> = new Map();
+  private clientRoomMap: Map<string, { userId: string; roomId: string }> =
+    new Map();
   private userSocketMap: Map<string, string> = new Map(); // userId -> socketId
   private disconnectTimeouts: Map<string, NodeJS.Timeout> = new Map(); // userId -> Timeout
 
@@ -57,7 +59,7 @@ export class WatchTogetherGateway
     private readonly roomCacheService: RoomCacheService,
     @Inject(ROOM_REPOSITORY)
     private readonly roomRepository: IRoomRepository,
-  ) { }
+  ) {}
 
   handleConnection(client: Socket) {
     console.log(`Client connected: ${client.id}`);
@@ -74,7 +76,9 @@ export class WatchTogetherGateway
     }
 
     const { userId, roomId } = info;
-    console.log(`Client disconnected: ${socketId} (User: ${userId}, Room: ${roomId})`);
+    console.log(
+      `Client disconnected: ${socketId} (User: ${userId}, Room: ${roomId})`,
+    );
 
     // Check if this is the active socket for the user
     if (this.userSocketMap.get(userId) !== socketId) {
@@ -84,7 +88,9 @@ export class WatchTogetherGateway
     }
 
     // This IS the active socket, start the grace period
-    console.log(`Starting 15s grace period for user ${userId} in room ${roomId}`);
+    console.log(
+      `Starting 15s grace period for user ${userId} in room ${roomId}`,
+    );
 
     const timeout = setTimeout(async () => {
       console.log(`Grace period expired for user ${userId}. Finalizing leave.`);
@@ -92,18 +98,22 @@ export class WatchTogetherGateway
         // Before leaving, check if we need to persist state from cache to DB
         const roomSockets = await this.server.in(roomId).fetchSockets();
         if (roomSockets.length === 0) {
-          console.log(`Room ${roomId} is empty. Persisting final state from cache to DB.`);
+          console.log(
+            `Room ${roomId} is empty. Persisting final state from cache to DB.`,
+          );
           const cachedState = await this.roomCacheService.getRoomState(roomId);
           if (cachedState) {
-            await this.syncPlaybackUseCase.execute(userId, roomId, cachedState as any, true);
+            await this.syncPlaybackUseCase.execute(
+              userId,
+              roomId,
+              cachedState as any,
+              true,
+            );
           }
           this.stopHeartbeatSync(roomId);
         }
 
         await this.leaveRoomUseCase.execute(userId, roomId);
-
-        // Broadcast to others that this participant has left
-        this.server.to(roomId).emit('participant-left', userId);
       } catch (error) {
         console.error('Error in final leave after grace period:', error);
       } finally {
@@ -131,7 +141,9 @@ export class WatchTogetherGateway
       // Clear any pending disconnect timeout for this user
       const pendingTimeout = this.disconnectTimeouts.get(userId);
       if (pendingTimeout) {
-        console.log(`Clearing pending disconnect timeout for user ${userId} on joinRoom`);
+        console.log(
+          `Clearing pending disconnect timeout for user ${userId} on joinRoom`,
+        );
         clearTimeout(pendingTimeout);
         this.disconnectTimeouts.delete(userId);
       }
@@ -164,9 +176,10 @@ export class WatchTogetherGateway
         const elapsed = (currentServerTime - storedServerTime) / 1000; // seconds
 
         // Calculate current video time if playing
-        const currentVideoTime = syncState.state === 'playing'
-          ? syncState.videoTime + (elapsed * syncState.playbackRate)
-          : syncState.videoTime;
+        const currentVideoTime =
+          syncState.state === 'playing'
+            ? syncState.videoTime + elapsed * syncState.playbackRate
+            : syncState.videoTime;
 
         client.emit('timeline-sync', {
           state: syncState.state,
@@ -202,7 +215,7 @@ export class WatchTogetherGateway
       // Also return error in callback
       return {
         event: 'error',
-        error: error.message || 'Failed to join room'
+        error: error.message || 'Failed to join room',
       };
     }
   }
@@ -210,7 +223,8 @@ export class WatchTogetherGateway
   @SubscribeMessage('leaveRoom')
   async handleLeaveRoom(
     @ConnectedSocket() client: Socket,
-    @MessageBody() payload: { roomId: string; userId: string; isIntentionalClose?: boolean },
+    @MessageBody()
+    payload: { roomId: string; userId: string; isIntentionalClose?: boolean },
   ) {
     const { roomId, userId, isIntentionalClose } = payload;
 
@@ -223,9 +237,6 @@ export class WatchTogetherGateway
 
     await this.leaveRoomUseCase.execute(userId, roomId, isIntentionalClose);
 
-    // Broadcast to others that this participant has left
-    client.to(roomId).emit('participant-left', userId);
-
     client.leave(roomId);
     this.clientRoomMap.delete(client.id);
     this.userSocketMap.delete(userId);
@@ -234,10 +245,17 @@ export class WatchTogetherGateway
     const roomSockets = await this.server.in(roomId).fetchSockets();
     if (roomSockets.length === 0) {
       if (!isIntentionalClose) {
-        console.log(`Room ${roomId} is empty after leaveRoom. Persisting final state from cache to DB.`);
+        console.log(
+          `Room ${roomId} is empty after leaveRoom. Persisting final state from cache to DB.`,
+        );
         const cachedState = await this.roomCacheService.getRoomState(roomId);
         if (cachedState) {
-          await this.syncPlaybackUseCase.execute(userId, roomId, cachedState as any, true);
+          await this.syncPlaybackUseCase.execute(
+            userId,
+            roomId,
+            cachedState as any,
+            true,
+          );
         }
       }
       this.stopHeartbeatSync(roomId);
@@ -257,32 +275,43 @@ export class WatchTogetherGateway
 
     // SERVER-SIDE THROTTLING: Prevent event flooding
     const now = Date.now();
-    const throttleMap = control.action === 'SEEK'
-      ? this.lastSeekTimestamp
-      : this.lastControlTimestamp;
+    const throttleMap =
+      control.action === 'SEEK'
+        ? this.lastSeekTimestamp
+        : this.lastControlTimestamp;
 
     const lastUpdate = throttleMap.get(roomId) || 0;
 
     // If events are too close ( < 200ms), ignore to protect clients
     if (now - lastUpdate < 200) {
-      // Optional: you could still update cache but skip broadcast, 
+      // Optional: you could still update cache but skip broadcast,
       // but skipping everything is safer for sync stability
       return;
     }
 
     throttleMap.set(roomId, now);
-    console.log('[Gateway] Received playbackControl (Throttled/Cached):', { roomId, userId, control });
+    console.log('[Gateway] Received playbackControl (Throttled/Cached):', {
+      roomId,
+      userId,
+      control,
+    });
 
     // UPDATE CACHE INSTEAD OF DB
     await this.roomCacheService.setRoomState(roomId, {
       state: control.state,
       videoTime: control.videoTime,
       serverTime: control.serverTime,
-      playbackRate: control.playbackRate
+      playbackRate: control.playbackRate,
     });
 
-    if (control.action === 'PLAY' || control.action === 'PAUSE' || control.action === 'SEEK') {
-      this.roomCacheService.flushToUpstash(roomId).catch(err => console.error('Immediate flush failed', err));
+    if (
+      control.action === 'PLAY' ||
+      control.action === 'PAUSE' ||
+      control.action === 'SEEK'
+    ) {
+      this.roomCacheService
+        .flushToUpstash(roomId)
+        .catch((err) => console.error('Immediate flush failed', err));
     }
 
     // Broadcast timeline state to all participants (excluding sender)
@@ -310,10 +339,14 @@ export class WatchTogetherGateway
       // If no timeout found, they might have been kicked already or never disconnected
       // We check if they are actually in the room in the DB
       const room = await this.getRoomUseCase.execute(roomId);
-      const isParticipant = room?.participants?.some(p => p.userId === userId);
+      const isParticipant = room?.participants?.some(
+        (p) => p.userId === userId,
+      );
 
       if (!isParticipant) {
-        console.log(`Rejoin failed: User ${userId} no longer in room ${roomId}`);
+        console.log(
+          `Rejoin failed: User ${userId} no longer in room ${roomId}`,
+        );
         return { status: 'expired' };
       }
     }
@@ -346,9 +379,10 @@ export class WatchTogetherGateway
     if (syncState) {
       const currentServerTime = Date.now();
       const elapsed = (currentServerTime - Number(syncState.serverTime)) / 1000;
-      const currentVideoTime = syncState.state === 'playing'
-        ? syncState.videoTime + (elapsed * syncState.playbackRate)
-        : syncState.videoTime;
+      const currentVideoTime =
+        syncState.state === 'playing'
+          ? syncState.videoTime + elapsed * syncState.playbackRate
+          : syncState.videoTime;
 
       client.emit('timeline-sync', {
         state: syncState.state,
@@ -361,7 +395,7 @@ export class WatchTogetherGateway
     // Broadcast to room that the user has successfully rejoined
     // (Optional: fetch room to get fresh participant info if needed)
     const room = await this.getRoomUseCase.execute(roomId);
-    const participant = room?.participants?.find(p => p.userId === userId);
+    const participant = room?.participants?.find((p) => p.userId === userId);
     if (participant) {
       this.server.to(roomId).emit('participant-joined', participant);
     }
@@ -392,7 +426,13 @@ export class WatchTogetherGateway
   @SubscribeMessage('changeEpisode')
   async handleChangeEpisode(
     @ConnectedSocket() client: Socket,
-    @MessageBody() payload: { roomId: string; userId: string; currentEpisode: number; serverIndex: number },
+    @MessageBody()
+    payload: {
+      roomId: string;
+      userId: string;
+      currentEpisode: number;
+      serverIndex: number;
+    },
   ) {
     const { roomId, userId, currentEpisode, serverIndex } = payload;
 
@@ -400,13 +440,20 @@ export class WatchTogetherGateway
     const room = await this.getRoomUseCase.execute(roomId);
     if (!room) return;
 
-    const participant = room.participants?.find(p => p.userId === userId);
-    if (!participant || (participant.role !== 'OWNER' && participant.role !== 'MODERATOR')) {
-      console.log(`Unauthorized change episode attempt by user ${userId} in room ${roomId}`);
+    const participant = room.participants?.find((p) => p.userId === userId);
+    if (
+      !participant ||
+      (participant.role !== 'OWNER' && participant.role !== 'MODERATOR')
+    ) {
+      console.log(
+        `Unauthorized change episode attempt by user ${userId} in room ${roomId}`,
+      );
       return;
     }
 
-    console.log(`[Gateway] Changing episode in room ${roomId} to EP: ${currentEpisode}, Server: ${serverIndex}`);
+    console.log(
+      `[Gateway] Changing episode in room ${roomId} to EP: ${currentEpisode}, Server: ${serverIndex}`,
+    );
 
     // Determine if we should preserve video time (e.g. only changing server on the same episode)
     let newVideoTime = 0;
@@ -421,15 +468,23 @@ export class WatchTogetherGateway
       const currentServerTime = Date.now();
       const elapsed = (currentServerTime - storedServerTime) / 1000; // seconds
 
-      newVideoTime = syncState.state === 'playing'
-        ? syncState.videoTime + (elapsed * syncState.playbackRate)
-        : syncState.videoTime;
+      newVideoTime =
+        syncState.state === 'playing'
+          ? syncState.videoTime + elapsed * syncState.playbackRate
+          : syncState.videoTime;
 
-      console.log(`[Gateway] Preserving video time at ${newVideoTime}s for server switch.`);
+      console.log(
+        `[Gateway] Preserving video time at ${newVideoTime}s for server switch.`,
+      );
     }
 
     // Update repository (This is a significant change, so we hit DB)
-    await this.roomRepository.updateEpisode(roomId, currentEpisode, serverIndex, newVideoTime);
+    await this.roomRepository.updateEpisode(
+      roomId,
+      currentEpisode,
+      serverIndex,
+      newVideoTime,
+    );
 
     // Update Cache to match the new episode start
     await this.roomCacheService.setRoomState(roomId, {
@@ -438,11 +493,13 @@ export class WatchTogetherGateway
       serverTime: Date.now(),
       playbackRate: 1.0,
       currentEpisode,
-      serverIndex
+      serverIndex,
     });
 
     // Broadcast event to ALL users in the room
-    this.server.to(roomId).emit('episodeChanged', { currentEpisode, serverIndex });
+    this.server
+      .to(roomId)
+      .emit('episodeChanged', { currentEpisode, serverIndex });
 
     // Broadcast a paused timeline-sync to reset video times for everyone
     this.server.to(roomId).emit('timeline-sync', {
@@ -493,9 +550,10 @@ export class WatchTogetherGateway
           const elapsed = (currentServerTime - storedServerTime) / 1000; // seconds
 
           // Calculate current video time if playing
-          const currentVideoTime = syncState.state === 'playing'
-            ? syncState.videoTime + (elapsed * syncState.playbackRate)
-            : syncState.videoTime;
+          const currentVideoTime =
+            syncState.state === 'playing'
+              ? syncState.videoTime + elapsed * syncState.playbackRate
+              : syncState.videoTime;
 
           // Broadcast current timeline state to all participants
           this.server.to(roomId).emit('timeline-sync', {
@@ -529,13 +587,14 @@ export class WatchTogetherGateway
   @SubscribeMessage('typing')
   handleTyping(
     @ConnectedSocket() client: Socket,
-    @MessageBody() payload: { roomId: string; userId: string; isTyping: boolean },
+    @MessageBody()
+    payload: { roomId: string; userId: string; isTyping: boolean },
   ) {
     if (payload.roomId) {
       // Broadcast typing status to others in the room
       client.to(payload.roomId).emit('user-typing', {
         userId: payload.userId,
-        isTyping: payload.isTyping
+        isTyping: payload.isTyping,
       });
     }
   }

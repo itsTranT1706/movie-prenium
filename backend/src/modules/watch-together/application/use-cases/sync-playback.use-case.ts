@@ -26,10 +26,8 @@ export class SyncPlaybackUseCase {
     isSystemAction: boolean = false,
   ): Promise<void> {
     if (!isSystemAction) {
-      const participant = await this.roomRepository.findParticipantByUserAndRoom(
-        userId,
-        roomId,
-      );
+      const participant =
+        await this.roomRepository.findParticipantByUserAndRoom(userId, roomId);
 
       if (!participant) {
         throw new ForbiddenException('Not a participant of this room');
@@ -37,7 +35,9 @@ export class SyncPlaybackUseCase {
 
       if (participant.role === ParticipantRole.VIEWER) {
         // Viewers cannot control playback
-        throw new ForbiddenException('Only owner/moderator can control playback');
+        throw new ForbiddenException(
+          'Only owner/moderator can control playback',
+        );
       }
     }
 

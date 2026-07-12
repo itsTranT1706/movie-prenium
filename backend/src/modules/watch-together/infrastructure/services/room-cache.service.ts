@@ -1,4 +1,9 @@
-import { Injectable, OnModuleInit, OnModuleDestroy, Logger } from '@nestjs/common';
+import {
+  Injectable,
+  OnModuleInit,
+  OnModuleDestroy,
+  Logger,
+} from '@nestjs/common';
 import { Redis } from '@upstash/redis';
 import { ConfigService } from '@nestjs/config';
 
@@ -15,7 +20,7 @@ export interface RoomSyncState {
 export class RoomCacheService implements OnModuleInit, OnModuleDestroy {
   private redis: Redis;
   private readonly logger = new Logger(RoomCacheService.name);
-  
+
   // L1 In-Memory Cache
   private localCache = new Map<string, RoomSyncState>();
   private dirtyKeys = new Set<string>();
@@ -28,7 +33,9 @@ export class RoomCacheService implements OnModuleInit, OnModuleDestroy {
     const token = this.configService.get<string>('UPSTASH_REDIS_REST_TOKEN');
 
     if (!url || !token) {
-      this.logger.warn('Upstash Redis credentials missing (UPSTASH_REDIS_REST_URL/TOKEN). L2 backup cache will be disabled.');
+      this.logger.warn(
+        'Upstash Redis credentials missing (UPSTASH_REDIS_REST_URL/TOKEN). L2 backup cache will be disabled.',
+      );
     } else {
       this.redis = new Redis({ url, token });
       this.logger.log('Upstash Redis initialized successfully');
@@ -62,14 +69,19 @@ export class RoomCacheService implements OnModuleInit, OnModuleDestroy {
     // 2. Fallback to L2 Upstash Redis if L1 misses
     if (!this.redis) return null;
     try {
-      const state = await this.redis.get<RoomSyncState>(this.getRoomKey(roomId));
+      const state = await this.redis.get<RoomSyncState>(
+        this.getRoomKey(roomId),
+      );
       if (state) {
         // Populate L1 cache on miss
         this.localCache.set(roomId, state);
       }
       return state;
     } catch (error) {
-      this.logger.error(`Error getting room state from cache for ${roomId}:`, error);
+      this.logger.error(
+        `Error getting room state from cache for ${roomId}:`,
+        error,
+      );
       return null;
     }
   }
@@ -79,19 +91,22 @@ export class RoomCacheService implements OnModuleInit, OnModuleDestroy {
       this.dirtyKeys.delete(roomId);
       return;
     }
-    
+
     try {
       const state = this.localCache.get(roomId);
       await this.redis.set(this.getRoomKey(roomId), state, { ex: 86400 }); // TTL 24h
       this.dirtyKeys.delete(roomId);
     } catch (error) {
-      this.logger.error(`Error flushing room state to cache for ${roomId}:`, error);
+      this.logger.error(
+        `Error flushing room state to cache for ${roomId}:`,
+        error,
+      );
     }
   }
 
   private async flushAllDirtyKeys(): Promise<void> {
     if (this.dirtyKeys.size === 0 || !this.redis) return;
-    
+
     // Make a copy of keys to flush, and clear the set
     const keysToFlush = Array.from(this.dirtyKeys);
     this.dirtyKeys.clear();
@@ -112,9 +127,12 @@ export class RoomCacheService implements OnModuleInit, OnModuleDestroy {
         await pipeline.exec();
         // this.logger.debug(`Flushed ${count} room states to Upstash L2 cache`);
       } catch (error) {
-        this.logger.error('Error flushing pipeline to Upstash L2 cache:', error);
+        this.logger.error(
+          'Error flushing pipeline to Upstash L2 cache:',
+          error,
+        );
         // Add back to dirty set on failure
-        keysToFlush.forEach(key => this.dirtyKeys.add(key));
+        keysToFlush.forEach((key) => this.dirtyKeys.add(key));
       }
     }
   }
@@ -123,13 +141,16 @@ export class RoomCacheService implements OnModuleInit, OnModuleDestroy {
     // Delete from L1
     this.localCache.delete(roomId);
     this.dirtyKeys.delete(roomId);
-    
+
     // Delete from L2
     if (!this.redis) return;
     try {
       await this.redis.del(this.getRoomKey(roomId));
     } catch (error) {
-      this.logger.error(`Error deleting room state from cache for ${roomId}:`, error);
+      this.logger.error(
+        `Error deleting room state from cache for ${roomId}:`,
+        error,
+      );
     }
   }
 }

@@ -1,4 +1,4 @@
-import { Module, forwardRef } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { CreateRoomUseCase } from './application/use-cases/create-room.use-case';
 import { GetRoomUseCase } from './application/use-cases/get-room.use-case';
 import { GetRoomByCodeUseCase } from './application/use-cases/get-room-by-code.use-case';

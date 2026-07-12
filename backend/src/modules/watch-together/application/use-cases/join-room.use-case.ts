@@ -26,7 +26,7 @@ import { ParticipantRole } from '@prisma/client';
 import {
   PASSWORD_SERVICE,
   PasswordServicePort,
-} from '../../../../modules/auth/domain/ports/password.service.port';
+} from '@/shared/ports/password.port';
 
 export interface JoinRoomResponse {
   room: Room;
@@ -115,7 +115,10 @@ export class JoinRoomUseCase {
     }
 
     // Get recent chat messages (limit 50)
-    const messages = await this.roomRepository.findMessagesByRoomId(room.id, 50);
+    const messages = await this.roomRepository.findMessagesByRoomId(
+      room.id,
+      50,
+    );
 
     return {
       room: updatedRoom,
