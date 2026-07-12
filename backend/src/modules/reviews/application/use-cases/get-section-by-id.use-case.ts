@@ -1,6 +1,9 @@
 import { Injectable, Inject } from '@nestjs/common';
 import { Result } from '@/shared/domain';
-import { ReviewRepositoryPort, REVIEW_REPOSITORY } from '../../domain/ports/review.repository.port';
+import {
+  ReviewRepositoryPort,
+  REVIEW_REPOSITORY,
+} from '../../domain/ports/review.repository.port';
 import { ReviewSection } from '../../domain/entities/review-section.entity';
 
 @Injectable()
@@ -14,7 +17,7 @@ export class GetSectionByIdUseCase {
     try {
       // Try by ID first
       let section = await this.reviewRepository.findSectionById(idOrSlug);
-      
+
       // If not found, try by slug
       if (!section) {
         section = await this.reviewRepository.findSectionBySlug('', idOrSlug); // The categoryId is not strictly needed if slug is globally unique enough or we handle it

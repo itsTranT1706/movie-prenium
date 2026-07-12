@@ -1,9 +1,12 @@
 import { Injectable, Inject } from '@nestjs/common';
 import { Result } from '@/shared/domain';
-import { REVIEW_REPOSITORY, ReviewRepositoryPort } from '../../domain/ports/review.repository.port';
+import {
+  REVIEW_REPOSITORY,
+  ReviewRepositoryPort,
+} from '../../domain/ports/review.repository.port';
 
 interface ReorderSectionsRequest {
-  orders: { id: string, order: number }[];
+  orders: { id: string; order: number }[];
 }
 
 @Injectable()

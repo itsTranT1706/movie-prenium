@@ -1,6 +1,20 @@
-import { Controller, Get, Post, Put, Patch, Delete, Param, Query, Body, UseGuards, HttpException, HttpStatus, Req } from '@nestjs/common';
-import { JwtAuthGuard } from '@/modules/auth/infrastructure/guards/jwt-auth.guard';
-import { RolesGuard, Roles } from '@/modules/auth/infrastructure/guards/roles.guard';
+import {
+  Controller,
+  Get,
+  Post,
+  Put,
+  Patch,
+  Delete,
+  Param,
+  Query,
+  Body,
+  UseGuards,
+  HttpException,
+  HttpStatus,
+  Req,
+} from '@nestjs/common';
+
+import { Roles } from '@/shared/infrastructure/auth/guards';
 import { CreateReviewUseCase } from '../../application/use-cases/create-review.use-case';
 import { UpdateReviewUseCase } from '../../application/use-cases/update-review.use-case';
 import { CreateCategoryUseCase } from '../../application/use-cases/create-category.use-case';
@@ -14,7 +28,6 @@ import { UpdateCategoryUseCase } from '../../application/use-cases/update-catego
 import { DeleteCategoryUseCase } from '../../application/use-cases/delete-category.use-case';
 
 @Controller('admin/reviews')
-@UseGuards(JwtAuthGuard, RolesGuard)
 @Roles('ADMIN')
 export class AdminReviewController {
   constructor(
@@ -101,7 +114,7 @@ export class AdminReviewController {
   async getSections(@Query('categorySlug') categorySlug: string) {
     const result = await this.getSectionsByCategoryUseCase.execute({
       categorySlug,
-      isAdmin: true
+      isAdmin: true,
     });
     if (result.isFailure) {
       throw new HttpException(result.error.message, HttpStatus.BAD_REQUEST);
@@ -140,7 +153,9 @@ export class AdminReviewController {
   }
 
   @Patch('sections/reorder')
-  async reorderSections(@Body() body: { orders: { id: string, order: number }[] }) {
+  async reorderSections(
+    @Body() body: { orders: { id: string; order: number }[] },
+  ) {
     const result = await this.reorderSectionsUseCase.execute(body);
     if (result.isFailure) {
       throw new HttpException(result.error.message, HttpStatus.BAD_REQUEST);

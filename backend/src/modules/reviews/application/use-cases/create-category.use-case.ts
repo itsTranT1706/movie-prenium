@@ -1,6 +1,9 @@
 import { Injectable, Inject } from '@nestjs/common';
 import { Result } from '@/shared/domain';
-import { REVIEW_REPOSITORY, ReviewRepositoryPort } from '../../domain/ports/review.repository.port';
+import {
+  REVIEW_REPOSITORY,
+  ReviewRepositoryPort,
+} from '../../domain/ports/review.repository.port';
 import { ReviewCategory } from '../../domain/entities/review-category.entity';
 import { v4 as uuidv4 } from 'uuid';
 
@@ -32,10 +35,12 @@ export class CreateCategoryUseCase {
       .replace(/-+$/, '');
   }
 
-  async execute(request: CreateCategoryRequest): Promise<Result<ReviewCategory>> {
+  async execute(
+    request: CreateCategoryRequest,
+  ): Promise<Result<ReviewCategory>> {
     try {
       const slug = this.slugify(request.name);
-      
+
       const category = ReviewCategory.create(uuidv4(), {
         ...request,
         slug,

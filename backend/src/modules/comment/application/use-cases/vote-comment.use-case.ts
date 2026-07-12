@@ -108,4 +108,3 @@ export class VoteCommentUseCase {
     return updatedComment!;
   }
 }
-

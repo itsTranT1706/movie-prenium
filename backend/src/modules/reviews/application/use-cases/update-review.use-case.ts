@@ -1,6 +1,9 @@
 import { Injectable, Inject } from '@nestjs/common';
 import { Result } from '@/shared/domain';
-import { REVIEW_REPOSITORY, ReviewRepositoryPort } from '../../domain/ports/review.repository.port';
+import {
+  REVIEW_REPOSITORY,
+  ReviewRepositoryPort,
+} from '../../domain/ports/review.repository.port';
 import { ReviewPost } from '../../domain/entities/review-post.entity';
 
 interface UpdateReviewRequest {
@@ -62,7 +65,7 @@ export class UpdateReviewUseCase {
 
       const savedReview = await this.reviewRepository.save(
         updatedReview,
-        request.categoryIds
+        request.categoryIds,
       );
 
       return Result.ok(savedReview);

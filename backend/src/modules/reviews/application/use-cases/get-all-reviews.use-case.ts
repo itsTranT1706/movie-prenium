@@ -1,6 +1,9 @@
 import { Injectable, Inject } from '@nestjs/common';
 import { Result } from '@/shared/domain';
-import { REVIEW_REPOSITORY, ReviewRepositoryPort } from '../../domain/ports/review.repository.port';
+import {
+  REVIEW_REPOSITORY,
+  ReviewRepositoryPort,
+} from '../../domain/ports/review.repository.port';
 import { ReviewPost } from '../../domain/entities/review-post.entity';
 
 @Injectable()

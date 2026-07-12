@@ -30,10 +30,13 @@ export class PrismaReviewRepository implements ReviewRepositoryPort {
       include: { categories: true, section: true },
       orderBy: { createdAt: 'desc' },
     });
-    return posts.map(post => ReviewPost.create(post.id, post));
+    return posts.map((post) => ReviewPost.create(post.id, post));
   }
 
-  async findByCategory(categorySlug: string, options: { page: number; limit: number }): Promise<{ posts: ReviewPost[], total: number }> {
+  async findByCategory(
+    categorySlug: string,
+    options: { page: number; limit: number },
+  ): Promise<{ posts: ReviewPost[]; total: number }> {
     const { page, limit } = options;
     const skip = (page - 1) * limit;
 
@@ -41,9 +44,9 @@ export class PrismaReviewRepository implements ReviewRepositoryPort {
       this.prisma.reviewPost.findMany({
         where: {
           categories: {
-            some: { slug: categorySlug }
+            some: { slug: categorySlug },
           },
-          status: 'PUBLISHED'
+          status: 'PUBLISHED',
         },
         include: { categories: true, section: true },
         orderBy: { createdAt: 'desc' },
@@ -53,16 +56,16 @@ export class PrismaReviewRepository implements ReviewRepositoryPort {
       this.prisma.reviewPost.count({
         where: {
           categories: {
-            some: { slug: categorySlug }
+            some: { slug: categorySlug },
           },
-          status: 'PUBLISHED'
-        }
-      })
+          status: 'PUBLISHED',
+        },
+      }),
     ]);
 
     return {
-      posts: posts.map(post => ReviewPost.create(post.id, post)),
-      total
+      posts: posts.map((post) => ReviewPost.create(post.id, post)),
+      total,
     };
   }
 
@@ -73,7 +76,7 @@ export class PrismaReviewRepository implements ReviewRepositoryPort {
       orderBy: { createdAt: 'desc' },
       take: limit,
     });
-    return posts.map(post => ReviewPost.create(post.id, post));
+    return posts.map((post) => ReviewPost.create(post.id, post));
   }
 
   async save(entity: ReviewPost, categoryIds?: string[]): Promise<ReviewPost> {
@@ -82,16 +85,20 @@ export class PrismaReviewRepository implements ReviewRepositoryPort {
       where: { id: entity.id },
       update: {
         ...data,
-        categories: categoryIds ? {
-          set: categoryIds.map(id => ({ id }))
-        } : undefined
+        categories: categoryIds
+          ? {
+              set: categoryIds.map((id) => ({ id })),
+            }
+          : undefined,
       } as any,
       create: {
         ...data,
         id: entity.id,
-        categories: categoryIds ? {
-          connect: categoryIds.map(id => ({ id }))
-        } : undefined
+        categories: categoryIds
+          ? {
+              connect: categoryIds.map((id) => ({ id })),
+            }
+          : undefined,
       } as any,
       include: { categories: true, section: true },
     });
@@ -112,11 +119,13 @@ export class PrismaReviewRepository implements ReviewRepositoryPort {
     const categories = await this.prisma.reviewCategory.findMany({
       orderBy: { order: 'asc' },
     });
-    return categories.map(cat => ReviewCategory.create(cat.id, cat));
+    return categories.map((cat) => ReviewCategory.create(cat.id, cat));
   }
 
   async findCategoryBySlug(slug: string): Promise<ReviewCategory | null> {
-    const cat = await this.prisma.reviewCategory.findUnique({ where: { slug } });
+    const cat = await this.prisma.reviewCategory.findUnique({
+      where: { slug },
+    });
     return cat ? ReviewCategory.create(cat.id, cat) : null;
   }
 
@@ -142,37 +151,40 @@ export class PrismaReviewRepository implements ReviewRepositoryPort {
     const sections = await this.prisma.reviewSection.findMany({
       where: categorySlug ? { category: { slug: categorySlug } } : undefined,
       orderBy: { order: 'asc' },
-      include: { 
+      include: {
         category: true,
         posts: {
-          orderBy: { createdAt: 'desc' }
-        }
-      }
+          orderBy: { createdAt: 'desc' },
+        },
+      },
     });
-    return sections.map(s => ReviewSection.create(s.id, s));
+    return sections.map((s) => ReviewSection.create(s.id, s));
   }
 
-  async findSectionBySlug(categoryId: string, slug: string): Promise<ReviewSection | null> {
+  async findSectionBySlug(
+    categoryId: string,
+    slug: string,
+  ): Promise<ReviewSection | null> {
     if (!categoryId) {
       const section = await this.prisma.reviewSection.findFirst({
         where: { slug },
-        include: { 
+        include: {
           posts: {
             where: { status: 'PUBLISHED' },
-            orderBy: { createdAt: 'desc' }
-          }
-        }
+            orderBy: { createdAt: 'desc' },
+          },
+        },
       });
       return section ? ReviewSection.create(section.id, section) : null;
     }
     const section = await this.prisma.reviewSection.findUnique({
       where: { categoryId_slug: { categoryId, slug } },
-      include: { 
+      include: {
         posts: {
           where: { status: 'PUBLISHED' },
-          orderBy: { createdAt: 'desc' }
-        }
-      }
+          orderBy: { createdAt: 'desc' },
+        },
+      },
     });
     return section ? ReviewSection.create(section.id, section) : null;
   }
@@ -180,12 +192,12 @@ export class PrismaReviewRepository implements ReviewRepositoryPort {
   async findSectionById(id: string): Promise<ReviewSection | null> {
     const section = await this.prisma.reviewSection.findUnique({
       where: { id },
-      include: { 
+      include: {
         posts: {
           where: { status: 'PUBLISHED' },
-          orderBy: { createdAt: 'desc' }
-        }
-      }
+          orderBy: { createdAt: 'desc' },
+        },
+      },
     });
     return section ? ReviewSection.create(section.id, section) : null;
   }
@@ -195,7 +207,7 @@ export class PrismaReviewRepository implements ReviewRepositoryPort {
     const s = await this.prisma.reviewSection.upsert({
       where: { id: section.id },
       update: data as any,
-      create: { ...data, id: section.id } as any
+      create: { ...data, id: section.id } as any,
     });
     return ReviewSection.create(s.id, s);
   }
@@ -204,29 +216,33 @@ export class PrismaReviewRepository implements ReviewRepositoryPort {
     await this.prisma.reviewSection.delete({ where: { id } });
   }
 
-  async updateSectionsOrder(orders: { id: string, order: number }[]): Promise<void> {
+  async updateSectionsOrder(
+    orders: { id: string; order: number }[],
+  ): Promise<void> {
     await this.prisma.$transaction(
-      orders.map(o => this.prisma.reviewSection.update({
-        where: { id: o.id },
-        data: { order: o.order }
-      }))
+      orders.map((o) =>
+        this.prisma.reviewSection.update({
+          where: { id: o.id },
+          data: { order: o.order },
+        }),
+      ),
     );
   }
 
   async findSectionsWithPosts(categorySlug: string): Promise<ReviewSection[]> {
     const sections = await this.prisma.reviewSection.findMany({
-      where: { 
+      where: {
         category: { slug: categorySlug },
-        isActive: true
+        isActive: true,
       },
-      include: { 
+      include: {
         posts: {
           where: { status: 'PUBLISHED' },
-          orderBy: { createdAt: 'desc' }
-        }
+          orderBy: { createdAt: 'desc' },
+        },
       },
-      orderBy: { order: 'asc' }
+      orderBy: { order: 'asc' },
     });
-    return sections.map(s => ReviewSection.create(s.id, s));
+    return sections.map((s) => ReviewSection.create(s.id, s));
   }
 }

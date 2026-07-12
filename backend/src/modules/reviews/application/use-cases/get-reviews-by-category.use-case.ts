@@ -1,6 +1,9 @@
 import { Injectable, Inject } from '@nestjs/common';
 import { Result } from '@/shared/domain';
-import { REVIEW_REPOSITORY, ReviewRepositoryPort } from '../../domain/ports/review.repository.port';
+import {
+  REVIEW_REPOSITORY,
+  ReviewRepositoryPort,
+} from '../../domain/ports/review.repository.port';
 import { ReviewPost } from '../../domain/entities/review-post.entity';
 
 interface GetReviewsByCategoryRequest {
@@ -24,11 +27,13 @@ export class GetReviewsByCategoryUseCase {
     private readonly reviewRepository: ReviewRepositoryPort,
   ) {}
 
-  async execute(request: GetReviewsByCategoryRequest): Promise<Result<GetReviewsByCategoryResponse>> {
+  async execute(
+    request: GetReviewsByCategoryRequest,
+  ): Promise<Result<GetReviewsByCategoryResponse>> {
     try {
       const { posts, total } = await this.reviewRepository.findByCategory(
         request.categorySlug,
-        { page: request.page, limit: request.limit }
+        { page: request.page, limit: request.limit },
       );
 
       return Result.ok({

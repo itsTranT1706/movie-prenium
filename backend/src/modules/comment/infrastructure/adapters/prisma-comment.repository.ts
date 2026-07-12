@@ -22,7 +22,8 @@ export class PrismaCommentRepository implements ICommentRepository {
   ) {
     this.tmdbApiKey = this.configService.get<string>('tmdb.apiKey') || '';
     this.tmdbBaseUrl = this.configService.get<string>('tmdb.baseUrl') || '';
-    this.tmdbImageBaseUrl = this.configService.get<string>('tmdb.imageBaseUrl') || '';
+    this.tmdbImageBaseUrl =
+      this.configService.get<string>('tmdb.imageBaseUrl') || '';
   }
 
   async create(data: CreateCommentData): Promise<Comment> {
@@ -247,9 +248,14 @@ export class PrismaCommentRepository implements ICommentRepository {
   }
 
   // Helper to fetch movie from TMDB API
-  private async fetchMovieFromTMDB(
-    movieId: string,
-  ): Promise<{ id: string; title: string; posterUrl: string | null; slug: string; externalId: string; provider: string } | null> {
+  private async fetchMovieFromTMDB(movieId: string): Promise<{
+    id: string;
+    title: string;
+    posterUrl: string | null;
+    slug: string;
+    externalId: string;
+    provider: string;
+  } | null> {
     if (!this.tmdbApiKey) {
       console.warn('⚠️ TMDB API key not configured');
       return null;
@@ -276,7 +282,10 @@ export class PrismaCommentRepository implements ICommentRepository {
         posterUrl: data.poster_path
           ? `${this.tmdbImageBaseUrl}/w500${data.poster_path}`
           : null,
-        slug: title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, ''),
+        slug: title
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/(^-|-$)/g, ''),
         externalId: movieId,
         provider: 'tmdb',
       };

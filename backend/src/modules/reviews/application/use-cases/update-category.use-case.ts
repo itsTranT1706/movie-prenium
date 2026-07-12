@@ -1,6 +1,9 @@
 import { Injectable, Inject } from '@nestjs/common';
 import { Result } from '@/shared/domain';
-import { REVIEW_REPOSITORY, ReviewRepositoryPort } from '../../domain/ports/review.repository.port';
+import {
+  REVIEW_REPOSITORY,
+  ReviewRepositoryPort,
+} from '../../domain/ports/review.repository.port';
 import { ReviewCategory } from '../../domain/entities/review-category.entity';
 
 interface UpdateCategoryRequest {
@@ -32,17 +35,19 @@ export class UpdateCategoryUseCase {
       .replace(/-+$/, '');
   }
 
-  async execute(request: UpdateCategoryRequest): Promise<Result<ReviewCategory>> {
+  async execute(
+    request: UpdateCategoryRequest,
+  ): Promise<Result<ReviewCategory>> {
     try {
       const existing = await this.reviewRepository.findCategoryBySlug(
-        this.slugify(request.name || '')
+        this.slugify(request.name || ''),
       ); // This is a bit weak, better find by ID first
 
       // Let's find by ID if possible, but the port doesn't have findCategoryById.
       // Wait, let's check the port again.
-      
+
       const allCats = await this.reviewRepository.findAllCategories();
-      const category = allCats.find(c => c.id === request.id);
+      const category = allCats.find((c) => c.id === request.id);
 
       if (!category) {
         return Result.fail(new Error('Category not found'));
@@ -54,7 +59,8 @@ export class UpdateCategoryUseCase {
         slug: request.name ? this.slugify(request.name) : category.slug,
       });
 
-      const savedCategory = await this.reviewRepository.saveCategory(updatedCategory);
+      const savedCategory =
+        await this.reviewRepository.saveCategory(updatedCategory);
       return Result.ok(savedCategory);
     } catch (error) {
       return Result.fail(error as Error);

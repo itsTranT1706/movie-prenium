@@ -1,6 +1,9 @@
 import { Injectable, Inject } from '@nestjs/common';
 import { Result } from '@/shared/domain';
-import { REVIEW_REPOSITORY, ReviewRepositoryPort } from '../../domain/ports/review.repository.port';
+import {
+  REVIEW_REPOSITORY,
+  ReviewRepositoryPort,
+} from '../../domain/ports/review.repository.port';
 import { ReviewPost } from '../../domain/entities/review-post.entity';
 import { v4 as uuidv4 } from 'uuid';
 
@@ -45,7 +48,7 @@ export class CreateReviewUseCase {
     try {
       const baseSlug = this.slugify(request.title);
       let slug = baseSlug;
-      
+
       // Ensure unique slug
       let counter = 1;
       while (await this.reviewRepository.findBySlug(slug)) {
@@ -61,10 +64,13 @@ export class CreateReviewUseCase {
       // Handle category links in the repository or here
       // For now, we'll assume the repository save handles the simple fields
       // and we might need a more complex save for many-to-many
-      const savedPost = await this.reviewRepository.save(post, request.categoryIds);
-      
+      const savedPost = await this.reviewRepository.save(
+        post,
+        request.categoryIds,
+      );
+
       // Note: Relation handling usually happens in the Prisma Adapter save method
-      
+
       return Result.ok(savedPost);
     } catch (error) {
       return Result.fail(error as Error);

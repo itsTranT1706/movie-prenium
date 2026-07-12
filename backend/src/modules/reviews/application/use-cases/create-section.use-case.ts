@@ -1,6 +1,9 @@
 import { Injectable, Inject } from '@nestjs/common';
 import { Result } from '@/shared/domain';
-import { REVIEW_REPOSITORY, ReviewRepositoryPort } from '../../domain/ports/review.repository.port';
+import {
+  REVIEW_REPOSITORY,
+  ReviewRepositoryPort,
+} from '../../domain/ports/review.repository.port';
 import { ReviewSection } from '../../domain/entities/review-section.entity';
 import { v4 as uuidv4 } from 'uuid';
 
@@ -35,13 +38,15 @@ export class CreateSectionUseCase {
 
   async execute(request: CreateSectionRequest): Promise<Result<ReviewSection>> {
     try {
-      const category = await this.reviewRepository.findCategoryBySlug(request.categorySlug);
+      const category = await this.reviewRepository.findCategoryBySlug(
+        request.categorySlug,
+      );
       if (!category) {
         return Result.fail(new Error('Category not found'));
       }
 
       const slug = this.slugify(request.name);
-      
+
       const section = ReviewSection.create(uuidv4(), {
         name: request.name,
         slug,

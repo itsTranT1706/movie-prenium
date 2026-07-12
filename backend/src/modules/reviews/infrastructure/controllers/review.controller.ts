@@ -1,5 +1,12 @@
-import { Controller, Get, Param, Query, HttpException, HttpStatus } from '@nestjs/common';
-import { Public } from '@/modules/auth/infrastructure/decorators/public.decorator';
+import {
+  Controller,
+  Get,
+  Param,
+  Query,
+  HttpException,
+  HttpStatus,
+} from '@nestjs/common';
+import { Public } from '@/shared/infrastructure/auth/decorators';
 import { GetAllCategoriesUseCase } from '../../application/use-cases/get-all-categories.use-case';
 import { GetReviewsByCategoryUseCase } from '../../application/use-cases/get-reviews-by-category.use-case';
 import { GetReviewDetailUseCase } from '../../application/use-cases/get-review-detail.use-case';
@@ -21,7 +28,10 @@ export class ReviewController {
   async getCategories() {
     const result = await this.getAllCategoriesUseCase.execute();
     if (result.isFailure) {
-      throw new HttpException(result.error.message, HttpStatus.INTERNAL_SERVER_ERROR);
+      throw new HttpException(
+        result.error.message,
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
     }
     return { success: true, data: result.value };
   }
@@ -30,7 +40,10 @@ export class ReviewController {
   async getSectionById(@Param('id') id: string) {
     const result = await this.getSectionByIdUseCase.execute(id);
     if (result.isFailure) {
-      throw new HttpException(result.error.message, HttpStatus.INTERNAL_SERVER_ERROR);
+      throw new HttpException(
+        result.error.message,
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
     }
     return { success: true, data: result.value };
   }
@@ -48,14 +61,17 @@ export class ReviewController {
     });
 
     if (result.isFailure) {
-      throw new HttpException(result.error.message, HttpStatus.INTERNAL_SERVER_ERROR);
+      throw new HttpException(
+        result.error.message,
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
     }
 
     return {
       success: true,
-      data: result.value.posts.map(post => ({
+      data: result.value.posts.map((post) => ({
         ...post,
-        category: (post as any).categories?.[0]?.name || 'Uncategorized'
+        category: (post as any).categories?.[0]?.name || 'Uncategorized',
       })),
       pagination: {
         total: result.value.total,
@@ -76,15 +92,15 @@ export class ReviewController {
     const postData = result.value.post;
     const flattenedPost = {
       ...postData,
-      category: (postData as any).categories?.[0]?.name || 'Uncategorized'
+      category: (postData as any).categories?.[0]?.name || 'Uncategorized',
     };
 
-    return { 
-      success: true, 
-      data: { 
+    return {
+      success: true,
+      data: {
         ...result.value,
-        post: flattenedPost
-      } 
+        post: flattenedPost,
+      },
     };
   }
 
@@ -92,10 +108,13 @@ export class ReviewController {
   async getCategorySections(@Param('slug') slug: string) {
     const result = await this.getSectionsByCategoryUseCase.execute({
       categorySlug: slug,
-      isAdmin: false
+      isAdmin: false,
     });
     if (result.isFailure) {
-      throw new HttpException(result.error.message, HttpStatus.INTERNAL_SERVER_ERROR);
+      throw new HttpException(
+        result.error.message,
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
     }
     return { success: true, data: result.value };
   }

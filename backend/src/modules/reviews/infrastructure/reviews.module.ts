@@ -48,4 +48,3 @@ import { DeleteCategoryUseCase } from '../application/use-cases/delete-category.
   exports: [REVIEW_REPOSITORY],
 })
 export class ReviewsModule {}
-

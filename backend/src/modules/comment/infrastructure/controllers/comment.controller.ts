@@ -12,7 +12,7 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { JwtAuthGuard, RolesGuard, TierGuard } from '@/modules/auth/infrastructure/guards';
+import { TierGuard } from '@/shared/infrastructure/auth/guards';
 import {
   CreateCommentUseCase,
   CreateReplyUseCase,
@@ -30,8 +30,6 @@ import {
   VoteCommentDto,
 } from '../../application/dto';
 
-// @UseGuards(TierGuard)
-@UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('comments')
 export class CommentController {
   constructor(
