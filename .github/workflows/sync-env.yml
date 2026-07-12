@@ -1,0 +1,74 @@
+name: 🔄 Sync Environment Variables
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'Deploy target'
+        required: true
+        default: 'both'
+        type: choice
+        options:
+          - backend
+          - frontend
+          - both
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Sync env vars
+        run: node .github/scripts/sync-env.mjs
+        env:
+          # ─── Target ───
+          TARGET: ${{ github.event.inputs.target }}
+
+          # ─── Render API credentials ───
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          RENDER_SERVICE_ID: ${{ secrets.RENDER_SERVICE_ID }}
+
+          # ─── Vercel API credentials ───
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+
+          # ════════════════════════════════════════════════════
+          # 👇 THÊM / SỬA / XOÁ biến môi trường tại đây
+          # ════════════════════════════════════════════════════
+          #
+          # Cú pháp:
+          #   ENV_RENDER_TEN_BIEN: ${{ secrets.TEN_BIEN }}
+          #   ENV_VERCEL_TEN_BIEN:  ${{ vars.TEN_BIEN }}
+          #
+          # - ENV_RENDER_*   → đồng bộ lên Render
+          # - ENV_VERCEL_*  → đồng bộ lên Vercel
+          # - ${{ secrets }} → cho biến nhạy cảm (hiện trong GitHub Secrets)
+          # - ${{ vars }}    → cho biến không nhạy cảm (hiện trong GitHub Variables)
+          # ════════════════════════════════════════════════════
+
+          # ─── Backend (Render) ───
+          ENV_RENDER_DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          ENV_RENDER_DIRECT_URL: ${{ secrets.DIRECT_URL }}
+          ENV_RENDER_REDIS_URL: ${{ secrets.REDIS_URL }}
+          ENV_RENDER_JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          ENV_RENDER_JWT_REFRESH_SECRET: ${{ secrets.JWT_REFRESH_SECRET }}
+          ENV_RENDER_TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+          ENV_RENDER_KKPHIM_API_URL: ${{ secrets.KKPHIM_API_URL }}
+          ENV_RENDER_AGORA_APP_ID: ${{ secrets.AGORA_APP_ID }}
+          ENV_RENDER_AGORA_APP_CERTIFICATE: ${{ secrets.AGORA_APP_CERTIFICATE }}
+          ENV_RENDER_SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          ENV_RENDER_SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          ENV_RENDER_SMTP_USER: ${{ secrets.SMTP_USER }}
+          ENV_RENDER_SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          ENV_RENDER_ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
+          ENV_RENDER_UPSTASH_REDIS_REST_URL: ${{ secrets.UPSTASH_REDIS_REST_URL }}
+          ENV_RENDER_UPSTASH_REDIS_REST_TOKEN: ${{ secrets.UPSTASH_REDIS_REST_TOKEN }}
+          ENV_RENDER_NODE_ENV: ${{ vars.NODE_ENV }}
+
+          # ─── Frontend (Vercel) ───
+          ENV_VERCEL_NEXT_PUBLIC_API_URL: ${{ secrets.NEXT_PUBLIC_API_URL }}
+          ENV_VERCEL_NEXT_PUBLIC_AGORA_APP_ID: ${{ secrets.NEXT_PUBLIC_AGORA_APP_ID }}
+          ENV_VERCEL_NEXT_PUBLIC_SENTRY_DSN: ${{ secrets.NEXT_PUBLIC_SENTRY_DSN }}
+          ENV_VERCEL_NEXT_PUBLIC_GA_ID: ${{ vars.NEXT_PUBLIC_GA_ID }}
