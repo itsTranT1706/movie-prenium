@@ -81,9 +81,18 @@ export class PrismaWatchHistoryRepository implements WatchHistoryRepository {
               rating: movieData.rating,
               genres: movieData.genres || [],
               provider: 'tmdb',
-              status: movieData.status 
-                ? (movieData.status === 'completed' || movieData.status === 'complete' ? 'complete' : 'ongoing')
-                : (/hoàn\s*tất|hoan\s*tat|full/i.test(movieData.episodeCurrent || movieData.episode_current || '') ? 'complete' : 'ongoing'),
+              status: movieData.status
+                ? movieData.status === 'completed' ||
+                  movieData.status === 'complete'
+                  ? 'complete'
+                  : 'ongoing'
+                : /hoàn\s*tất|hoan\s*tat|full/i.test(
+                      movieData.episodeCurrent ||
+                        movieData.episode_current ||
+                        '',
+                    )
+                  ? 'complete'
+                  : 'ongoing',
             },
           });
           console.log(
@@ -185,7 +194,9 @@ export class PrismaWatchHistoryRepository implements WatchHistoryRepository {
         });
       } catch (error: any) {
         if (error?.code === 'P2002') {
-          console.warn('⚠️ [Repository] Upsert hit unique constraint race condition. Retrying with update.');
+          console.warn(
+            '⚠️ [Repository] Upsert hit unique constraint race condition. Retrying with update.',
+          );
           data = await this.prisma.watchHistory.update({
             where: {
               userId_movieId: {

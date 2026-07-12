@@ -1,6 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Result } from '@/shared/domain';
-import { Watchlist, WATCHLIST_REPOSITORY, WatchlistRepositoryPort } from '../../domain';
+import {
+  Watchlist,
+  WATCHLIST_REPOSITORY,
+  WatchlistRepositoryPort,
+} from '../../domain';
 
 export interface GetUserWatchlistsInput {
   userId: string;
@@ -20,7 +24,9 @@ export class GetUserWatchlistsUseCase {
     private readonly watchlistRepository: WatchlistRepositoryPort,
   ) {}
 
-  async execute(input: GetUserWatchlistsInput): Promise<Result<GetUserWatchlistsResult>> {
+  async execute(
+    input: GetUserWatchlistsInput,
+  ): Promise<Result<GetUserWatchlistsResult>> {
     const page = input.page && input.page > 0 ? input.page : 1;
     const limit = input.limit && input.limit > 0 ? input.limit : 10;
     const skip = (page - 1) * limit;

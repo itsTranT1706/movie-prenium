@@ -1,6 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Result } from '@/shared/domain';
-import { Watchlist, WATCHLIST_REPOSITORY, WatchlistRepositoryPort } from '../../domain';
+import {
+  Watchlist,
+  WATCHLIST_REPOSITORY,
+  WatchlistRepositoryPort,
+} from '../../domain';
 
 export interface UpdateWatchlistInput {
   id: string;
@@ -19,17 +23,29 @@ export class UpdateWatchlistUseCase {
   ) {}
 
   async execute(input: UpdateWatchlistInput): Promise<Result<Watchlist>> {
-    const watchlist = await this.watchlistRepository.findByIdAndUser(input.id, input.userId);
+    const watchlist = await this.watchlistRepository.findByIdAndUser(
+      input.id,
+      input.userId,
+    );
     if (!watchlist) {
-      return Result.fail(new Error('Không tìm thấy danh sách xem phim hoặc bạn không có quyền.'));
+      return Result.fail(
+        new Error('Không tìm thấy danh sách xem phim hoặc bạn không có quyền.'),
+      );
     }
 
     const updated = Watchlist.create(watchlist.id, {
       userId: watchlist.userId,
       name: input.name ?? watchlist.name,
-      description: input.description !== undefined ? input.description : watchlist.description,
-      isPublic: input.isPublic !== undefined ? input.isPublic : watchlist.isPublic,
-      coverImage: input.coverImage !== undefined ? input.coverImage : watchlist.coverImage,
+      description:
+        input.description !== undefined
+          ? input.description
+          : watchlist.description,
+      isPublic:
+        input.isPublic !== undefined ? input.isPublic : watchlist.isPublic,
+      coverImage:
+        input.coverImage !== undefined
+          ? input.coverImage
+          : watchlist.coverImage,
       createdAt: watchlist.createdAt,
       updatedAt: new Date(),
     });

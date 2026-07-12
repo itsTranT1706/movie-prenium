@@ -47,4 +47,3 @@ export class Favorite extends BaseEntity<string> {
     return new Favorite(id, props);
   }
 }
-

@@ -22,7 +22,10 @@ export class GetContinueWatchingUseCase {
     // 2. Build progress keys for Redis lookup
     const redisKeys = watchList.map((item) => {
       // Use the same standardization as the controller: (val !== null && val !== undefined) ? val : 0
-      const epNum = (item.episodeNumber !== null && item.episodeNumber !== undefined) ? item.episodeNumber : 0;
+      const epNum =
+        item.episodeNumber !== null && item.episodeNumber !== undefined
+          ? item.episodeNumber
+          : 0;
       return `user:progress:${userId}:${item.movie.id}:${epNum}`;
     });
 
@@ -50,11 +53,20 @@ export class GetContinueWatchingUseCase {
           if (data && typeof data === 'object') {
             return {
               ...item,
-              watchedTime: typeof data.watchedTime === 'number' ? data.watchedTime : item.watchedTime,
-              duration: typeof data.duration === 'number' ? data.duration : item.duration,
-              lastWatchedAt: data.lastWatchedAt ? new Date(data.lastWatchedAt) : item.lastWatchedAt,
+              watchedTime:
+                typeof data.watchedTime === 'number'
+                  ? data.watchedTime
+                  : item.watchedTime,
+              duration:
+                typeof data.duration === 'number'
+                  ? data.duration
+                  : item.duration,
+              lastWatchedAt: data.lastWatchedAt
+                ? new Date(data.lastWatchedAt)
+                : item.lastWatchedAt,
               serverName: data.serverName || item.serverName,
-              serverDisplayName: data.serverDisplayName || item.serverDisplayName,
+              serverDisplayName:
+                data.serverDisplayName || item.serverDisplayName,
             };
           }
         }

@@ -85,18 +85,20 @@ export class AddFavoriteUseCase {
 
     // If still not found and movieData provided, create new movie
     if (!movie && input.movieData) {
-      const rawExternalId = input.movieData.externalId || input.externalId || input.movieId;
+      const rawExternalId =
+        input.movieData.externalId || input.externalId || input.movieId;
       const isInputSlug = this.isSlug(rawExternalId);
 
       // If the incoming ID is a slug, we use it as the slug.
-      const resolvedSlug = input.movieData.slug || (isInputSlug ? rawExternalId : undefined);
-      
+      const resolvedSlug =
+        input.movieData.slug || (isInputSlug ? rawExternalId : undefined);
+
       // Strictly validate externalId: must be numeric (TMDB ID)
       let resolvedExternalId = input.movieData.externalId || input.externalId;
       if (resolvedExternalId && !/^\d+$/.test(resolvedExternalId)) {
         resolvedExternalId = undefined;
       }
-      
+
       // If still no externalId and the movieId is numeric, use it
       if (!resolvedExternalId && /^\d+$/.test(input.movieId)) {
         resolvedExternalId = input.movieId;
@@ -177,12 +179,13 @@ export class AddFavoriteUseCase {
 
   private isSlug(id: string): boolean {
     // If it's a UUID, it's not a slug
-    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const uuidRegex =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
     if (uuidRegex.test(id)) return false;
-    
+
     // If it is numeric (TMDB ID), it's not a slug
     if (/^\d+$/.test(id)) return false;
-    
+
     // Otherwise, if it has letters/dashes/digits, it's a slug
     return true;
   }

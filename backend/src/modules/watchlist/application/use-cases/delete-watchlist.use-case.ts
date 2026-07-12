@@ -15,9 +15,14 @@ export class DeleteWatchlistUseCase {
   ) {}
 
   async execute(input: DeleteWatchlistInput): Promise<Result<void>> {
-    const exists = await this.watchlistRepository.findByIdAndUser(input.id, input.userId);
+    const exists = await this.watchlistRepository.findByIdAndUser(
+      input.id,
+      input.userId,
+    );
     if (!exists) {
-      return Result.fail(new Error('Không tìm thấy danh sách xem phim hoặc bạn không có quyền.'));
+      return Result.fail(
+        new Error('Không tìm thấy danh sách xem phim hoặc bạn không có quyền.'),
+      );
     }
 
     await this.watchlistRepository.delete(input.id);

@@ -13,7 +13,7 @@ import {
   Inject,
   BadRequestException,
 } from '@nestjs/common';
-import { JwtAuthGuard, RolesGuard, TierGuard } from '@/modules/auth/infrastructure/guards';
+import { TierGuard } from '@/shared/infrastructure/auth/guards';
 import {
   AddWatchHistoryUseCase,
   GetContinueWatchingUseCase,
@@ -24,8 +24,6 @@ import { UPSTASH_REDIS_CLIENT } from '@/shared/infrastructure/redis/upstash-redi
 import { Redis } from '@upstash/redis';
 import { PrismaService } from '@/shared/infrastructure/prisma/prisma.service';
 
-// @UseGuards(TierGuard)
-@UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('watch-history')
 export class WatchHistoryController {
   constructor(
@@ -138,7 +136,11 @@ export class WatchHistoryController {
       flush?: boolean;
     },
   ) {
-    console.log('📡 [WatchHistory] Received progress update request:', body.movieId, body.episodeNumber);
+    console.log(
+      '📡 [WatchHistory] Received progress update request:',
+      body.movieId,
+      body.episodeNumber,
+    );
     const userId = req.user?.userId || req.user?.id;
     if (!userId) {
       throw new BadRequestException('User not authenticated');
@@ -155,21 +157,30 @@ export class WatchHistoryController {
     } = body;
 
     if (!movieId || watchedTime === undefined || duration === undefined) {
-      throw new BadRequestException('Missing required fields: movieId, watchedTime, duration');
+      throw new BadRequestException(
+        'Missing required fields: movieId, watchedTime, duration',
+      );
     }
 
     // Backend validation limits
     if (duration <= 0 || duration > 18000) {
-      throw new BadRequestException('Invalid duration (must be > 0 and <= 5 hours)');
+      throw new BadRequestException(
+        'Invalid duration (must be > 0 and <= 5 hours)',
+      );
     }
     if (watchedTime < 0 || watchedTime > duration) {
-      throw new BadRequestException('Invalid watchedTime (must be between 0 and duration)');
+      throw new BadRequestException(
+        'Invalid watchedTime (must be between 0 and duration)',
+      );
     }
 
     // Resolve the actual database movie ID (resilient to slug/id mismatches)
     // Check if it's already a valid UUID first
-    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(movieId);
-    
+    const isUuid =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        movieId,
+      );
+
     let cleanSlug = movieId;
     if (movieId.includes('.tmdb.')) {
       cleanSlug = movieId.split('.tmdb.')[0];
@@ -192,13 +203,17 @@ export class WatchHistoryController {
     const resolvedMovieId = movie ? movie.id : movieId;
 
     // Standardize episode number for Redis key (use 0 for movies/null)
-    const epNumForKey = (episodeNumber !== null && episodeNumber !== undefined) ? episodeNumber : 0;
+    const epNumForKey =
+      episodeNumber !== null && episodeNumber !== undefined ? episodeNumber : 0;
     const progressKey = `user:progress:${userId}:${resolvedMovieId}:${epNumForKey}`;
 
     const progressData = {
       userId,
       movieId: resolvedMovieId,
-      episodeNumber: (episodeNumber !== null && episodeNumber !== undefined) ? episodeNumber : null,
+      episodeNumber:
+        episodeNumber !== null && episodeNumber !== undefined
+          ? episodeNumber
+          : null,
       watchedTime,
       duration,
       serverName: serverName || null,
@@ -243,7 +258,9 @@ export class WatchHistoryController {
       }
     }
 
-    console.log(`⏱️ [WatchHistory] Progress update for ${resolvedMovieId} (Ep: ${epNumForKey}): ${watchedTime}/${duration}`);
+    console.log(
+      `⏱️ [WatchHistory] Progress update for ${resolvedMovieId} (Ep: ${epNumForKey}): ${watchedTime}/${duration}`,
+    );
 
     // 1. Save to Upstash Redis with 7-day TTL
     await this.redis.set(progressKey, JSON.stringify(progressData), {
@@ -260,7 +277,10 @@ export class WatchHistoryController {
           },
         },
         update: {
-          episodeNumber: (episodeNumber !== null && episodeNumber !== undefined) ? episodeNumber : null,
+          episodeNumber:
+            episodeNumber !== null && episodeNumber !== undefined
+              ? episodeNumber
+              : null,
           watchedTime,
           duration,
           lastWatchedAt: new Date(),
@@ -271,7 +291,10 @@ export class WatchHistoryController {
         create: {
           userId,
           movieId: resolvedMovieId,
-          episodeNumber: (episodeNumber !== null && episodeNumber !== undefined) ? episodeNumber : null,
+          episodeNumber:
+            episodeNumber !== null && episodeNumber !== undefined
+              ? episodeNumber
+              : null,
           watchedTime,
           duration,
           lastWatchedAt: new Date(),

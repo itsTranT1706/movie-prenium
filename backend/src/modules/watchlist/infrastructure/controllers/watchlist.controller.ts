@@ -12,7 +12,7 @@ import {
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
-import { JwtAuthGuard, RolesGuard } from '@/modules/auth/infrastructure/guards';
+
 import {
   CreateWatchlistUseCase,
   UpdateWatchlistUseCase,
@@ -37,7 +37,6 @@ export class WatchlistController {
     private readonly getWatchlistsContainingMovieUseCase: GetWatchlistsContainingMovieUseCase,
   ) {}
 
-  @UseGuards(JwtAuthGuard, RolesGuard)
   @Get()
   async getUserWatchlists(
     @Req() req: any,
@@ -71,7 +70,10 @@ export class WatchlistController {
           createdAt: w.createdAt,
           updatedAt: w.updatedAt,
           movieCount: w.movies.length,
-          previewMovies: w.movies.slice(0, 3).map((m: any) => m.movie?.posterUrl).filter(Boolean),
+          previewMovies: w.movies
+            .slice(0, 3)
+            .map((m: any) => m.movie?.posterUrl)
+            .filter(Boolean),
         })),
         totalCount,
         page: pageNum,
@@ -80,11 +82,16 @@ export class WatchlistController {
     };
   }
 
-  @UseGuards(JwtAuthGuard, RolesGuard)
   @Post()
   async createWatchlist(
     @Req() req: any,
-    @Body() body: { name: string; description?: string; isPublic?: boolean; coverImage?: string },
+    @Body()
+    body: {
+      name: string;
+      description?: string;
+      isPublic?: boolean;
+      coverImage?: string;
+    },
   ) {
     const result = await this.createWatchlistUseCase.execute({
       userId: req.user.userId,
@@ -113,12 +120,17 @@ export class WatchlistController {
     };
   }
 
-  @UseGuards(JwtAuthGuard, RolesGuard)
   @Patch(':id')
   async updateWatchlist(
     @Req() req: any,
     @Param('id') id: string,
-    @Body() body: { name?: string; description?: string; isPublic?: boolean; coverImage?: string },
+    @Body()
+    body: {
+      name?: string;
+      description?: string;
+      isPublic?: boolean;
+      coverImage?: string;
+    },
   ) {
     const result = await this.updateWatchlistUseCase.execute({
       id,
@@ -148,7 +160,6 @@ export class WatchlistController {
     };
   }
 
-  @UseGuards(JwtAuthGuard, RolesGuard)
   @Delete(':id')
   async deleteWatchlist(@Req() req: any, @Param('id') id: string) {
     const result = await this.deleteWatchlistUseCase.execute({
@@ -166,7 +177,6 @@ export class WatchlistController {
     };
   }
 
-  @UseGuards(JwtAuthGuard, RolesGuard)
   @Get('containing-movie/:movieId')
   async getWatchlistsContainingMovie(
     @Req() req: any,
@@ -187,7 +197,6 @@ export class WatchlistController {
     };
   }
 
-  @UseGuards(JwtAuthGuard, RolesGuard)
   @Get(':id')
   async getWatchlistDetails(
     @Req() req: any,
@@ -316,12 +325,17 @@ export class WatchlistController {
     };
   }
 
-  @UseGuards(JwtAuthGuard, RolesGuard)
   @Post(':id/movies')
   async addMovie(
     @Req() req: any,
     @Param('id') id: string,
-    @Body() body: { movieId: string; externalId?: string; movieData?: any; note?: string },
+    @Body()
+    body: {
+      movieId: string;
+      externalId?: string;
+      movieData?: any;
+      note?: string;
+    },
   ) {
     const result = await this.addMovieToWatchlistUseCase.execute({
       watchlistId: id,
@@ -342,7 +356,6 @@ export class WatchlistController {
     };
   }
 
-  @UseGuards(JwtAuthGuard, RolesGuard)
   @Delete(':id/movies/:movieId')
   async removeMovie(
     @Req() req: any,

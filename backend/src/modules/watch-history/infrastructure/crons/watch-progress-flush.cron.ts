@@ -21,7 +21,7 @@ export class WatchProgressFlushCron {
   @Cron('0 * * * * *') // Runs every minute
   async flushProgress() {
     const lockKey = 'cron:flush:lock';
-    
+
     // 1. Acquire Distributed Lock (ex: 50 seconds to prevent overlapping)
     const locked = await this.redis.set(lockKey, '1', {
       nx: true,
@@ -29,11 +29,15 @@ export class WatchProgressFlushCron {
     });
 
     if (!locked) {
-      this.logger.debug('[CronJob] Failed to acquire lock. Another instance is running.');
+      this.logger.debug(
+        '[CronJob] Failed to acquire lock. Another instance is running.',
+      );
       return;
     }
 
-    this.logger.log('[CronJob] Starting watch progress sync from Redis to PostgreSQL...');
+    this.logger.log(
+      '[CronJob] Starting watch progress sync from Redis to PostgreSQL...',
+    );
     const startTime = Date.now();
 
     try {
@@ -42,13 +46,19 @@ export class WatchProgressFlushCron {
       let hasRedisData = false;
 
       try {
-        await this.redis.rename('user:progress:dirty', 'user:progress:flushing');
+        await this.redis.rename(
+          'user:progress:dirty',
+          'user:progress:flushing',
+        );
         hasRedisData = true;
       } catch (err: any) {
         if (err.message && err.message.includes('no such key')) {
           this.logger.debug('[CronJob] No dirty watch progress keys to flush.');
         } else {
-          this.logger.error(`[CronJob] Failed to rename dirty set: ${err.message}`, err.stack);
+          this.logger.error(
+            `[CronJob] Failed to rename dirty set: ${err.message}`,
+            err.stack,
+          );
         }
       }
 
@@ -57,13 +67,17 @@ export class WatchProgressFlushCron {
 
         // 3. Process the flushing set in batches using SSCAN
         do {
-          const [nextCursor, keys] = await this.redis.sscan('user:progress:flushing', cursor, { count: 100 });
+          const [nextCursor, keys] = await this.redis.sscan(
+            'user:progress:flushing',
+            cursor,
+            { count: 100 },
+          );
           cursor = nextCursor;
 
           if (keys && keys.length > 0) {
             // 4. MGET to fetch all progress data in one call
             const values = await this.redis.mget<any[]>(...(keys as string[]));
-            
+
             const batchValues: any[] = [];
             for (let i = 0; i < keys.length; i++) {
               const val = values[i];
@@ -81,7 +95,9 @@ export class WatchProgressFlushCron {
               }
 
               if (data && data.userId && data.movieId) {
-                this.logger.debug(`[CronJob] Processing progress for user ${data.userId}, movie ${data.movieId}, ep ${data.episodeNumber}: ${data.watchedTime}/${data.duration}`);
+                this.logger.debug(
+                  `[CronJob] Processing progress for user ${data.userId}, movie ${data.movieId}, ep ${data.episodeNumber}: ${data.watchedTime}/${data.duration}`,
+                );
                 batchValues.push(data);
               }
             }
@@ -95,7 +111,11 @@ export class WatchProgressFlushCron {
               for (const item of batchValues) {
                 const key = `${item.userId}:${item.movieId}`;
                 const existing = latestProgressMap.get(key);
-                if (!existing || new Date(item.lastWatchedAt) > new Date(existing.lastWatchedAt)) {
+                if (
+                  !existing ||
+                  new Date(item.lastWatchedAt) >
+                    new Date(existing.lastWatchedAt)
+                ) {
                   latestProgressMap.set(key, item);
                 }
               }
@@ -103,7 +123,9 @@ export class WatchProgressFlushCron {
               const uniqueBatchValues = Array.from(latestProgressMap.values());
 
               // Fetch movies to check mediaType and status
-              const movieIds = [...new Set(uniqueBatchValues.map((x) => x.movieId))];
+              const movieIds = [
+                ...new Set(uniqueBatchValues.map((x) => x.movieId)),
+              ];
               const dbMovies = await this.prisma.movie.findMany({
                 where: { id: { in: movieIds } },
                 select: { id: true, slug: true, mediaType: true, status: true },
@@ -118,12 +140,14 @@ export class WatchProgressFlushCron {
                 where: { movieSlug: { in: tvMovieSlugs } },
                 select: { movieSlug: true, latestEpisode: true },
               });
-              const syncStateMap = new Map(syncStates.map((s) => [s.movieSlug, s]));
+              const syncStateMap = new Map(
+                syncStates.map((s) => [s.movieSlug, s]),
+              );
 
               const sqlValues = uniqueBatchValues.map((item) => {
                 const id = uuidv4();
                 const lastWatched = new Date(item.lastWatchedAt);
-                
+
                 let isEpCompleted = false;
                 if (item.watchedTime >= item.duration * 0.93) {
                   const movie = movieMap.get(item.movieId);
@@ -181,7 +205,9 @@ export class WatchProgressFlushCron {
 
         // 6. Delete the temporary flushing set
         await this.redis.del('user:progress:flushing');
-        this.logger.log(`[CronJob] Successfully flushed ${totalFlushed} items to PostgreSQL in ${Date.now() - startTime}ms.`);
+        this.logger.log(
+          `[CronJob] Successfully flushed ${totalFlushed} items to PostgreSQL in ${Date.now() - startTime}ms.`,
+        );
       }
 
       // ─── Cleanup & Notifications ───
@@ -198,67 +224,71 @@ export class WatchProgressFlushCron {
         tenDaysAgo.setDate(tenDaysAgo.getDate() - 10);
 
         const inactiveHistories = await this.prisma.watchHistory.findMany({
-        where: {
-          completed: false,
-          lastWatchedAt: {
-            lt: fiveDaysAgo,
-            gte: tenDaysAgo,
-          },
-        },
-        include: {
-          movie: {
-            select: {
-              title: true,
-              slug: true,
-            },
-          },
-        },
-      });
-
-      if (inactiveHistories.length > 0) {
-        // Tránh gửi lặp lại thông báo nhắc nhở trong vòng 10 ngày
-        const recentReminders = await this.prisma.notification.findMany({
           where: {
-            type: 'WATCH_REMINDER',
-            createdAt: {
+            completed: false,
+            lastWatchedAt: {
+              lt: fiveDaysAgo,
               gte: tenDaysAgo,
             },
           },
-          select: {
-            userId: true,
-            data: true,
+          include: {
+            movie: {
+              select: {
+                title: true,
+                slug: true,
+              },
+            },
           },
         });
 
-        const alreadyWarned = new Set<string>();
-        for (const rem of recentReminders) {
-          const info = rem.data as any;
-          if (info && info.movieId) {
-            alreadyWarned.add(`${rem.userId}:${info.movieId}`);
-          }
-        }
-
-        for (const history of inactiveHistories) {
-          const key = `${history.userId}:${history.movieId}`;
-          if (!alreadyWarned.has(key)) {
-            this.eventEmitter.emit('notification.create', {
-              userId: history.userId,
+        if (inactiveHistories.length > 0) {
+          // Tránh gửi lặp lại thông báo nhắc nhở trong vòng 10 ngày
+          const recentReminders = await this.prisma.notification.findMany({
+            where: {
               type: 'WATCH_REMINDER',
-              title: 'Tiếp tục xem phim đi bồ! 🎬',
-              message: `Bạn đang xem dở bộ phim "${history.movie.title}", hãy tiếp tục thưởng thức để không bỏ lỡ những diễn biến hấp dẫn nhé! 🍿`,
-              data: {
-                movieId: history.movieId,
-                linkUrl: `/movies/${history.movie.slug || history.movieId}`,
+              createdAt: {
+                gte: tenDaysAgo,
               },
-            });
-            this.logger.log(`[CronJob] Sent friendly watch reminder to user ${history.userId} for movie ${history.movie.title}`);
+            },
+            select: {
+              userId: true,
+              data: true,
+            },
+          });
+
+          const alreadyWarned = new Set<string>();
+          for (const rem of recentReminders) {
+            const info = rem.data as any;
+            if (info && info.movieId) {
+              alreadyWarned.add(`${rem.userId}:${info.movieId}`);
+            }
+          }
+
+          for (const history of inactiveHistories) {
+            const key = `${history.userId}:${history.movieId}`;
+            if (!alreadyWarned.has(key)) {
+              this.eventEmitter.emit('notification.create', {
+                userId: history.userId,
+                type: 'WATCH_REMINDER',
+                title: 'Tiếp tục xem phim đi bồ! 🎬',
+                message: `Bạn đang xem dở bộ phim "${history.movie.title}", hãy tiếp tục thưởng thức để không bỏ lỡ những diễn biến hấp dẫn nhé! 🍿`,
+                data: {
+                  movieId: history.movieId,
+                  linkUrl: `/movies/${history.movie.slug || history.movieId}`,
+                },
+              });
+              this.logger.log(
+                `[CronJob] Sent friendly watch reminder to user ${history.userId} for movie ${history.movie.title}`,
+              );
+            }
           }
         }
       }
-      }
-
     } catch (error: any) {
-      this.logger.error(`[CronJob] Failed to flush progress: ${error.message}`, error.stack);
+      this.logger.error(
+        `[CronJob] Failed to flush progress: ${error.message}`,
+        error.stack,
+      );
     } finally {
       // Release the lock early so other tasks are not blocked next run
       await this.redis.del(lockKey);

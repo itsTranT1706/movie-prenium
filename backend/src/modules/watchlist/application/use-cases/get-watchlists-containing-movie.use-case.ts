@@ -17,7 +17,9 @@ export class GetWatchlistsContainingMovieUseCase {
     private readonly movieRepository: MovieRepositoryPort,
   ) {}
 
-  async execute(input: GetWatchlistsContainingMovieInput): Promise<Result<string[]>> {
+  async execute(
+    input: GetWatchlistsContainingMovieInput,
+  ): Promise<Result<string[]>> {
     // Resolve internal movie ID
     let resolvedMovieId = input.movieId;
     let movie = await this.movieRepository.findById(input.movieId);
@@ -34,7 +36,11 @@ export class GetWatchlistsContainingMovieUseCase {
       return Result.ok([]);
     }
 
-    const listIds = await this.watchlistRepository.findWatchlistsContainingMovie(input.userId, resolvedMovieId);
+    const listIds =
+      await this.watchlistRepository.findWatchlistsContainingMovie(
+        input.userId,
+        resolvedMovieId,
+      );
     return Result.ok(listIds);
   }
 }

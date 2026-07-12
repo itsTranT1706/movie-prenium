@@ -44,8 +44,8 @@ export class PrismaFavoriteRepository implements FavoriteRepositoryPort {
   async save(entity: Favorite): Promise<Favorite> {
     const fav = await this.prisma.favorite.upsert({
       where: { id: entity.id },
-      update: { 
-        userId: entity.userId, 
+      update: {
+        userId: entity.userId,
         movieId: entity.movieId,
         notifyOnNewEpisode: entity.notifyOnNewEpisode,
         notifyWhenAvailable: entity.notifyWhenAvailable,

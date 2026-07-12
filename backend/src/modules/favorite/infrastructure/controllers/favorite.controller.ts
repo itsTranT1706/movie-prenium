@@ -9,7 +9,7 @@ import {
   Patch,
   UseGuards,
 } from '@nestjs/common';
-import { JwtAuthGuard, RolesGuard, TierGuard } from '@/modules/auth/infrastructure/guards';
+import { TierGuard } from '@/shared/infrastructure/auth/guards';
 import { PrismaService } from '@/shared/infrastructure/prisma';
 import {
   AddFavoriteUseCase,
@@ -17,8 +17,6 @@ import {
   RemoveFavoriteUseCase,
 } from '../../application';
 
-// @UseGuards(TierGuard)
-@UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('favorites')
 export class FavoriteController {
   constructor(
@@ -101,22 +99,25 @@ export class FavoriteController {
 
   @Patch(':movieId/toggle-notify')
   async toggleNotify(
-    @Req() req: any, 
+    @Req() req: any,
     @Param('movieId') movieId: string,
-    @Body() body?: { movieData?: any }
+    @Body() body?: { movieData?: any },
   ) {
     const userId = req.user.userId;
-    
+
     // Resolve movieId which can be internal UUID, externalId, or slug
-    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(movieId);
+    const isUuid =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        movieId,
+      );
     let movie = await this.prisma.movie.findFirst({
       where: {
         OR: [
           ...(isUuid ? [{ id: movieId }] : []),
           { externalId: movieId },
-          { slug: movieId }
-        ]
-      }
+          { slug: movieId },
+        ],
+      },
     });
 
     let favorite: any = null;
@@ -125,8 +126,8 @@ export class FavoriteController {
       // Check if favorite exists using the resolved internal movie.id
       favorite = await this.prisma.favorite.findUnique({
         where: {
-          userId_movieId: { userId, movieId: movie.id }
-        }
+          userId_movieId: { userId, movieId: movie.id },
+        },
       });
     }
 
@@ -145,18 +146,22 @@ export class FavoriteController {
         const resolvedMovieId = addResult.value.movieId;
         const updated = await this.prisma.favorite.update({
           where: {
-            userId_movieId: { userId, movieId: resolvedMovieId }
+            userId_movieId: { userId, movieId: resolvedMovieId },
           },
-          data: { notifyOnNewEpisode: true }
+          data: { notifyOnNewEpisode: true },
         });
 
         return {
           success: true,
           notifyOnNewEpisode: true,
-          message: 'Đã bật nhận thông báo khi có tập mới!'
+          message: 'Đã bật nhận thông báo khi có tập mới!',
         };
       } else {
-        return { success: false, error: 'Phim chưa được thêm vào danh sách và không có thông tin chi tiết.' };
+        return {
+          success: false,
+          error:
+            'Phim chưa được thêm vào danh sách và không có thông tin chi tiết.',
+        };
       }
     }
 
@@ -164,60 +169,63 @@ export class FavoriteController {
       // If it was true, toggle off. But only delete from favorite entirely if notifyWhenAvailable is also false.
       if (!favorite.notifyWhenAvailable) {
         await this.prisma.favorite.delete({
-          where: { id: favorite.id }
+          where: { id: favorite.id },
         });
 
         return {
           success: true,
           notifyOnNewEpisode: false,
-          message: 'Đã tắt nhận thông báo và xóa khỏi danh sách yêu thích.'
+          message: 'Đã tắt nhận thông báo và xóa khỏi danh sách yêu thích.',
         };
       } else {
         await this.prisma.favorite.update({
           where: { id: favorite.id },
-          data: { notifyOnNewEpisode: false }
+          data: { notifyOnNewEpisode: false },
         });
 
         return {
           success: true,
           notifyOnNewEpisode: false,
-          message: 'Đã tắt nhận thông báo khi có tập mới.'
+          message: 'Đã tắt nhận thông báo khi có tập mới.',
         };
       }
     }
 
     const updated = await this.prisma.favorite.update({
       where: { id: favorite.id },
-      data: { notifyOnNewEpisode: true }
+      data: { notifyOnNewEpisode: true },
     });
 
     return {
       success: true,
       notifyOnNewEpisode: updated.notifyOnNewEpisode,
-      message: updated.notifyOnNewEpisode 
-        ? 'Đã bật nhận thông báo khi có tập mới!' 
-        : 'Đã tắt nhận thông báo khi có tập mới.'
+      message: updated.notifyOnNewEpisode
+        ? 'Đã bật nhận thông báo khi có tập mới!'
+        : 'Đã tắt nhận thông báo khi có tập mới.',
     };
   }
 
   @Patch(':movieId/toggle-availability-notify')
   async toggleAvailabilityNotify(
-    @Req() req: any, 
+    @Req() req: any,
     @Param('movieId') movieId: string,
-    @Body() body?: { movieData?: any }
+    @Body() body?: { movieData?: any },
   ) {
     const userId = req.user.userId;
-    
+
     // Resolve movieId which can be internal UUID, externalId, or slug
-    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(movieId);
+    const isUuid =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        movieId,
+      );
     let movie = await this.prisma.movie.findFirst({
       where: {
         OR: [
           ...(isUuid ? [{ id: movieId }] : []),
           { externalId: movieId },
-          { slug: movieId }
-        ]
-      }
+          { slug: movieId },
+        ],
+      },
     });
 
     let favorite: any = null;
@@ -225,8 +233,8 @@ export class FavoriteController {
     if (movie) {
       favorite = await this.prisma.favorite.findUnique({
         where: {
-          userId_movieId: { userId, movieId: movie.id }
-        }
+          userId_movieId: { userId, movieId: movie.id },
+        },
       });
     }
 
@@ -246,10 +254,14 @@ export class FavoriteController {
         return {
           success: true,
           notifyWhenAvailable: true,
-          message: 'Đã bật nhận thông báo khi phim ra mắt!'
+          message: 'Đã bật nhận thông báo khi phim ra mắt!',
         };
       } else {
-        return { success: false, error: 'Phim chưa được thêm vào danh sách và không có thông tin chi tiết.' };
+        return {
+          success: false,
+          error:
+            'Phim chưa được thêm vào danh sách và không có thông tin chi tiết.',
+        };
       }
     }
 
@@ -257,39 +269,39 @@ export class FavoriteController {
       // Toggle off. Only delete from favorite entirely if notifyOnNewEpisode is also false.
       if (!favorite.notifyOnNewEpisode) {
         await this.prisma.favorite.delete({
-          where: { id: favorite.id }
+          where: { id: favorite.id },
         });
 
         return {
           success: true,
           notifyWhenAvailable: false,
-          message: 'Đã tắt nhận thông báo và xóa khỏi danh sách yêu thích.'
+          message: 'Đã tắt nhận thông báo và xóa khỏi danh sách yêu thích.',
         };
       } else {
         await this.prisma.favorite.update({
           where: { id: favorite.id },
-          data: { notifyWhenAvailable: false }
+          data: { notifyWhenAvailable: false },
         });
 
         return {
           success: true,
           notifyWhenAvailable: false,
-          message: 'Đã tắt nhận thông báo khi phim ra mắt.'
+          message: 'Đã tắt nhận thông báo khi phim ra mắt.',
         };
       }
     }
 
     const updated = await this.prisma.favorite.update({
       where: { id: favorite.id },
-      data: { notifyWhenAvailable: true, availabilityStatus: 'PENDING' } // Reset status to PENDING on re-enable
+      data: { notifyWhenAvailable: true, availabilityStatus: 'PENDING' }, // Reset status to PENDING on re-enable
     });
 
     return {
       success: true,
       notifyWhenAvailable: updated.notifyWhenAvailable,
-      message: updated.notifyWhenAvailable 
-        ? 'Đã bật nhận thông báo khi phim ra mắt!' 
-        : 'Đã tắt nhận thông báo khi phim ra mắt.'
+      message: updated.notifyWhenAvailable
+        ? 'Đã bật nhận thông báo khi phim ra mắt!'
+        : 'Đã tắt nhận thông báo khi phim ra mắt.',
     };
   }
 

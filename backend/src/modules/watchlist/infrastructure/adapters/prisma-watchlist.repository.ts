@@ -34,7 +34,11 @@ export class PrismaWatchlistRepository implements WatchlistRepositoryPort {
     return lists.map((list) => this.toDomain(list));
   }
 
-  async findByUserId(userId: string, skip?: number, take?: number): Promise<Watchlist[]> {
+  async findByUserId(
+    userId: string,
+    skip?: number,
+    take?: number,
+  ): Promise<Watchlist[]> {
     const lists = await this.prisma.watchlist.findMany({
       where: { userId },
       skip,
@@ -129,7 +133,11 @@ export class PrismaWatchlistRepository implements WatchlistRepositoryPort {
   }
 
   // Movie operations
-  async addMovie(watchlistId: string, movieId: string, note?: string): Promise<void> {
+  async addMovie(
+    watchlistId: string,
+    movieId: string,
+    note?: string,
+  ): Promise<void> {
     await this.prisma.watchlistMovie.create({
       data: {
         watchlistId,
@@ -150,7 +158,10 @@ export class PrismaWatchlistRepository implements WatchlistRepositoryPort {
     });
   }
 
-  async isMovieInWatchlist(watchlistId: string, movieId: string): Promise<boolean> {
+  async isMovieInWatchlist(
+    watchlistId: string,
+    movieId: string,
+  ): Promise<boolean> {
     const count = await this.prisma.watchlistMovie.count({
       where: {
         watchlistId,
@@ -166,7 +177,11 @@ export class PrismaWatchlistRepository implements WatchlistRepositoryPort {
     });
   }
 
-  async getMoviesInWatchlist(watchlistId: string, skip?: number, take?: number): Promise<any[]> {
+  async getMoviesInWatchlist(
+    watchlistId: string,
+    skip?: number,
+    take?: number,
+  ): Promise<any[]> {
     const movies = await this.prisma.watchlistMovie.findMany({
       where: { watchlistId },
       skip,
@@ -179,7 +194,10 @@ export class PrismaWatchlistRepository implements WatchlistRepositoryPort {
     return movies;
   }
 
-  async findWatchlistsContainingMovie(userId: string, movieId: string): Promise<string[]> {
+  async findWatchlistsContainingMovie(
+    userId: string,
+    movieId: string,
+  ): Promise<string[]> {
     const records = await this.prisma.watchlistMovie.findMany({
       where: {
         movieId,
@@ -203,14 +221,16 @@ export class PrismaWatchlistRepository implements WatchlistRepositoryPort {
       coverImage: raw.coverImage,
       createdAt: raw.createdAt,
       updatedAt: raw.updatedAt,
-      movies: raw.movies ? raw.movies.map((m: any) => ({
-        id: m.id,
-        watchlistId: m.watchlistId,
-        movieId: m.movieId,
-        note: m.note,
-        addedAt: m.addedAt,
-        movie: m.movie,
-      })) : [],
+      movies: raw.movies
+        ? raw.movies.map((m: any) => ({
+            id: m.id,
+            watchlistId: m.watchlistId,
+            movieId: m.movieId,
+            note: m.note,
+            addedAt: m.addedAt,
+            movie: m.movie,
+          }))
+        : [],
     });
   }
 }

@@ -1,7 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { v4 as uuidv4 } from 'uuid';
 import { Result } from '@/shared/domain';
-import { Watchlist, WATCHLIST_REPOSITORY, WatchlistRepositoryPort } from '../../domain';
+import {
+  Watchlist,
+  WATCHLIST_REPOSITORY,
+  WatchlistRepositoryPort,
+} from '../../domain';
 
 export interface CreateWatchlistInput {
   userId: string;
@@ -19,9 +23,13 @@ export class CreateWatchlistUseCase {
   ) {}
 
   async execute(input: CreateWatchlistInput): Promise<Result<Watchlist>> {
-    const listCount = await this.watchlistRepository.countByUserId(input.userId);
+    const listCount = await this.watchlistRepository.countByUserId(
+      input.userId,
+    );
     if (listCount >= 10) {
-      return Result.fail(new Error('Bạn đã đạt giới hạn tối đa 10 danh sách xem phim.'));
+      return Result.fail(
+        new Error('Bạn đã đạt giới hạn tối đa 10 danh sách xem phim.'),
+      );
     }
 
     const id = uuidv4();
