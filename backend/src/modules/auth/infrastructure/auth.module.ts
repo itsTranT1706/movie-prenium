@@ -1,4 +1,4 @@
-import { Module, forwardRef } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { ConfigModule, ConfigService } from '@nestjs/config';
@@ -11,16 +11,17 @@ import {
   LogoutUseCase,
   GetMeUseCase,
 } from '../application';
-import { JwtTokenService, BcryptPasswordService } from './adapters';
+import { JwtTokenService } from './adapters';
 import { JwtStrategy, JwtRefreshStrategy } from './strategies';
 import { JwtAuthGuard } from './guards';
+import { RolesGuard } from '@/shared/infrastructure/auth/guards';
 import { AuthController } from './controllers';
 import { UserModule } from '@/modules/user/infrastructure/user.module';
 import { PrismaModule } from '@/shared/infrastructure/prisma/prisma.module';
 
 @Module({
   imports: [
-    forwardRef(() => UserModule),
+    UserModule,
     PrismaModule,
     PassportModule.register({ defaultStrategy: 'jwt' }),
     JwtModule.registerAsync({
@@ -50,16 +51,16 @@ import { PrismaModule } from '@/shared/infrastructure/prisma/prisma.module';
       provide: TOKEN_SERVICE,
       useClass: JwtTokenService,
     },
-    {
-      provide: PASSWORD_SERVICE,
-      useClass: BcryptPasswordService,
-    },
     // Global JWT guard — all routes protected by default; use @Public() to opt out
     {
       provide: APP_GUARD,
       useClass: JwtAuthGuard,
     },
+    {
+      provide: APP_GUARD,
+      useClass: RolesGuard,
+    },
   ],
-  exports: [TOKEN_SERVICE, PASSWORD_SERVICE, JwtStrategy],
+  exports: [TOKEN_SERVICE, JwtStrategy],
 })
 export class AuthModule {}

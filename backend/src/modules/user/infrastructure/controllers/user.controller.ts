@@ -10,8 +10,8 @@ import {
   UseGuards,
   Inject,
 } from '@nestjs/common';
-import { JwtAuthGuard } from '@/modules/auth/infrastructure/guards/jwt-auth.guard';
-import { RolesGuard, Roles } from '@/modules/auth/infrastructure/guards/roles.guard';
+
+import { Roles } from '@/shared/infrastructure/auth/guards';
 import { GetUserByIdUseCase, GetAllUsersUseCase } from '../../application';
 import { UpdateUserProfileUseCase } from '../../application/use-cases/update-user-profile.use-case';
 import { ChangePasswordUseCase } from '../../application/use-cases/change-password.use-case';
@@ -20,7 +20,8 @@ import { ChangePasswordDto } from '../../application/dto/change-password.dto';
 import { PrismaService } from '@/shared/infrastructure/prisma/prisma.service';
 import { Redis } from '@upstash/redis';
 import { UPSTASH_REDIS_CLIENT } from '@/shared/infrastructure/redis/upstash-redis.module';
-import { NotificationService } from '@/modules/notification/application/services/notification.service';
+import { UserTierUpdatedEvent } from '@/shared/domain/events/user.events';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { UserTier } from '@prisma/client';
 
 @Controller('users')
@@ -33,11 +34,10 @@ export class UserController {
     private readonly prisma: PrismaService,
     @Inject(UPSTASH_REDIS_CLIENT)
     private readonly redis: Redis,
-    private readonly notificationService: NotificationService,
+    private readonly eventEmitter: EventEmitter2,
   ) {}
 
   @Get('admin/all')
-  @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('ADMIN')
   async getAllUsers() {
     console.log('📡 [UserController] Admin fetching all users');
@@ -155,7 +155,6 @@ export class UserController {
   }
 
   @Patch('admin/:id/tier')
-  @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('ADMIN')
   async updateUserTier(
     @Param('id') id: string,
@@ -166,7 +165,9 @@ export class UserController {
       throw new BadRequestException('Invalid tier');
     }
 
-    console.log(`🔐 [UserController] Admin updating user ${id} tier to ${tier}`);
+    console.log(
+      `🔐 [UserController] Admin updating user ${id} tier to ${tier}`,
+    );
 
     // 1. Update user tier in DB
     const updatedUser = await this.prisma.user.update({
@@ -196,18 +197,17 @@ export class UserController {
         const ttl = await this.redis.ttl(key);
         const newTtl = ttl > 0 ? ttl : 900;
         await this.redis.set(key, JSON.stringify(parsed), { ex: newTtl });
-        console.log(`⚡ [UserController] Updated session ${key} for user ${id}`);
+        console.log(
+          `⚡ [UserController] Updated session ${key} for user ${id}`,
+        );
       }
     }
 
     // 3. Create a notification to trigger a real-time event for SSE (disguised as technical sync)
-    await this.notificationService.create({
-      userId: id,
-      type: 'SYNC_LAYOUT',
-      title: 'Đồng bộ hóa giao diện 🔄',
-      message: 'Cấu hình giao diện của bạn đã được đồng bộ hóa thành công.',
-      data: {},
-    });
+    this.eventEmitter.emit(
+      'user.tier.updated',
+      new UserTierUpdatedEvent(id, tier),
+    );
 
     return {
       success: true,

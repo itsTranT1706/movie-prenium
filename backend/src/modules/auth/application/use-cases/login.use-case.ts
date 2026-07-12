@@ -35,7 +35,7 @@ export class LoginUseCase {
     @Inject(UPSTASH_REDIS_CLIENT)
     private readonly redis: Redis,
     private readonly prisma: PrismaService,
-  ) { }
+  ) {}
 
   async execute(dto: LoginDto): Promise<Result<LoginResult>> {
     // Find user by email
@@ -54,11 +54,11 @@ export class LoginUseCase {
     }
 
     const sessionId = uuidv4();
-    const payload = { 
-      userId: user.id, 
-      email: user.email, 
+    const payload = {
+      userId: user.id,
+      email: user.email,
       sessionId,
-      rememberMe: !!dto.rememberMe
+      rememberMe: !!dto.rememberMe,
     };
 
     // Save session in Upstash Redis (TTL 15 minutes = 900 seconds)

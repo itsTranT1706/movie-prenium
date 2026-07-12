@@ -20,7 +20,7 @@ import {
   LoginDto,
 } from '../../application';
 import { JwtRefreshGuard } from '../guards';
-import { Public } from '../decorators/public.decorator';
+import { Public } from '@/shared/infrastructure/auth/decorators';
 import { UseGuards } from '@nestjs/common';
 import { TokenPayload } from '../../domain';
 
@@ -28,7 +28,10 @@ const REFRESH_COOKIE_NAME = 'refreshToken';
 const COOKIE_OPTIONS = {
   httpOnly: true,
   secure: process.env.NODE_ENV === 'production',
-  sameSite: process.env.NODE_ENV === 'production' ? 'none' as const : 'lax' as const,
+  sameSite:
+    process.env.NODE_ENV === 'production'
+      ? ('none' as const)
+      : ('lax' as const),
   maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days in ms
   path: '/',
 };
@@ -41,7 +44,7 @@ export class AuthController {
     private readonly refreshTokenUseCase: RefreshTokenUseCase,
     private readonly logoutUseCase: LogoutUseCase,
     private readonly getMeUseCase: GetMeUseCase,
-  ) { }
+  ) {}
 
   @Public()
   @Post('register')
@@ -93,13 +96,13 @@ export class AuthController {
     }
 
     const { user, accessToken, refreshToken } = result.value;
-    
+
     // Set cookie options based on rememberMe
     const cookieOptions = { ...COOKIE_OPTIONS };
     if (!dto.rememberMe) {
       delete (cookieOptions as any).maxAge; // Session cookie
     }
-    
+
     res.cookie(REFRESH_COOKIE_NAME, refreshToken, cookieOptions);
 
     return {
@@ -151,17 +154,19 @@ export class AuthController {
     }
 
     const { accessToken, refreshToken: newRefreshToken } = result.value;
-    
+
     // Preserve cookie persistence if original login was "Remember Me"
     const cookieOptions = { ...COOKIE_OPTIONS };
     const rememberMe = !!(req.user as any)?.rememberMe;
-    
-    console.log(`🔄 [AuthController] Refreshing token. RememberMe: ${rememberMe}`);
-    
+
+    console.log(
+      `🔄 [AuthController] Refreshing token. RememberMe: ${rememberMe}`,
+    );
+
     if (!rememberMe) {
       delete (cookieOptions as any).maxAge;
     }
-    
+
     res.cookie(REFRESH_COOKIE_NAME, newRefreshToken, cookieOptions);
 
     return { success: true, data: { accessToken } };

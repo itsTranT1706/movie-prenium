@@ -19,7 +19,7 @@ export class RefreshTokenUseCase {
     @Inject(UPSTASH_REDIS_CLIENT)
     private readonly redis: Redis,
     private readonly prisma: PrismaService,
-  ) { }
+  ) {}
 
   async execute(
     incomingRefreshToken: string,
@@ -35,10 +35,7 @@ export class RefreshTokenUseCase {
       where: { token: incomingRefreshToken },
     });
 
-    if (
-      !storedToken ||
-      storedToken.expiresAt < new Date()
-    ) {
+    if (!storedToken || storedToken.expiresAt < new Date()) {
       return Result.fail(new Error('Refresh token revoked or expired'));
     }
 
@@ -54,7 +51,9 @@ export class RefreshTokenUseCase {
         return Result.fail(new Error('Concurrent refresh request rejected'));
       }
 
-      console.warn(`❌ [RefreshTokenUseCase] Malicious reuse detected for user ${payload.userId}. Token revoked at ${storedToken.updatedAt.toISOString()}, current time ${now.toISOString()}. Diff: ${now.getTime() - storedToken.updatedAt.getTime()}ms`);
+      console.warn(
+        `❌ [RefreshTokenUseCase] Malicious reuse detected for user ${payload.userId}. Token revoked at ${storedToken.updatedAt.toISOString()}, current time ${now.toISOString()}. Diff: ${now.getTime() - storedToken.updatedAt.getTime()}ms`,
+      );
 
       // Possible malicious token reuse — revoke all for this user (security)
       await this.prisma.refreshToken.updateMany({

@@ -1,8 +1,13 @@
-import { Injectable, ExecutionContext, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import {
+  Injectable,
+  ExecutionContext,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { AuthGuard } from '@nestjs/passport';
-import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
-import { TierGuard } from './tier.guard';
+import { IS_PUBLIC_KEY } from '@/shared/infrastructure/auth/decorators/public.decorator';
+import { TierGuard } from '@/shared/infrastructure/auth/guards/tier.guard';
 
 @Injectable()
 export class JwtAuthGuard extends AuthGuard('jwt') {
@@ -61,9 +66,12 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
 
   handleRequest(err: any, user: any, info: any, context: ExecutionContext) {
     if (err || !user) {
-      const classGuards = this.reflector.get<any[]>('__guards__', context.getClass()) || [];
-      const handlerGuards = this.reflector.get<any[]>('__guards__', context.getHandler()) || [];
-      const hasTierGuard = classGuards.includes(TierGuard) || handlerGuards.includes(TierGuard);
+      const classGuards =
+        this.reflector.get<any[]>('__guards__', context.getClass()) || [];
+      const handlerGuards =
+        this.reflector.get<any[]>('__guards__', context.getHandler()) || [];
+      const hasTierGuard =
+        classGuards.includes(TierGuard) || handlerGuards.includes(TierGuard);
 
       if (hasTierGuard) {
         throw new NotFoundException();

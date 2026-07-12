@@ -53,7 +53,9 @@ export class RegisterUseCase {
 
     // Generate user ID
     const userId = uuidv4();
-    const avatarFallback = this.configService.get<string>('app.avatarFallbackUrl');
+    const avatarFallback = this.configService.get<string>(
+      'app.avatarFallbackUrl',
+    );
     const avatarUrl = `${avatarFallback}?u=${userId}`;
 
     // Create user entity
@@ -72,7 +74,12 @@ export class RegisterUseCase {
     await this.userRepository.save(user);
 
     const sessionId = uuidv4();
-    const payload = { userId: user.id, email: user.email, sessionId, rememberMe: false };
+    const payload = {
+      userId: user.id,
+      email: user.email,
+      sessionId,
+      rememberMe: false,
+    };
 
     // Save session in Upstash Redis (TTL 15 minutes = 900 seconds)
     await this.redis.set(
