@@ -1,0 +1,83 @@
+model User {
+  id            String                     @id @default(uuid())
+  email         String                     @unique
+  password      String
+  name          String?
+  avatar        String?
+  backdrop      String?
+  bio           String?
+  gender        String?
+  role          UserRole                   @default(USER)
+  tier          UserTier                   @default(FREE)
+  createdAt     DateTime                   @default(now())
+  updatedAt     DateTime                   @updatedAt
+  commentVotes  CommentVote[]
+  comments      Comment[]
+  favorites     Favorite[]
+  reactions     MovieReaction[]
+  refreshTokens RefreshToken[]
+  watchHistory  WatchHistory[]
+  watchMessages WatchTogetherMessage[]
+  joinedRooms   WatchTogetherParticipant[]
+  hostedRooms   WatchTogetherRoom[]        @relation("RoomOwner")
+  notifications Notification[]
+  mentions      Comment[]                  @relation("MentionReplies")
+  watchlists    Watchlist[]
+  skipIntros    SkipIntro[]
+  skipIntroVotes SkipIntroVote[]
+
+  @@map("users")
+  @@schema("public")
+}
+
+
+model RefreshToken {
+  id        String   @id @default(uuid())
+  token     String   @unique
+  userId    String
+  expiresAt DateTime
+  isRevoked Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([token])
+  @@map("refresh_tokens")
+  @@schema("public")
+}
+
+
+enum UserRole {
+  USER
+  ADMIN
+
+  @@schema("public")
+}
+
+
+enum UserTier {
+  FREE
+  PRO
+
+  @@schema("public")
+}
+
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  type      String // SYSTEM, BADGE_EARNED, REPLY_COMMENT...
+  title     String
+  message   String
+  data      Json? // Extra metadata like linkUrl, iconUrl...
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead])
+  @@index([userId, createdAt])
+  @@map("notifications")
+  @@schema("public")
+}

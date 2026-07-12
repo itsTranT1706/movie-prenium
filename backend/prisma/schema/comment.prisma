@@ -1,0 +1,49 @@
+model Comment {
+  id              String        @id @default(uuid())
+  userId          String
+  movieId         String
+  parentId        String?
+  content         String
+  isSpoiler       Boolean       @default(false)
+  upvotes         Int           @default(0)
+  downvotes       Int           @default(0)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  imageUrl        String?
+  type            MessageType   @default(TEXT)
+  votes           CommentVote[]
+  parent          Comment?      @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies         Comment[]     @relation("CommentReplies")
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  repliedToUserId String?
+  repliedTo       User?         @relation("MentionReplies", fields: [repliedToUserId], references: [id])
+
+  @@index([movieId])
+  @@index([parentId])
+  @@index([userId, createdAt])
+  @@map("comments")
+  @@schema("public")
+}
+
+
+model CommentVote {
+  id        String   @id @default(uuid())
+  userId    String
+  commentId String
+  voteType  VoteType
+  createdAt DateTime @default(now())
+  comment   Comment  @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, commentId])
+  @@map("comment_votes")
+  @@schema("public")
+}
+
+
+enum VoteType {
+  UPVOTE
+  DOWNVOTE
+
+  @@schema("public")
+}

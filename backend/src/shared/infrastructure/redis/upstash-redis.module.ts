@@ -14,7 +14,9 @@ export const UPSTASH_REDIS_CLIENT = 'UPSTASH_REDIS_CLIENT';
         const token = configService.get<string>('UPSTASH_REDIS_REST_TOKEN');
 
         if (!url || !token) {
-          throw new Error('Upstash Redis credentials are not configured in environment variables');
+          throw new Error(
+            'Upstash Redis credentials are not configured in environment variables',
+          );
         }
 
         return new Redis({

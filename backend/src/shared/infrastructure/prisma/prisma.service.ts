@@ -27,7 +27,9 @@ export class PrismaService
         connectionString: configService.get<string>('database.url'),
         max: configService.get<number>('database.maxConnections'),
         idleTimeoutMillis: configService.get<number>('database.idleTimeout'),
-        connectionTimeoutMillis: configService.get<number>('database.connectionTimeout'),
+        connectionTimeoutMillis: configService.get<number>(
+          'database.connectionTimeout',
+        ),
       });
       PrismaService.pool = pool;
     }

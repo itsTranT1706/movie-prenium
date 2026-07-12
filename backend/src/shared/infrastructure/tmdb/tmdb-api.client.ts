@@ -263,7 +263,7 @@ export class TMDBApiClient {
   ): Promise<T> {
     const url = new URL(`${this.config.baseUrl}${endpoint}`);
     url.searchParams.set('api_key', this.config.apiKey);
-    
+
     // Hỗ trợ tiếng Việt vi-VN, fallback tiếng Anh en-US để chuẩn hóa chữ Latinh
     url.searchParams.set('language', 'vi-VN,en-US');
 
@@ -487,9 +487,7 @@ export class TMDBApiClient {
   /**
    * Get TV show credits (cast & crew)
    */
-  async getTVShowCredits(
-    tvId: number | string,
-  ): Promise<TMDBCreditsResponse> {
+  async getTVShowCredits(tvId: number | string): Promise<TMDBCreditsResponse> {
     return this.get<TMDBCreditsResponse>(`/tv/${tvId}/credits`);
   }
 

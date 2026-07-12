@@ -1,0 +1,242 @@
+model Movie {
+  id                  String              @id @default(uuid())
+  externalId          String?
+  title               String
+  mediaType           MediaType           @default(MOVIE)
+  description         String?
+  posterUrl           String?
+  backdropUrl         String?
+  releaseDate         DateTime?
+  duration            Int?
+  rating              Float?
+  genres              String[]
+  provider            String              @default("tmdb")
+  streamUrl           String?
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+  imdbId              String?
+  originalLanguage    String?
+  originalTitle       String?
+  trailerUrl          String?
+  backdrops           String[]
+  logoUrl             String?
+  posters             String[]
+  slug                String?
+  status              String?
+  episodeCurrent      String?
+  time                String?
+  quality             String?
+  lang                String?
+  modifiedAt          DateTime?
+  favorites           Favorite[]
+  watchHistory        WatchHistory[]
+  watchlistMovies     WatchlistMovie[]
+  actors              Actor[]
+  productionCompanies ProductionCompany[]
+  collectionMovies    CollectionMovie[]
+  subtitles           Subtitle[]
+  isBilingual         Boolean             @default(false)
+
+  @@index([slug])
+  @@map("movies")
+  @@schema("public")
+}
+
+
+model Actor {
+  id                 String   @id @default(uuid())
+  externalId         String   @unique
+  name               String
+  profileUrl         String?
+  knownForDepartment String?
+  createdAt          DateTime @default(now())
+  movies             Movie[]
+
+  @@map("actors")
+  @@schema("public")
+}
+
+
+model ProductionCompany {
+  id            String   @id @default(uuid())
+  externalId    String   @unique // TMDB Company ID
+  name          String
+  logoUrl       String?
+  backdropUrl   String?
+  originCountry String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  movies        Movie[]
+
+  @@map("production_companies")
+  @@schema("public")
+}
+
+
+model Favorite {
+  id                  String             @id @default(uuid())
+  userId              String
+  movieId             String
+  notifyOnNewEpisode  Boolean            @default(false)
+  notifyWhenAvailable Boolean            @default(false)
+  availabilityStatus  AvailabilityStatus @default(PENDING)
+  createdAt           DateTime           @default(now())
+  movie               Movie              @relation(fields: [movieId], references: [id], onDelete: Cascade)
+  user                User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, movieId])
+  @@index([notifyWhenAvailable, availabilityStatus])
+  @@map("favorites")
+  @@schema("public")
+}
+
+
+enum AvailabilityStatus {
+  PENDING
+  NOTIFIED
+  DISMISSED
+
+  @@schema("public")
+}
+
+
+model Watchlist {
+  id          String           @id @default(uuid())
+  userId      String
+  name        String
+  description String?
+  isPublic    Boolean          @default(false)
+  coverImage  String?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  movies      WatchlistMovie[]
+
+  @@index([userId])
+  @@map("watchlists")
+  @@schema("public")
+}
+
+
+model WatchlistMovie {
+  id          String    @id @default(uuid())
+  watchlistId String
+  movieId     String
+  note        String?
+  addedAt     DateTime  @default(now())
+  watchlist   Watchlist @relation(fields: [watchlistId], references: [id], onDelete: Cascade)
+  movie       Movie     @relation(fields: [movieId], references: [id], onDelete: Cascade)
+
+  @@unique([watchlistId, movieId])
+  @@index([watchlistId])
+  @@map("watchlist_movies")
+  @@schema("public")
+}
+
+
+model WatchHistory {
+  id                String   @id @default(uuid())
+  userId            String
+  movieId           String
+  completed         Boolean  @default(false)
+  episodeNumber     Int?
+  watchedTime       Float    @default(0)
+  duration          Float    @default(0)
+  firstWatchedAt    DateTime @default(now())
+  lastWatchedAt     DateTime @default(now())
+  serverName        String?
+  serverDisplayName String?
+  movie             Movie    @relation(fields: [movieId], references: [id], onDelete: Cascade)
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, movieId], name: "userId_movieId")
+  @@map("watch_history")
+  @@schema("public")
+}
+
+
+model MovieReaction {
+  id        String       @id @default(uuid())
+  userId    String
+  movieId   String
+  reaction  ReactionType
+  score     Int
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+  review    String?
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, movieId])
+  @@index([movieId])
+  @@map("movie_reactions")
+  @@schema("public")
+}
+
+
+enum MediaType {
+  MOVIE
+  TV
+
+  @@schema("public")
+}
+
+
+enum ReactionType {
+  MASTERPIECE
+  LOVE
+  GOOD
+  MEH
+
+  @@schema("public")
+}
+
+
+model Collection {
+  id               String            @id @default(uuid())
+  tmdbId           String?           @unique
+  name             String
+  slug             String            @unique
+  description      String?
+  posterUrl        String?
+  backdropUrl      String?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  collectionMovies CollectionMovie[]
+
+  @@index([tmdbId])
+  @@map("collections")
+  @@schema("public")
+}
+
+
+model CollectionMovie {
+  id           String     @id @default(uuid())
+  collectionId String
+  movieId      String
+  order        Int        @default(0)
+  collection   Collection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  movie        Movie      @relation(fields: [movieId], references: [id], onDelete: Cascade)
+
+  @@unique([collectionId, movieId])
+  @@map("collection_movies")
+  @@schema("public")
+}
+
+
+model Subtitle {
+  id            String   @id @default(uuid())
+  movieId       String
+  episodeNumber Int?
+  language      String
+  label         String
+  url           String
+  isDefault     Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  movie Movie @relation(fields: [movieId], references: [id], onDelete: Cascade)
+
+  @@index([movieId, episodeNumber])
+  @@map("subtitles")
+  @@schema("public")
+}

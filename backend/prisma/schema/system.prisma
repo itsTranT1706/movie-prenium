@@ -1,0 +1,84 @@
+model crawler_state {
+  id          String        @id @default("ophim_full_sync")
+  status      CrawlerStatus @default(IDLE)
+  currentPage Int           @default(1)
+  totalPages  Int           @default(0)
+  totalItems  Int           @default(0)
+  lastUpdated DateTime
+
+  @@schema("public")
+}
+
+
+model sync_history {
+  id           String     @id
+  movieId      String?
+  externalId   String
+  source       String
+  type         SyncType   @default(AUTO)
+  status       SyncStatus @default(PENDING)
+  errorMessage String?
+  details      Json?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime
+
+  @@schema("public")
+}
+
+
+enum CrawlerStatus {
+  IDLE
+  RUNNING
+  PAUSED
+  FAILED
+  COMPLETED
+
+  @@schema("public")
+}
+
+
+enum SyncStatus {
+  PENDING
+  SUCCESS
+  FAILED
+
+  @@schema("public")
+}
+
+
+enum SyncType {
+  MANUAL
+  AUTO
+
+  @@schema("public")
+}
+
+
+model MovieSyncState {
+  id            String   @id @default(uuid())
+  movieSlug     String   @unique // KKPhim slug
+  tmdbId        String? // TMDB ID (Optional)
+  latestEpisode String // Ví dụ: "Tập 12"
+  modifiedTime  DateTime // Giá trị modified.time từ API
+  updatedAt     DateTime @updatedAt
+
+  @@map("movie_sync_states")
+  @@schema("public")
+}
+
+
+model CronJobLog {
+  id             String    @id @default(uuid())
+  jobName        String // Tên Job (VD: "MovieSyncCron")
+  status         String // Trạng thái: "RUNNING", "SUCCESS", "FAILED"
+  startedAt      DateTime  @default(now())
+  completedAt    DateTime?
+  durationMs     Int? // Tổng thời gian chạy (milliseconds)
+  processedCount Int       @default(0) // Số lượng phim đã quét
+  alertCount     Int       @default(0) // Số lượng tập mới phát hiện được
+  errorMessage   String?   @db.Text // Chi tiết lỗi nếu bị crash/FAILED
+
+  @@index([jobName, startedAt])
+  @@map("cron_job_logs")
+  @@schema("public")
+}

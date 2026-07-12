@@ -1,0 +1,41 @@
+model SkipIntro {
+  id            String        @id @default(uuid())
+  movieId       String
+  episodeNumber Int?
+  introStart    Float
+  introEnd      Float
+  status        SkipIntroStatus @default(PENDING)
+  contributorId String?
+  voteCount     Int           @default(0)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  votes         SkipIntroVote[]
+  contributor   User?         @relation(fields: [contributorId], references: [id], onDelete: SetNull)
+
+  @@index([movieId, episodeNumber])
+  @@index([status])
+  @@map("skip_intros")
+  @@schema("public")
+}
+
+model SkipIntroVote {
+  id          String   @id @default(uuid())
+  skipIntroId String
+  userId      String
+  voteType    VoteType
+  createdAt   DateTime @default(now())
+  skipIntro   SkipIntro @relation(fields: [skipIntroId], references: [id], onDelete: Cascade)
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([skipIntroId, userId])
+  @@map("skip_intro_votes")
+  @@schema("public")
+}
+
+enum SkipIntroStatus {
+  PENDING
+  APPROVED
+  REJECTED
+
+  @@schema("public")
+}

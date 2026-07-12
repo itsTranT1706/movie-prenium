@@ -1,0 +1,85 @@
+model TopBanner {
+  id             String    @id @default(uuid())
+  externalId     String?   @unique
+  title          String
+  originalTitle  String?
+  mediaType      MediaType @default(MOVIE)
+  description    String?
+  posterUrl      String?
+  backdropUrl    String?
+  logoUrl        String?
+  trailerUrl     String?
+  releaseDate    DateTime?
+  duration       Int?
+  rating         Float?
+  genres         String[]
+  episodeCurrent String?
+  quality        String?
+  lang           String?
+  order          Int       @default(0)
+  isActive       Boolean   @default(true)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  backdrops      String[]
+  posters        String[]
+  slug           String?
+
+  @@index([slug])
+  @@map("top_banners")
+  @@schema("public")
+}
+
+
+model CuratedMovie {
+  id             String      @id @default(uuid())
+  externalId     String?
+  slug           String?
+  title          String
+  originalTitle  String?
+  mediaType      MediaType   @default(MOVIE)
+  description    String?
+  posterUrl      String?
+  backdropUrl    String?
+  logoUrl        String?
+  trailerUrl     String?
+  releaseDate    DateTime?
+  duration       Int?
+  rating         Float?
+  genres         String[]
+  episodeCurrent String?
+  quality        String?
+  lang           String?
+  backdrops      String[]
+  posters        String[]
+  order          Int         @default(0)
+  listKey        String
+  isActive       Boolean     @default(true)
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+  ageRating      String?
+  category       String?
+  list           CuratedList @relation(fields: [listKey], references: [key], onDelete: Cascade)
+
+  @@unique([listKey, externalId])
+  @@index([listKey, order])
+  @@index([slug])
+  @@map("curated_movies")
+  @@schema("public")
+}
+
+
+model CuratedList {
+  id          String         @id @default(uuid())
+  key         String         @unique
+  title       String
+  description String?
+  layoutType  String         @default("POSTER_ROW")
+  isActive    Boolean        @default(true)
+  order       Int            @default(0)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  movies      CuratedMovie[]
+
+  @@map("curated_lists")
+  @@schema("public")
+}

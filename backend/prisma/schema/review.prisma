@@ -1,0 +1,123 @@
+model ReviewCategory {
+  id          String          @id @default(uuid())
+  name        String
+  slug        String          @unique
+  description String?
+  logo        String?
+  color       String?
+  order       Int             @default(0)
+  isActive    Boolean         @default(true)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  posts       ReviewPost[]    @relation("PostToCategory")
+  sections    ReviewSection[]
+
+  @@map("review_categories")
+  @@schema("reviews")
+}
+
+
+model ReviewSection {
+  id              String         @id @default(uuid())
+  name            String
+  slug            String
+  description     String?
+  layoutType      String         @default("SPOTLIGHT")
+  order           Int            @default(0)
+  isActive        Boolean        @default(true)
+  categoryId      String
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  backgroundColor String?
+  category        ReviewCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  posts           ReviewPost[]
+
+  @@unique([categoryId, slug])
+  @@index([categoryId, order])
+  @@map("review_sections")
+  @@schema("reviews")
+}
+
+
+model ReviewPost {
+  id         String           @id @default(uuid())
+  title      String
+  slug       String           @unique
+  content    String           @db.Text
+  thumbnail  String?
+  backdrop   String?
+  logoUrl    String?
+  images     String[] // For gallery/slideshow
+  color      String? // Custom theme color
+  excerpt    String?
+  viewCount  Int              @default(0)
+  isFeatured Boolean          @default(false)
+  status     ReviewPostStatus @default(DRAFT)
+  movieSlug  String? // Link to public.Movie.slug or MovieStandard.slug
+  tmdbId     Int? // For enrichment from TMDB
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+  authorId   String
+  sectionId  String?
+  categories ReviewCategory[] @relation("PostToCategory")
+  section    ReviewSection?   @relation(fields: [sectionId], references: [id], onDelete: SetNull)
+  comments   ReviewComment[]
+  likes      ReviewLike[]
+
+  @@index([slug])
+  @@index([movieSlug])
+  @@index([authorId])
+  @@index([sectionId])
+  @@map("review_posts")
+  @@schema("reviews")
+}
+
+
+enum ReviewPostStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+
+  @@schema("reviews")
+}
+
+
+model ReviewComment {
+  id        String          @id @default(uuid())
+  postId    String
+  userId    String
+  content   String          @db.Text
+  parentId  String?
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+  post      ReviewPost      @relation(fields: [postId], references: [id], onDelete: Cascade)
+  parent    ReviewComment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies   ReviewComment[] @relation("CommentReplies")
+
+  @@index([postId])
+  @@index([userId])
+  @@map("review_comments")
+  @@schema("reviews")
+}
+
+
+model ReviewLike {
+  id        String     @id @default(uuid())
+  postId    String
+  userId    String
+  type      LikeType
+  createdAt DateTime   @default(now())
+  post      ReviewPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, postId])
+  @@map("review_likes")
+  @@schema("reviews")
+}
+
+
+enum LikeType {
+  LIKE
+  DISLIKE
+
+  @@schema("reviews")
+}

@@ -16,11 +16,17 @@ export class TMDBConfigService {
   }
 
   get baseUrl(): string {
-    return this.configService.get<string>('tmdb.baseUrl') || 'https://api.themoviedb.org/3';
+    return (
+      this.configService.get<string>('tmdb.baseUrl') ||
+      'https://api.themoviedb.org/3'
+    );
   }
 
   get imageBaseUrl(): string {
-    return this.configService.get<string>('tmdb.imageBaseUrl') || 'https://image.tmdb.org/t/p';
+    return (
+      this.configService.get<string>('tmdb.imageBaseUrl') ||
+      'https://image.tmdb.org/t/p'
+    );
   }
 
   /**

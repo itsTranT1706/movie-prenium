@@ -1,0 +1,105 @@
+model WatchTogetherRoom {
+  id                  String                     @id @default(uuid())
+  ownerId             String
+  movieId             String
+  title               String
+  visibility          RoomVisibility
+  password            String?
+  posterUrl           String?
+  backdropUrl         String?
+  maxParticipants     Int                        @default(16)
+  currentParticipants Int                        @default(0)
+  status              RoomStatus                 @default(WAITING)
+  agoraChannelName    String                     @unique
+  createdAt           DateTime                   @default(now())
+  updatedAt           DateTime                   @updatedAt
+  playbackRate        Float                      @default(1.0)
+  serverTime          BigInt                     @default(0)
+  syncState           String                     @default("paused")
+  videoTime           Float                      @default(0)
+  currentEpisode      Int                        @default(1)
+  serverIndex         Int                        @default(0)
+  publicCode          String                     @unique @default(cuid())
+  messages            WatchTogetherMessage[]
+  participants        WatchTogetherParticipant[]
+  owner               User                       @relation("RoomOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([visibility, status])
+  @@index([ownerId])
+  @@map("watch_together_rooms")
+  @@schema("public")
+}
+
+
+model WatchTogetherParticipant {
+  id             String            @id @default(uuid())
+  userId         String
+  roomId         String
+  role           ParticipantRole   @default(VIEWER)
+  isVideoEnabled Boolean           @default(true)
+  isAudioEnabled Boolean           @default(true)
+  socketId       String
+  agoraUid       Int
+  joinedAt       DateTime          @default(now())
+  room           WatchTogetherRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  user           User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, roomId])
+  @@index([roomId])
+  @@map("watch_together_participants")
+  @@schema("public")
+}
+
+
+model WatchTogetherMessage {
+  id        String            @id @default(uuid())
+  roomId    String
+  userId    String
+  content   String
+  type      MessageType       @default(TEXT)
+  createdAt DateTime          @default(now())
+  room      WatchTogetherRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([roomId, createdAt])
+  @@map("watch_together_messages")
+  @@schema("public")
+}
+
+
+enum RoomVisibility {
+  PUBLIC
+  PRIVATE
+
+  @@schema("public")
+}
+
+
+enum RoomStatus {
+  WAITING
+  ACTIVE
+  PAUSED
+  ENDED
+
+  @@schema("public")
+}
+
+
+enum ParticipantRole {
+  OWNER
+  MODERATOR
+  VIEWER
+
+  @@schema("public")
+}
+
+
+enum MessageType {
+  TEXT
+  EMOJI
+  SYSTEM
+  IMAGE
+  GIF
+
+  @@schema("public")
+}
