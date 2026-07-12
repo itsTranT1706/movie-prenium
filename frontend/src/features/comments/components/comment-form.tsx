@@ -149,7 +149,7 @@ export function CommentForm({
                     // Step 1: Upload image if exists and not already a URL ( Deferred Upload)
                     if (imageFile) {
                         setIsUploadingImage(true);
-                        const result = await apiClient.uploadImage(imageFile);
+                        const result = await apiClient.uploadImage(imageFile, 'comments');
                         if (result.success && result.data?.url) {
                             finalImageUrl = result.data.url;
                         } else {

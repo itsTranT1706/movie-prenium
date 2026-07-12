@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { SlidersHorizontal, PanelLeftClose, PanelLeft, X, Languages, Building2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { FilterBar } from './filter-bar';
@@ -12,7 +13,7 @@ import { CinematicFallback } from '@/shared/components/ui/cinematic-fallback';
 import { SimplePagination } from './simple-pagination';
 import { apiClient } from '@/shared/lib/api';
 import { Movie } from '@/types';
-import { FILTER_DEFAULTS, hasActiveFilters, countActiveFilters } from '@/shared/constants/filter-options';
+import { FILTER_DEFAULTS, hasActiveFilters, countActiveFilters, isUsingOnlyInitialFilters } from '@/shared/constants/filter-options';
 import { useQuery } from '@tanstack/react-query';
 
 export interface MoviesFilterPageProps {
@@ -28,6 +29,8 @@ export interface MoviesFilterPageProps {
     showTrendingBadge?: boolean;
     enablePagination?: boolean;
     spotlightColor?: 'purple' | 'blue' | 'red' | 'gold' | 'green' | 'silver' | 'pink' | 'orange' | 'cyan' | 'emerald';
+    useRoutePagination?: boolean;
+    hideSpotlight?: boolean;
 }
 
 export function MoviesFilterPage({
@@ -43,19 +46,82 @@ export function MoviesFilterPage({
     showTrendingBadge = false,
     enablePagination = true,
     spotlightColor = 'blue',
+    useRoutePagination = false,
+    hideSpotlight = false,
 }: MoviesFilterPageProps) {
     const isMobile = useMediaQuery('(max-width: 768px)');
+    const router = useRouter();
+    const pathname = usePathname();
+    const searchParams = useSearchParams();
+
     const [filters, setFilters] = useState<FilterState>({
-        search: initialSearchQuery,
-        genres: [],
-        countries: [],
-        yearRange: [FILTER_DEFAULTS.YEAR_FROM, FILTER_DEFAULTS.YEAR_TO],
-        languages: [],
-        ...initialFilters,
+        search: initialSearchQuery || (searchParams ? searchParams.get('search') || '' : ''),
+        genres: (searchParams ? searchParams.get('genres')?.split(',').filter(Boolean) : null) || initialFilters.genres || [],
+        countries: (searchParams ? searchParams.get('countries')?.split(',').filter(Boolean) : null) || initialFilters.countries || [],
+        yearRange: [
+            searchParams ? (searchParams.get('yearFrom') ? Number(searchParams.get('yearFrom')) : (initialFilters.yearRange?.[0] || FILTER_DEFAULTS.YEAR_FROM)) : FILTER_DEFAULTS.YEAR_FROM,
+            searchParams ? (searchParams.get('yearTo') ? Number(searchParams.get('yearTo')) : (initialFilters.yearRange?.[1] || FILTER_DEFAULTS.YEAR_TO)) : FILTER_DEFAULTS.YEAR_TO
+        ],
+        languages: (searchParams ? searchParams.get('languages')?.split(',').filter(Boolean) : null) || initialFilters.languages || [],
+        sort: (searchParams ? searchParams.get('sort') || undefined : undefined) || initialFilters.sort,
+        rating: searchParams ? (searchParams.get('rating') ? Number(searchParams.get('rating')) : undefined) : undefined || initialFilters.rating,
+        type: (searchParams ? searchParams.get('type') || undefined : undefined) || initialFilters.type,
     });
-    const [movieType] = useState<string | undefined>(initialFilters.type);
-    const [currentPage, setCurrentPage] = useState(initialPage);
+    const [currentPage, setCurrentPage] = useState(() => {
+        if (searchParams && searchParams.has('page')) {
+            return Number(searchParams.get('page'));
+        }
+        return initialPage;
+    });
     const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
+
+    // Sync state with URL searchParams and initialPage
+    useEffect(() => {
+        if (!searchParams) return;
+        
+        let urlPage = initialPage;
+        if (searchParams.has('page')) {
+            urlPage = Number(searchParams.get('page'));
+        }
+
+        if (urlPage !== currentPage) {
+            setCurrentPage(urlPage);
+        }
+
+        const urlSearch = searchParams.get('search') || '';
+        const urlGenres = (searchParams.has('genres') ? searchParams.get('genres')?.split(',').filter(Boolean) : null) || initialFilters.genres || [];
+        const urlCountries = (searchParams.has('countries') ? searchParams.get('countries')?.split(',').filter(Boolean) : null) || initialFilters.countries || [];
+        const urlYearFrom = searchParams.has('yearFrom') ? Number(searchParams.get('yearFrom')) : (initialFilters.yearRange?.[0] || FILTER_DEFAULTS.YEAR_FROM);
+        const urlYearTo = searchParams.has('yearTo') ? Number(searchParams.get('yearTo')) : (initialFilters.yearRange?.[1] || FILTER_DEFAULTS.YEAR_TO);
+        const urlLanguages = (searchParams.has('languages') ? searchParams.get('languages')?.split(',').filter(Boolean) : null) || initialFilters.languages || [];
+        const urlSort = (searchParams.has('sort') ? searchParams.get('sort') : undefined) || initialFilters.sort;
+        const urlRating = searchParams.has('rating') ? Number(searchParams.get('rating')) : (initialFilters.rating || undefined);
+        const urlType = (searchParams.has('type') ? searchParams.get('type') : undefined) || initialFilters.type;
+
+        const hasFilterDiff =
+            filters.search !== urlSearch ||
+            JSON.stringify(filters.genres) !== JSON.stringify(urlGenres) ||
+            JSON.stringify(filters.countries) !== JSON.stringify(urlCountries) ||
+            filters.yearRange[0] !== urlYearFrom ||
+            filters.yearRange[1] !== urlYearTo ||
+            JSON.stringify(filters.languages) !== JSON.stringify(urlLanguages) ||
+            filters.sort !== urlSort ||
+            filters.rating !== urlRating ||
+            filters.type !== urlType;
+
+        if (hasFilterDiff) {
+            setFilters({
+                search: urlSearch,
+                genres: urlGenres,
+                countries: urlCountries,
+                yearRange: [urlYearFrom, urlYearTo],
+                languages: urlLanguages,
+                sort: urlSort,
+                rating: urlRating,
+                type: urlType,
+            });
+        }
+    }, [searchParams]);
 
     // Unified Search Tabs state
     const [searchTab, setSearchTab] = useState<'movies' | 'actors' | 'companies'>('movies');
@@ -103,15 +169,39 @@ export function MoviesFilterPage({
     }, [initialSearchQuery]);
 
     // Check if user has applied additional filters beyond initial
+    const isOnlyInitialFilters = isUsingOnlyInitialFilters(filters, initialFilters, initialSearchQuery);
+
     const hasAdditionalFilters = hasActiveFilters(filters);
     const activeFilterCount = countActiveFilters(filters);
     const hasActiveFiltersOrSearch = hasAdditionalFilters || !!filters.search || !!filters.type;
 
     // React Query to fetch movies based on filters and pagination
     const { data: queryData, isLoading: isQueryLoading } = useQuery({
-        queryKey: ['movies-filter', { apiEndpoint, filters, currentPage, isMobile, movieType }],
+        queryKey: ['movies-filter', { apiEndpoint, filters, currentPage, isMobile }],
         queryFn: async () => {
-            if (hasActiveFiltersOrSearch) {
+            // When only type is active, use the dedicated type API (mapped to KKPhim's danh-sach API)
+            const onlyType = !!filters.type && !filters.search && !filters.genres.length && !filters.countries.length && !filters.languages.length && !filters.sort && !filters.rating && !filters.year && filters.yearRange[0] === FILTER_DEFAULTS.YEAR_FROM && filters.yearRange[1] === FILTER_DEFAULTS.YEAR_TO;
+            if (onlyType) {
+                const limit = isMobile ? 9 : 18;
+                const response = await apiClient.getMoviesByType(filters.type!, currentPage, limit);
+                if (response.success && response.data) {
+                    const moviesList = response.data as Movie[];
+                    let calcTotalPages = 1;
+                    if (response.pagination?.totalPages) {
+                        calcTotalPages = response.pagination.totalPages;
+                    } else {
+                        calcTotalPages = moviesList.length >= limit ? currentPage + 1 : currentPage;
+                    }
+                    return {
+                        movies: moviesList,
+                        totalPages: calcTotalPages,
+                        totalResults: response.pagination?.total !== undefined ? response.pagination.total : moviesList.length,
+                        isUsingFilterApi: true,
+                    };
+                }
+            }
+
+            if (hasActiveFiltersOrSearch || !apiEndpoint) {
                 const response = await apiClient.filterMovies({
                     search: filters.search || undefined,
                     genres: filters.genres.length > 0 ? filters.genres : undefined,
@@ -120,7 +210,7 @@ export function MoviesFilterPage({
                     yearTo: filters.yearRange[1] !== FILTER_DEFAULTS.YEAR_TO ? filters.yearRange[1] : undefined,
                     year: filters.year,
                     languages: filters.languages.length > 0 ? filters.languages : undefined,
-                    type: filters.type || movieType,
+                    type: filters.type,
                     sort: filters.sort,
                     rating: filters.rating,
                     page: currentPage,
@@ -197,18 +287,47 @@ export function MoviesFilterPage({
     const isLoading = isQueryLoading;
 
     const handleFilterChange = (newFilters: FilterState) => {
-        setFilters(newFilters);
-        setCurrentPage(1);
+        const params = new URLSearchParams();
+        if (newFilters.search) params.set('search', newFilters.search);
+        if (newFilters.genres?.length) params.set('genres', newFilters.genres.join(','));
+        if (newFilters.countries?.length) params.set('countries', newFilters.countries.join(','));
+        if (newFilters.yearRange[0] !== FILTER_DEFAULTS.YEAR_FROM || newFilters.yearRange[1] !== FILTER_DEFAULTS.YEAR_TO) {
+            params.set('yearFrom', String(newFilters.yearRange[0]));
+            params.set('yearTo', String(newFilters.yearRange[1]));
+        }
+        if (newFilters.languages?.length) params.set('languages', newFilters.languages.join(','));
+        if (newFilters.sort) params.set('sort', newFilters.sort);
+        if (newFilters.rating) params.set('rating', String(newFilters.rating));
+        if (newFilters.type) params.set('type', newFilters.type);
+        
+        params.set('page', '1');
+        const targetPath = pathname.includes('/page/') ? baseUrl : pathname;
+        router.push(`${targetPath}?${params.toString()}`);
     };
 
     const handlePageChange = (page: number) => {
         window.scrollTo({ top: 0, behavior: 'smooth' });
-        setCurrentPage(page);
+        
+        // Nếu bật useRoutePagination và người dùng không dùng thêm bộ lọc nào, dùng thư mục page tĩnh
+        if (useRoutePagination && isOnlyInitialFilters) {
+            if (page === 1) {
+                router.push(baseUrl);
+            } else {
+                router.push(`${baseUrl}/page/${page}`);
+            }
+        } else {
+            // Ngược lại, dùng Query Params để Server/Client tự lọc động
+            const params = new URLSearchParams(searchParams ? searchParams.toString() : '');
+            params.set('page', String(page));
+            // Đảm bảo không dính hậu tố /page/.. trên URL nếu dùng query
+            const targetPath = pathname.includes('/page/') ? baseUrl : pathname;
+            router.push(`${targetPath}?${params.toString()}`);
+        }
     };
 
     return (
         <div className="min-h-screen bg-[#0a0a0a] pt-16 lg:pt-20 relative overflow-hidden">
-            <StageSpotlight color={spotlightColor} intensity="high" />
+            {!hideSpotlight && <StageSpotlight color={spotlightColor} intensity="high" />}
 
             {/* Mobile Filter Drawer */}
             <MobileFilterDrawer

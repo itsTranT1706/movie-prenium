@@ -156,8 +156,7 @@ export default function MovieCard({ movie, enablePreview = true, priority = fals
                 href={`/movies/${movieLink}`}
                 className="block"
             >
-                {/* Poster Container - Fixed aspect ratio */}
-                <div className={`relative w-full ${aspectClass} overflow-hidden rounded-lg bg-gray-800 ${isDesktop ? 'ring-1 ring-white/10 shadow-md' : 'shadow-sm'} ${isActive ? 'border-[3.5px] border-white shadow-[0_0_25px_rgba(255,255,255,0.5)] z-20' : ''}`}>
+                <div className={`relative w-full ${aspectClass} overflow-hidden rounded-lg bg-gray-800 ${isDesktop ? 'shadow-md' : 'shadow-sm'} ${isActive ? 'border-[3.5px] border-white shadow-[0_0_25px_rgba(255,255,255,0.5)] z-20' : ''}`}>
                     {/* Skeleton Loading Placeholder */}
                     {!imageLoaded && !imageError && displayPoster && (
                         <div className="absolute inset-0 bg-gray-800" />

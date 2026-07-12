@@ -764,6 +764,9 @@ export function MovieDetailClient({
                         <div className="flex flex-col lg:flex-row gap-8 lg:gap-0">
                             {/* Left Column: Episodes + Comments */}
                             <div className="flex-1 min-w-0 lg:pr-8">
+                                <div className="block lg:hidden mb-6">
+                                    <CommunityPulse movie={movie} comments={comments} />
+                                </div>
 
                                 {activeContentTab === 'episodes' ? (
                                     seasons && seasons.length > 0 ? (

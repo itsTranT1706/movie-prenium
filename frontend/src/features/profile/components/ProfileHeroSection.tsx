@@ -52,8 +52,8 @@ export const ProfileHeroSection: React.FC<ProfileHeroSectionProps> = ({
 
     try {
       setIsUploading(true);
-      // 1. Upload to backend proxy -> freeimage.host
-      const uploadResult = await apiClient.uploadImage(file);
+      // Upload to server
+      const uploadResult = await apiClient.uploadImage(file, 'avatars');
 
       if (uploadResult.success && uploadResult.data?.url) {
         const newAvatarUrl = uploadResult.data.url;

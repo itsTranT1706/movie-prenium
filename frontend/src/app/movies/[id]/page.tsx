@@ -7,8 +7,9 @@ import { serverApi } from '@/shared/lib/api/server';
 import { notFound } from 'next/navigation';
 import { isNumericId } from '@/shared/lib/utils/movie-url';
 
-// Force dynamic rendering for this page
-export const dynamic = 'force-dynamic';
+// Sử dụng ISR (Incremental Static Regeneration)
+// Cache trang trong 1 giờ (3600 giây), sau đó tự động revalidate ở background khi có request mới
+export const revalidate = 3600;
 
 export default async function MovieDetailPage({ params }: { params: Promise<{ id: string }> }) {
     const { id } = await params;

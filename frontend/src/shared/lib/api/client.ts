@@ -7,6 +7,7 @@ import { StreamingService, streamingService } from '@/features/watch/api';
 import { watchTogetherService } from '@/features/watch-together/api/watch-together.service';
 import RecommendationService, { recommendationService } from '@/features/movies/api/recommendation.service';
 import { NotificationService, notificationService } from '@/features/notification';
+import { skipIntroService } from '@/features/skip-intro/api';
 
 // ---------------------------------------------------------------------------
 // Shared token management across all service instances
@@ -23,6 +24,7 @@ const setAccessToken = (token: string | null) => {
     commentService.setAccessToken(token);
     watchTogetherService.setAccessToken(token);
     notificationService.setAccessToken(token);
+    skipIntroService.setAccessToken(token);
 };
 
 const getAccessToken = () => authService.getAccessToken();
@@ -127,9 +129,12 @@ export const apiClient = {
     deleteRoom: watchTogetherService.deleteRoom.bind(watchTogetherService),
 
     // Images
-    uploadImage: async (file: File) => {
+    uploadImage: async (file: File, folder?: string) => {
         const formData = new FormData();
         formData.append('image', file);
+        if (folder) {
+            formData.append('folder', folder);
+        }
         return authService.request<any>('/images/upload', {
             method: 'POST',
             body: formData,

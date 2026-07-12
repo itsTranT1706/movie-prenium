@@ -18,7 +18,8 @@ import {
     FileText,
     BellRing,
     Users,
-    Subtitles
+    Subtitles,
+    SkipForward
 } from 'lucide-react';
 import { cn } from '@/shared/lib/utils';
 
@@ -35,6 +36,7 @@ const navItems = [
     { name: 'Thống kê', href: '/admin/analytics', icon: BarChart3 },
     { name: 'Giám sát CronJob', href: '/admin/cron-logs', icon: Activity },
     { name: 'Đồng bộ Diễn viên', href: '/admin/actor-sync', icon: Users },
+    { name: 'Skip Intro', href: '/admin/skip-intro', icon: SkipForward },
 ];
 
 export function AdminSidebar() {

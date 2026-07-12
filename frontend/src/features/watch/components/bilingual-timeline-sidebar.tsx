@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { X, Search, ChevronDown, Upload, ArrowRightLeft } from 'lucide-react';
-import { parseSRT, SubtitleCue, formatTime } from '@/shared/lib/subtitle-utils';
+import { parseSRT, SubtitleCue, formatTime, findCueByTime } from '@/shared/lib/subtitle-utils';
 
 interface BilingualTimelineSidebarProps {
   isOpen: boolean;
@@ -36,6 +36,17 @@ const CueItem = React.memo(({ cue, isActive, onClick, activeCueRef }: any) => {
   );
 });
 CueItem.displayName = 'CueItem';
+
+const CueItemSkeleton = () => {
+  return (
+    <div className="relative animate-pulse space-y-2">
+      <div className="absolute -left-[21px] top-1.5 w-2 h-2 rounded-full bg-zinc-800" />
+      <div className="h-4 bg-white/10 rounded w-20" />
+      <div className="h-5 bg-white/10 rounded w-3/4" />
+      <div className="h-4 bg-white/5 rounded w-1/2 pt-1 border-t border-white/5" />
+    </div>
+  );
+};
 
 const CustomSelect = ({ value, onChange, onUpload, dbSubtitles = [] }: { value: string, onChange: (v: string) => void, onUpload: () => void, dbSubtitles?: any[] }) => {
   const [isOpen, setIsOpen] = useState(false);
@@ -112,6 +123,8 @@ export function BilingualTimelineSidebar({
   const [secondaryStatus, setSecondaryStatus] = useState<string>('off');
   const [searchQuery, setSearchQuery] = useState('');
   const [autoScroll, setAutoScroll] = useState(true);
+  const [isLoadingPrimary, setIsLoadingPrimary] = useState(false);
+  const [isLoadingSecondary, setIsLoadingSecondary] = useState(false);
 
   const primaryInputRef = useRef<HTMLInputElement>(null);
   const secondaryInputRef = useRef<HTMLInputElement>(null);
@@ -119,26 +132,46 @@ export function BilingualTimelineSidebar({
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (primaryStatus === 'off' || primaryStatus === 'upload') return;
+    if (primaryStatus === 'off' || primaryStatus === 'upload') {
+      setSidebarPrimarySubCues([]);
+      return;
+    }
     const sub = dbSubtitles.find(s => s.id === primaryStatus);
     if (sub && sub.id) {
+      setIsLoadingPrimary(true);
       const proxyUrl = `/api/v1/subtitles/proxy/${sub.id}`;
       fetch(proxyUrl)
         .then(res => res.text())
-        .then(text => setSidebarPrimarySubCues(parseSRT(text)))
-        .catch(err => console.error('Failed to load primary subtitle', err));
+        .then(text => {
+          setSidebarPrimarySubCues(parseSRT(text));
+          setIsLoadingPrimary(false);
+        })
+        .catch(err => {
+          console.error('Failed to load primary subtitle', err);
+          setIsLoadingPrimary(false);
+        });
     }
   }, [primaryStatus, dbSubtitles]);
 
   useEffect(() => {
-    if (secondaryStatus === 'off' || secondaryStatus === 'upload') return;
+    if (secondaryStatus === 'off' || secondaryStatus === 'upload') {
+      setSidebarSecondarySubCues([]);
+      return;
+    }
     const sub = dbSubtitles.find(s => s.id === secondaryStatus);
     if (sub && sub.id) {
+      setIsLoadingSecondary(true);
       const proxyUrl = `/api/v1/subtitles/proxy/${sub.id}`;
       fetch(proxyUrl)
         .then(res => res.text())
-        .then(text => setSidebarSecondarySubCues(parseSRT(text)))
-        .catch(err => console.error('Failed to load secondary subtitle', err));
+        .then(text => {
+          setSidebarSecondarySubCues(parseSRT(text));
+          setIsLoadingSecondary(false);
+        })
+        .catch(err => {
+          console.error('Failed to load secondary subtitle', err);
+          setIsLoadingSecondary(false);
+        });
     }
   }, [secondaryStatus, dbSubtitles]);
 
@@ -181,7 +214,7 @@ export function BilingualTimelineSidebar({
 
   // Calculate active cue
   const realContentTime = currentTime - adOffset;
-  const activeCue = isAdActive ? undefined : displayCues.find(c => realContentTime >= c.start && realContentTime <= c.end);
+  const activeCue = isAdActive ? undefined : findCueByTime(displayCues, realContentTime);
   const activeCueStart = activeCue ? activeCue.start : -1;
 
   // Auto scroll
@@ -305,7 +338,13 @@ export function BilingualTimelineSidebar({
         className="flex-1 overflow-y-auto overscroll-contain custom-scrollbar p-4 relative"
         style={{ touchAction: 'pan-y' }}
       >
-        {displayCues.length > 0 ? (
+        {isLoadingPrimary || isLoadingSecondary ? (
+          <div className="relative pl-4 border-l border-white/5 space-y-6">
+            {[...Array(5)].map((_, i) => (
+              <CueItemSkeleton key={i} />
+            ))}
+          </div>
+        ) : displayCues.length > 0 ? (
           <div className="relative pl-4 border-l border-white/5 space-y-6">
             {displayCues.map((cue, idx) => (
               <CueItem 

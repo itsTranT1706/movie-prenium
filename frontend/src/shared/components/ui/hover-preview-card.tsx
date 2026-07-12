@@ -190,6 +190,14 @@ export function HoverPreviewCard({
             // Wait for iframe to buffer behind the backdrop before crossfading
             trailerRevealTimerRef.current = setTimeout(() => {
                 setShowTrailer(true);
+                
+                // Force high quality via postMessage since vq parameter is often ignored
+                if (iframeRef.current?.contentWindow) {
+                    iframeRef.current.contentWindow.postMessage(
+                        JSON.stringify({ event: 'command', func: 'setPlaybackQuality', args: ['hd1080'] }),
+                        '*'
+                    );
+                }
             }, 1800); // 1.8s gives YouTube time to start playing
         } else {
             setShowTrailer(false);
@@ -333,7 +341,7 @@ export function HoverPreviewCard({
                         >
                             <iframe
                                 ref={iframeRef}
-                                src={`https://www.youtube.com/embed/${youtubeVideoId}?autoplay=1&mute=1&controls=0&showinfo=0&rel=0&modestbranding=1&loop=1&playlist=${youtubeVideoId}&playsinline=1&iv_load_policy=3&disablekb=1&fs=0&enablejsapi=1&origin=${typeof window !== 'undefined' ? window.location.origin : ''}`}
+                                src={`https://www.youtube.com/embed/${youtubeVideoId}?autoplay=1&mute=1&controls=0&showinfo=0&rel=0&modestbranding=1&loop=1&playlist=${youtubeVideoId}&playsinline=1&iv_load_policy=3&disablekb=1&fs=0&enablejsapi=1&vq=hd1080&origin=${typeof window !== 'undefined' ? window.location.origin : ''}`}
                                 className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[140%] h-[140%] pointer-events-none"
                                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                                 style={{ border: 'none', minWidth: '140%', minHeight: '140%' }}

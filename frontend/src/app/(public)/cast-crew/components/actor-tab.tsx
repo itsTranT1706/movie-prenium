@@ -1,9 +1,9 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
-import { movieService } from '@/features/movies/api/movie.service';
-import { Search, Loader2 } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { Search } from 'lucide-react';
 import { SimplePagination } from '@/features/movies';
 import { CinematicFallback } from '@/shared/components/ui/cinematic-fallback';
 
@@ -15,18 +15,18 @@ interface Actor {
     knownForDepartment: string | null;
 }
 
-export function ActorTab() {
-    const [actors, setActors] = useState<Actor[]>([]);
-    const [loading, setLoading] = useState(true);
-    const [searchQuery, setSearchQuery] = useState('');
-    const [page, setPage] = useState(1);
-    const [totalPages, setTotalPages] = useState(1);
-    const [debouncedSearch, setDebouncedSearch] = useState('');
+export function ActorTab({ initialActors, currentPage, totalPages, initialSearch }: any) {
+    const router = useRouter();
+    const [searchQuery, setSearchQuery] = useState(initialSearch || '');
 
     const handleSearchSubmit = (e?: React.FormEvent) => {
         if (e) e.preventDefault();
-        setDebouncedSearch(searchQuery);
-        setPage(1);
+        
+        if (searchQuery.trim()) {
+            router.push(`/cast-crew/actors/page/1?search=${encodeURIComponent(searchQuery)}`);
+        } else {
+            router.push(`/cast-crew/actors/page/1`);
+        }
     };
 
     const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -36,25 +36,13 @@ export function ActorTab() {
         }
     };
 
-    useEffect(() => {
-        const fetchActors = async () => {
-            setLoading(true);
-            try {
-                const response = await movieService.getActors(page, 24, debouncedSearch);
-                const resData = response.data || [];
-                setActors(resData);
-                if (response.pagination) {
-                    setTotalPages(response.pagination.totalPages || 1);
-                }
-            } catch (error) {
-                console.error('Failed to load actors list:', error);
-            } finally {
-                setLoading(false);
-            }
-        };
-
-        fetchActors();
-    }, [page, debouncedSearch]);
+    const handlePageChange = (page: number) => {
+        if (initialSearch) {
+            router.push(`/cast-crew/actors/page/${page}?search=${encodeURIComponent(initialSearch)}`);
+        } else {
+            router.push(`/cast-crew/actors/page/${page}`);
+        }
+    };
 
     return (
         <div className="animate-in fade-in duration-500">
@@ -63,7 +51,7 @@ export function ActorTab() {
                 <div>
                     <h2 className="text-2xl font-black text-white mb-2">Tất Cả Diễn Viên</h2>
                     <p className="text-zinc-500 text-xs">
-                        {debouncedSearch ? `Kết quả tìm kiếm cho "${debouncedSearch}"` : 'Danh sách diễn viên được tổng hợp từ các tác phẩm'}
+                        {initialSearch ? `Kết quả tìm kiếm cho "${initialSearch}"` : 'Danh sách diễn viên được tổng hợp từ các tác phẩm'}
                     </p>
                 </div>
 
@@ -93,18 +81,14 @@ export function ActorTab() {
             </div>
 
             {/* Grid List Content */}
-            {loading ? (
-                <div className="flex items-center justify-center min-h-[300px]">
-                    <Loader2 className="w-8 h-8 text-red-600 animate-spin" />
-                </div>
-            ) : actors.length === 0 ? (
+            {!initialActors || initialActors.length === 0 ? (
                 <div className="text-center py-20 bg-zinc-950/20 border border-zinc-900/50 rounded-xl">
                     <p className="text-zinc-500 text-sm">Không tìm thấy diễn viên nào khớp với tìm kiếm.</p>
                 </div>
             ) : (
                 <>
                     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-5 md:gap-6">
-                        {actors.map((actor) => (
+                        {initialActors.map((actor: Actor) => (
                             <Link 
                                 key={actor.id} 
                                 href={`/actors/${actor.externalId}`}
@@ -138,9 +122,9 @@ export function ActorTab() {
 
                     <div className="mt-8">
                         <SimplePagination
-                            currentPage={page}
+                            currentPage={currentPage}
                             totalPages={totalPages}
-                            onPageChange={setPage}
+                            onPageChange={handlePageChange}
                         />
                     </div>
                 </>

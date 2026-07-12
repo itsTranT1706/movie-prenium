@@ -1,8 +1,8 @@
 import { MoviesFilterPage } from '@/features/movies/components/movies-filter-page';
 import { notFound } from 'next/navigation';
+import { serverApi } from '@/shared/lib/api/server';
 
-// Force dynamic rendering for this page
-export const dynamic = 'force-dynamic';
+export const revalidate = 3600; // ISR cache 1 hour
 
 interface GenrePageProps {
     params: Promise<{ slug: string }>;
@@ -41,15 +41,42 @@ export default async function GenrePage({ params }: GenrePageProps) {
         notFound();
     }
 
+    const { movies: movieData, totalPages: initialTotalPages, total: initialTotal } = await serverApi.filterMovies({
+        genres: [slug],
+        page: 1,
+        limit: 18,
+    });
+
+    const movies = movieData.map((movie) => ({
+        id: movie.id,
+        externalId: movie.externalId,
+        title: movie.title,
+        posterUrl: movie.posterUrl || '',
+        backdropUrl: movie.backdropUrl,
+        trailerUrl: movie.trailerUrl,
+        rating: movie.rating || 0,
+        year: movie.releaseDate ? new Date(movie.releaseDate).getFullYear() : new Date().getFullYear(),
+        quality: movie.quality || 'HD',
+        genres: movie.genres || [],
+        duration: movie.duration,
+        mediaType: movie.mediaType || 'movie',
+        lang: movie.lang,
+        episodeCurrent: movie.episodeCurrent,
+    }));
+
     return (
         <MoviesFilterPage
-            initialMovies={[]}
+            initialMovies={movies as any}
+            initialPage={1}
+            initialTotalPages={initialTotalPages}
+            initialTotal={initialTotal}
             pageTitle={`Phim ${GENRE_NAMES[slug]}`}
             baseUrl={`/genre/${slug}`}
             initialFilters={{
                 genres: [slug], // Pre-select genre
             }}
             spotlightColor="purple"
+            useRoutePagination={true}
         />
     );
 }

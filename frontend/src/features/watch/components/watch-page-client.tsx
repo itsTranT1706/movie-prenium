@@ -112,7 +112,7 @@ export function WatchPageClient({
                     url += `?episodeNumber=${episodeNumber}`;
                 }
                 const response = await apiClient.get(url);
-                console.log('--- SUBTITLE API RESPONSE ---', url, response);
+
                 const data = (response as any)?.data || response;
                 setDbSubtitles(Array.isArray(data) ? data : []);
             } catch (error) {

@@ -13,6 +13,7 @@ export interface FilterState {
 export const MOVIE_TYPES = [
     { name: 'Phim lẻ', slug: 'phim-le' },
     { name: 'Phim bộ', slug: 'phim-bo' },
+    { name: 'Phim chiếu rạp', slug: 'phim-chieu-rap' },
     { name: 'Tv shows', slug: 'tv-shows' },
     { name: 'Vietsub', slug: 'phim-vietsub' },
     { name: 'Thuyết minh', slug: 'phim-thuyet-minh' },
@@ -117,5 +118,23 @@ export function countActiveFilters(filters: FilterState): number {
         (filters.year ? 1 : 0) +
         (filters.yearRange[0] !== FILTER_DEFAULTS.YEAR_FROM ||
             filters.yearRange[1] !== FILTER_DEFAULTS.YEAR_TO ? 1 : 0)
+    );
+}
+
+export function isUsingOnlyInitialFilters(
+    filters: FilterState,
+    initialFilters: Partial<FilterState>,
+    initialSearchQuery?: string
+): boolean {
+    return (
+        filters.search === (initialSearchQuery || '') &&
+        JSON.stringify(filters.genres) === JSON.stringify(initialFilters.genres || []) &&
+        JSON.stringify(filters.countries) === JSON.stringify(initialFilters.countries || []) &&
+        filters.yearRange[0] === (initialFilters.yearRange?.[0] || FILTER_DEFAULTS.YEAR_FROM) &&
+        filters.yearRange[1] === (initialFilters.yearRange?.[1] || FILTER_DEFAULTS.YEAR_TO) &&
+        JSON.stringify(filters.languages) === JSON.stringify(initialFilters.languages || []) &&
+        filters.sort === (initialFilters.sort || undefined) &&
+        filters.rating === (initialFilters.rating || undefined) &&
+        filters.type === (initialFilters.type || undefined)
     );
 }

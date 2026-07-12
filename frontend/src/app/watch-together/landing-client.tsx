@@ -13,6 +13,9 @@ import { useAuth } from '@/features/auth';
 import { useLoading } from '@/shared/contexts';
 import { TabSwitcher, type TabItem } from '@/shared/components/ui';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { PinInput } from './components/pin-input';
+import { HeroSection } from './components/hero-section';
+import { getRelativeTimeVN } from '@/shared/lib/utils/time';
 
 interface PublicRoom {
     id: string;
@@ -37,27 +40,7 @@ interface PublicRoom {
     };
 }
 
-const getRelativeTimeVN = (dateString: string) => {
-    try {
-        const rtf = new Intl.RelativeTimeFormat('vi', { numeric: 'auto', style: 'short' });
-        const date = new Date(dateString);
-        const now = new Date();
-        const diffInMs = date.getTime() - now.getTime();
-        const diffInSecs = Math.round(diffInMs / 1000);
-        const diffInMins = Math.round(diffInSecs / 60);
-        const diffInHours = Math.round(diffInMins / 60);
-        const diffInDays = Math.round(diffInHours / 24);
-
-        if (Math.abs(diffInMins) < 1) return 'vừa xong';
-        if (Math.abs(diffInMins) < 60) return rtf.format(diffInMins, 'minute');
-        if (Math.abs(diffInHours) < 24) return rtf.format(diffInHours, 'hour');
-        return rtf.format(diffInDays, 'day');
-    } catch {
-        return '';
-    }
-};
-
-export const WatchTogetherLanding = () => {
+const LandingClient = () => {
     const router = useRouter();
     const { showLoading, hideLoading } = useLoading();
     const [activeTab, setActiveTab] = useState<'explore' | 'my-rooms'>('explore');
@@ -160,44 +143,11 @@ export const WatchTogetherLanding = () => {
         setIsDeleteModalOpen(true);
     };
 
-    const scrollToRoomList = () => {
-        document.getElementById('room-list')?.scrollIntoView({ behavior: 'smooth' });
-    };
-
     return (
         <div className="min-h-screen bg-black text-white overflow-x-hidden font-sans selection:bg-[#e50914]/30 flex flex-col items-center -mb-12 pb-12">
 
             {/* Hero Section with Theater Background */}
-            <div className="relative w-full min-h-[90vh] flex flex-col items-center justify-center pt-24 md:pt-32 pb-12 overflow-hidden">
-                {/* Background Image */}
-                <div className="absolute inset-0 z-0">
-                    <img
-                        src="https://i.pinimg.com/736x/11/26/f3/1126f37253478801ad7638e8e8dbb6ff.jpg"
-                        alt="Theater Background"
-                        className="w-full h-full object-cover brightness-[0.3]"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-b from-black/80 via-black/40 to-black z-10" />
-
-                    {/* Cinematic Top Spotlight */}
-                    <div className="absolute top-0 left-0 w-full h-full z-10 pointer-events-none mix-blend-screen overflow-hidden">
-                        <div className="absolute -top-[20%] left-[10%] w-[60%] h-[100%] bg-[radial-gradient(ellipse_50%_100%_at_top,rgba(6,182,212,0.15)_0%,transparent_70%)] animate-[pulse_8s_ease-in-out_infinite]" />
-                        <div className="absolute -top-[10%] left-[50%] -translate-x-1/2 w-[70%] h-[100%] bg-[radial-gradient(ellipse_50%_100%_at_top,rgba(168,85,247,0.1)_0%,transparent_70%)] animate-[pulse_6s_ease-in-out_infinite_1s]" />
-                        <div className="absolute -top-[20%] right-[10%] w-[60%] h-[100%] bg-[radial-gradient(ellipse_50%_100%_at_top,rgba(229,9,20,0.15)_0%,transparent_70%)] animate-[pulse_10s_ease-in-out_infinite_2s]" />
-                    </div>
-
-                    <div
-                        className="absolute inset-y-0 right-0 w-full pointer-events-none mix-blend-overlay z-0 opacity-100"
-                        style={{
-                            backgroundImage: `radial-gradient(circle, rgba(0, 0, 0, 0.4) 1px, transparent 1px), radial-gradient(circle, rgba(255, 255, 255, 0.15) 1px, transparent 1px)`,
-                            backgroundSize: '4px 4px, 4px 4px',
-                            backgroundPosition: '0 0, 2px 2px',
-                            opacity: 0.2,
-                            maskImage: `radial-gradient(circle at 50% 50%, transparent 0%, black 100%)`,
-                        }}
-                    />
-                </div>
-
-                {/* Header Text */}
+            <HeroSection>
                 <motion.div
                     initial={{ opacity: 0, y: -20 }}
                     animate={{ opacity: 1, y: 0 }}
@@ -219,66 +169,12 @@ export const WatchTogetherLanding = () => {
                     <div className="flex flex-col items-center gap-10 w-full">
                         {/* Netflix-Style PIN Input Group */}
                         <div className="flex flex-col items-center gap-8 w-full max-w-4xl px-4">
-                            <div className="flex gap-2 sm:gap-4 justify-center">
-                                {[0, 1, 2, 3, 4, 5].map((index) => (
-                                    <div key={index} className="relative group">
-                                        <input
-                                            type="text"
-                                            inputMode="numeric"
-                                            pattern="[0-9]*"
-                                            maxLength={1}
-                                            autoComplete="off"
-                                            className="w-12 h-14 sm:w-16 sm:h-20 md:w-20 md:h-24 bg-transparent border-2 border-white/20 group-hover:border-white/40 focus:border-white text-center text-2xl sm:text-3xl md:text-5xl font-bold text-white transition-all outline-none"
-                                            value={roomCode[index] || ''}
-                                            id={`otp-${index}`}
-                                            onChange={(e) => {
-                                                const val = e.target.value.replace(/[^0-9]/g, '');
-                                                if (!val) return;
-                                                
-                                                const newCode = roomCode.split('');
-                                                newCode[index] = val.slice(-1);
-                                                const combined = newCode.join('');
-                                                setRoomCode(combined);
-                                                
-                                                // Focus next
-                                                if (index < 5) {
-                                                    document.getElementById(`otp-${index + 1}`)?.focus();
-                                                }
-                                            }}
-                                            onPaste={(e) => {
-                                                e.preventDefault();
-                                                const pastedData = e.clipboardData.getData('text');
-                                                const digitsOnly = pastedData.replace(/[^0-9]/g, '').slice(0, 6);
-                                                if (digitsOnly.length > 0) {
-                                                    setRoomCode(digitsOnly);
-                                                    // Focus the last input box filled, or the 6th input box
-                                                    const focusIndex = Math.min(digitsOnly.length - 1, 5);
-                                                    setTimeout(() => {
-                                                        const focusInput = document.getElementById(`otp-${focusIndex}`);
-                                                        if (focusInput) {
-                                                            focusInput.focus();
-                                                        }
-                                                    }, 0);
-                                                }
-                                            }}
-                                            onKeyDown={(e) => {
-                                                if (e.key === 'Backspace' && !roomCode[index] && index > 0) {
-                                                    document.getElementById(`otp-${index - 1}`)?.focus();
-                                                    const newCode = roomCode.split('');
-                                                    newCode[index - 1] = '';
-                                                    setRoomCode(newCode.join(''));
-                                                } else if (e.key === 'Backspace' && roomCode[index]) {
-                                                    const newCode = roomCode.split('');
-                                                    newCode[index] = '';
-                                                    setRoomCode(newCode.join(''));
-                                                } else if (e.key === 'Enter') {
-                                                    handleJoinByCode();
-                                                }
-                                            }}
-                                        />
-                                    </div>
-                                ))}
-                            </div>
+                            <PinInput
+                                length={6}
+                                value={roomCode}
+                                onChange={setRoomCode}
+                                onSubmit={handleJoinByCode}
+                            />
                             
                             <Button
                                 onClick={handleJoinByCode}
@@ -300,42 +196,7 @@ export const WatchTogetherLanding = () => {
                         </Button>
                     </div>
                 </motion.div>
-
-                {/* Scroll Down Indicator */}
-                <motion.div
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    transition={{ delay: 1, duration: 1 }}
-                    className="mt-auto mb-4 flex flex-col items-center cursor-pointer z-20 group relative"
-                    onClick={scrollToRoomList}
-                >
-                    <span className="text-[10px] uppercase tracking-widest text-white/30 group-hover:text-[#e50914] transition-colors mb-2">Xem danh sách phòng</span>
-                    <ChevronDown className="w-5 h-5 text-white/30 group-hover:text-[#e50914] animate-bounce" />
-                </motion.div>
-
-                {/* Bottom Fade */}
-                <div className="absolute bottom-0 w-full h-[150px] bg-gradient-to-t from-black via-black/80 to-transparent pointer-events-none z-10" />
-
-                {/* Cinematic Curved Divider */}
-                <div className="absolute -bottom-[1px] left-0 right-0 h-[60px] md:h-[100px] pointer-events-none z-30 overflow-visible">
-                    <svg
-                        viewBox="0 0 1440 100"
-                        className="w-full h-full block overflow-visible"
-                        preserveAspectRatio="none"
-                    >
-                        <path
-                            d="M0,100 L0,0 Q720,-40 1440,0 L1440,100 Z"
-                            fill="#000000"
-                            stroke="none"
-                        />
-                        <path
-                            d="M0,0 Q720,-44 1440,0 L1440,1 Q720,-36 0,1 Z"
-                            fill="#e50914"
-                            stroke="none"
-                        />
-                    </svg>
-                </div>
-            </div>
+            </HeroSection>
 
             {/* Room List Section */}
             <div id="room-list" className="w-full max-w-7xl px-6 py-20 bg-black z-20 relative">
@@ -633,3 +494,5 @@ const RoomGridCard = ({
         </div>
     );
 };
+
+export default LandingClient;

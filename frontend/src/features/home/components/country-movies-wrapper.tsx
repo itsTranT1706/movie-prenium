@@ -18,6 +18,8 @@ interface CountryMovie {
     logoUrl?: string;
     slug?: string;
     provider?: string;
+    genres?: string[];
+    year?: number;
 }
 
 /**
@@ -38,8 +40,7 @@ export async function CountryMoviesWrapper() {
         console.error('Failed to fetch curated country movies:', error);
     }
 
-    // Map Korean movies
-    const koreanMovies: CountryMovie[] = (koreanData || []).map((movie) => ({
+    const mapMovie = (movie: any): CountryMovie => ({
         id: movie.id,
         externalId: movie.externalId,
         slug: movie.slug,
@@ -55,45 +56,13 @@ export async function CountryMoviesWrapper() {
         logoUrl: movie.logoUrl,
         provider: movie.provider,
         isBilingual: movie.isBilingual,
-    }));
+        genres: movie.genres,
+        year: movie.year,
+    });
 
-    // Map Chinese movies
-    const chineseMovies: CountryMovie[] = (chineseData || []).map((movie) => ({
-        id: movie.id,
-        externalId: movie.externalId,
-        slug: movie.slug,
-        title: movie.title,
-        subtitle: movie.originalTitle,
-        backdropUrl: movie.backdropUrl || movie.posterUrl || '',
-        episodeCount: movie.episodeCurrent ? parseInt(movie.episodeCurrent.replace(/\D/g, '')) : undefined,
-        rating: movie.rating,
-        quality: movie.quality,
-        lang: movie.lang,
-        isNew: true,
-        episodeCurrent: movie.episodeCurrent,
-        logoUrl: movie.logoUrl,
-        provider: movie.provider,
-        isBilingual: movie.isBilingual,
-    }));
-
-    // Map US/UK movies
-    const usukMovies: CountryMovie[] = (usukData || []).map((movie) => ({
-        id: movie.id,
-        externalId: movie.externalId,
-        slug: movie.slug,
-        title: movie.title,
-        subtitle: movie.originalTitle,
-        backdropUrl: movie.backdropUrl || movie.posterUrl || '',
-        episodeCount: movie.episodeCurrent ? parseInt(movie.episodeCurrent.replace(/\D/g, '')) : undefined,
-        rating: movie.rating,
-        quality: movie.quality,
-        lang: movie.lang,
-        isNew: true,
-        episodeCurrent: movie.episodeCurrent,
-        logoUrl: movie.logoUrl,
-        provider: movie.provider,
-        isBilingual: movie.isBilingual,
-    }));
+    const koreanMovies = (koreanData || []).map(mapMovie);
+    const chineseMovies = (chineseData || []).map(mapMovie);
+    const usukMovies = (usukData || []).map(mapMovie);
 
     return (
         <CountryMoviesSection

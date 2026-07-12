@@ -60,7 +60,7 @@ export function SkipIntroButton({
             onTouchEnd={(e) => {
               e.stopPropagation();
             }}
-            className={`z-30 bg-black/40 hover:bg-black/60 border-white active:scale-95 transition-all duration-200 cursor-pointer overflow-hidden rounded-[2px] pointer-events-auto flex items-center justify-center ${
+            className={`z-30 bg-black/40 hover:bg-black/60 border-white hover:scale-105 hover:shadow-[0_10px_30px_rgba(0,0,0,0.5)] active:scale-95 transition-all duration-300 cursor-pointer overflow-hidden rounded-[2px] pointer-events-auto flex items-center justify-center ${
               isMini
                 ? 'px-4 py-2 border-[1.5px]'
                 : 'px-8 py-3 border-[2.5px]'

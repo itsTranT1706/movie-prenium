@@ -82,9 +82,12 @@ class ReviewService extends BaseApiClient {
         });
     }
 
-    async uploadImage(file: File) {
+    async uploadImage(file: File, folder?: string) {
         const formData = new FormData();
         formData.append('image', file);
+        if (folder) {
+            formData.append('folder', folder);
+        }
         return this.request<{ url: string }>('/images/upload', {
             method: 'POST',
             body: formData,

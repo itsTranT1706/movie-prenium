@@ -1,9 +1,9 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
-import { movieService } from '@/features/movies/api/movie.service';
-import { Search, Loader2, Building2 } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { Search, Building2 } from 'lucide-react';
 import { SimplePagination } from '@/features/movies';
 
 interface ProductionCompany {
@@ -14,18 +14,18 @@ interface ProductionCompany {
     originCountry: string | null;
 }
 
-export function ProducerTab() {
-    const [companies, setCompanies] = useState<ProductionCompany[]>([]);
-    const [loading, setLoading] = useState(true);
-    const [searchQuery, setSearchQuery] = useState('');
-    const [page, setPage] = useState(1);
-    const [totalPages, setTotalPages] = useState(1);
-    const [debouncedSearch, setDebouncedSearch] = useState('');
+export function ProducerTab({ initialCompanies, currentPage, totalPages, initialSearch }: any) {
+    const router = useRouter();
+    const [searchQuery, setSearchQuery] = useState(initialSearch || '');
 
     const handleSearchSubmit = (e?: React.FormEvent) => {
         if (e) e.preventDefault();
-        setDebouncedSearch(searchQuery);
-        setPage(1);
+        
+        if (searchQuery.trim()) {
+            router.push(`/cast-crew/producers/page/1?search=${encodeURIComponent(searchQuery)}`);
+        } else {
+            router.push(`/cast-crew/producers/page/1`);
+        }
     };
 
     const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -35,25 +35,13 @@ export function ProducerTab() {
         }
     };
 
-    useEffect(() => {
-        const fetchCompanies = async () => {
-            setLoading(true);
-            try {
-                const response = await movieService.getProductionCompanies(page, 24, debouncedSearch);
-                const resData = response.data || [];
-                setCompanies(resData);
-                if (response.pagination) {
-                    setTotalPages(response.pagination.totalPages || 1);
-                }
-            } catch (error) {
-                console.error('Failed to load production companies list:', error);
-            } finally {
-                setLoading(false);
-            }
-        };
-
-        fetchCompanies();
-    }, [page, debouncedSearch]);
+    const handlePageChange = (page: number) => {
+        if (initialSearch) {
+            router.push(`/cast-crew/producers/page/${page}?search=${encodeURIComponent(initialSearch)}`);
+        } else {
+            router.push(`/cast-crew/producers/page/${page}`);
+        }
+    };
 
     return (
         <div className="animate-in fade-in duration-500">
@@ -62,7 +50,7 @@ export function ProducerTab() {
                 <div>
                     <h2 className="text-2xl font-black text-white mb-2">Hãng Sản Xuất</h2>
                     <p className="text-zinc-500 text-xs">
-                        {debouncedSearch ? `Kết quả tìm kiếm cho "${debouncedSearch}"` : 'Danh sách các hãng sản xuất và nhà phân phối'}
+                        {initialSearch ? `Kết quả tìm kiếm cho "${initialSearch}"` : 'Danh sách các hãng sản xuất và nhà phân phối'}
                     </p>
                 </div>
 
@@ -92,18 +80,14 @@ export function ProducerTab() {
             </div>
 
             {/* Grid List Content */}
-            {loading ? (
-                <div className="flex items-center justify-center min-h-[300px]">
-                    <Loader2 className="w-8 h-8 text-red-600 animate-spin" />
-                </div>
-            ) : companies.length === 0 ? (
+            {!initialCompanies || initialCompanies.length === 0 ? (
                 <div className="text-center py-20 bg-zinc-950/20 border border-zinc-900/50 rounded-xl">
                     <p className="text-zinc-500 text-sm">Không tìm thấy hãng sản xuất nào khớp với tìm kiếm.</p>
                 </div>
             ) : (
                 <>
                     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-6">
-                        {companies.map((company) => (
+                        {initialCompanies.map((company: ProductionCompany) => (
                             <Link 
                                 key={company.id} 
                                 href={`/production-companies/${company.externalId}`}
@@ -134,9 +118,9 @@ export function ProducerTab() {
 
                     <div className="mt-12">
                         <SimplePagination
-                            currentPage={page}
+                            currentPage={currentPage}
                             totalPages={totalPages}
-                            onPageChange={setPage}
+                            onPageChange={handlePageChange}
                         />
                     </div>
                 </>

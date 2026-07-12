@@ -77,8 +77,8 @@ export const ProfileSidebar: React.FC<ProfileSidebarProps> = ({
       if (type === 'avatar') setIsUploadingAvatar(true);
       else setIsUploadingBackdrop(true);
 
-      // We use the direct upload endpoint
-      const response = await apiClient.uploadImage(file);
+      // Upload to server
+      const response = await apiClient.uploadImage(file, type === 'avatar' ? 'avatars' : 'backdrops');
       
       if (response?.data?.url) {
         const imageUrl = response.data.url;

@@ -1,5 +1,5 @@
 import { Suspense } from 'react';
-import { WatchTogetherLanding } from './landing-client';
+import LandingClient from './landing-client';
 
 export default function WatchTogetherPage() {
     return (
@@ -8,7 +8,7 @@ export default function WatchTogetherPage() {
                 <div className="h-8 w-8 animate-spin rounded-full border-4 border-red-500 border-t-transparent"></div>
             </div>
         }>
-            <WatchTogetherLanding />
+            <LandingClient />
         </Suspense>
     );
 }

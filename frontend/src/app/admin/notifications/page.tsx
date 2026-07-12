@@ -76,7 +76,8 @@ export default function AdminNotificationsPage() {
         setIsUploading(true);
         const uploadToast = toast.loading('Đang tải ảnh lên...');
         try {
-            const response = await apiClient.uploadImage(file);
+            // Upload thumbnail with explicit folder 'notifications'
+            const response = await apiClient.uploadImage(file, 'notifications');
             if (response.success && response.data?.url) {
                 setFormData(prev => ({ ...prev, iconUrl: response.data.url }));
                 toast.success('Tải ảnh lên thành công!', { id: uploadToast });

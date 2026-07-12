@@ -265,6 +265,49 @@ export const serverApi = {
     },
 
     /**
+     * Get actor profile
+     */
+    async getActorProfile(actorId: string): Promise<any | null> {
+        const parsedActorId = parseWatchUrlId(actorId);
+        const result = await serverFetch<any>(`/movies/actor/${parsedActorId}/profile`, { revalidate: 86400 });
+        return result.data || null;
+    },
+
+    /**
+     * Get movies by production company
+     */
+    async getMoviesByProductionCompany(companyId: string): Promise<any | null> {
+        const result = await serverFetch<any>(`/movies/production-company/${companyId}`, { revalidate: 86400 });
+        return result.data || null;
+    },
+
+    /**
+     * Get actors list
+     */
+    async getActorsList(page: number = 1, limit: number = 24, search?: string): Promise<{ data: any[], pagination: any }> {
+        let url = `/movies/actors/list?page=${page}&limit=${limit}`;
+        if (search) url += `&search=${encodeURIComponent(search)}`;
+        const result = await serverFetch<any[]>(url, { revalidate: 86400 });
+        return {
+            data: result.data || [],
+            pagination: result.pagination
+        };
+    },
+
+    /**
+     * Get production companies list
+     */
+    async getProductionCompaniesList(page: number = 1, limit: number = 24, search?: string): Promise<{ data: any[], pagination: any }> {
+        let url = `/movies/production-companies/list?page=${page}&limit=${limit}`;
+        if (search) url += `&search=${encodeURIComponent(search)}`;
+        const result = await serverFetch<any[]>(url, { revalidate: 86400 });
+        return {
+            data: result.data || [],
+            pagination: result.pagination
+        };
+    },
+
+    /**
      * Get movie collection (parts/seasons)
      * @param id - ID of the movie
      */

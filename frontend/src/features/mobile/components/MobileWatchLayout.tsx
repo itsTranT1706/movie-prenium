@@ -1,14 +1,14 @@
 'use client';
 
-import { useState } from 'react';
-import { Heart, Bell, BellRing, Users, Loader2 } from 'lucide-react';
+import { useState, useRef } from 'react';
+import { Heart, Bell, BellRing, Users, Pen, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
 import { MobileWatchPlayer } from './MobileWatchPlayer';
 import { MobileWatchContent } from './MobileWatchContent';
 import { NavigationLink, ExpandableText } from '@/shared/components/ui';
 import { useFavorite } from '@/shared/hooks/use-favorite';
 import { motion } from 'framer-motion';
+import { PlayerActions } from '@/features/watch/components/hls-video-player';
 
 interface MobileWatchLayoutProps {
     movie: any;
@@ -53,6 +53,7 @@ export function MobileWatchLayout({
     });
 
     const isTVSeries = movie.mediaType === 'TV' || movie.mediaType === 'tv' || movie.mediaType === 'series' || (seasons && seasons.length > 0);
+    const playerActionsRef = useRef<PlayerActions | null>(null);
 
     return (
         <div className="flex flex-col min-h-screen bg-[#0a0a0a] pb-24">
@@ -63,10 +64,11 @@ export function MobileWatchLayout({
                 embedUrl={embedUrl}
                 title={movie.title}
                 posterUrl={movie.backdropUrl || movie.posterUrl}
-                movieId={getWatchUrlId(movie) || movie.slug || movie.id}
+                movieId={movie.id}
                 seasons={seasons}
                 currentServerId={currentServerId}
                 currentEpisodeId={currentEpisodeId}
+                playerActions={playerActionsRef}
             />
 
             {/* Episode List & Server Selectors - Now at the top below player */}
@@ -143,6 +145,17 @@ export function MobileWatchLayout({
                             Xem chung
                         </span>
                     </NavigationLink>
+
+                    {/* Contribute Skip Intro Tab */}
+                    <button
+                        onClick={() => playerActionsRef.current?.startMarkIntro()}
+                        className="flex-1 flex flex-col items-center gap-1.5 py-3 text-zinc-500 hover:text-white transition-all outline-none relative cursor-pointer"
+                    >
+                        <Pen className="w-5 h-5" />
+                        <span className="text-[10px] font-black uppercase tracking-wider">
+                            Góp ý
+                        </span>
+                    </button>
                 </div>
 
                 <div className="flex justify-start">

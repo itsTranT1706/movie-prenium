@@ -162,7 +162,7 @@ export function EpisodeSelector({
                             <NavigationLink
                                 key={season.id}
                                 href={href}
-                                className="relative overflow-hidden rounded-xl bg-[#1e1e1e] border border-white/10 group hover:border-white/30 transition-all w-full max-w-[350px]"
+                                className="relative overflow-hidden rounded-xl bg-[#1e1e1e] border-2 border-transparent hover:border-white hover:-translate-y-1 group transition-all duration-300 w-full max-w-[350px]"
                             >
                                 <div className="aspect-[2.2/1] relative">
                                     {/* Background Image with Overlay */}
@@ -171,16 +171,16 @@ export function EpisodeSelector({
                                             <img
                                                 src={backdropUrl}
                                                 alt=""
-                                                className="w-full h-full object-cover opacity-50"
+                                                className="w-full h-full object-cover object-center opacity-70"
                                             />
                                         )}
                                         {/* Strong gradient from left to create the "card" look */}
-                                        <div className="absolute inset-0 bg-gradient-to-r from-[#202020] via-[#202020]/95 to-transparent" />
+                                        <div className="absolute inset-0 bg-gradient-to-r from-[#1e1e1e] via-[#1e1e1e] via-[35%] to-transparent" />
                                     </div>
 
                                     <div className="relative z-10 p-4 h-full flex flex-col justify-center items-start">
                                         {/* Badge */}
-                                        <div className="flex items-center gap-1.5 mb-2 px-2 py-0.5 bg-indigo-500/20 border border-indigo-500/30 rounded text-[10px] font-semibold text-indigo-200">
+                                        <div className="flex items-center gap-1.5 mb-2 px-2 py-0.5 bg-indigo-600/35 border border-indigo-500/40 rounded text-[10px] font-semibold text-indigo-200">
                                             <AudioLines className="w-3 h-3" />
                                             <span>
                                                 {formatServerName(season.name)}

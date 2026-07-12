@@ -192,7 +192,7 @@ export function FilterBar({ filters, onFilterChange, className }: FilterBarProps
                                         isActive={!localFilters.year}
                                         onClick={() => updateFilter('year', undefined)}
                                     />
-                                    {YEARS.map(y => (
+                                    {YEARS.filter(y => y >= 2010).map(y => (
                                         <FilterOption
                                             key={y}
                                             label={y.toString()}
@@ -200,6 +200,16 @@ export function FilterBar({ filters, onFilterChange, className }: FilterBarProps
                                             onClick={() => updateFilter('year', y)}
                                         />
                                     ))}
+                                    <input
+                                        type="number"
+                                        placeholder="Khác..."
+                                        value={localFilters.year || ''}
+                                        onChange={(e) => {
+                                            const val = e.target.value;
+                                            updateFilter('year', val ? parseInt(val) : undefined);
+                                        }}
+                                        className="bg-transparent border border-white/50 hover:border-white/70 focus:border-white w-24 rounded-md px-3 py-1 text-sm text-zinc-300 focus:outline-none focus:text-white placeholder:text-zinc-600 transition-colors bg-white/[0.02] focus:bg-white/[0.05]"
+                                    />
                                 </FilterRow>
 
                             </div>

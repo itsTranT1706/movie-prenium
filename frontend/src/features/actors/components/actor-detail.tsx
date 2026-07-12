@@ -1,7 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { useParams } from 'next/navigation';
+import { useState } from 'react';
 import { Movie as GlobalMovie, ActorProfile } from '@/types';
 import { 
     MovieCard, 
@@ -18,42 +17,12 @@ import {
     MoviesTimeline,
     BackButton
 } from '@/shared/components/ui';
-import { movieService } from '@/features/movies/api/movie.service';
 import { ArrowLeft, MapPin, Calendar, Info, Grid, Clock, User } from 'lucide-react';
 import { CinematicFallback } from '@/shared/components/ui/cinematic-fallback';
 
-export default function ActorDetailPage() {
-    const params = useParams();
-    const actorId = params.id as string;
-    const [profile, setProfile] = useState<ActorProfile | null>(null);
-    const [isLoading, setIsLoading] = useState(true);
+export default function ActorDetailPage({ initialProfile }: { initialProfile: ActorProfile }) {
+    const [profile] = useState<ActorProfile>(initialProfile);
     const [viewMode, setViewMode] = useState<'grid' | 'timeline'>('grid');
-
-    useEffect(() => {
-        const fetchProfile = async () => {
-            if (!actorId) return;
-
-            try {
-                const response = await movieService.getActorProfile(actorId);
-                // Cast to any to handle safely, assuming BaseApiClient return structure
-                const data = (response as any).data || response;
-
-                // Only set profile if it contains valid data (like id or name) to avoid setting empty object
-                if (data && (data.id || data.name)) {
-                    setProfile(data as ActorProfile);
-                } else {
-                    setProfile(null);
-                }
-            } catch (error) {
-                console.error('Failed to fetch actor profile:', error);
-                setProfile(null);
-            } finally {
-                setIsLoading(false);
-            }
-        };
-
-        fetchProfile();
-    }, [actorId]);
 
     // Format date helper
     const formatDate = (dateString: string | null | undefined) => {
@@ -69,48 +38,7 @@ export default function ActorDetailPage() {
         }
     };
 
-    if (isLoading) {
-        return (
-            <div className="min-h-screen bg-[#0a0a0a] pt-20 relative overflow-hidden">
-                <div className="container mx-auto px-4 py-8">
-                    <div className="flex flex-col lg:flex-row gap-8">
-                        {/* Sidebar Skeleton */}
-                        <div className="w-full lg:w-80 flex-shrink-0 space-y-4">
-                            <div className="aspect-[2/3] rounded-xl bg-zinc-800 animate-pulse" />
-                            <div className="h-8 bg-zinc-800 rounded w-3/4 animate-pulse" />
-                            <div className="h-4 bg-zinc-800 rounded w-1/2 animate-pulse" />
-                            <div className="space-y-2 pt-4">
-                                <div className="h-4 bg-zinc-800 rounded animate-pulse" />
-                                <div className="h-4 bg-zinc-800 rounded animate-pulse" />
-                                <div className="h-4 bg-zinc-800 rounded animate-pulse" />
-                            </div>
-                        </div>
-                        {/* Grid Skeleton */}
-                        <div className="flex-1">
-                            <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4">
-                                {[...Array(10)].map((_, i) => (
-                                    <div key={i} className="aspect-[2/3] bg-zinc-800 rounded animate-pulse" />
-                                ))}
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        );
-    }
 
-    if (!profile) {
-        return (
-            <div className="min-h-screen bg-[#0a0a0a] pt-20 flex items-center justify-center">
-                <div className="text-center">
-                    <h1 className="text-2xl font-bold text-white mb-2">Không tìm thấy diễn viên</h1>
-                    <NavigationLink href="/actors" className="text-primary hover:underline">
-                        Quay lại danh sách
-                    </NavigationLink>
-                </div>
-            </div>
-        );
-    }
 
     // Map global movies to MovieCard movies and resolve release year
     const displayMovies: Movie[] = (profile.movies || []).map((m: GlobalMovie) => {

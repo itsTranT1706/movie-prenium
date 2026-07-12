@@ -26,6 +26,8 @@ interface CountryMovie {
     episodeCurrent?: string;
     logoUrl?: string;
     slug?: string;
+    genres?: string[];
+    year?: number;
 }
 
 interface CountryMovieRowProps {
@@ -140,6 +142,11 @@ function CountryMovieRow({
                                         posterUrl: movie.backdropUrl,
                                         logoUrl: movie.logoUrl,
                                         slug: movie.slug,
+                                        genres: movie.genres,
+                                        year: movie.year,
+                                        rating: movie.rating,
+                                        quality: movie.quality,
+                                        episodeCurrent: movie.episodeCurrent,
                                     }}
                                     delay={600}
                                 >
