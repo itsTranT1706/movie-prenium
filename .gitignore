@@ -60,3 +60,7 @@ harness.db-wal
 harness.db-shm
 scripts/bin/harness-cli
 scripts/bin/harness-cli.exe
+
+# Documentation
+docs/
+scripts/

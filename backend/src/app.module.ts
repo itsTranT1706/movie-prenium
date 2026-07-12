@@ -10,7 +10,7 @@ import { PrismaModule } from '@/shared/infrastructure/prisma/prisma.module';
 import { TMDBModule } from './shared/infrastructure/tmdb';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { UpstashRedisModule } from './shared/infrastructure/redis/upstash-redis.module';
-
+import { CryptoModule } from './shared/infrastructure/crypto/crypto.module';
 
 // Domain Modules
 import { AuthModule } from './modules/auth/infrastructure/auth.module';
@@ -33,6 +33,7 @@ import { NotificationModule } from './modules/notification/infrastructure/notifi
 import { WatchlistModule } from './modules/watchlist/infrastructure/watchlist.module';
 import { CollectionModule } from './modules/collection/collection.module';
 import { SubtitleModule } from './modules/subtitle/subtitle.module';
+import { SkipIntroModule } from './modules/skip-intro/infrastructure/skip-intro.module';
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -43,6 +44,7 @@ import { SubtitleModule } from './modules/subtitle/subtitle.module';
     PrismaModule,
     TMDBModule,
     UpstashRedisModule,
+    CryptoModule,
     EventEmitterModule.forRoot(),
     AuthModule,
     UserModule,
@@ -64,6 +66,7 @@ import { SubtitleModule } from './modules/subtitle/subtitle.module';
     WatchlistModule,
     CollectionModule,
     SubtitleModule,
+    SkipIntroModule,
   ],
   controllers: [],
   providers: [],

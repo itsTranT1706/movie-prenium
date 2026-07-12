@@ -18,18 +18,18 @@ Triển khai hệ thống bình luận 2 cấp theo kiến trúc Clean Architect
     - Định nghĩa Comment interface với tất cả fields
     - Include relations (user, parent, replies, votes)
     - _Requirements: 1.1, 1.4, 2.1, 2.4_
-  
+
   - [x] 2.2 Create CommentVote entity
     - Định nghĩa CommentVote interface
     - Include relations (user, comment)
     - _Requirements: 9.1, 9.2_
-  
+
   - [x] 2.3 Create repository port interface
     - Định nghĩa ICommentRepository với CRUD methods
     - Thêm vote operations methods
     - Thêm spam detection methods
     - _Requirements: 1.1, 2.1, 3.1, 4.1, 5.1, 6.1, 7.1, 7.2, 9.1_
-  
+
   - [x] 2.4 Create spam detector port interface
     - Định nghĩa ISpamDetector với checkRateLimit và checkDuplicate
     - _Requirements: 7.1, 7.2_
@@ -41,12 +41,12 @@ Triển khai hệ thống bình luận 2 cấp theo kiến trúc Clean Architect
     - Optional isSpoiler flag
     - Optional parentId for replies
     - _Requirements: 1.1, 1.2, 1.3, 2.1, 8.1_
-  
+
   - [x] 3.2 Create UpdateCommentDto
     - Optional content (if provided: not empty, max 1000 chars)
     - Optional isSpoiler flag
     - _Requirements: 5.1, 5.4, 5.5, 8.5_
-  
+
   - [x] 3.3 Create VoteCommentDto
     - Validate voteType (UPVOTE or DOWNVOTE)
     - _Requirements: 9.1, 9.2_
@@ -59,7 +59,7 @@ Triển khai hệ thống bình luận 2 cấp theo kiến trúc Clean Architect
     - Create parent comment with parentId = null
     - Return comment with user info
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 7.1, 7.2, 10.1_
-  
+
   - [x] 4.2 CreateReplyUseCase
     - Validate parent comment exists
     - Validate parent is not a reply (two-level constraint)
@@ -67,7 +67,7 @@ Triển khai hệ thống bình luận 2 cấp theo kiến trúc Clean Architect
     - Create reply with parentId set
     - Return reply with user info
     - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 7.1, 7.2, 10.1_
-  
+
   - [x] 4.3 GetMovieCommentsUseCase
     - Fetch all parent comments for movieId
     - Include nested replies for each parent
@@ -76,7 +76,7 @@ Triển khai hệ thống bình luận 2 cấp theo kiến trúc Clean Architect
     - Order replies by createdAt ASC
     - Return empty array if no comments
     - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 10.4_
-  
+
   - [x] 4.4 UpdateCommentUseCase
     - Verify user owns the comment
     - Validate content if provided
@@ -84,14 +84,14 @@ Triển khai hệ thống bình luận 2 cấp theo kiến trúc Clean Architect
     - Update updatedAt timestamp
     - Return updated comment
     - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 8.5, 10.2_
-  
+
   - [x] 4.5 DeleteCommentUseCase
     - Verify user owns the comment
     - If parent: cascade delete all replies
     - If reply: delete only the reply
     - Return success confirmation
     - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 10.3_
-  
+
   - [x] 4.6 VoteCommentUseCase
     - Prevent self-voting (reject if userId = comment.userId)
     - Check if user already voted
@@ -101,7 +101,7 @@ Triển khai hệ thống bình luận 2 cấp theo kiến trúc Clean Architect
     - Update upvotes/downvotes counts
     - Return updated comment with vote counts
     - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.5, 9.6, 9.7, 9.8_
-  
+
   - [x] 4.7 GetCommentCountUseCase
     - Count all comments (parents + replies) for movieId
     - Return 0 if no comments
@@ -118,14 +118,14 @@ Triển khai hệ thống bình luận 2 cấp theo kiến trúc Clean Architect
     - Implement vote operations (create, find, delete, update counts)
     - Implement spam detection queries (count in time window, find duplicate)
     - _Requirements: 1.1, 2.1, 3.1, 4.1, 4.3, 5.1, 6.1, 7.1, 7.2, 9.1_
-  
+
   - [x] 6.2 Create RateLimitSpamDetector
     - Implement checkRateLimit (max 5 comments per minute)
     - Implement checkDuplicate (same content within 5 minutes)
     - Calculate and return wait time for rate limit errors
     - Use repository to query comment history
     - _Requirements: 7.1, 7.2, 7.3, 7.5_
-  
+
   - [x] 6.3 Create CommentController
     - POST /api/comments - create parent comment
     - POST /api/comments/:id/replies - create reply
@@ -138,7 +138,7 @@ Triển khai hệ thống bình luận 2 cấp theo kiến trúc Clean Architect
     - Extract userId from JWT token
     - Handle all error cases with proper status codes
     - _Requirements: All requirements_
-  
+
   - [x] 6.4 Create CommentModule
     - Register all providers (use cases, repository, spam detector)
     - Configure dependency injection
@@ -170,7 +170,7 @@ Triển khai hệ thống bình luận 2 cấp theo kiến trúc Clean Architect
     - Handle loading and error states
     - Refresh comments after create/update/delete
     - _Requirements: 1.1, 3.1, 6.1_
-  
+
   - [x] 9.2 Create CommentItem component
     - Display comment content, user info, timestamps
     - Show/hide spoiler content with toggle button
@@ -182,7 +182,7 @@ Triển khai hệ thống bình luận 2 cấp theo kiến trúc Clean Architect
     - Handle vote toggle logic
     - Prevent self-voting
     - _Requirements: 3.2, 4.2, 5.2, 8.3, 8.4, 9.1, 9.2, 9.6, 9.8_
-  
+
   - [x] 9.3 Create CommentForm component
     - Text input for comment content
     - Character counter (max 1000)
@@ -193,7 +193,7 @@ Triển khai hệ thống bình luận 2 cấp theo kiến trúc Clean Architect
     - Show loading state during submission
     - Display error messages
     - _Requirements: 1.1, 1.2, 1.3, 5.1, 5.4, 5.5, 8.1_
-  
+
   - [x] 9.4 Create ReplyList component
     - Display all replies for a parent comment
     - Order replies by createdAt ASC
@@ -207,12 +207,12 @@ Triển khai hệ thống bình luận 2 cấp theo kiến trúc Clean Architect
     - Pass movieId prop
     - Position below movie information
     - _Requirements: 3.1_
-  
+
   - [x] 10.2 Register CommentModule in app.module.ts
     - Import CommentModule
     - Add to imports array
     - _Requirements: All requirements_
-  
+
   - [ ] 10.3 Update User and Movie models
     - Add comments relation to User model
     - Add commentVotes relation to User model

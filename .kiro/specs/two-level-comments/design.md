@@ -5,6 +5,7 @@
 Hệ thống bình luận 2 cấp cho phép người dùng tương tác với nội dung phim thông qua bình luận và trả lời. Hệ thống được thiết kế theo kiến trúc Clean Architecture với Domain-Driven Design, tách biệt rõ ràng giữa domain logic, application use cases, và infrastructure.
 
 Hệ thống hỗ trợ:
+
 - Bình luận cấp 1 (parent comments) trực tiếp vào phim
 - Bình luận cấp 2 (reply comments) trả lời bình luận khác
 - Chống spam với rate limiting và duplicate detection
@@ -48,6 +49,7 @@ backend/src/modules/comment/
 ```
 
 Frontend structure:
+
 ```
 frontend/src/
 ├── lib/api/services/
@@ -64,6 +66,7 @@ frontend/src/
 ### Domain Layer
 
 #### Comment Entity
+
 ```typescript
 interface Comment {
   id: string;
@@ -76,7 +79,7 @@ interface Comment {
   downvotes: number;
   createdAt: Date;
   updatedAt: Date;
-  
+
   // Relations
   user?: User;
   parent?: Comment;
@@ -86,14 +89,15 @@ interface Comment {
 ```
 
 #### CommentVote Entity
+
 ```typescript
 interface CommentVote {
   id: string;
   userId: string;
   commentId: string;
-  voteType: 'UPVOTE' | 'DOWNVOTE';
+  voteType: "UPVOTE" | "DOWNVOTE";
   createdAt: Date;
-  
+
   // Relations
   user?: User;
   comment?: Comment;
@@ -101,6 +105,7 @@ interface CommentVote {
 ```
 
 #### Repository Port
+
 ```typescript
 interface ICommentRepository {
   create(data: CreateCommentData): Promise<Comment>;
@@ -109,23 +114,33 @@ interface ICommentRepository {
   update(id: string, data: UpdateCommentData): Promise<Comment>;
   delete(id: string): Promise<void>;
   countByMovieId(movieId: string): Promise<number>;
-  
+
   // Vote operations
   createVote(data: CreateVoteData): Promise<CommentVote>;
   findVote(userId: string, commentId: string): Promise<CommentVote | null>;
   deleteVote(id: string): Promise<void>;
   updateVoteCounts(commentId: string): Promise<void>;
-  
+
   // Spam detection
-  countUserCommentsInTimeWindow(userId: string, minutes: number): Promise<number>;
-  findDuplicateComment(userId: string, content: string, minutes: number): Promise<Comment | null>;
+  countUserCommentsInTimeWindow(
+    userId: string,
+    minutes: number,
+  ): Promise<number>;
+  findDuplicateComment(
+    userId: string,
+    content: string,
+    minutes: number,
+  ): Promise<Comment | null>;
 }
 ```
 
 #### Spam Detector Port
+
 ```typescript
 interface ISpamDetector {
-  checkRateLimit(userId: string): Promise<{ allowed: boolean; waitTime?: number }>;
+  checkRateLimit(
+    userId: string,
+  ): Promise<{ allowed: boolean; waitTime?: number }>;
   checkDuplicate(userId: string, content: string): Promise<boolean>;
 }
 ```
@@ -135,6 +150,7 @@ interface ISpamDetector {
 #### DTOs
 
 **CreateCommentDto**
+
 ```typescript
 {
   movieId: string;
@@ -145,6 +161,7 @@ interface ISpamDetector {
 ```
 
 **UpdateCommentDto**
+
 ```typescript
 {
   content?: string;
@@ -153,9 +170,10 @@ interface ISpamDetector {
 ```
 
 **VoteCommentDto**
+
 ```typescript
 {
-  voteType: 'UPVOTE' | 'DOWNVOTE';
+  voteType: "UPVOTE" | "DOWNVOTE";
 }
 ```
 
@@ -198,6 +216,7 @@ interface ISpamDetector {
 ### Infrastructure Layer
 
 #### Prisma Schema
+
 ```prisma
 model Comment {
   id        String   @id @default(uuid())
@@ -246,40 +265,48 @@ enum VoteType {
 #### API Endpoints
 
 **POST /api/comments**
+
 - Body: CreateCommentDto
 - Auth: Required
 - Response: Comment with user info
 
 **POST /api/comments/:id/replies**
+
 - Body: CreateCommentDto (without parentId)
 - Auth: Required
 - Response: Reply comment with user info
 
 **GET /api/comments/movie/:movieId**
+
 - Auth: Optional
 - Response: Comment[] (nested structure with replies)
 
 **PATCH /api/comments/:id**
+
 - Body: UpdateCommentDto
 - Auth: Required (owner only)
 - Response: Updated comment
 
 **DELETE /api/comments/:id**
+
 - Auth: Required (owner only)
 - Response: Success message
 
 **POST /api/comments/:id/vote**
+
 - Body: VoteCommentDto
 - Auth: Required
 - Response: Updated comment with vote counts
 
 **GET /api/comments/movie/:movieId/count**
+
 - Auth: Optional
 - Response: { count: number }
 
 ## Data Models
 
 ### Comment
+
 - **id**: UUID primary key
 - **userId**: Foreign key to User
 - **movieId**: Foreign key to Movie
@@ -292,6 +319,7 @@ enum VoteType {
 - **updatedAt**: Timestamp
 
 ### CommentVote
+
 - **id**: UUID primary key
 - **userId**: Foreign key to User
 - **commentId**: Foreign key to Comment
@@ -300,6 +328,7 @@ enum VoteType {
 - **Unique constraint**: (userId, commentId)
 
 ### Relationships
+
 - User → Comments (1:N)
 - Movie → Comments (1:N)
 - Comment → Replies (1:N self-reference)
@@ -308,133 +337,162 @@ enum VoteType {
 
 ## Correctness Properties
 
-*A property is a characteristic or behavior that should hold true across all valid executions of a system—essentially, a formal statement about what the system should do. Properties serve as the bridge between human-readable specifications and machine-verifiable correctness guarantees.*
-
+_A property is a characteristic or behavior that should hold true across all valid executions of a system—essentially, a formal statement about what the system should do. Properties serve as the bridge between human-readable specifications and machine-verifiable correctness guarantees._
 
 ### Property 1: Parent comment creation
-*For any* valid user, movie, and non-empty content (≤1000 chars), creating a parent comment should result in a comment with parentId = null and all required fields (userId, movieId, content, timestamps) populated.
+
+_For any_ valid user, movie, and non-empty content (≤1000 chars), creating a parent comment should result in a comment with parentId = null and all required fields (userId, movieId, content, timestamps) populated.
 **Validates: Requirements 1.1, 1.4, 1.5**
 
 ### Property 2: Empty content rejection
-*For any* string composed entirely of whitespace or empty string, attempting to create or update a comment should be rejected with a validation error.
+
+_For any_ string composed entirely of whitespace or empty string, attempting to create or update a comment should be rejected with a validation error.
 **Validates: Requirements 1.2, 5.4**
 
 ### Property 3: Reply comment creation
-*For any* valid user, existing parent comment, and non-empty content (≤1000 chars), creating a reply should result in a comment with parentId set to the parent comment's id and all required fields populated.
+
+_For any_ valid user, existing parent comment, and non-empty content (≤1000 chars), creating a reply should result in a comment with parentId set to the parent comment's id and all required fields populated.
 **Validates: Requirements 2.1, 2.4, 2.5**
 
 ### Property 4: Non-existent parent rejection
-*For any* non-existent comment id, attempting to create a reply with that parentId should be rejected with an error.
+
+_For any_ non-existent comment id, attempting to create a reply with that parentId should be rejected with an error.
 **Validates: Requirements 2.2**
 
 ### Property 5: Two-level constraint
-*For any* reply comment (comment with non-null parentId), attempting to create a reply to it should be rejected with an error.
+
+_For any_ reply comment (comment with non-null parentId), attempting to create a reply to it should be rejected with an error.
 **Validates: Requirements 2.3**
 
 ### Property 6: Comment retrieval completeness
-*For any* movie with comments, fetching comments should return all parent comments with their nested replies, and each comment should include user information (username, avatar).
+
+_For any_ movie with comments, fetching comments should return all parent comments with their nested replies, and each comment should include user information (username, avatar).
 **Validates: Requirements 3.1, 3.2**
 
 ### Property 7: Parent comment ordering
-*For any* set of parent comments for a movie, they should be ordered by createdAt in descending order (newest first).
+
+_For any_ set of parent comments for a movie, they should be ordered by createdAt in descending order (newest first).
 **Validates: Requirements 3.3**
 
 ### Property 8: Reply comment ordering
-*For any* parent comment with replies, the replies should be ordered by createdAt in ascending order (oldest first).
+
+_For any_ parent comment with replies, the replies should be ordered by createdAt in ascending order (oldest first).
 **Validates: Requirements 3.4**
 
 ### Property 9: Comment deletion ownership
-*For any* comment, only the user who created it should be able to delete it; attempts by other users should be rejected with an authorization error.
+
+_For any_ comment, only the user who created it should be able to delete it; attempts by other users should be rejected with an authorization error.
 **Validates: Requirements 4.2**
 
 ### Property 10: Cascade deletion
-*For any* parent comment with replies, deleting the parent should also delete all associated replies.
+
+_For any_ parent comment with replies, deleting the parent should also delete all associated replies.
 **Validates: Requirements 4.3**
 
 ### Property 11: Isolated reply deletion
-*For any* reply comment, deleting it should not affect the parent comment or sibling replies.
+
+_For any_ reply comment, deleting it should not affect the parent comment or sibling replies.
 **Validates: Requirements 4.4**
 
 ### Property 12: Comment update ownership
-*For any* comment, only the user who created it should be able to update it; attempts by other users should be rejected with an authorization error.
+
+_For any_ comment, only the user who created it should be able to update it; attempts by other users should be rejected with an authorization error.
 **Validates: Requirements 5.2**
 
 ### Property 13: Update timestamp tracking
-*For any* comment that is updated, the updatedAt timestamp should be greater than the original updatedAt timestamp.
+
+_For any_ comment that is updated, the updatedAt timestamp should be greater than the original updatedAt timestamp.
 **Validates: Requirements 5.3**
 
 ### Property 14: Comment count accuracy
-*For any* movie, the comment count should equal the total number of parent comments plus reply comments associated with that movie.
+
+_For any_ movie, the comment count should equal the total number of parent comments plus reply comments associated with that movie.
 **Validates: Requirements 6.1, 6.3, 6.4**
 
 ### Property 15: Rate limiting
-*For any* user, attempting to create more than 5 comments within a 1-minute window should result in the 6th and subsequent comments being rejected with a rate limit error.
+
+_For any_ user, attempting to create more than 5 comments within a 1-minute window should result in the 6th and subsequent comments being rejected with a rate limit error.
 **Validates: Requirements 7.1**
 
 ### Property 16: Duplicate detection
-*For any* user and comment content, attempting to create a comment with identical content within 5 minutes should be rejected with a duplicate error.
+
+_For any_ user and comment content, attempting to create a comment with identical content within 5 minutes should be rejected with a duplicate error.
 **Validates: Requirements 7.2**
 
 ### Property 17: Spoiler flag persistence
-*For any* comment created or updated with isSpoiler flag, the flag should be stored and returned when fetching the comment.
+
+_For any_ comment created or updated with isSpoiler flag, the flag should be stored and returned when fetching the comment.
 **Validates: Requirements 8.1, 8.2, 8.5**
 
 ### Property 18: Upvote behavior
-*For any* comment and authenticated user (not the comment author), upvoting should increment the upvote count by 1 and record the user's vote.
+
+_For any_ comment and authenticated user (not the comment author), upvoting should increment the upvote count by 1 and record the user's vote.
 **Validates: Requirements 9.1**
 
 ### Property 19: Downvote behavior
-*For any* comment and authenticated user (not the comment author), downvoting should increment the downvote count by 1 and record the user's vote.
+
+_For any_ comment and authenticated user (not the comment author), downvoting should increment the downvote count by 1 and record the user's vote.
 **Validates: Requirements 9.2**
 
 ### Property 20: Vote switching
-*For any* comment with an existing vote, changing the vote type should decrement the old vote count and increment the new vote count.
+
+_For any_ comment with an existing vote, changing the vote type should decrement the old vote count and increment the new vote count.
 **Validates: Requirements 9.3**
 
 ### Property 21: Vote toggle
-*For any* comment with an existing vote, voting with the same type again should remove the vote and decrement the corresponding count.
+
+_For any_ comment with an existing vote, voting with the same type again should remove the vote and decrement the corresponding count.
 **Validates: Requirements 9.4, 9.5**
 
 ### Property 22: Vote score calculation
-*For any* comment, the net vote score should equal upvotes minus downvotes.
+
+_For any_ comment, the net vote score should equal upvotes minus downvotes.
 **Validates: Requirements 9.6**
 
 ### Property 23: Self-vote prevention
-*For any* comment, the user who created it should not be able to vote on it; attempts should be rejected with an error.
+
+_For any_ comment, the user who created it should not be able to vote on it; attempts should be rejected with an error.
 **Validates: Requirements 9.8**
 
 ### Property 24: Authentication requirement for mutations
-*For any* comment creation, update, deletion, or vote operation, unauthenticated requests should be rejected with an authentication error.
+
+_For any_ comment creation, update, deletion, or vote operation, unauthenticated requests should be rejected with an authentication error.
 **Validates: Requirements 9.7, 10.1, 10.2, 10.3**
 
 ### Property 25: Public read access
-*For any* movie, unauthenticated users should be able to fetch and read comments without authentication.
+
+_For any_ movie, unauthenticated users should be able to fetch and read comments without authentication.
 **Validates: Requirements 10.4**
 
 ## Error Handling
 
 ### Validation Errors
+
 - Empty or whitespace-only content → 400 Bad Request
 - Content exceeding 1000 characters → 400 Bad Request
 - Invalid movieId format → 400 Bad Request
 - Invalid parentId format → 400 Bad Request
 
 ### Authorization Errors
+
 - Unauthenticated mutation attempts → 401 Unauthorized
 - Attempting to modify another user's comment → 403 Forbidden
 - Attempting to vote on own comment → 403 Forbidden
 
 ### Business Logic Errors
+
 - Parent comment not found → 404 Not Found
 - Attempting to reply to a reply → 400 Bad Request
 - Rate limit exceeded → 429 Too Many Requests
 - Duplicate comment detected → 409 Conflict
 
 ### Database Errors
+
 - Connection failures → 500 Internal Server Error
 - Constraint violations → 500 Internal Server Error
 
 All errors should return consistent JSON format:
+
 ```json
 {
   "statusCode": number,
@@ -446,7 +504,9 @@ All errors should return consistent JSON format:
 ## Testing Strategy
 
 ### Unit Tests
+
 Unit tests will verify specific examples and edge cases:
+
 - Empty content validation
 - Content length validation (exactly 1000, 1001 characters)
 - Empty movie with no comments returns empty array
@@ -455,20 +515,24 @@ Unit tests will verify specific examples and edge cases:
 - Error response formats
 
 ### Property-Based Tests
+
 Property-based tests will verify universal properties across all inputs using a testing library (e.g., fast-check for TypeScript). Each test will run a minimum of 100 iterations with randomly generated inputs.
 
 **Test Configuration:**
+
 - Library: fast-check (TypeScript)
 - Minimum iterations: 100 per property
 - Each test tagged with: `Feature: two-level-comments, Property N: [property text]`
 
 **Property Test Coverage:**
+
 - Properties 1-25 as defined above
 - Each property maps to specific requirements
 - Generators will create valid users, movies, comments, and content
 - Generators will handle edge cases (empty strings, max length, special characters)
 
 **Generator Strategy:**
+
 - User generator: random UUIDs
 - Movie generator: random UUIDs
 - Content generator: random strings (1-1000 chars), including edge cases
@@ -476,12 +540,14 @@ Property-based tests will verify universal properties across all inputs using a 
 - Vote generator: random vote types and users
 
 ### Integration Tests
+
 - End-to-end API tests for complete workflows
 - Database transaction rollback tests
 - Concurrent vote handling
 - Cascade deletion verification
 
 ### Test Organization
+
 ```
 backend/src/modules/comment/
 ├── domain/
@@ -500,6 +566,7 @@ backend/src/modules/comment/
 ```
 
 Frontend tests:
+
 ```
 frontend/src/components/features/__tests__/
 ├── comment-section.test.tsx

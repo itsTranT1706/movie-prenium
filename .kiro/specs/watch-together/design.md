@@ -17,19 +17,19 @@ graph TB
         SYNC_ENGINE[Timeline Sync Engine]
         CLOCK_SYNC[Clock Sync Module]
     end
-    
+
     subgraph "Backend (NestJS)"
         GATEWAY[WebSocket Gateway]
         ROOM_MODULE[Room Module]
         AGORA_SERVICE[Agora Token Service]
         TIMELINE_SERVICE[Authoritative Timeline Service]
     end
-    
+
     subgraph "External Services"
         AGORA_CLOUD[Agora Cloud]
         DB[(PostgreSQL)]
     end
-    
+
     UI --> SYNC_ENGINE
     SYNC_ENGINE --> WS_CLIENT
     SYNC_ENGINE --> CLOCK_SYNC
@@ -60,10 +60,10 @@ The Watch Together system uses an **authoritative timeline** approach for video 
 
 ```typescript
 interface TimelineState {
-  state: 'playing' | 'paused';
-  videoTime: number;        // Video position when state was set
-  serverTime: number;       // Server timestamp (ms since epoch)
-  playbackRate: number;     // Current playback rate (1.0 = normal)
+  state: "playing" | "paused";
+  videoTime: number; // Video position when state was set
+  serverTime: number; // Server timestamp (ms since epoch)
+  playbackRate: number; // Current playback rate (1.0 = normal)
 }
 ```
 
@@ -71,12 +71,11 @@ interface TimelineState {
 
 ```typescript
 // Calculate expected video time
-const now = Date.now() + clockOffset;  // Corrected client time
-const elapsed = (now - serverTime) / 1000;  // Seconds elapsed
+const now = Date.now() + clockOffset; // Corrected client time
+const elapsed = (now - serverTime) / 1000; // Seconds elapsed
 
-const expectedTime = state === 'playing'
-  ? videoTime + (elapsed * playbackRate)
-  : videoTime;
+const expectedTime =
+  state === "playing" ? videoTime + elapsed * playbackRate : videoTime;
 ```
 
 #### Drift Correction Algorithm
@@ -194,23 +193,23 @@ export interface Room {
 }
 
 export enum RoomVisibility {
-  PUBLIC = 'PUBLIC',
-  PRIVATE = 'PRIVATE',
+  PUBLIC = "PUBLIC",
+  PRIVATE = "PRIVATE",
 }
 
 export enum RoomStatus {
-  WAITING = 'WAITING',
-  ACTIVE = 'ACTIVE',
-  PAUSED = 'PAUSED',
-  ENDED = 'ENDED',
+  WAITING = "WAITING",
+  ACTIVE = "ACTIVE",
+  PAUSED = "PAUSED",
+  ENDED = "ENDED",
 }
 
 export interface SyncState {
-  state: 'playing' | 'paused';
-  videoTime: number;        // currentTime at the moment of broadcast
-  serverTime: number;       // server timestamp (milliseconds since epoch)
-  playbackRate: number;     // current playback rate (1.0 = normal)
-  lastUpdateBy?: string;    // userId who triggered the update
+  state: "playing" | "paused";
+  videoTime: number; // currentTime at the moment of broadcast
+  serverTime: number; // server timestamp (milliseconds since epoch)
+  playbackRate: number; // current playback rate (1.0 = normal)
+  lastUpdateBy?: string; // userId who triggered the update
 }
 
 export interface CreateRoomData {
@@ -239,9 +238,9 @@ export interface Participant {
 }
 
 export enum ParticipantRole {
-  OWNER = 'OWNER',
-  MODERATOR = 'MODERATOR',
-  VIEWER = 'VIEWER',
+  OWNER = "OWNER",
+  MODERATOR = "MODERATOR",
+  VIEWER = "VIEWER",
 }
 
 export interface CreateParticipantData {
@@ -265,9 +264,9 @@ export interface RoomMessage {
 }
 
 export enum MessageType {
-  TEXT = 'TEXT',
-  EMOJI = 'EMOJI',
-  SYSTEM = 'SYSTEM',
+  TEXT = "TEXT",
+  EMOJI = "EMOJI",
+  SYSTEM = "SYSTEM",
 }
 
 export interface CreateMessageData {
@@ -292,34 +291,48 @@ export interface IRoomRepository {
   update(id: string, data: Partial<Room>): Promise<Room>;
   delete(id: string): Promise<void>;
   updateSyncState(roomId: string, syncState: SyncState): Promise<void>;
-  
+
   // Participant operations
   addParticipant(data: CreateParticipantData): Promise<Participant>;
   removeParticipant(participantId: string): Promise<void>;
   findParticipantsByRoomId(roomId: string): Promise<Participant[]>;
-  findParticipantByUserAndRoom(userId: string, roomId: string): Promise<Participant | null>;
-  updateParticipantRole(participantId: string, role: ParticipantRole): Promise<Participant>;
-  updateParticipantMedia(participantId: string, isVideoEnabled: boolean, isAudioEnabled: boolean): Promise<Participant>;
-  
+  findParticipantByUserAndRoom(
+    userId: string,
+    roomId: string,
+  ): Promise<Participant | null>;
+  updateParticipantRole(
+    participantId: string,
+    role: ParticipantRole,
+  ): Promise<Participant>;
+  updateParticipantMedia(
+    participantId: string,
+    isVideoEnabled: boolean,
+    isAudioEnabled: boolean,
+  ): Promise<Participant>;
+
   // Message operations
   createMessage(data: CreateMessageData): Promise<RoomMessage>;
   findMessagesByRoomId(roomId: string, limit: number): Promise<RoomMessage[]>;
   deleteMessage(messageId: string): Promise<void>;
-  
+
   // Cleanup operations
   findInactiveRooms(minutesInactive: number): Promise<Room[]>;
   incrementParticipantCount(roomId: string): Promise<void>;
   decrementParticipantCount(roomId: string): Promise<void>;
 }
 
-export const ROOM_REPOSITORY = Symbol('ROOM_REPOSITORY');
+export const ROOM_REPOSITORY = Symbol("ROOM_REPOSITORY");
 ```
 
 #### Agora Token Service Port
 
 ```typescript
 export interface IAgoraTokenService {
-  generateRtcToken(channelName: string, uid: number, role: AgoraRole): Promise<string>;
+  generateRtcToken(
+    channelName: string,
+    uid: number,
+    role: AgoraRole,
+  ): Promise<string>;
   generateRtmToken(userId: string): Promise<string>;
   validateToken(token: string): Promise<boolean>;
 }
@@ -329,36 +342,45 @@ export enum AgoraRole {
   SUBSCRIBER = 2,
 }
 
-export const AGORA_TOKEN_SERVICE = Symbol('AGORA_TOKEN_SERVICE');
+export const AGORA_TOKEN_SERVICE = Symbol("AGORA_TOKEN_SERVICE");
 ```
 
 #### Room Sync Service Port
 
 ```typescript
 export interface IRoomSyncService {
-  broadcastPlaybackControl(roomId: string, control: PlaybackControl): Promise<void>;
-  broadcastParticipantJoined(roomId: string, participant: Participant): Promise<void>;
-  broadcastParticipantLeft(roomId: string, participantId: string): Promise<void>;
+  broadcastPlaybackControl(
+    roomId: string,
+    control: PlaybackControl,
+  ): Promise<void>;
+  broadcastParticipantJoined(
+    roomId: string,
+    participant: Participant,
+  ): Promise<void>;
+  broadcastParticipantLeft(
+    roomId: string,
+    participantId: string,
+  ): Promise<void>;
   broadcastChatMessage(roomId: string, message: RoomMessage): Promise<void>;
   broadcastRoomClosed(roomId: string): Promise<void>;
 }
 
 export interface PlaybackControl {
   action: PlaybackAction;
-  state: 'playing' | 'paused';
+  state: "playing" | "paused";
   videoTime: number;
   serverTime: number;
   playbackRate: number;
 }
 
 export enum PlaybackAction {
-  PLAY = 'PLAY',
-  PAUSE = 'PAUSE',
-  SEEK = 'SEEK',
-  SYNC = 'SYNC',  // Heartbeat sync
+  PLAY = "PLAY",
+  PAUSE = "PAUSE",
+  SEEK = "SEEK",
+  SYNC = "SYNC", // Heartbeat sync
 }
 
-export const ROOM_SYNC_SERVICE = Symbol('ROOM_SYNC_SERVICE');
+export const ROOM_SYNC_SERVICE = Symbol("ROOM_SYNC_SERVICE");
 ```
 
 ### Application Layer
@@ -366,6 +388,7 @@ export const ROOM_SYNC_SERVICE = Symbol('ROOM_SYNC_SERVICE');
 #### Use Cases
 
 **CreateRoomUseCase**
+
 ```typescript
 export class CreateRoomUseCase {
   constructor(
@@ -383,6 +406,7 @@ export class CreateRoomUseCase {
 ```
 
 **JoinRoomUseCase**
+
 ```typescript
 export class JoinRoomUseCase {
   constructor(
@@ -390,7 +414,11 @@ export class JoinRoomUseCase {
     @Inject(AGORA_TOKEN_SERVICE) private agoraService: IAgoraTokenService,
   ) {}
 
-  async execute(userId: string, roomId: string, password?: string): Promise<Result<JoinRoomResponse>> {
+  async execute(
+    userId: string,
+    roomId: string,
+    password?: string,
+  ): Promise<Result<JoinRoomResponse>> {
     // Validate room exists and is not full
     // Check password for private rooms
     // Generate Agora UID and token
@@ -409,6 +437,7 @@ export interface JoinRoomResponse {
 ```
 
 **SyncPlaybackUseCase**
+
 ```typescript
 export class SyncPlaybackUseCase {
   constructor(
@@ -416,7 +445,11 @@ export class SyncPlaybackUseCase {
     @Inject(ROOM_SYNC_SERVICE) private syncService: IRoomSyncService,
   ) {}
 
-  async execute(roomId: string, userId: string, control: PlaybackControl): Promise<Result<void>> {
+  async execute(
+    roomId: string,
+    userId: string,
+    control: PlaybackControl,
+  ): Promise<Result<void>> {
     // Validate user is owner or moderator
     // Update room sync state
     // Broadcast control to all participants
@@ -516,10 +549,12 @@ enum MessageType {
 
 ```typescript
 @WebSocketGateway({
-  namespace: '/watch-together',
-  cors: { origin: '*' },
+  namespace: "/watch-together",
+  cors: { origin: "*" },
 })
-export class WatchTogetherGateway implements OnGatewayConnection, OnGatewayDisconnect {
+export class WatchTogetherGateway
+  implements OnGatewayConnection, OnGatewayDisconnect
+{
   @WebSocketServer()
   server: Server;
 
@@ -540,7 +575,7 @@ export class WatchTogetherGateway implements OnGatewayConnection, OnGatewayDisco
     // Notify other participants
   }
 
-  @SubscribeMessage('join-room')
+  @SubscribeMessage("join-room")
   async handleJoinRoom(client: Socket, payload: JoinRoomDto) {
     // Execute join room use case
     // Join socket room
@@ -548,19 +583,19 @@ export class WatchTogetherGateway implements OnGatewayConnection, OnGatewayDisco
     // Return room state and Agora credentials
   }
 
-  @SubscribeMessage('playback-control')
+  @SubscribeMessage("playback-control")
   async handlePlaybackControl(client: Socket, payload: PlaybackControlDto) {
     // Execute sync playback use case
     // Broadcast to room
   }
 
-  @SubscribeMessage('chat-message')
+  @SubscribeMessage("chat-message")
   async handleChatMessage(client: Socket, payload: ChatMessageDto) {
     // Execute send message use case
     // Broadcast to room
   }
 
-  @SubscribeMessage('toggle-media')
+  @SubscribeMessage("toggle-media")
   async handleToggleMedia(client: Socket, payload: ToggleMediaDto) {
     // Update participant media state
     // Broadcast to room
@@ -600,6 +635,7 @@ frontend/src/features/watch-together/
 #### Key Frontend Hooks
 
 **useClockSync**
+
 ```typescript
 export function useClockSync(socket: Socket | null) {
   const [clockOffset, setClockOffset] = useState(0);
@@ -611,11 +647,11 @@ export function useClockSync(socket: Socket | null) {
     // Initial clock sync on connect
     const syncClock = async () => {
       const pingTime = Date.now();
-      socket.emit('ping', { clientTime: pingTime });
-      
-      socket.once('pong', ({ serverTime }: { serverTime: number }) => {
+      socket.emit("ping", { clientTime: pingTime });
+
+      socket.once("pong", ({ serverTime }: { serverTime: number }) => {
         const rtt = Date.now() - pingTime;
-        const offset = serverTime - Date.now() + (rtt / 2);
+        const offset = serverTime - Date.now() + rtt / 2;
         setClockOffset(offset);
         setIsSync(true);
       });
@@ -638,11 +674,12 @@ export function useClockSync(socket: Socket | null) {
 ```
 
 **useTimelineSync**
+
 ```typescript
 export function useTimelineSync(
   videoElement: HTMLVideoElement | null,
   timelineState: TimelineState | null,
-  getCorrectedTime: () => number
+  getCorrectedTime: () => number,
 ) {
   const [drift, setDrift] = useState(0);
 
@@ -653,9 +690,10 @@ export function useTimelineSync(
       // Calculate expected time
       const now = getCorrectedTime();
       const elapsed = (now - timelineState.serverTime) / 1000;
-      const expectedTime = timelineState.state === 'playing'
-        ? timelineState.videoTime + (elapsed * timelineState.playbackRate)
-        : timelineState.videoTime;
+      const expectedTime =
+        timelineState.state === "playing"
+          ? timelineState.videoTime + elapsed * timelineState.playbackRate
+          : timelineState.videoTime;
 
       // Calculate drift
       const currentDrift = videoElement.currentTime - expectedTime;
@@ -678,9 +716,9 @@ export function useTimelineSync(
       }
 
       // Sync play/pause state
-      if (timelineState.state === 'playing' && videoElement.paused) {
+      if (timelineState.state === "playing" && videoElement.paused) {
         videoElement.play().catch(console.error);
-      } else if (timelineState.state === 'paused' && !videoElement.paused) {
+      } else if (timelineState.state === "paused" && !videoElement.paused) {
         videoElement.pause();
       }
     }, 200); // Check every 200ms
@@ -693,57 +731,65 @@ export function useTimelineSync(
 ```
 
 **useWatchTogether**
+
 ```typescript
 export function useWatchTogether(roomId: string) {
   const { socket, isConnected } = useRoomSocket(roomId);
-  const { localTracks, remoteTracks, joinChannel, leaveChannel } = useAgoraRTC();
+  const { localTracks, remoteTracks, joinChannel, leaveChannel } =
+    useAgoraRTC();
   const { clockOffset, isSync, getCorrectedTime } = useClockSync(socket);
-  const [timelineState, setTimelineState] = useState<TimelineState | null>(null);
+  const [timelineState, setTimelineState] = useState<TimelineState | null>(
+    null,
+  );
   const [participants, setParticipants] = useState<Participant[]>([]);
   const [messages, setMessages] = useState<RoomMessage[]>([]);
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
   // Use timeline sync hook
-  const { drift } = useTimelineSync(videoRef.current, timelineState, getCorrectedTime);
+  const { drift } = useTimelineSync(
+    videoRef.current,
+    timelineState,
+    getCorrectedTime,
+  );
 
   // Socket event handlers
   useEffect(() => {
     if (!socket) return;
 
     // Handle timeline sync (heartbeat + control)
-    socket.on('timeline-sync', (state: TimelineState) => {
-      console.log('Received timeline sync:', state);
+    socket.on("timeline-sync", (state: TimelineState) => {
+      console.log("Received timeline sync:", state);
       setTimelineState(state);
     });
 
-    socket.on('participant-joined', handleParticipantJoined);
-    socket.on('participant-left', handleParticipantLeft);
-    socket.on('chat-message', handleChatMessage);
+    socket.on("participant-joined", handleParticipantJoined);
+    socket.on("participant-left", handleParticipantLeft);
+    socket.on("chat-message", handleChatMessage);
 
     return () => {
-      socket.off('timeline-sync');
-      socket.off('participant-joined');
-      socket.off('participant-left');
-      socket.off('chat-message');
+      socket.off("timeline-sync");
+      socket.off("participant-joined");
+      socket.off("participant-left");
+      socket.off("chat-message");
     };
   }, [socket]);
 
   const sendPlaybackControl = (action: PlaybackAction, videoTime: number) => {
     if (!socket || !videoRef.current) return;
-    
+
     const control: PlaybackControl = {
       action,
-      state: action === 'PAUSE' ? 'paused' : 'playing',
+      state: action === "PAUSE" ? "paused" : "playing",
       videoTime,
       serverTime: getCorrectedTime(),
       playbackRate: 1.0,
     };
-    
-    socket.emit('playback-control', control);
+
+    socket.emit("playback-control", control);
   };
 
   const sendChatMessage = (content: string) => {
-    socket?.emit('chat-message', { content });
+    socket?.emit("chat-message", { content });
   };
 
   return {
@@ -775,6 +821,7 @@ The Prisma schema extensions above define three main tables:
 ### WebSocket Events
 
 **Client → Server**
+
 - `join-room`: Join a watch together room
 - `leave-room`: Leave the current room
 - `playback-control`: Send play/pause/seek command with timeline state
@@ -785,6 +832,7 @@ The Prisma schema extensions above define three main tables:
 - `ping`: Clock synchronization ping with client timestamp
 
 **Server → Client**
+
 - `room-state`: Initial room state on join (includes timeline state)
 - `timeline-sync`: Broadcast timeline state (heartbeat every 3s + on control)
 - `participant-joined`: New participant joined
@@ -797,66 +845,81 @@ The Prisma schema extensions above define three main tables:
 
 ## Correctness Properties
 
-*A property is a characteristic or behavior that should hold true across all valid executions of a system—essentially, a formal statement about what the system should do. Properties serve as the bridge between human-readable specifications and machine-verifiable correctness guarantees.*
+_A property is a characteristic or behavior that should hold true across all valid executions of a system—essentially, a formal statement about what the system should do. Properties serve as the bridge between human-readable specifications and machine-verifiable correctness guarantees._
 
 ### Property 1: Room Creation Uniqueness
-*For any* room creation request, the generated room ID and Agora channel name should be unique across all existing rooms.
+
+_For any_ room creation request, the generated room ID and Agora channel name should be unique across all existing rooms.
 **Validates: Requirements 1.1, 1.6**
 
 ### Property 2: Private Room Access Control
-*For any* private room and any user without valid credentials (invitation link or correct password), the join attempt should be rejected.
+
+_For any_ private room and any user without valid credentials (invitation link or correct password), the join attempt should be rejected.
 **Validates: Requirements 2.3, 2.4, 12.3**
 
 ### Property 3: Timeline State Broadcast
-*For any* timeline state update (play/pause/seek) issued by an owner or moderator, all participants in the room should receive the complete timeline state (state, videoTime, serverTime, playbackRate) within 500 milliseconds.
+
+_For any_ timeline state update (play/pause/seek) issued by an owner or moderator, all participants in the room should receive the complete timeline state (state, videoTime, serverTime, playbackRate) within 500 milliseconds.
 **Validates: Requirements 4.2, 4.3**
 
 ### Property 4: Heartbeat Sync Frequency
-*For any* active room with state 'playing', the server should broadcast timeline sync messages at intervals of 3 seconds (±500ms tolerance).
+
+_For any_ active room with state 'playing', the server should broadcast timeline sync messages at intervals of 3 seconds (±500ms tolerance).
 **Validates: Requirements 4.3**
 
 ### Property 5: Clock Offset Measurement
-*For any* participant joining a room, the clock offset between client and server should be measured using ping-pong mechanism and stored for timeline calculations.
+
+_For any_ participant joining a room, the clock offset between client and server should be measured using ping-pong mechanism and stored for timeline calculations.
 **Validates: Requirements 13.1, 13.2, 13.5**
 
 ### Property 6: Drift Correction Thresholds
-*For any* video player state, when drift exceeds 500ms, a hard seek should occur; when drift is 100-500ms, playback rate should adjust; when drift is <100ms, playback rate should be 1.0.
+
+_For any_ video player state, when drift exceeds 500ms, a hard seek should occur; when drift is 100-500ms, playback rate should adjust; when drift is <100ms, playback rate should be 1.0.
 **Validates: Requirements 4.6, 4.7, 4.8**
 
 ### Property 7: Participant Count Consistency
-*For any* room, the currentParticipants count should always equal the number of active participant records for that room.
+
+_For any_ room, the currentParticipants count should always equal the number of active participant records for that room.
 **Validates: Requirements 1.6, 2.6, 3.6**
 
 ### Property 8: Role-Based Playback Control
-*For any* participant with role VIEWER, attempts to send playback control commands should be rejected.
+
+_For any_ participant with role VIEWER, attempts to send playback control commands should be rejected.
 **Validates: Requirements 4.5**
 
 ### Property 9: Maximum Capacity Enforcement
-*For any* room at maximum capacity, additional join attempts should be rejected until a participant leaves.
+
+_For any_ room at maximum capacity, additional join attempts should be rejected until a participant leaves.
 **Validates: Requirements 3.5, 3.6**
 
 ### Property 10: Chat Message Broadcast
-*For any* chat message sent by a participant, all other participants in the same room should receive the message within 1 second.
+
+_For any_ chat message sent by a participant, all other participants in the same room should receive the message within 1 second.
 **Validates: Requirements 6.2**
 
 ### Property 11: Ownership Transfer on Owner Leave
-*For any* room where the owner leaves without closing the room, ownership should be transferred to the longest-serving moderator or participant.
+
+_For any_ room where the owner leaves without closing the room, ownership should be transferred to the longest-serving moderator or participant.
 **Validates: Requirements 8.3**
 
 ### Property 12: Agora Token Validity
-*For any* participant joining a room, the generated Agora RTC token should be valid and allow connection to the specified channel.
+
+_For any_ participant joining a room, the generated Agora RTC token should be valid and allow connection to the specified channel.
 **Validates: Requirements 9.1, 9.3**
 
 ### Property 13: Room Cleanup
-*For any* room with zero participants for more than 5 minutes, the room should be automatically closed and archived.
+
+_For any_ room with zero participants for more than 5 minutes, the room should be automatically closed and archived.
 **Validates: Requirements 8.4**
 
 ### Property 14: Participant Removal Cleanup
-*For any* participant who is removed from a room, their video, audio, and chat connections should be terminated immediately.
+
+_For any_ participant who is removed from a room, their video, audio, and chat connections should be terminated immediately.
 **Validates: Requirements 3.4**
 
 ### Property 15: Video Stream Limit
-*For any* room, the number of active video streams should not exceed 16 simultaneous streams.
+
+_For any_ room, the number of active video streams should not exceed 16 simultaneous streams.
 **Validates: Requirements 5.6**
 
 ## Error Handling
@@ -865,14 +928,14 @@ The Prisma schema extensions above define three main tables:
 
 ```typescript
 export enum WatchTogetherErrorCode {
-  ROOM_NOT_FOUND = 'ROOM_NOT_FOUND',
-  ROOM_FULL = 'ROOM_FULL',
-  INVALID_PASSWORD = 'INVALID_PASSWORD',
-  UNAUTHORIZED = 'UNAUTHORIZED',
-  ALREADY_IN_ROOM = 'ALREADY_IN_ROOM',
-  AGORA_TOKEN_FAILED = 'AGORA_TOKEN_FAILED',
-  SYNC_FAILED = 'SYNC_FAILED',
-  NETWORK_ERROR = 'NETWORK_ERROR',
+  ROOM_NOT_FOUND = "ROOM_NOT_FOUND",
+  ROOM_FULL = "ROOM_FULL",
+  INVALID_PASSWORD = "INVALID_PASSWORD",
+  UNAUTHORIZED = "UNAUTHORIZED",
+  ALREADY_IN_ROOM = "ALREADY_IN_ROOM",
+  AGORA_TOKEN_FAILED = "AGORA_TOKEN_FAILED",
+  SYNC_FAILED = "SYNC_FAILED",
+  NETWORK_ERROR = "NETWORK_ERROR",
 }
 
 export class WatchTogetherError extends Error {
@@ -922,46 +985,59 @@ Property-based tests will verify universal properties across all inputs using **
 Each property test must reference its design document property and run at least 100 iterations:
 
 **Test 1: Room Creation Uniqueness**
+
 ```typescript
 // Feature: watch-together, Property 1: Room Creation Uniqueness
 // Validates: Requirements 1.1, 1.6
 fc.assert(
   fc.asyncProperty(
-    fc.array(fc.record({ ownerId: fc.uuid(), movieId: fc.uuid(), title: fc.string() })),
+    fc.array(
+      fc.record({ ownerId: fc.uuid(), movieId: fc.uuid(), title: fc.string() }),
+    ),
     async (roomRequests) => {
-      const rooms = await Promise.all(roomRequests.map(req => createRoom(req)));
-      const ids = rooms.map(r => r.id);
-      const channels = rooms.map(r => r.agoraChannelName);
-      return new Set(ids).size === ids.length && new Set(channels).size === channels.length;
-    }
+      const rooms = await Promise.all(
+        roomRequests.map((req) => createRoom(req)),
+      );
+      const ids = rooms.map((r) => r.id);
+      const channels = rooms.map((r) => r.agoraChannelName);
+      return (
+        new Set(ids).size === ids.length &&
+        new Set(channels).size === channels.length
+      );
+    },
   ),
-  { numRuns: 100 }
+  { numRuns: 100 },
 );
 ```
 
 **Test 2: Private Room Access Control**
+
 ```typescript
 // Feature: watch-together, Property 2: Private Room Access Control
 // Validates: Requirements 2.3, 2.4, 12.3
 fc.assert(
   fc.asyncProperty(
     fc.record({
-      room: fc.record({ visibility: fc.constant('PRIVATE'), password: fc.string() }),
+      room: fc.record({
+        visibility: fc.constant("PRIVATE"),
+        password: fc.string(),
+      }),
       attemptPassword: fc.string(),
     }),
     async ({ room, attemptPassword }) => {
       const result = await joinRoom(room.id, attemptPassword);
       if (attemptPassword !== room.password) {
-        return result.isError() && result.error.code === 'INVALID_PASSWORD';
+        return result.isError() && result.error.code === "INVALID_PASSWORD";
       }
       return result.isSuccess();
-    }
+    },
   ),
-  { numRuns: 100 }
+  { numRuns: 100 },
 );
 ```
 
 **Test 3: Playback Synchronization Timing**
+
 ```typescript
 // Feature: watch-together, Property 3: Playback Synchronization
 // Validates: Requirements 4.1, 4.2, 4.3, 4.4
@@ -970,7 +1046,7 @@ fc.assert(
     fc.record({
       roomId: fc.uuid(),
       control: fc.record({
-        action: fc.constantFrom('PLAY', 'PAUSE', 'SEEK'),
+        action: fc.constantFrom("PLAY", "PAUSE", "SEEK"),
         currentTime: fc.float({ min: 0, max: 7200 }),
       }),
     }),
@@ -978,14 +1054,15 @@ fc.assert(
       const startTime = Date.now();
       const results = await broadcastPlaybackControl(roomId, control);
       const endTime = Date.now();
-      return results.every(r => r.receivedAt - startTime <= 500);
-    }
+      return results.every((r) => r.receivedAt - startTime <= 500);
+    },
   ),
-  { numRuns: 100 }
+  { numRuns: 100 },
 );
 ```
 
 **Test 4: Participant Count Consistency**
+
 ```typescript
 // Feature: watch-together, Property 4: Participant Count Consistency
 // Validates: Requirements 1.6, 2.6, 3.6
@@ -993,23 +1070,24 @@ fc.assert(
   fc.asyncProperty(
     fc.record({
       roomId: fc.uuid(),
-      operations: fc.array(fc.constantFrom('join', 'leave')),
+      operations: fc.array(fc.constantFrom("join", "leave")),
     }),
     async ({ roomId, operations }) => {
       for (const op of operations) {
-        if (op === 'join') await addParticipant(roomId);
+        if (op === "join") await addParticipant(roomId);
         else await removeParticipant(roomId);
       }
       const room = await getRoomById(roomId);
       const participants = await getParticipantsByRoomId(roomId);
       return room.currentParticipants === participants.length;
-    }
+    },
   ),
-  { numRuns: 100 }
+  { numRuns: 100 },
 );
 ```
 
 **Test 5: Role-Based Playback Control**
+
 ```typescript
 // Feature: watch-together, Property 5: Role-Based Playback Control
 // Validates: Requirements 4.5
@@ -1017,19 +1095,19 @@ fc.assert(
   fc.asyncProperty(
     fc.record({
       participant: fc.record({
-        role: fc.constantFrom('OWNER', 'MODERATOR', 'VIEWER'),
+        role: fc.constantFrom("OWNER", "MODERATOR", "VIEWER"),
       }),
-      control: fc.record({ action: fc.constantFrom('PLAY', 'PAUSE', 'SEEK') }),
+      control: fc.record({ action: fc.constantFrom("PLAY", "PAUSE", "SEEK") }),
     }),
     async ({ participant, control }) => {
       const result = await sendPlaybackControl(participant, control);
-      if (participant.role === 'VIEWER') {
-        return result.isError() && result.error.code === 'UNAUTHORIZED';
+      if (participant.role === "VIEWER") {
+        return result.isError() && result.error.code === "UNAUTHORIZED";
       }
       return result.isSuccess();
-    }
+    },
   ),
-  { numRuns: 100 }
+  { numRuns: 100 },
 );
 ```
 

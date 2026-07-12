@@ -47,6 +47,7 @@
     "cloudinary": "^1.41.3",
     "cookie-parser": "^1.4.7",
     "dotenv": "^17.2.3",
+    "fuse.js": "^7.4.2",
     "multer": "^2.2.0",
     "multer-storage-cloudinary": "^4.0.0",
     "passport": "^0.7.0",
@@ -104,5 +105,8 @@
     ],
     "coverageDirectory": "../coverage",
     "testEnvironment": "node"
+  },
+  "prisma": {
+    "schema": "prisma/schema"
   }
 }
