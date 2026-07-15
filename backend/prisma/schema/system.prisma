@@ -9,7 +9,6 @@ model crawler_state {
   @@schema("public")
 }
 
-
 model sync_history {
   id           String     @id
   movieId      String?
@@ -25,7 +24,6 @@ model sync_history {
   @@schema("public")
 }
 
-
 enum CrawlerStatus {
   IDLE
   RUNNING
@@ -36,7 +34,6 @@ enum CrawlerStatus {
   @@schema("public")
 }
 
-
 enum SyncStatus {
   PENDING
   SUCCESS
@@ -45,14 +42,12 @@ enum SyncStatus {
   @@schema("public")
 }
 
-
 enum SyncType {
   MANUAL
   AUTO
 
   @@schema("public")
 }
-
 
 model MovieSyncState {
   id            String   @id @default(uuid())
@@ -65,7 +60,6 @@ model MovieSyncState {
   @@map("movie_sync_states")
   @@schema("public")
 }
-
 
 model CronJobLog {
   id             String    @id @default(uuid())

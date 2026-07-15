@@ -111,9 +111,7 @@ export class GetMovieDetailsUseCase {
           backdrops: kkImages.backdrops.length
             ? kkImages.backdrops
             : movie.backdrops,
-          posters: kkImages.posters.length
-            ? kkImages.posters
-            : movie.posters,
+          posters: kkImages.posters.length ? kkImages.posters : movie.posters,
         });
       }
 
@@ -141,11 +139,11 @@ export class GetMovieDetailsUseCase {
               externalId: tmdbId,
               originalTitle:
                 enrichedMovie.originalTitle || tmdbData.originalTitle,
-              logoUrl: this.imageService.processExternalImageUrl(tmdbData.logoUrl) || enrichedMovie.logoUrl,
+              logoUrl:
+                this.imageService.processExternalImageUrl(tmdbData.logoUrl) ||
+                enrichedMovie.logoUrl,
               rating: tmdbData.rating || enrichedMovie.rating,
-              cast: tmdbData.cast?.length
-                ? tmdbData.cast
-                : enrichedMovie.cast,
+              cast: tmdbData.cast?.length ? tmdbData.cast : enrichedMovie.cast,
               updatedAt: new Date(),
             });
           }

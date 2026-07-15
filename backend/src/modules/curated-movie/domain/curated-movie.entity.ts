@@ -1,26 +1,8 @@
-export type MediaType = 'MOVIE' | 'TV';
-
 export interface CuratedMovie {
   id: string;
   externalId?: string | null;
-  slug?: string | null;
-  title: string;
-  originalTitle?: string | null;
-  mediaType: MediaType;
-  description?: string | null;
-  posterUrl?: string | null;
-  backdropUrl?: string | null;
-  logoUrl?: string | null;
-  trailerUrl?: string | null;
-  releaseDate?: string | null;
-  duration?: number | null;
-  rating?: number | null;
-  genres: string[];
-  episodeCurrent?: string | null;
-  quality?: string | null;
-  lang?: string | null;
-  backdrops: string[];
-  posters: string[];
+  movieId?: string | null;
+  movie?: any | null;
   order: number;
   listKey: string;
   isActive: boolean;
@@ -32,24 +14,7 @@ export interface CuratedMovie {
 
 export interface CreateCuratedMovieData {
   externalId?: string | null;
-  slug?: string | null;
-  title: string;
-  originalTitle?: string | null;
-  mediaType?: MediaType;
-  description?: string | null;
-  posterUrl?: string | null;
-  backdropUrl?: string | null;
-  logoUrl?: string | null;
-  trailerUrl?: string | null;
-  releaseDate?: string | null;
-  duration?: number | null;
-  rating?: number | null;
-  genres?: string[];
-  episodeCurrent?: string | null;
-  quality?: string | null;
-  lang?: string | null;
-  backdrops?: string[];
-  posters?: string[];
+  movieId?: string | null;
   order?: number;
   listKey: string;
   isActive?: boolean;
@@ -58,25 +23,27 @@ export interface CreateCuratedMovieData {
 }
 
 export interface UpdateCuratedMovieData {
+  order?: number;
+  isActive?: boolean;
+  ageRating?: string | null;
+  category?: string | null;
   externalId?: string | null;
-  slug?: string | null;
   title?: string;
   originalTitle?: string | null;
-  mediaType?: MediaType;
+  mediaType?: 'MOVIE' | 'TV';
   description?: string | null;
   posterUrl?: string | null;
   backdropUrl?: string | null;
   logoUrl?: string | null;
   trailerUrl?: string | null;
-  order?: number;
-  isActive?: boolean;
-  ageRating?: string | null;
-  episodeCurrent?: string | null;
-  quality?: string | null;
-  lang?: string | null;
-  category?: string | null;
+  slug?: string | null;
+  releaseDate?: string | Date | null;
   duration?: number | null;
   rating?: number | null;
-  releaseDate?: string | null;
   genres?: string[];
+  quality?: string | null;
+  lang?: string | null;
+  episodeCurrent?: string | null;
+  backdrops?: string[];
+  posters?: string[];
 }

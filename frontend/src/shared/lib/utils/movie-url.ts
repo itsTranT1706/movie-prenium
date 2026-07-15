@@ -52,22 +52,18 @@ export function getWatchUrlId(movie: {
     title?: string | null;
     externalId?: string | null;
     provider?: string | null;
-    id: string;
-}): string | null {
-    const { slug, title, externalId } = movie;
+    id?: string | null;
+}): string {
+    const { slug, externalId } = movie;
 
-    // Generate a slug from title if none is available
-    const effectiveSlug = slug || (title ? slugify(title) : null);
+    if (!slug) return '';
 
-    if (!effectiveSlug) return null;
-
-    // If externalId is a real numeric TMDB ID, append .tmdb.{base36} suffix
-    if (externalId && /^\d+$/.test(externalId)) {
-        return `${effectiveSlug}.tmdb.${Number(externalId).toString(36)}`;
+    if (externalId) {
+        const hash = fnv1aHash(externalId);
+        return `${slug}.tmdb.${hash}`;
     }
 
-    // externalId is non-numeric (KKPhim slug) → just use the slug
-    return effectiveSlug;
+    return slug;
 }
 
 /**
@@ -77,9 +73,11 @@ export function getWatchUrlId(movie: {
  * "nguoi-la-truyen"           → "nguoi-la-truyen"
  */
 export function parseWatchUrlId(urlId: string): string {
-    // If it's a TMDB URL with the flag, return it as is (let the backend handle it)
+    if (!urlId) return '';
+
+    // If it has .tmdb., we should split by it and take the first part which is the slug!
     if (urlId.includes('.tmdb.')) {
-        return urlId;
+        return urlId.split('.tmdb.')[0];
     }
 
     // Only strip trailing suffix if it looks like a legacy short hash (≤6 alphanumeric chars)

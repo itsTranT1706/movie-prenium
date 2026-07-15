@@ -96,17 +96,20 @@ export default async function WatchPage({
         console.log(`[WatchPage] Fetching TOP10 list. Found ${curatedMovies?.length || 0} movies.`);
         
         if (curatedMovies && curatedMovies.length > 0) {
-            topWeeklyMovies = curatedMovies.slice(0, 6).map((m) => ({
-                id: m.id,
-                externalId: m.externalId,
-                slug: m.slug,
-                provider: m.provider || 'kkphim',
-                title: m.title,
-                subtitle: m.originalTitle,
-                posterUrl: m.posterUrl,
-                quality: m.quality || 'HD',
-                year: m.releaseDate ? new Date(m.releaseDate).getFullYear() : 2024,
-            }));
+            topWeeklyMovies = curatedMovies.slice(0, 6).map((cm) => {
+                const m = cm.movie || {} as any;
+                return {
+                    id: m.id || cm.id,
+                    externalId: cm.externalId,
+                    slug: m.slug,
+                    provider: m.provider || 'kkphim',
+                    title: m.title || '',
+                    subtitle: m.originalTitle,
+                    posterUrl: m.posterUrl,
+                    quality: m.quality || 'HD',
+                    year: m.releaseDate ? new Date(m.releaseDate).getFullYear() : 2024,
+                };
+            });
         }
     } catch (error) {
         console.error('[WatchPage] Error fetching curated TOP10:', error);

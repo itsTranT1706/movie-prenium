@@ -339,15 +339,7 @@ export function MobileBottomNav() {
                                                 className="cursor-pointer active:scale-95 transition-transform"
                                             >
                                                 <MovieCard
-                                                    movie={{
-                                                        id: movie.id,
-                                                        externalId: movie.externalId,
-                                                        title: movie.title,
-                                                        posterUrl: movie.posterUrl,
-                                                        rating: movie.rating,
-                                                        year: movie.releaseDate ? new Date(movie.releaseDate).getFullYear() : undefined,
-                                                        quality: movie.quality,
-                                                    }}
+                                                    movie={movie as any}
                                                     enablePreview={false}
                                                     priority={index < 4}
                                                 />

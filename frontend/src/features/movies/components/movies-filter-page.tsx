@@ -64,7 +64,7 @@ export function MoviesFilterPage({
         ],
         languages: (searchParams ? searchParams.get('languages')?.split(',').filter(Boolean) : null) || initialFilters.languages || [],
         sort: (searchParams ? searchParams.get('sort') || undefined : undefined) || initialFilters.sort,
-        rating: searchParams ? (searchParams.get('rating') ? Number(searchParams.get('rating')) : undefined) : undefined || initialFilters.rating,
+        rating: (searchParams ? searchParams.get('rating') || undefined : undefined) || initialFilters.rating,
         type: (searchParams ? searchParams.get('type') || undefined : undefined) || initialFilters.type,
     });
     const [currentPage, setCurrentPage] = useState(() => {
@@ -95,7 +95,7 @@ export function MoviesFilterPage({
         const urlYearTo = searchParams.has('yearTo') ? Number(searchParams.get('yearTo')) : (initialFilters.yearRange?.[1] || FILTER_DEFAULTS.YEAR_TO);
         const urlLanguages = (searchParams.has('languages') ? searchParams.get('languages')?.split(',').filter(Boolean) : null) || initialFilters.languages || [];
         const urlSort = (searchParams.has('sort') ? searchParams.get('sort') : undefined) || initialFilters.sort;
-        const urlRating = searchParams.has('rating') ? Number(searchParams.get('rating')) : (initialFilters.rating || undefined);
+        const urlRating = (searchParams.has('rating') ? searchParams.get('rating') : undefined) || initialFilters.rating;
         const urlType = (searchParams.has('type') ? searchParams.get('type') : undefined) || initialFilters.type;
 
         const hasFilterDiff =

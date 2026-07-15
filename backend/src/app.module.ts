@@ -34,6 +34,8 @@ import { WatchlistModule } from './modules/watchlist/infrastructure/watchlist.mo
 import { CollectionModule } from './modules/collection/collection.module';
 import { SubtitleModule } from './modules/subtitle/subtitle.module';
 import { SkipIntroModule } from './modules/skip-intro/infrastructure/skip-intro.module';
+import { ReportModule } from './modules/report/report.module';
+
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -67,6 +69,7 @@ import { SkipIntroModule } from './modules/skip-intro/infrastructure/skip-intro.
     CollectionModule,
     SubtitleModule,
     SkipIntroModule,
+    ReportModule,
   ],
   controllers: [],
   providers: [],

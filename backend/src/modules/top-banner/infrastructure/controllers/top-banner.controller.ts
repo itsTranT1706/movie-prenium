@@ -18,6 +18,8 @@ import {
 } from '../../application';
 import { Roles, TierGuard } from '@/shared/infrastructure/auth/guards';
 
+import { Public } from '@/shared/infrastructure/auth/decorators/public.decorator';
+
 @Controller('top-banners')
 export class TopBannerController {
   constructor(
@@ -46,6 +48,7 @@ export class TopBannerController {
   }
 
   // Public: Get all active banners
+  @Public()
   @Get()
   async getTopBanners() {
     const result = await this.getTopBannersUseCase.execute({

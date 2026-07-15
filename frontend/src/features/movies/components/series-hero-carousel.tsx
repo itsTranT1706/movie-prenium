@@ -224,7 +224,7 @@ export function SeriesHeroCarousel({ categories }: SeriesHeroCarouselProps) {
                             >
                                 <NavigationLink href="/" className="block">
                                     <img 
-                                        src="/logo-phephim-remake.png" 
+                                        src="/logo-phephim-remake.webp" 
                                         alt="PhePhim Logo" 
                                         className="h-10 md:h-16 lg:h-20 w-auto object-contain drop-shadow-[0_0_20px_rgba(255,255,255,0.4)] transition-transform hover:scale-110"
                                     />

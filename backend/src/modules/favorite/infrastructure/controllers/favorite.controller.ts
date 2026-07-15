@@ -110,7 +110,7 @@ export class FavoriteController {
       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
         movieId,
       );
-    let movie = await this.prisma.movie.findFirst({
+    const movie = await this.prisma.movie.findFirst({
       where: {
         OR: [
           ...(isUuid ? [{ id: movieId }] : []),
@@ -218,7 +218,7 @@ export class FavoriteController {
       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
         movieId,
       );
-    let movie = await this.prisma.movie.findFirst({
+    const movie = await this.prisma.movie.findFirst({
       where: {
         OR: [
           ...(isUuid ? [{ id: movieId }] : []),

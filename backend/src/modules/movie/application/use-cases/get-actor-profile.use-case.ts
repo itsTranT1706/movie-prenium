@@ -4,12 +4,14 @@ import { TMDBMovieProvider } from '../../infrastructure/adapters';
 import { ActorProfileDTO } from '../dtos/actor-profile.dto';
 import { PrismaService } from '@/shared/infrastructure/prisma';
 import { Movie } from '../../domain';
+import { ImageService } from '@/modules/image/image.service';
 
 @Injectable()
 export class GetActorProfileUseCase {
   constructor(
     private readonly tmdbProvider: TMDBMovieProvider,
     private readonly prisma: PrismaService,
+    private readonly imageService: ImageService,
   ) {}
 
   async execute(actorId: string): Promise<Result<ActorProfileDTO>> {
@@ -35,7 +37,13 @@ export class GetActorProfileUseCase {
         }),
       ]);
 
-      let profile: ActorProfileDTO | null = tmdbResult;
+      let profile: ActorProfileDTO | null = null;
+      if (tmdbResult) {
+        tmdbResult.profileUrl =
+          this.imageService.processExternalImageUrl(tmdbResult.profileUrl) ??
+          null;
+        profile = tmdbResult;
+      }
 
       // 2. If TMDB failed or timed out, build a fallback profile from local DB
       if (!profile) {
@@ -49,7 +57,8 @@ export class GetActorProfileUseCase {
           birthday: null,
           deathday: null,
           placeOfBirth: null,
-          profileUrl: actor.profileUrl,
+          profileUrl:
+            this.imageService.processExternalImageUrl(actor.profileUrl) ?? null,
           knownForDepartment: actor.knownForDepartment || 'Acting',
           movies: [],
         });

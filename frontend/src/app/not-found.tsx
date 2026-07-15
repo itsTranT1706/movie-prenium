@@ -14,7 +14,7 @@ export default function NotFound() {
                 {/* Illustration */}
                 <div className="w-full max-w-[280px] md:max-w-[320px] mb-4 md:mb-6 animate-in fade-in zoom-in-50 duration-700">
                     <img
-                        src="/movie_theme_404_1770425429214-removebg-preview.png"
+                        src="/movie_theme_404_1770425429214-removebg-preview.webp"
                         alt="404 Illustration"
                         className="w-full h-auto object-contain drop-shadow-2xl"
                     />

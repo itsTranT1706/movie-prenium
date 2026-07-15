@@ -52,8 +52,27 @@ export const CuratedMovieFormModal: React.FC<CuratedMovieFormModalProps> = ({
 
     useEffect(() => {
         if (movie) {
+            const nestedMovie = movie.movie || {};
             setFormData({
                 ...movie,
+                title: nestedMovie.title || movie.title || '',
+                originalTitle: nestedMovie.originalTitle || movie.originalTitle || '',
+                slug: nestedMovie.slug || movie.slug || '',
+                externalId: nestedMovie.externalId || movie.externalId || '',
+                mediaType: nestedMovie.mediaType || movie.mediaType || 'MOVIE',
+                description: nestedMovie.description || movie.description || '',
+                posterUrl: nestedMovie.posterUrl || movie.posterUrl || '',
+                backdropUrl: nestedMovie.backdropUrl || movie.backdropUrl || '',
+                logoUrl: nestedMovie.logoUrl || movie.logoUrl || '',
+                trailerUrl: nestedMovie.trailerUrl || movie.trailerUrl || '',
+                rating: nestedMovie.rating || movie.rating || 0,
+                duration: nestedMovie.duration || movie.duration || 0,
+                genres: nestedMovie.genres || movie.genres || [],
+                ageRating: nestedMovie.ageRating || movie.ageRating || '',
+                episodeCurrent: nestedMovie.episodeCurrent || movie.episodeCurrent || '',
+                quality: nestedMovie.quality || movie.quality || '',
+                lang: nestedMovie.lang || movie.lang || '',
+                releaseDate: nestedMovie.releaseDate || movie.releaseDate || '',
                 listKey: movie.listKey || listKey
             });
         } else {

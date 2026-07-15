@@ -18,7 +18,9 @@ import {
   ReorderCuratedListsUseCase,
 } from '../../application';
 import { Roles, TierGuard } from '@/shared/infrastructure/auth/guards';
+import { Public } from '@/shared/infrastructure/auth/decorators/public.decorator';
 
+@Public()
 @Controller('curated-lists')
 export class CuratedListController {
   constructor(
@@ -54,6 +56,7 @@ export class CuratedListController {
     };
   }
 
+  @Public()
   @Get()
   async getCuratedLists(@Query('activeOnly') activeOnly: string = 'true') {
     const result = await this.getCuratedListsUseCase.execute(

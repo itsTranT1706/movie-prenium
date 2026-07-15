@@ -20,13 +20,13 @@ export interface SkipIntroData {
 class SkipIntroService extends BaseApiClient {
   async getSkipIntro(movieId: string, episode?: number) {
     const params = episode ? `?episode=${episode}` : '';
-    return this.request<{ success: boolean; data: { introStart: number; introEnd: number } | null }>(
+    return this.request<{ introStart: number; introEnd: number } | null>(
       `/movies/${movieId}/skip-intro${params}`
     );
   }
 
   async submit(data: { movieId: string; episodeNumber?: number; introStart: number; introEnd: number }) {
-    return this.request<{ success: boolean; data: { id: string }; message: string }>('/skip-intro', {
+    return this.request<{ id: string }>('/skip-intro', {
       method: 'POST',
       body: JSON.stringify(data),
     });
@@ -71,6 +71,13 @@ class SkipIntroService extends BaseApiClient {
   async delete(id: string) {
     return this.request<{ success: boolean; message: string }>(`/admin/skip-intro/${id}`, {
       method: 'DELETE',
+    });
+  }
+
+  async duplicate(id: string, data: { episodeNumber?: number; episodeNumbers?: number[] }) {
+    return this.request<{ success: boolean; data: any; message?: string }>(`/admin/skip-intro/${id}/duplicate`, {
+      method: 'POST',
+      body: JSON.stringify(data),
     });
   }
 }

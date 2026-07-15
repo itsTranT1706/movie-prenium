@@ -65,7 +65,7 @@ export default function Footer({ className }: FooterProps) {
             {/* Giant Faint Logo Watermark Graphic in Background */}
             <div className="absolute right-[-10px] sm:right-[8%] md:right-[15%] bottom-[-40px] sm:bottom-[-60px] md:bottom-[-80px] w-[320px] sm:w-[450px] md:w-[680px] pointer-events-none opacity-[0.035] sm:opacity-[0.05] select-none z-0">
                 <img 
-                    src="/logo-footer.png" 
+                    src="/logo-footer.webp" 
                     alt="Watermark Logo" 
                     className="w-full h-auto object-contain"
                     style={{ filter: 'brightness(0) invert(1)' }}
@@ -78,7 +78,7 @@ export default function Footer({ className }: FooterProps) {
                 <div className="flex flex-col md:flex-row items-center md:items-center justify-center md:justify-start gap-4 md:gap-6 mt-1">
                     {/* Logo (Clean size, no negative margins to prevent overlapping) */}
                     <img 
-                        src="/logo-footer.png" 
+                        src="/fallback-card.webp" 
                         alt="RoPhim Logo" 
                         className="h-14 md:h-16 w-auto object-contain select-none"
                     />

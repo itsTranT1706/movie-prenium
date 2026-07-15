@@ -1,47 +1,47 @@
-import { Injectable, Inject } from '@nestjs/common';
+import { Injectable, Inject, Logger } from '@nestjs/common';
 import {
   CURATED_MOVIE_REPOSITORY,
   ICuratedMovieRepository,
   CuratedMovie,
 } from '../domain';
+import { MOVIE_SYNC_PORT, MovieSyncPort } from '@/modules/movie/domain';
 
 export interface AddCuratedMovieInput {
   listKey: string;
   externalId?: string;
   slug?: string;
-  title: string;
-  originalTitle?: string;
-  mediaType?: 'MOVIE' | 'TV';
-  description?: string;
-  posterUrl?: string;
-  backdropUrl?: string;
-  logoUrl?: string;
-  trailerUrl?: string;
-  releaseDate?: string;
-  duration?: number;
-  rating?: number;
-  genres?: string[];
-  episodeCurrent?: string;
-  quality?: string;
-  lang?: string;
   order?: number;
   isActive?: boolean;
+  ageRating?: string;
+  category?: string;
 }
 
 @Injectable()
 export class AddCuratedMovieUseCase {
+  private readonly logger = new Logger(AddCuratedMovieUseCase.name);
+
   constructor(
     @Inject(CURATED_MOVIE_REPOSITORY)
     private readonly repository: ICuratedMovieRepository,
+    @Inject(MOVIE_SYNC_PORT)
+    private readonly movieSyncService: MovieSyncPort,
   ) {}
+
+  private sanitizeExternalId(id?: string): string | null | undefined {
+    if (!id) return undefined;
+    // externalId must be purely numeric (TMDB ID) — otherwise discard
+    return /^\d+$/.test(id) ? id : undefined;
+  }
 
   async execute(input: AddCuratedMovieInput) {
     try {
+      const externalId = this.sanitizeExternalId(input.externalId);
+
       // Check if movie already exists in this specific list
-      if (input.externalId) {
+      if (externalId) {
         const existing = await this.repository.findByExternalId(
           input.listKey,
-          input.externalId,
+          externalId,
         );
         if (existing) {
           return {
@@ -53,20 +53,43 @@ export class AddCuratedMovieUseCase {
         }
       }
 
+      // If no externalId, dedup by slug
+      if (!externalId && input.slug) {
+        const existingBySlug = await this.repository.findBySlug(input.slug);
+        if (existingBySlug?.listKey === input.listKey) {
+          return {
+            isFailure: true,
+            error: {
+              message: `Movie with slug "${input.slug}" already exists in the ${input.listKey} list`,
+            },
+          };
+        }
+      }
+
+      // Sync movie from KKPhim if slug provided
+      let movieId: string | null = null;
+      if (input.slug) {
+        movieId = await this.movieSyncService.syncBySlug(input.slug);
+        if (movieId) {
+          this.logger.log(
+            `Linked curated movie to movies table: ${input.slug} → ${movieId}`,
+          );
+        }
+      }
+
       const movie = await this.repository.create({
-        ...input,
-        mediaType: (input.mediaType as any) || 'MOVIE',
-        releaseDate: input.releaseDate || undefined,
-        genres: input.genres || [],
-        episodeCurrent: input.episodeCurrent || undefined,
-        quality: input.quality || undefined,
-        lang: input.lang || undefined,
-        backdrops: [],
-        posters: [],
+        externalId,
+        movieId: movieId || undefined,
+        listKey: input.listKey,
+        order: input.order,
+        isActive: input.isActive,
+        ageRating: input.ageRating,
+        category: input.category,
       });
 
       return { isFailure: false, value: movie };
     } catch (error: any) {
+      this.logger.error(`Failed to add curated movie: ${error.message}`);
       return {
         isFailure: true,
         error: {

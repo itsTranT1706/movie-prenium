@@ -1,35 +1,35 @@
 model User {
-  id            String                     @id @default(uuid())
-  email         String                     @unique
-  password      String
-  name          String?
-  avatar        String?
-  backdrop      String?
-  bio           String?
-  gender        String?
-  role          UserRole                   @default(USER)
-  tier          UserTier                   @default(FREE)
-  createdAt     DateTime                   @default(now())
-  updatedAt     DateTime                   @updatedAt
-  commentVotes  CommentVote[]
-  comments      Comment[]
-  favorites     Favorite[]
-  reactions     MovieReaction[]
-  refreshTokens RefreshToken[]
-  watchHistory  WatchHistory[]
-  watchMessages WatchTogetherMessage[]
-  joinedRooms   WatchTogetherParticipant[]
-  hostedRooms   WatchTogetherRoom[]        @relation("RoomOwner")
-  notifications Notification[]
-  mentions      Comment[]                  @relation("MentionReplies")
-  watchlists    Watchlist[]
-  skipIntros    SkipIntro[]
+  id             String                     @id @default(uuid())
+  email          String                     @unique
+  password       String
+  name           String?
+  avatar         String?
+  backdrop       String?
+  bio            String?
+  gender         String?
+  role           UserRole                   @default(USER)
+  tier           UserTier                   @default(FREE)
+  createdAt      DateTime                   @default(now())
+  updatedAt      DateTime                   @updatedAt
+  commentVotes   CommentVote[]
+  comments       Comment[]
+  favorites      Favorite[]
+  reactions      MovieReaction[]
+  refreshTokens  RefreshToken[]
+  watchHistory   WatchHistory[]
+  watchMessages  WatchTogetherMessage[]
+  joinedRooms    WatchTogetherParticipant[]
+  hostedRooms    WatchTogetherRoom[]        @relation("RoomOwner")
+  notifications  Notification[]
+  mentions       Comment[]                  @relation("MentionReplies")
+  watchlists     Watchlist[]
+  skipIntros     SkipIntro[]
   skipIntroVotes SkipIntroVote[]
+  movieReports   MovieReport[]
 
   @@map("users")
   @@schema("public")
 }
-
 
 model RefreshToken {
   id        String   @id @default(uuid())
@@ -47,7 +47,6 @@ model RefreshToken {
   @@schema("public")
 }
 
-
 enum UserRole {
   USER
   ADMIN
@@ -55,14 +54,12 @@ enum UserRole {
   @@schema("public")
 }
 
-
 enum UserTier {
   FREE
   PRO
 
   @@schema("public")
 }
-
 
 model Notification {
   id        String   @id @default(uuid())

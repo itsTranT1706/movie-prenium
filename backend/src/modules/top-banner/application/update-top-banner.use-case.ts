@@ -1,13 +1,13 @@
-import { Injectable, Inject } from '@nestjs/common';
+import { Injectable, Inject, Logger } from '@nestjs/common';
 import {
   TOP_BANNER_REPOSITORY,
   TopBannerRepository,
   TopBanner,
 } from '../domain';
+import { MOVIE_SYNC_PORT, MovieSyncPort } from '@/modules/movie/domain';
 
 export interface UpdateTopBannerInput {
   id: string;
-  externalId?: string;
   slug?: string;
   title?: string;
   originalTitle?: string;
@@ -30,9 +30,13 @@ export interface UpdateTopBannerInput {
 
 @Injectable()
 export class UpdateTopBannerUseCase {
+  private readonly logger = new Logger(UpdateTopBannerUseCase.name);
+
   constructor(
     @Inject(TOP_BANNER_REPOSITORY)
     private readonly topBannerRepository: TopBannerRepository,
+    @Inject(MOVIE_SYNC_PORT)
+    private readonly movieSyncService: MovieSyncPort,
   ) {}
 
   async execute(input: UpdateTopBannerInput): Promise<{
@@ -46,10 +50,19 @@ export class UpdateTopBannerUseCase {
         return { isFailure: true, error: { message: 'Top banner not found' } };
       }
 
-      const updateData: Partial<TopBanner> = {};
+      // Sync movie from KKPhim if slug changes
+      const slug = input.slug || existing.slug;
+      let movieId: string | null | undefined = undefined;
+      if (slug && (input.slug || !existing.movieId)) {
+        movieId = await this.movieSyncService.syncBySlug(slug);
+        if (movieId) {
+          this.logger.log(`Linked banner to movie: ${slug} → ${movieId}`);
+        }
+      }
 
-      if (input.externalId !== undefined)
-        updateData.externalId = input.externalId;
+      const updateData: Partial<TopBanner> & { movieId?: string | null } = {};
+
+      if (movieId !== undefined) updateData.movieId = movieId;
       if (input.slug !== undefined) updateData.slug = input.slug;
       if (input.title !== undefined) updateData.title = input.title;
       if (input.originalTitle !== undefined)
@@ -82,6 +95,7 @@ export class UpdateTopBannerUseCase {
 
       return { isFailure: false, value: banner };
     } catch (error) {
+      this.logger.error(`Failed to update top banner: ${error.message}`);
       return {
         isFailure: true,
         error: { message: 'Failed to update top banner' },

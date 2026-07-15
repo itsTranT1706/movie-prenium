@@ -1,6 +1,8 @@
 import { Controller, Get, Param, Logger, Query } from '@nestjs/common';
 import { PrismaCollectionRepository } from '../adapters/prisma-collection.repository';
+import { Public } from '@/shared/infrastructure/auth/decorators/public.decorator';
 
+@Public()
 @Controller('collections')
 export class CollectionController {
   private readonly logger = new Logger(CollectionController.name);

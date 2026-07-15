@@ -30,7 +30,6 @@ model WatchTogetherRoom {
   @@schema("public")
 }
 
-
 model WatchTogetherParticipant {
   id             String            @id @default(uuid())
   userId         String
@@ -50,7 +49,6 @@ model WatchTogetherParticipant {
   @@schema("public")
 }
 
-
 model WatchTogetherMessage {
   id        String            @id @default(uuid())
   roomId    String
@@ -66,14 +64,12 @@ model WatchTogetherMessage {
   @@schema("public")
 }
 
-
 enum RoomVisibility {
   PUBLIC
   PRIVATE
 
   @@schema("public")
 }
-
 
 enum RoomStatus {
   WAITING
@@ -84,7 +80,6 @@ enum RoomStatus {
   @@schema("public")
 }
 
-
 enum ParticipantRole {
   OWNER
   MODERATOR
@@ -92,7 +87,6 @@ enum ParticipantRole {
 
   @@schema("public")
 }
-
 
 enum MessageType {
   TEXT

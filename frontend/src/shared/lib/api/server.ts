@@ -327,8 +327,18 @@ export const serverApi = {
         if (page) url += `&page=${page}`;
         
         const result = await serverFetch<CuratedMovie[]>(url, { revalidate: 600 });
+        const flattenCuratedMovie = (item: any): CuratedMovie => {
+            if (!item) return item;
+            const movie = item.movie;
+            if (!movie) return item;
+            return {
+                ...movie,
+                ...item,
+            };
+        };
+        
         return {
-            movies: result.data || [],
+            movies: (result.data || []).map(flattenCuratedMovie),
             total: result.pagination?.total || (result.data?.length || 0)
         };
     },
@@ -338,7 +348,23 @@ export const serverApi = {
      */
     async getCountrySections(): Promise<{ korea: CuratedMovie[], china: CuratedMovie[], usuk: CuratedMovie[] }> {
         const result = await serverFetch<any>('/curated-movies/sections/countries', { revalidate: 600 });
-        return result.data || { korea: [], china: [], usuk: [] };
+        const data = result.data || { korea: [], china: [], usuk: [] };
+        
+        const flattenCuratedMovie = (item: any): CuratedMovie => {
+            if (!item) return item;
+            const movie = item.movie;
+            if (!movie) return item;
+            return {
+                ...movie,
+                ...item,
+            };
+        };
+
+        return {
+            korea: (data.korea || []).map(flattenCuratedMovie),
+            china: (data.china || []).map(flattenCuratedMovie),
+            usuk: (data.usuk || []).map(flattenCuratedMovie),
+        };
     },
 
     /**

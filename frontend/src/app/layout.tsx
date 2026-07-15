@@ -50,7 +50,7 @@ export const metadata: Metadata = {
     siteName: "PhePhim",
     images: [
       {
-        url: "https://phephim-vn.vercel.app/share-preview.png?v=1",
+        url: "https://phephim-vn.vercel.app/share-preview.webp?v=1",
         width: 1200,
         height: 630,
         alt: "Giao diện trang chủ PhePhim",
@@ -63,7 +63,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "PhePhim - Premium Movie Streaming",
     description: "Xem phim MIỄN PHÍ tốc độ cao, cập nhật liên tục bom tấn & phim bộ hay nhất",
-    images: ["https://phephim-vn.vercel.app/share-preview.png?v=1"],
+    images: ["https://phephim-vn.vercel.app/share-preview.webp?v=1"],
   },
 };
 

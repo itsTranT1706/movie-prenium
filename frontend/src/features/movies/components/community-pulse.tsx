@@ -125,7 +125,7 @@ export function CommunityPulse({ movie }: CommunityPulseProps) {
             <div className="relative overflow-visible rounded-2xl bg-[#0B0C0E] p-6">
                 {/* Top-Right Overlay Image (Chat bubbles) */}
                 <div className="absolute -top-16 -right-14 w-32 h-32 z-10 pointer-events-none hidden md:block">
-                    <img src="/pulse-phephim/review-image.png" alt="Review Illustration" className="w-full h-full object-contain" />
+                    <img src="/pulse-phephim/review-image.webp" alt="Review Illustration" className="w-full h-full object-contain" />
                 </div>
 
                 <div className="flex flex-col gap-4 relative z-0">
@@ -137,7 +137,7 @@ export function CommunityPulse({ movie }: CommunityPulseProps) {
                             <div className="relative w-24 h-24 flex items-center justify-center">
                                 <div className="absolute inset-0 bg-amber-500/20 rounded-full blur-xl" />
                                 <img
-                                    src="/pulse-phephim/popcorn.png"
+                                    src="/pulse-phephim/popcorn.webp"
                                     alt="Popcorn Bucket"
                                     className="relative z-10 w-24 h-24 object-contain"
                                 />
@@ -184,7 +184,7 @@ export function CommunityPulse({ movie }: CommunityPulseProps) {
                     <div className="flex items-start gap-4 pl-2">
                         <div className="w-8 h-8 flex-shrink-0">
                             <img 
-                                src="/pulse-phephim/loa-phephim.png" 
+                                src="/pulse-phephim/loa-phephim.webp" 
                                 alt="Megaphone" 
                                 className="w-full h-full object-contain" 
                             />

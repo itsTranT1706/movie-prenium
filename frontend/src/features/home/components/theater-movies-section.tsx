@@ -194,7 +194,7 @@ function TheaterMovieMedia({
  * SlideActionButtons Component (Prime Video style)
  */
 function SlideActionButtons({ movie }: { movie: TheaterMovie }) {
-    const watchUrl = `/watch/${getWatchUrlId(movie as any) || movie.slug || movie.id}`;
+    const watchUrl = `/watch/${getWatchUrlId(movie as any)}`;
 
     return (
         <div className="flex items-center gap-3 sm:gap-4 relative pointer-events-auto shrink-0 self-end mb-2">

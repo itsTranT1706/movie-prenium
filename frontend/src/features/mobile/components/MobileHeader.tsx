@@ -95,7 +95,7 @@ export function MobileHeader() {
                 <div className="flex items-center justify-between mb-3 px-1">
                     <NavigationLink href="/" className="flex items-center active:scale-95 transition-transform">
                         <img
-                            src="/logo-phephim-remake.png"
+                            src="/logo-phephim-remake.webp"
                             alt="PhePhim Logo"
                             className="h-12 w-auto object-contain scale-[1.1] origin-left"
                         />

@@ -16,7 +16,10 @@ export class PrismaSkipIntroRepository implements SkipIntroRepositoryPort {
     return raws.map(this.toDomain);
   }
 
-  async findByMovieAndEpisode(movieId: string, episodeNumber?: number): Promise<SkipIntro | null> {
+  async findByMovieAndEpisode(
+    movieId: string,
+    episodeNumber?: number,
+  ): Promise<SkipIntro | null> {
     const raw = await this.prisma.skipIntro.findFirst({
       where: {
         movieId,
@@ -28,7 +31,10 @@ export class PrismaSkipIntroRepository implements SkipIntroRepositoryPort {
     return raw ? this.toDomain(raw) : null;
   }
 
-  async findApprovedByMovieAndEpisode(movieId: string, episodeNumber?: number): Promise<SkipIntro | null> {
+  async findApprovedByMovieAndEpisode(
+    movieId: string,
+    episodeNumber?: number,
+  ): Promise<SkipIntro | null> {
     const raw = await this.prisma.skipIntro.findFirst({
       where: {
         movieId,
@@ -48,7 +54,10 @@ export class PrismaSkipIntroRepository implements SkipIntroRepositoryPort {
     return raws.map(this.toDomain);
   }
 
-  async findAllWithFilters(params: { status?: string; movieId?: string }): Promise<SkipIntro[]> {
+  async findAllWithFilters(params: {
+    status?: string;
+    movieId?: string;
+  }): Promise<SkipIntro[]> {
     const where: any = {};
     if (params.status) where.status = params.status;
     if (params.movieId) where.movieId = params.movieId;

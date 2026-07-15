@@ -9,3 +9,4 @@ export * from './get-actor-profile.use-case';
 export * from './get-movies-by-actor.use-case';
 export * from './unified-search.usecase';
 export * from './get-movie-collection.use-case';
+export * from './get-top-movies.use-case';

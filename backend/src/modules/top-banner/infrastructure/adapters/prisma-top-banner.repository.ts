@@ -9,6 +9,9 @@ export class PrismaTopBannerRepository implements TopBannerRepository {
   private formatData(data: any) {
     const formatted = { ...data };
 
+    // Strip virtual fields that aren't in the DB schema
+    delete formatted.movie;
+
     // If releaseDate is a string (year only), convert to Date for Prisma
     if (typeof data.releaseDate === 'string' && data.releaseDate) {
       const year = parseInt(data.releaseDate, 10);
@@ -22,9 +25,33 @@ export class PrismaTopBannerRepository implements TopBannerRepository {
     return formatted;
   }
 
+  private readonly include = {
+    movie: {
+      select: {
+        id: true,
+        title: true,
+        slug: true,
+        posterUrl: true,
+        backdropUrl: true,
+        description: true,
+        rating: true,
+        genres: true,
+        releaseDate: true,
+        duration: true,
+        quality: true,
+        lang: true,
+        episodeCurrent: true,
+        trailerUrl: true,
+        originalTitle: true,
+        mediaType: true,
+      },
+    },
+  };
+
   async findAll(): Promise<TopBanner[]> {
     const banners = await this.prisma.topBanner.findMany({
       orderBy: { order: 'asc' },
+      include: this.include,
     });
     return banners.map(this.mapToEntity);
   }
@@ -32,6 +59,7 @@ export class PrismaTopBannerRepository implements TopBannerRepository {
   async findById(id: string): Promise<TopBanner | null> {
     const banner = await this.prisma.topBanner.findUnique({
       where: { id },
+      include: this.include,
     });
     return banner ? this.mapToEntity(banner) : null;
   }
@@ -39,6 +67,7 @@ export class PrismaTopBannerRepository implements TopBannerRepository {
   async findByExternalId(externalId: string): Promise<TopBanner | null> {
     const banner = await this.prisma.topBanner.findUnique({
       where: { externalId },
+      include: this.include,
     });
     return banner ? this.mapToEntity(banner) : null;
   }
@@ -73,27 +102,36 @@ export class PrismaTopBannerRepository implements TopBannerRepository {
         ? banner.releaseDate.getFullYear().toString()
         : banner.releaseDate;
 
+    // If movieId is set, prefer data from the movies table
+    const movie = banner.movie;
+
     return {
       id: banner.id,
       externalId: banner.externalId,
       slug: banner.slug,
-      title: banner.title,
-      originalTitle: banner.originalTitle,
-      mediaType: banner.mediaType,
-      description: banner.description,
-      posterUrl: banner.posterUrl,
-      backdropUrl: banner.backdropUrl,
+      movieId: banner.movieId,
+      movie: movie || undefined,
+      title: movie?.title || banner.title,
+      originalTitle: movie?.originalTitle || banner.originalTitle,
+      mediaType: movie?.mediaType || banner.mediaType,
+      description: movie?.description || banner.description,
+      posterUrl: movie?.posterUrl || banner.posterUrl,
+      backdropUrl: movie?.backdropUrl || banner.backdropUrl,
       logoUrl: banner.logoUrl,
-      trailerUrl: banner.trailerUrl,
-      releaseDate,
-      duration: banner.duration,
-      rating: banner.rating,
-      genres: banner.genres,
+      trailerUrl: movie?.trailerUrl || banner.trailerUrl,
+      releaseDate: movie?.releaseDate
+        ? movie.releaseDate instanceof Date
+          ? movie.releaseDate.getFullYear().toString()
+          : String(movie.releaseDate)
+        : releaseDate,
+      duration: movie?.duration || banner.duration,
+      rating: movie?.rating ?? banner.rating,
+      genres: movie?.genres || banner.genres,
       order: banner.order,
       isActive: banner.isActive,
-      quality: banner.quality,
-      lang: banner.lang,
-      episodeCurrent: banner.episodeCurrent,
+      quality: movie?.quality || banner.quality,
+      lang: movie?.lang || banner.lang,
+      episodeCurrent: movie?.episodeCurrent || banner.episodeCurrent,
       createdAt: banner.createdAt,
       updatedAt: banner.updatedAt,
     };

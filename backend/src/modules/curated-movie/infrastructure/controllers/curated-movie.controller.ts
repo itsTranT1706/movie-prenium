@@ -23,6 +23,7 @@ import {
   BulkDeleteCuratedMoviesUseCase,
 } from '../../application';
 import { Roles, TierGuard } from '@/shared/infrastructure/auth/guards';
+import { Public } from '@/shared/infrastructure/auth/decorators/public.decorator';
 import { BilingualCacheService } from '@/modules/movie/infrastructure/services/bilingual-cache.service';
 
 @Controller('curated-movies')
@@ -45,7 +46,7 @@ export class CuratedMovieController {
     if (!movies || movies.length === 0) return movies;
 
     return movies.map((m) => {
-      const slug = m.slug || m.movie?.slug;
+      const slug = m.movie?.slug || m.externalId;
       const isBilingual = slug
         ? this.bilingualCacheService.isBilingual(slug)
         : false;
@@ -90,6 +91,7 @@ export class CuratedMovieController {
   }
 
   // Public: Get country sections (combined)
+  @Public()
   @Get('sections/countries')
   async getCountrySections() {
     const result = await this.getCountrySectionsUseCase.execute();
@@ -119,6 +121,7 @@ export class CuratedMovieController {
   }
 
   // Public: Get curated movies by listKey
+  @Public()
   @Get()
   async getCuratedMovies(
     @Query('listKey') listKey: string,

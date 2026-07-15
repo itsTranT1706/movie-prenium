@@ -448,8 +448,14 @@ export class MovieCatalogJob implements OnApplicationBootstrap {
       }
 
       // Xây dựng ảnh
-      const posterUrl = this.imageService.processExternalImageUrl(this.buildImageUrl(item.poster_url)) || null;
-      const backdropUrl = this.imageService.processExternalImageUrl(this.buildImageUrl(item.thumb_url)) || null;
+      const posterUrl =
+        this.imageService.processExternalImageUrl(
+          this.buildImageUrl(item.poster_url),
+        ) || null;
+      const backdropUrl =
+        this.imageService.processExternalImageUrl(
+          this.buildImageUrl(item.thumb_url),
+        ) || null;
 
       const modifiedTime = new Date(item.modified?.time || Date.now());
 
@@ -467,15 +473,13 @@ export class MovieCatalogJob implements OnApplicationBootstrap {
         item.status === 'complete' ||
         /hoàn\s*tất|hoan\s*tat|full/i.test(item.episode_current || '');
 
-      const data = {
+      const data: any = {
         externalId,
         slug: item.slug,
         title: item.name,
         originalTitle: item.origin_name || null,
         mediaType,
         genres: item.category?.map((c) => c.name) || [],
-        posterUrl,
-        backdropUrl,
         rating: item.tmdb?.vote_average || null,
         releaseDate: item.year ? new Date(item.year, 0, 1) : null,
         updatedAt: modifiedTime,
@@ -486,6 +490,25 @@ export class MovieCatalogJob implements OnApplicationBootstrap {
         lang: item.lang || null,
         modifiedAt: modifiedTime,
       };
+
+      // Preserve Cloudinary URLs; update null/non-Cloudinary fields from API (e.g. jpg→webp)
+      if (existing) {
+        if (
+          !existing.posterUrl ||
+          !existing.posterUrl.includes('res.cloudinary.com')
+        ) {
+          data.posterUrl = posterUrl;
+        }
+        if (
+          !existing.backdropUrl ||
+          !existing.backdropUrl.includes('res.cloudinary.com')
+        ) {
+          data.backdropUrl = backdropUrl;
+        }
+      } else {
+        data.posterUrl = posterUrl;
+        data.backdropUrl = backdropUrl;
+      }
 
       let savedMovie;
       if (existing) {
@@ -504,7 +527,10 @@ export class MovieCatalogJob implements OnApplicationBootstrap {
       }
 
       // Delegate collection processing via event
-      this.eventEmitter.emit('movie.saved', new MovieSavedEvent(savedMovie.id, savedMovie.mediaType));
+      this.eventEmitter.emit(
+        'movie.saved',
+        new MovieSavedEvent(savedMovie.id, savedMovie.mediaType),
+      );
     } catch (err) {
       this.logger.error(
         `❌ [MovieCatalogJob] Failed to upsert movie ${item.slug}: ${err.message}`,

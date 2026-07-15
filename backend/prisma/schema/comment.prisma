@@ -25,7 +25,6 @@ model Comment {
   @@schema("public")
 }
 
-
 model CommentVote {
   id        String   @id @default(uuid())
   userId    String
@@ -39,7 +38,6 @@ model CommentVote {
   @@map("comment_votes")
   @@schema("public")
 }
-
 
 enum VoteType {
   UPVOTE

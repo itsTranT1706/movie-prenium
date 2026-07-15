@@ -76,7 +76,7 @@ export async function downloadCollectionAsImage(
     let logoImg: HTMLImageElement | null = null;
     let avatarImg: HTMLImageElement | null = null;
     try {
-        logoImg = await loadImage('/logo-phephim-remake.png');
+        logoImg = await loadImage('/logo-phephim-remake.webp');
     } catch (e) {
         console.warn('Failed to load logo for watermark/empty cards:', e);
     }

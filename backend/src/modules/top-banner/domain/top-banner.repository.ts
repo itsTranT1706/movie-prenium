@@ -7,7 +7,9 @@ export interface TopBannerRepository {
   findById(id: string): Promise<TopBanner | null>;
   findByExternalId(externalId: string): Promise<TopBanner | null>;
   create(
-    banner: Omit<TopBanner, 'id' | 'createdAt' | 'updatedAt'>,
+    banner: Omit<TopBanner, 'id' | 'createdAt' | 'updatedAt' | 'movie'> & {
+      movieId?: string | null;
+    },
   ): Promise<TopBanner>;
   update(id: string, data: Partial<TopBanner>): Promise<TopBanner>;
   delete(id: string): Promise<void>;

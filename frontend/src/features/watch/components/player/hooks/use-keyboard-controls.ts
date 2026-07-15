@@ -21,9 +21,10 @@ export const useKeyboardControls = ({
 }: UseKeyboardControlsProps) => {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Ignore if user is typing in inputs or textareas
       const target = e.target as HTMLElement;
       if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA') return;
+
+      console.log('[Keyboard]', e.code);
 
       switch (e.code) {
         case 'Space':
@@ -66,16 +67,18 @@ export const useKeyboardControls = ({
           break;
         case 'KeyF':
           e.preventDefault();
+          console.log('[Keyboard] Calling toggleFullscreen');
           toggleFullscreen();
           break;
         case 'KeyM':
           e.preventDefault();
+          console.log('[Keyboard] Calling handleToggleMute');
           handleToggleMute();
           break;
       }
     };
 
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+	    window.addEventListener('keydown', handleKeyDown, { capture: true });
+	    return () => window.removeEventListener('keydown', handleKeyDown, { capture: true });
   }, [handlePlayPause, toggleFullscreen, handleToggleMute, triggerControlsTimeout, setVolume, setIsMuted, videoRef]);
 };

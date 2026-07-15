@@ -67,7 +67,7 @@ export function SkipIntroOverlay({
         toast.success('Đóng góp của bạn đã được ghi nhận. Cảm ơn bạn!');
         resetMarking();
       } else {
-        toast.error(res.message || 'Gửi đóng góp thất bại.');
+        toast.error(res.error || 'Gửi đóng góp thất bại.');
       }
     } catch {
       try {
@@ -101,7 +101,7 @@ export function SkipIntroOverlay({
             initial={{ opacity: 0, y: 20, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 20, scale: 0.95 }}
-            className="relative z-[100] w-full bg-zinc-950/50 backdrop-blur-md border border-white/10 shadow-2xl rounded-xl p-4 pointer-events-auto"
+            className="absolute bottom-24 left-6 z-[100] w-80 md:w-[360px] max-w-[calc(100%-3rem)] bg-zinc-950/95 backdrop-blur-md border border-white/10 shadow-2xl rounded-xl p-4 pointer-events-auto"
           >
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-white font-bold text-sm flex items-center gap-2">

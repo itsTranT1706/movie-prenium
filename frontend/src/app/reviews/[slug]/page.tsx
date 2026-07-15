@@ -409,7 +409,7 @@ export default function ReviewDetailPage() {
                 <div className="max-w-6xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-6">
                     <div className="flex items-center gap-3">
                         <img 
-                            src="/logo-phephim-remake.png" 
+                            src="/logo-phephim-remake.webp" 
                             alt="PhePhim Logo" 
                             className="h-10 w-auto object-contain scale-[1.5] origin-left mr-6"
                         />

@@ -1,9 +1,10 @@
-import { Injectable, Inject } from '@nestjs/common';
+import { Injectable, Inject, Logger } from '@nestjs/common';
 import {
   TOP_BANNER_REPOSITORY,
   TopBannerRepository,
   TopBanner,
 } from '../domain';
+import { MOVIE_SYNC_PORT, MovieSyncPort } from '@/modules/movie/domain';
 
 export interface CreateTopBannerInput {
   externalId?: string;
@@ -29,9 +30,13 @@ export interface CreateTopBannerInput {
 
 @Injectable()
 export class CreateTopBannerUseCase {
+  private readonly logger = new Logger(CreateTopBannerUseCase.name);
+
   constructor(
     @Inject(TOP_BANNER_REPOSITORY)
     private readonly topBannerRepository: TopBannerRepository,
+    @Inject(MOVIE_SYNC_PORT)
+    private readonly movieSyncService: MovieSyncPort,
   ) {}
 
   async execute(input: CreateTopBannerInput): Promise<{
@@ -53,7 +58,17 @@ export class CreateTopBannerUseCase {
         }
       }
 
+      // Sync movie from KKPhim if slug provided
+      let movieId: string | null = null;
+      if (input.slug) {
+        movieId = await this.movieSyncService.syncBySlug(input.slug);
+        if (movieId) {
+          this.logger.log(`Linked banner to movie: ${input.slug} → ${movieId}`);
+        }
+      }
+
       const banner = await this.topBannerRepository.create({
+        movieId: movieId || undefined,
         externalId: input.externalId || null,
         slug: input.slug || null,
         title: input.title,
@@ -77,6 +92,7 @@ export class CreateTopBannerUseCase {
 
       return { isFailure: false, value: banner };
     } catch (error) {
+      this.logger.error(`Failed to create top banner: ${error.message}`);
       return {
         isFailure: true,
         error: { message: 'Failed to create top banner' },

@@ -1,7 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { v4 as uuidv4 } from 'uuid';
 import { Result } from '@/shared/domain';
-import { SkipIntro, SKIP_INTRO_REPOSITORY, SkipIntroRepositoryPort } from '../../domain';
+import {
+  SkipIntro,
+  SKIP_INTRO_REPOSITORY,
+  SkipIntroRepositoryPort,
+} from '../../domain';
 
 export interface SubmitSkipIntroInput {
   movieId: string;

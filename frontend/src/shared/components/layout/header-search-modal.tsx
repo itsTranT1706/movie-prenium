@@ -222,23 +222,7 @@ export function HeaderSearchModal({ isOpen, onClose }: HeaderSearchModalProps) {
                                                                 className="w-full cursor-pointer hover:scale-[1.02] active:scale-[0.98] transition-transform duration-200"
                                                             >
                                                                 <MovieCard
-                                                                    movie={{
-                                                                        id: movie.id,
-                                                                        externalId: movie.externalId,
-                                                                        title: movie.title,
-                                                                        posterUrl: movie.posterUrl,
-                                                                        backdropUrl: movie.backdropUrl,
-                                                                        trailerUrl: movie.trailerUrl,
-                                                                        rating: movie.rating,
-                                                                        year: movie.releaseDate ? new Date(movie.releaseDate).getFullYear() : undefined,
-                                                                        quality: movie.quality,
-                                                                        genres: movie.genres,
-                                                                        lang: movie.lang,
-                                                                        episodeCurrent: movie.episodeCurrent,
-                                                                        originalTitle: movie.originalTitle,
-                                                                        mediaType: movie.mediaType,
-                                                                        ageRating: movie.ageRating,
-                                                                    }}
+                                                                    movie={movie}
                                                                     enablePreview={false}
                                                                     priority={index < 4}
                                                                 />

@@ -112,12 +112,17 @@ export default function VisualReviewEditor() {
     };
 
     const handleImageUpload = async (file: File, callback: (url: string) => void) => {
-        toast.loading('Uploading...');
-        const result = await reviewService.uploadImage(file);
-        toast.dismiss();
-        if (result.success) {
-            callback(result.data!.url);
-            toast.success('Uploaded!');
+        const uploadToast = toast.loading('Uploading...');
+        try {
+            const result = await reviewService.uploadImage(file, 'reviews');
+            if (result.success) {
+                callback(result.data!.url);
+                toast.success('Uploaded!', { id: uploadToast });
+            } else {
+                toast.error('Upload failed', { id: uploadToast });
+            }
+        } catch (error) {
+            toast.error('Upload failed', { id: uploadToast });
         }
     };
 

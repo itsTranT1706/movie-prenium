@@ -30,7 +30,9 @@ export class ImageService {
    */
   async uploadImage(file: any, folder: string = 'general'): Promise<string> {
     try {
-      this.logger.log(`Processing image: ${file.originalname} (${file.size} bytes)`);
+      this.logger.log(
+        `Processing image: ${file.originalname} (${file.size} bytes)`,
+      );
 
       // 1. Convert to WebP and optimize with sharp to save bandwidth
       const webpBuffer = await sharp(file.buffer)

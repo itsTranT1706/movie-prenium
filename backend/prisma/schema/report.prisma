@@ -1,0 +1,28 @@
+model MovieReport {
+  id        String       @id @default(uuid())
+  movieId   String
+  episodeId String?
+  userId    String
+  reason    String
+  details   String?
+  status    ReportStatus @default(PENDING)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  movie Movie @relation(fields: [movieId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([movieId])
+  @@index([userId])
+  @@index([status])
+  @@map("movie_reports")
+  @@schema("public")
+}
+
+enum ReportStatus {
+  PENDING
+  RESOLVED
+  REJECTED
+
+  @@schema("public")
+}

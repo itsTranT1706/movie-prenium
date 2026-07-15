@@ -1,10 +1,19 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Inject, Optional } from '@nestjs/common';
 import { PrismaService } from '@/shared/infrastructure/prisma/prisma.service';
 import { WatchHistory, WatchHistoryRepository } from '../../domain';
+import { Redis } from '@upstash/redis';
+import { UPSTASH_REDIS_CLIENT } from '@/shared/infrastructure/redis/upstash-redis.module';
+import * as dayjs from 'dayjs';
+import * as isoWeek from 'dayjs/plugin/isoWeek';
+
+dayjs.extend(isoWeek);
 
 @Injectable()
 export class PrismaWatchHistoryRepository implements WatchHistoryRepository {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() @Inject(UPSTASH_REDIS_CLIENT) private readonly redis?: Redis,
+  ) {}
 
   async addOrUpdate(
     userId: string,
@@ -162,6 +171,16 @@ export class PrismaWatchHistoryRepository implements WatchHistoryRepository {
 
       console.log('✅ [Repository] Using movie id:', actualMovieId);
 
+      // Check if this is the first time the user watches this movie
+      const existingHistory = await this.prisma.watchHistory.findUnique({
+        where: {
+          userId_movieId: {
+            userId,
+            movieId: actualMovieId,
+          },
+        },
+      });
+
       let data;
       try {
         data = await this.prisma.watchHistory.upsert({
@@ -217,6 +236,49 @@ export class PrismaWatchHistoryRepository implements WatchHistoryRepository {
           });
         } else {
           throw error;
+        }
+      }
+
+      // If it's a new history record, OR a different episode is being watched, increment view in Redis
+      const isNewView =
+        !existingHistory ||
+        existingHistory.episodeNumber !== (episodeNum as any);
+      if (isNewView && this.redis) {
+        try {
+          // Increment total view count buffer
+          await this.redis.incr(`movie:views:${actualMovieId}`);
+
+          // Leaderboard logic using ZSET
+          const now = dayjs();
+          const dailyKey = `leaderboard:daily:${now.format('YYYY-MM-DD')}`;
+          const weeklyKey = `leaderboard:weekly:${now.format('YYYY-[W]WW')}`;
+          const monthlyKey = `leaderboard:monthly:${now.format('YYYY-MM')}`;
+
+          const pipeline = this.redis.pipeline();
+
+          // Increment scores in ZSETs
+          pipeline.zincrby(dailyKey, 1, actualMovieId);
+          pipeline.zincrby(weeklyKey, 1, actualMovieId);
+          pipeline.zincrby(monthlyKey, 1, actualMovieId);
+
+          // Set expiry so Redis doesn't grow infinitely
+          // Daily expires in 7 days (604800s)
+          // Weekly expires in 4 weeks (2419200s)
+          // Monthly expires in 12 weeks (~3 months, 7257600s)
+          pipeline.expire(dailyKey, 604800);
+          pipeline.expire(weeklyKey, 2419200);
+          pipeline.expire(monthlyKey, 7257600);
+
+          await pipeline.exec();
+
+          console.log(
+            `👁️ [Repository] Incremented view for movie ${actualMovieId} and updated leaderboards`,
+          );
+        } catch (redisError) {
+          console.error(
+            `❌ [Repository] Failed to increment view in Redis for movie ${actualMovieId}:`,
+            redisError,
+          );
         }
       }
 

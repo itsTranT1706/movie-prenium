@@ -8,6 +8,7 @@ import {
   REACTION_REPOSITORY,
   ACTOR_REPOSITORY,
   PRODUCTION_COMPANY_REPOSITORY,
+  MOVIE_SYNC_PORT,
 } from '../domain';
 import {
   SearchMoviesUseCase,
@@ -21,6 +22,7 @@ import {
   GetActorProfileUseCase,
   GetMovieCollectionUseCase,
   UnifiedSearchUseCase,
+  GetTopMoviesUseCase,
 } from '../application';
 import {
   PrismaMovieRepository,
@@ -32,8 +34,10 @@ import {
 } from './adapters';
 import { PrismaActorRepository } from './repositories/prisma-actor.repository';
 import { PrismaProductionCompanyRepository } from './repositories/prisma-production-company.repository';
+import { MovieSyncService } from './services/movie-sync.service';
 import { MovieSyncCronService } from './services/movie-sync.cron';
 import { MovieCatalogJob } from './services/movie-catalog.job';
+import { MovieViewJob } from './services/movie-view.job';
 import { ActorSyncService } from './services/actor-sync.service';
 import { BilingualCacheService } from './services/bilingual-cache.service';
 import { MovieCacheService } from './services/movie-cache.service';
@@ -61,6 +65,7 @@ import { MovieCatalogJobController } from './controllers/movie-catalog-job.contr
     GetActorProfileUseCase,
     GetMovieCollectionUseCase,
     UnifiedSearchUseCase,
+    GetTopMoviesUseCase,
 
     // Repository binding (Port -> Adapter)
     {
@@ -109,6 +114,9 @@ import { MovieCatalogJobController } from './controllers/movie-catalog-job.contr
     // Background Catalog Sync Job
     MovieCatalogJob,
 
+    // Background View Sync Job
+    MovieViewJob,
+
     // Bilingual Cache
     BilingualCacheService,
 
@@ -117,6 +125,13 @@ import { MovieCatalogJobController } from './controllers/movie-catalog-job.contr
 
     // Movie Save Queue
     MovieSaveQueue,
+
+    // Movie Sync Service
+    MovieSyncService,
+    {
+      provide: MOVIE_SYNC_PORT,
+      useExisting: MovieSyncService,
+    },
   ],
   exports: [
     MOVIE_REPOSITORY,
@@ -129,6 +144,8 @@ import { MovieCatalogJobController } from './controllers/movie-catalog-job.contr
     ActorSyncService,
     MovieCatalogJob,
     BilingualCacheService,
+    MovieSyncService,
+    MOVIE_SYNC_PORT,
   ],
 })
 export class MovieModule {}

@@ -159,6 +159,25 @@ export const apiClient = {
     getWatchlistsContainingMovie: watchlistService.getWatchlistsContainingMovie.bind(watchlistService),
     addMovieToWatchlist: watchlistService.addMovieToWatchlist.bind(watchlistService),
     removeMovieFromWatchlist: watchlistService.removeMovieFromWatchlist.bind(watchlistService),
+
+    // Reports
+    createReport: async (payload: { movieId: string; episodeId?: string; reason: string; details?: string }) => {
+        return authService.request<any>('/reports', {
+            method: 'POST',
+            body: JSON.stringify(payload),
+        });
+    },
+    getAdminReports: async (skip: number = 0, take: number = 10) => {
+        return authService.request<any>(`/reports?skip=${skip}&take=${take}`, {
+            method: 'GET',
+        });
+    },
+    updateReportStatus: async (id: string, status: string) => {
+        return authService.request<any>(`/reports/${id}/status`, {
+            method: 'PATCH',
+            body: JSON.stringify({ status }),
+        });
+    },
 };
 
 // Export as default for convenience

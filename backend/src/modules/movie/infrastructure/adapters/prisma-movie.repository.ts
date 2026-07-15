@@ -165,8 +165,13 @@ export class PrismaMovieRepository implements MovieRepositoryPort {
       mediaType: entity.mediaType === 'movie' ? MediaType.MOVIE : MediaType.TV,
       // Preserve existing description if new one is empty
       description: entity.description || existing?.description || undefined,
-      posterUrl: entity.posterUrl,
-      backdropUrl: entity.backdropUrl,
+      // Preserve existing Cloudinary URLs so KKPhim phimimg.com doesn't overwrite them
+      posterUrl: existing?.posterUrl?.includes('res.cloudinary.com')
+        ? existing.posterUrl
+        : entity.posterUrl,
+      backdropUrl: existing?.backdropUrl?.includes('res.cloudinary.com')
+        ? existing.backdropUrl
+        : entity.backdropUrl,
       logoUrl: entity.logoUrl,
       backdrops: entity.backdrops || [],
       posters: entity.posters || [],
@@ -209,14 +214,19 @@ export class PrismaMovieRepository implements MovieRepositoryPort {
   }
 
   async saveBatch(movies: Movie[]): Promise<void> {
-    const slugs = movies
-      .map((m) => m.slug)
-      .filter((s): s is string => !!s);
+    const slugs = movies.map((m) => m.slug).filter((s): s is string => !!s);
     if (slugs.length === 0) return;
 
     const existingRecords = await this.prisma.movie.findMany({
       where: { slug: { in: slugs } },
-      select: { id: true, slug: true, trailerUrl: true, description: true },
+      select: {
+        id: true,
+        slug: true,
+        trailerUrl: true,
+        description: true,
+        posterUrl: true,
+        backdropUrl: true,
+      },
     });
     const existingBySlug = new Map(existingRecords.map((r) => [r.slug, r]));
 
@@ -236,14 +246,22 @@ export class PrismaMovieRepository implements MovieRepositoryPort {
         slug: entity.slug,
         title: entity.title,
         originalTitle: entity.originalTitle,
-        mediaType: entity.mediaType === 'movie' ? MediaType.MOVIE : MediaType.TV,
+        mediaType:
+          entity.mediaType === 'movie' ? MediaType.MOVIE : MediaType.TV,
         description: entity.description || existing?.description || undefined,
-        posterUrl: entity.posterUrl,
-        backdropUrl: entity.backdropUrl,
+        posterUrl: existing?.posterUrl?.includes('res.cloudinary.com')
+          ? existing.posterUrl
+          : entity.posterUrl,
+        backdropUrl: existing?.backdropUrl?.includes('res.cloudinary.com')
+          ? existing.backdropUrl
+          : entity.backdropUrl,
         logoUrl: entity.logoUrl,
         backdrops: entity.backdrops || [],
         posters: entity.posters || [],
-        trailerUrl: entity.trailerUrl !== null ? entity.trailerUrl : existing?.trailerUrl || null,
+        trailerUrl:
+          entity.trailerUrl !== null
+            ? entity.trailerUrl
+            : existing?.trailerUrl || null,
         releaseDate: entity.releaseDate,
         duration: entity.duration,
         rating: entity.rating,

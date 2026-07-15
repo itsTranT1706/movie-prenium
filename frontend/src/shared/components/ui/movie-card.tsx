@@ -123,7 +123,7 @@ export default function MovieCard({ movie, enablePreview = true, priority = fals
     const displayBackdrop = useMemo(() => optimizeImageUrl(rawBackdrop, isDesktop ? 'w780' : 'w500'), [rawBackdrop, isDesktop]);
 
     // Use slug.hash format for links, fallback to externalId or internal ID
-    const movieLink = getWatchUrlId(movie as any) || movie.slug || movie.id;
+    const movieLink = getWatchUrlId(movie as any) || movie.slug || '';
 
     // Convert Movie to MoviePreviewData
     const previewData: MoviePreviewData = {
@@ -249,7 +249,7 @@ export default function MovieCard({ movie, enablePreview = true, priority = fals
 
 
                     {/* Gradient Overlay for Backdrop layout */}
-                    {layout === 'backdrop' && (
+                    {layout === 'backdrop' && displayPoster && !imageError && (
                         <div className={`absolute inset-0 bg-gradient-to-t from-pink-500/30 via-transparent to-black/40 opacity-60 group-hover/card:opacity-40 transition-opacity`} />
                     )}
  

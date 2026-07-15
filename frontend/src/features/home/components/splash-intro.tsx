@@ -89,7 +89,7 @@ export function SplashIntro({ children }: { children: React.ReactNode }) {
                 className="absolute inset-0 z-0 pointer-events-none flex items-center justify-center"
               >
                 <Image
-                  src="/logo-phephim-remake.png"
+                  src="/logo-phephim-remake.webp"
                   alt="Trail"
                   width={600}
                   height={180}
@@ -125,7 +125,7 @@ export function SplashIntro({ children }: { children: React.ReactNode }) {
                 className="relative z-10 w-[300px] md:w-[480px] h-auto flex justify-center items-center"
               >
                 <Image
-                  src="/logo-phephim-remake.png"
+                  src="/logo-phephim-remake.webp"
                   alt="PhePhim Logo"
                   width={600}
                   height={180}

@@ -98,11 +98,18 @@ export interface ActorProfile {
     movies: Movie[];
 }
 
-export interface CuratedMovie extends Movie {
+export interface CuratedMovie {
+    id: string;
+    externalId: string | null;
+    movieId?: string | null;
+    movie?: Movie | null;
     order: number;
     isActive: boolean;
     listKey: string;
-    ageRating?: string;
+    ageRating?: string | null;
+    category?: string | null;
+    createdAt?: string;
+    updatedAt?: string;
 }
 
 export interface UnifiedSearchResponse {

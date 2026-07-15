@@ -31,9 +31,23 @@ export class GetMovieCollectionUseCase {
     private readonly streamingRegistry: StreamingProviderRegistry,
   ) {}
 
-  async execute(tmdbId: string): Promise<Result<MovieCollectionDTO | null>> {
+  async execute(
+    tmdbId: string,
+    mediaType: 'movie' | 'tv' = 'movie',
+  ): Promise<Result<MovieCollectionDTO | null>> {
     try {
-      this.logger.debug(`Fetching collection for TMDB ID: ${tmdbId}`);
+      this.logger.debug(
+        `Fetching collection for TMDB ID: ${tmdbId}, mediaType: ${mediaType}`,
+      );
+
+      if (mediaType === 'tv') {
+        // TV Shows don't have TMDB "Collections", they have "Seasons".
+        // For now, we can fetch the TV show details and return its seasons as parts,
+        // or just return null to avoid the ID collision bug.
+        // Let's implement TV seasons soon. For now, returning null fixes the bug
+        // where a TV show fetches a movie's collection due to ID collision.
+        return Result.ok(null);
+      }
 
       // 1. Check if the movie belongs to any collection
       const collectionInfo =

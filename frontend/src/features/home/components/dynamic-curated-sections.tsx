@@ -4,6 +4,7 @@ import Top10MoviesSection from './top10-movies-section';
 import UpcomingMoviesSection from './upcoming-movies-section';
 import AnimeShowcaseSection from './anime-showcase-section';
 import WideCuratedSection from './wide-curated-section';
+import Top10LeaderboardSection from './top10-leaderboard-section';
 import { CountryMoviesWrapper } from './country-movies-wrapper';
 import MovieRow from '@/shared/components/ui/movie-row';
 import { Suspense } from 'react';
@@ -194,6 +195,9 @@ export default async function DynamicCuratedSections() {
 
         return (
             <div className="space-y-12">
+                {/* 0. Leaderboard (Day/Week/Month) */}
+                <Top10LeaderboardSection />
+
                 {/* 1. Render manual lists from Admin */}
                 {visibleLists.map((list) => (
                     <LazySection key={list.id} minHeight="400px" rootMargin="200px">

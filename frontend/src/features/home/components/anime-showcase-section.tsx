@@ -173,7 +173,7 @@ export default function AnimeShowcaseSection({ movies = [] }: AnimeShowcaseSecti
                                             <div className="w-full md:w-2/3 lg:w-1/2 flex flex-col justify-end md:justify-center items-start md:items-start text-left h-auto md:h-full pt-16 md:pt-0">
                                                 {/* Title or Logo */}
                                                 <Link
-                                                    href={`/movies/${getWatchUrlId(movie as any) || movie.slug || movie.id}`}
+                                                    href={`/movies/${getWatchUrlId(movie as any)}`}
                                                     className="block group w-full mb-4 md:mb-6 pb-2"
                                                 >
                                                     {movie.logoUrl ? (
@@ -253,7 +253,7 @@ export default function AnimeShowcaseSection({ movies = [] }: AnimeShowcaseSecti
                                                 {/* Action Buttons */}
                                                 <div className="flex flex-col w-full gap-4 sm:flex-row sm:items-center sm:w-auto">
                                                     <NavigationLink
-                                                        href={`/watch/${getWatchUrlId(movie as any) || movie.slug || movie.id}`}
+                                                        href={`/watch/${getWatchUrlId(movie as any)}`}
                                                         className="group relative flex items-center justify-center gap-3 px-8 py-3.5 bg-white hover:bg-white/90 text-black font-bold text-sm lg:text-base rounded-full transition-all active:scale-95 shadow-[0_8px_30px_rgb(0,0,0,0.4)] w-full sm:w-auto overflow-hidden"
                                                     >
                                                         <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent -translate-x-full group-hover:animate-shimmer" />
@@ -266,7 +266,7 @@ export default function AnimeShowcaseSection({ movies = [] }: AnimeShowcaseSecti
                                                             <FavoriteButton movie={movie} />
                                                             <div className="w-[1px] h-4 bg-white/10" />
                                                             <NavigationLink
-                                                                href={`/movies/${getWatchUrlId(movie as any) || movie.slug || movie.id}`}
+                                                                href={`/movies/${getWatchUrlId(movie as any)}`}
                                                                 className="flex items-center justify-center w-11 h-11 text-white/70 hover:text-white transition-all duration-300 group"
                                                                 aria-label="Thông tin chi tiết"
                                                             >

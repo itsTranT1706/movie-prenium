@@ -4,6 +4,8 @@ export interface TopBanner {
   id: string;
   externalId?: string | null;
   slug?: string | null;
+  movieId?: string | null;
+  movie?: any | null;
   title: string;
   originalTitle?: string | null;
   mediaType: MediaType;

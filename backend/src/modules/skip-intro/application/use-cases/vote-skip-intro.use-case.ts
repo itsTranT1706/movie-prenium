@@ -19,7 +19,9 @@ export class VoteSkipIntroUseCase {
     private readonly prisma: PrismaService,
   ) {}
 
-  async execute(input: VoteSkipIntroInput): Promise<Result<{ status: string }>> {
+  async execute(
+    input: VoteSkipIntroInput,
+  ): Promise<Result<{ status: string }>> {
     const existing = await this.prisma.skipIntroVote.findUnique({
       where: {
         skipIntroId_userId: {

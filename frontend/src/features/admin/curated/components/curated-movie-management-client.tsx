@@ -144,7 +144,8 @@ export function CuratedMovieManagementClient({ listKey, title }: CuratedMovieMan
     };
 
     const handleRefreshMovie = async (movie: AdminCuratedMovie) => {
-        const toastId = toast.loading(`Đang tải từ KKPhim: ${movie.title}...`);
+        const title = movie.movie?.title || movie.title;
+        const toastId = toast.loading(`Đang tải từ KKPhim: ${title}...`);
         try {
             const response = await apiClient.request<AdminCuratedMovie>(`/curated-movies/${movie.id}/refresh`, {
                 method: 'POST',
@@ -188,7 +189,8 @@ export function CuratedMovieManagementClient({ listKey, title }: CuratedMovieMan
     };
 
     const filteredMovies = movies.filter(m => {
-        const matchesSearch = (m.title?.toLowerCase() || '').includes(searchTerm.toLowerCase());
+        const title = m.movie?.title || m.title || '';
+        const matchesSearch = title.toLowerCase().includes(searchTerm.toLowerCase());
         const matchesCategory = selectedCategory === 'ALL' || m.category === selectedCategory;
         return matchesSearch && matchesCategory;
     });

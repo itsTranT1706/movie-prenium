@@ -11,6 +11,7 @@ import { TMDBMovieProvider } from '../../infrastructure/adapters/tmdb-movie.prov
 import { KKPhimMovieProvider } from '../../infrastructure/adapters';
 import { PrismaService } from '@/shared/infrastructure/prisma';
 import { TMDBApiClient } from '@/shared/infrastructure/tmdb';
+import { ImageService } from '@/modules/image/image.service';
 
 @Injectable()
 export class GetMovieCastUseCase {
@@ -24,6 +25,7 @@ export class GetMovieCastUseCase {
     private readonly movieRepository: MovieRepositoryPort,
     private readonly prisma: PrismaService,
     private readonly tmdbClient: TMDBApiClient,
+    private readonly imageService: ImageService,
   ) {}
 
   async execute(movieId: string): Promise<Result<MovieCastDTO[]>> {
@@ -41,6 +43,13 @@ export class GetMovieCastUseCase {
         );
 
         if (tmdbCast && tmdbCast.length > 0) {
+          // Convert all actor profileUrls to Cloudinary WebP
+          for (const actor of tmdbCast) {
+            actor.profileUrl =
+              this.imageService.processExternalImageUrl(actor.profileUrl) ??
+              null;
+          }
+
           // Trigger background sync: using setTimeout to completely detach from current request cycle
           // Ensures it does not run concurrently with user's action and block the event loop
           setTimeout(() => {

@@ -36,12 +36,15 @@ model Movie {
   collectionMovies    CollectionMovie[]
   subtitles           Subtitle[]
   isBilingual         Boolean             @default(false)
+  topBanners          TopBanner[]
+  curatedMovies       CuratedMovie[]
+  movieReports        MovieReport[]
+  viewCount           Int                 @default(0)
 
   @@index([slug])
   @@map("movies")
   @@schema("public")
 }
-
 
 model Actor {
   id                 String   @id @default(uuid())
@@ -55,7 +58,6 @@ model Actor {
   @@map("actors")
   @@schema("public")
 }
-
 
 model ProductionCompany {
   id            String   @id @default(uuid())
@@ -71,7 +73,6 @@ model ProductionCompany {
   @@map("production_companies")
   @@schema("public")
 }
-
 
 model Favorite {
   id                  String             @id @default(uuid())
@@ -90,7 +91,6 @@ model Favorite {
   @@schema("public")
 }
 
-
 enum AvailabilityStatus {
   PENDING
   NOTIFIED
@@ -98,7 +98,6 @@ enum AvailabilityStatus {
 
   @@schema("public")
 }
-
 
 model Watchlist {
   id          String           @id @default(uuid())
@@ -117,7 +116,6 @@ model Watchlist {
   @@schema("public")
 }
 
-
 model WatchlistMovie {
   id          String    @id @default(uuid())
   watchlistId String
@@ -132,7 +130,6 @@ model WatchlistMovie {
   @@map("watchlist_movies")
   @@schema("public")
 }
-
 
 model WatchHistory {
   id                String   @id @default(uuid())
@@ -154,7 +151,6 @@ model WatchHistory {
   @@schema("public")
 }
 
-
 model MovieReaction {
   id        String       @id @default(uuid())
   userId    String
@@ -172,14 +168,12 @@ model MovieReaction {
   @@schema("public")
 }
 
-
 enum MediaType {
   MOVIE
   TV
 
   @@schema("public")
 }
-
 
 enum ReactionType {
   MASTERPIECE
@@ -189,7 +183,6 @@ enum ReactionType {
 
   @@schema("public")
 }
-
 
 model Collection {
   id               String            @id @default(uuid())
@@ -208,7 +201,6 @@ model Collection {
   @@schema("public")
 }
 
-
 model CollectionMovie {
   id           String     @id @default(uuid())
   collectionId String
@@ -221,7 +213,6 @@ model CollectionMovie {
   @@map("collection_movies")
   @@schema("public")
 }
-
 
 model Subtitle {
   id            String   @id @default(uuid())

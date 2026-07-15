@@ -230,7 +230,7 @@ export function MovieReactionSelector({ movieId, movieTitle, moviePoster, movieB
 
                                     {/* Main Award Image - Non-interactive */}
                                     <img
-                                        src="/award-reviews.png"
+                                        src="/award-reviews.webp"
                                         alt="Award Frame"
                                         draggable="false"
                                         className="absolute inset-0 w-full h-full object-contain drop-shadow-[0_15px_35px_rgba(0,0,0,0.8)]"

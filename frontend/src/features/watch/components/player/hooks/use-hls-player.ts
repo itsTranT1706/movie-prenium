@@ -58,12 +58,14 @@ export const useHlsPlayer = ({
   setIsAdActive,
   setCurrentAdEnd
 }: UseHlsPlayerProps) => {
-  const isAdFileName = (name: string): boolean => {
+  const isAdSegmentLine = (lineOrUrl: string): boolean => {
+    if (lineOrUrl.includes('/adjump/')) return true;
+    if (lineOrUrl.includes('/ad/')) return true;
+
+    const name = lineOrUrl.split('/').pop() || '';
     if (name.includes('_ad_')) return true;
-    if (name.includes('/ad/')) return true;
-    if (/^0{2,}\d*\.ts$/.test(name) || /^\d{5,}\.ts$/.test(name)) return true;
-    if (/^segment_\d+\.s$/.test(name)) return true;
-    if (/^segment_\d+\.ts$/.test(name)) return true;
+    if (/^segment_\d+\.s$/.test(name) || /^segment_\d+\.ts$/.test(name)) return true;
+
     return false;
   };
 
@@ -113,12 +115,12 @@ export const useHlsPlayer = ({
                 let adStart = 0;
                 let hasAds = false;
 
-                const firstAdLine = lines.find((line: string) => isAdFileName(line));
+                const firstAdLine = lines.find((line: string) => isAdSegmentLine(line));
                 if (firstAdLine) {
-                  if (firstAdLine.includes('_ad_')) {
-                    adMovieTypeRef.current = 'hashed';
-                  } else if (firstAdLine.includes('/ad/')) {
+                  if (firstAdLine.includes('/adjump/') || firstAdLine.includes('/ad/')) {
                     adMovieTypeRef.current = 'segment';
+                  } else if (firstAdLine.includes('_ad_')) {
+                    adMovieTypeRef.current = 'hashed';
                   } else {
                     adMovieTypeRef.current = 'hashed';
                   }
@@ -133,17 +135,21 @@ export const useHlsPlayer = ({
                     const durationMatch = line.match(/#EXTINF:([\d.]+)/);
                     const duration = durationMatch ? parseFloat(durationMatch[1]) : 0;
                     const nextLine = lines[i + 1] || '';
-                    const isAdSegment = isAdFileName(nextLine);
+                    const isAdSegment = isAdSegmentLine(nextLine);
 
                     if (isAdSegment && !inAd) {
                       inAd = true;
                       adStart = currentTime;
                       hasAds = true;
-                      newLines.push('#EXT-X-DISCONTINUITY');
+                      if (newLines[newLines.length - 1] !== '#EXT-X-DISCONTINUITY') {
+                        newLines.push('#EXT-X-DISCONTINUITY');
+                      }
                     } else if (!isAdSegment && inAd) {
                       inAd = false;
                       adSegments.push({ start: adStart, end: currentTime, duration: currentTime - adStart });
-                      newLines.push('#EXT-X-DISCONTINUITY');
+                      if (newLines[newLines.length - 1] !== '#EXT-X-DISCONTINUITY') {
+                        newLines.push('#EXT-X-DISCONTINUITY');
+                      }
                     }
 
                     newLines.push(line);
@@ -194,8 +200,7 @@ export const useHlsPlayer = ({
 
       hls.on(Hls.Events.FRAG_CHANGED, (event, data) => {
         const url = data.frag.url;
-        const name = url.split('/').pop() || '';
-        const isAd = isAdFileName(name);
+        const isAd = isAdSegmentLine(url);
         
         currentFragIsAdRef.current = isAd;
 
@@ -276,32 +281,28 @@ export const useHlsPlayer = ({
     const hls = hlsRef.current;
     if (!video || !hls) return;
 
-    // Get the playlist fragments directly from Hls.js
     const level = hls.levels?.[hls.currentLevel];
     const fragments = level?.details?.fragments;
     if (!fragments || fragments.length === 0) return;
 
-    const getCleanFilename = (url: string) => (url.split('?')[0]).split('/').pop() || '';
+    const getFragmentUrl = (f: any) => (f.url || '').split('?')[0];
     const isAdFrag = (f: any) => {
-      const name = getCleanFilename(f.url || '');
-      return isAdFileName(name);
+      const url = getFragmentUrl(f);
+      return isAdSegmentLine(url);
     };
 
-    // Convert current video.currentTime to M3U8 timeline using measured ptsOffset
     const m3u8Time = video.currentTime - adPtsOffsetRef.current;
 
-    // Find the fragment index that contains m3u8Time
     let currentFragIdx = fragments.findIndex((f: any) => m3u8Time >= f.start && m3u8Time < f.start + f.duration);
     if (currentFragIdx < 0) {
       currentFragIdx = fragments.reduce((best: number, f: any, i: number) =>
         Math.abs(f.start - m3u8Time) < Math.abs(fragments[best].start - m3u8Time) ? i : best, 0);
     }
 
-    // Scan forward, accumulating remaining ad duration (in M3U8 seconds = real seconds)
     let skipDuration = 0;
     for (let i = currentFragIdx; i < fragments.length; i++) {
       const frag = fragments[i];
-      if (!isAdFrag(frag)) break; // hit movie again - stop
+      if (!isAdFrag(frag)) break;
       if (i === currentFragIdx) {
         const elapsed = Math.max(0, m3u8Time - frag.start);
         skipDuration += frag.duration - elapsed;
@@ -316,7 +317,6 @@ export const useHlsPlayer = ({
     }
 
     const target = video.currentTime + skipDuration + 0.1;
-
 
     const wasPlaying = !video.paused;
     video.pause();

@@ -72,7 +72,7 @@ function RegisterForm() {
             <div className="absolute top-6 left-0 right-0 md:left-12 md:right-auto flex justify-center md:justify-start z-20 px-6">
                 <Link href="/">
                     <img 
-                        src="/logo-phephim-remake.png" 
+                        src="/logo-phephim-remake.webp" 
                         alt="PhePhim Logo" 
                         className="h-14 md:h-28 lg:h-36 w-auto object-contain"
                     />

@@ -36,6 +36,9 @@ import { PlayerBufferingSpinner } from './player/ui/player-buffering-spinner';
 
 export interface PlayerActions {
   startMarkIntro: () => void;
+  getCurrentTime: () => number;
+  getDuration: () => number;
+  seekTo: (time: number) => void;
 }
 
 interface HlsVideoPlayerProps {
@@ -245,6 +248,14 @@ export function HlsVideoPlayer({
       startMarkIntro: () => {
         if (canContribute) {
           skipIntroMarker.startMarking(currentTime);
+        }
+      },
+      getCurrentTime: () => videoRef.current?.currentTime ?? 0,
+      getDuration: () => videoRef.current?.duration ?? 0,
+      seekTo: (time: number) => {
+        if (videoRef.current) {
+          videoRef.current.currentTime = time;
+          videoRef.current.play().catch(() => {});
         }
       },
     };

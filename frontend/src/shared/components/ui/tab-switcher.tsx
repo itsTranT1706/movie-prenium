@@ -50,7 +50,7 @@ export function TabSwitcher<T extends string = string>({
                         key={tab.value}
                         onClick={() => onChange(tab.value)}
                         className={cn(
-                            'flex items-center justify-center flex-1 gap-2 px-4 py-1.5 rounded-md text-sm transition-all duration-300 whitespace-nowrap',
+                            'flex items-center justify-center flex-1 gap-2 px-4 py-1.5 rounded-md text-sm transition-all duration-300 whitespace-nowrap cursor-pointer',
                             isActive
                                 ? 'bg-white text-black font-bold shadow-sm'
                                 : 'bg-transparent text-white/60 hover:text-white'

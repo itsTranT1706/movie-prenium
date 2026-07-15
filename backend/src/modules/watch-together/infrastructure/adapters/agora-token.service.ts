@@ -17,9 +17,9 @@ export class AgoraTokenService implements IAgoraTokenService {
   private appCertificate: string;
 
   constructor(private configService: ConfigService) {
-    this.appId = this.configService.get<string>('AGORA_APP_ID') || '';
+    this.appId = (this.configService.get<string>('AGORA_APP_ID') || '').trim();
     this.appCertificate =
-      this.configService.get<string>('AGORA_APP_CERTIFICATE') || '';
+      (this.configService.get<string>('AGORA_APP_CERTIFICATE') || '').trim();
 
     if (!this.appId || !this.appCertificate) {
       console.warn('Agora credentials not found in configuration');

@@ -190,7 +190,7 @@ export default function HeroBanner({ movies, isLoading }: HeroBannerProps) {
                                                     <img
                                                         src={movie.logoUrl}
                                                         alt={movie.title}
-                                                        className="max-h-16 sm:max-h-20 w-auto object-contain drop-shadow-lg cursor-pointer"
+                                                        className="max-h-20 sm:max-h-24 w-auto object-contain drop-shadow-lg cursor-pointer"
                                                         loading="eager"
                                                         draggable={false}
                                                     />
@@ -300,7 +300,7 @@ export default function HeroBanner({ movies, isLoading }: HeroBannerProps) {
                                                         <img
                                                             src={optimizeImageUrl(movie.logoUrl, 'w500')}
                                                             alt={movie.title}
-                                                            className="max-h-16 lg:max-h-24 w-auto object-contain object-left drop-shadow-xl cursor-pointer"
+                                                            className="max-h-20 lg:max-h-32 xl:max-h-36 w-auto object-contain object-left drop-shadow-xl cursor-pointer"
                                                             loading="eager"
                                                             draggable={false}
                                                         />

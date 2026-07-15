@@ -1,6 +1,7 @@
 import { Injectable, Inject, Logger } from '@nestjs/common';
 import { TOP_BANNER_REPOSITORY, TopBannerRepository } from '../domain';
 import { MOVIE_PROVIDER, MovieProviderPort } from '@/modules/movie/domain';
+import { PrismaService } from '@/shared/infrastructure/prisma';
 
 @Injectable()
 export class RefreshTopBannerUseCase {
@@ -11,6 +12,7 @@ export class RefreshTopBannerUseCase {
     private readonly topBannerRepository: TopBannerRepository,
     @Inject(MOVIE_PROVIDER)
     private readonly movieProvider: MovieProviderPort,
+    private readonly prisma: PrismaService,
   ) {}
 
   async execute(id: string) {
@@ -45,11 +47,10 @@ export class RefreshTopBannerUseCase {
       this.logger.log(`Got metadata from provider: ${usedProvider}`);
 
       // Convert Date to Year string if needed
-      const latestYear = (
+      const latestYear =
         latest.releaseDate instanceof Date
           ? latest.releaseDate.getFullYear().toString()
-          : latest.releaseDate
-      ) as string | undefined;
+          : latest.releaseDate;
 
       const updated = await this.topBannerRepository.update(id, {
         episodeCurrent:
@@ -62,6 +63,35 @@ export class RefreshTopBannerUseCase {
         backdropUrl: latest.backdropUrl ?? banner.backdropUrl ?? undefined,
         releaseDate: latestYear ?? banner.releaseDate ?? undefined,
       });
+
+      // Also update the linked movie in movies table if movieId exists
+      if (banner.movieId) {
+        try {
+          const movieData: any = {
+            ...(latest.episodeCurrent && {
+              episodeCurrent: latest.episodeCurrent,
+            }),
+            ...(latest.quality && { quality: latest.quality }),
+            ...(latest.lang && { lang: latest.lang }),
+            ...(latest.duration && { duration: latest.duration }),
+            ...(latest.rating !== undefined && { rating: latest.rating }),
+            ...(latest.posterUrl && { posterUrl: latest.posterUrl }),
+            ...(latest.backdropUrl && { backdropUrl: latest.backdropUrl }),
+            ...(latest.releaseDate && { releaseDate: latest.releaseDate }),
+          };
+          if (Object.keys(movieData).length > 0) {
+            await this.prisma.movie.update({
+              where: { id: banner.movieId },
+              data: movieData,
+            });
+            this.logger.log(
+              `Also updated movies table for banner: ${banner.movieId}`,
+            );
+          }
+        } catch (e: any) {
+          this.logger.warn(`Failed to update movies table: ${e.message}`);
+        }
+      }
 
       this.logger.log(
         `Refreshed banner: ${banner.title} → episodeCurrent: ${updated.episodeCurrent}, quality: ${updated.quality}, lang: ${updated.lang}`,

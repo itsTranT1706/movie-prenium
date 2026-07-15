@@ -192,70 +192,70 @@ export class KKPhimMovieProvider implements MovieProviderPort {
     }
   }
 
-/**
- * Get movie images from KKPhim images API
- * GET /v1/api/phim/{slug}/images
- * Returns TMDB images proxied through KKPhim
- */
-async getMovieImages(
-  slug: string,
-): Promise<{ backdrops: string[]; posters: string[] } | null> {
-  try {
-    const url = `${this.baseUrl}/v1/api/phim/${slug}/images`;
-    this.logger.debug(`Getting images: ${url}`);
+  /**
+   * Get movie images from KKPhim images API
+   * GET /v1/api/phim/{slug}/images
+   * Returns TMDB images proxied through KKPhim
+   */
+  async getMovieImages(
+    slug: string,
+  ): Promise<{ backdrops: string[]; posters: string[] } | null> {
+    try {
+      const url = `${this.baseUrl}/v1/api/phim/${slug}/images`;
+      this.logger.debug(`Getting images: ${url}`);
 
-    const response = await this.httpService.axiosRef.get<{
-      success: boolean;
-      data: {
-        image_sizes: {
-          backdrop: { w780: string };
-          poster: { w500: string };
+      const response = await this.httpService.axiosRef.get<{
+        success: boolean;
+        data: {
+          image_sizes: {
+            backdrop: { w780: string };
+            poster: { w500: string };
+          };
+          images: Array<{
+            type: 'backdrop' | 'poster';
+            file_path: string;
+          }>;
         };
-        images: Array<{
-          type: 'backdrop' | 'poster';
-          file_path: string;
-        }>;
-      };
-    }>(url);
+      }>(url);
 
-    if (!response.data?.success || !response.data?.data) {
+      if (!response.data?.success || !response.data?.data) {
+        return null;
+      }
+
+      const { image_sizes, images } = response.data.data;
+      if (!images || !Array.isArray(images)) {
+        return { backdrops: [], posters: [] };
+      }
+
+      const backdropBase = image_sizes?.backdrop?.w780 || '';
+      const posterBase = image_sizes?.poster?.w500 || '';
+
+      const backdrops: string[] = [];
+      const posters: string[] = [];
+
+      for (const img of images) {
+        if (img.type === 'backdrop' && backdropBase && img.file_path) {
+          backdrops.push(`${backdropBase}${img.file_path}`);
+        } else if (img.type === 'poster' && posterBase && img.file_path) {
+          posters.push(`${posterBase}${img.file_path}`);
+        }
+      }
+
+      return { backdrops, posters };
+    } catch (error) {
+      this.logger.warn(
+        `Get images failed for slug "${slug}": ${error.message}`,
+      );
       return null;
     }
-
-    const { image_sizes, images } = response.data.data;
-    if (!images || !Array.isArray(images)) {
-      return { backdrops: [], posters: [] };
-    }
-
-    const backdropBase = image_sizes?.backdrop?.w780 || '';
-    const posterBase = image_sizes?.poster?.w500 || '';
-
-    const backdrops: string[] = [];
-    const posters: string[] = [];
-
-    for (const img of images) {
-      if (img.type === 'backdrop' && backdropBase && img.file_path) {
-        backdrops.push(`${backdropBase}${img.file_path}`);
-      } else if (img.type === 'poster' && posterBase && img.file_path) {
-        posters.push(`${posterBase}${img.file_path}`);
-      }
-    }
-
-    return { backdrops, posters };
-  } catch (error) {
-    this.logger.warn(
-      `Get images failed for slug "${slug}": ${error.message}`,
-    );
-    return null;
   }
-}
 
-/**
- * Get movie details with episodes
- * GET /phim/{slug}
- * Returns both movie metadata and streaming sources with episodes
- */
-async getMovieWithEpisodes(slug: string): Promise<MovieDetailResult | null> {
+  /**
+   * Get movie details with episodes
+   * GET /phim/{slug}
+   * Returns both movie metadata and streaming sources with episodes
+   */
+  async getMovieWithEpisodes(slug: string): Promise<MovieDetailResult | null> {
     try {
       const url = `${this.baseUrl}/phim/${slug}`;
       this.logger.debug(`Getting movie with episodes: ${url}`);

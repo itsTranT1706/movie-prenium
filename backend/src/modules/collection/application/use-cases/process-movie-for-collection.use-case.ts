@@ -63,7 +63,7 @@ export class ProcessMovieForCollectionUseCase {
         posterUrl: movie.posterUrl || undefined,
         backdropUrl: movie.backdropUrl || undefined,
         description: movie.description || undefined,
-        tmdbId: movie.externalId || undefined,
+        tmdbId: movie.externalId ? `tv-${movie.externalId}` : undefined,
       });
       collectionId = newCollection.id;
     }
@@ -151,7 +151,7 @@ export class ProcessMovieForCollectionUseCase {
       tmdbCollection.name,
     );
     const collection = await this.collectionRepo.upsert({
-      tmdbId: tmdbCollectionId,
+      tmdbId: `col-${tmdbCollectionId}`,
       name: tmdbCollection.name,
       slug: targetSlug,
       posterUrl:
@@ -190,7 +190,7 @@ export class ProcessMovieForCollectionUseCase {
           ? new Date(part.release_date).getFullYear()
           : null;
         let localMovie = await this.prisma.movie.findFirst({
-          where: { externalId: String(part.id) },
+          where: { externalId: String(part.id), mediaType: 'MOVIE' },
           select: { id: true },
         });
 

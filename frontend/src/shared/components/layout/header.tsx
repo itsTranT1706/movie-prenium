@@ -83,7 +83,7 @@ export default function Header() {
                         {/* Logo */}
                         <NavigationLink href="/" loadingType="fade" className="flex items-center mr-6 lg:mr-12">
                             <img
-                                src="/logo-phephim-remake.png"
+                                src="/logo-phephim-remake.webp"
                                 alt="PhePhim Logo"
                                 className="h-12 lg:h-[60px] w-auto object-contain scale-[1.5] lg:scale-[1.8] origin-left"
                             />
@@ -216,7 +216,7 @@ export default function Header() {
                                 className="hidden xl:flex items-center gap-1 px-6 py-2 border-x border-white/10 hover:bg-white/[0.03] transition-all group"
                             >
                                 <div className="w-12 h-12 overflow-hidden flex items-center justify-center group-hover:scale-110 transition-all">
-                                    <img src="/phereviewslogo.png" alt="PheReviews Logo" className="w-full h-full object-cover" />
+                                    <img src="/phereviewslogo.webp" alt="PheReviews Logo" className="w-full h-full object-cover" />
                                 </div>
                                 <div className="flex flex-col text-left">
                                     <span className="text-[10px] text-gray-400 font-bold uppercase tracking-widest leading-none mb-1">Trải nghiệm</span>

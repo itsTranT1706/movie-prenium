@@ -125,11 +125,24 @@ export function BilingualTimelineSidebar({
   const [autoScroll, setAutoScroll] = useState(true);
   const [isLoadingPrimary, setIsLoadingPrimary] = useState(false);
   const [isLoadingSecondary, setIsLoadingSecondary] = useState(false);
+  const [hasAutoSelected, setHasAutoSelected] = useState(false);
 
   const primaryInputRef = useRef<HTMLInputElement>(null);
   const secondaryInputRef = useRef<HTMLInputElement>(null);
   const activeCueRef = useRef<HTMLDivElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      if (!hasAutoSelected && dbSubtitles && dbSubtitles.length > 0) {
+        setPrimaryStatus(prev => prev === 'off' ? dbSubtitles[0].id : prev);
+        setSecondaryStatus(prev => prev === 'off' ? (dbSubtitles.length > 1 ? dbSubtitles[1].id : dbSubtitles[0].id) : prev);
+        setHasAutoSelected(true);
+      }
+    } else {
+      setHasAutoSelected(false);
+    }
+  }, [isOpen, dbSubtitles, hasAutoSelected]);
 
   useEffect(() => {
     if (primaryStatus === 'off' || primaryStatus === 'upload') {

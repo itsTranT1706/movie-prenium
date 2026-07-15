@@ -182,13 +182,7 @@ export class MovieSyncCronService {
               data: { slug: item.slug, updatedAt: new Date() },
             });
 
-            // 2. Cập nhật slug cho CuratedMovie (nếu có)
-            await this.prisma.curatedMovie.updateMany({
-              where: { externalId: kkTmdbId, slug: null },
-              data: { slug: item.slug },
-            });
-
-            // 3. Emit event 'movie.available'
+            // 2. Emit event 'movie.available'
             this.eventEmitter.emit('movie.available', {
               movieId,
               tmdbId: kkTmdbId,

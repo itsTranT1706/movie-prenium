@@ -213,9 +213,9 @@ export class PrismaRoomRepository implements IRoomRepository {
     const movies = await this.prisma.movie.findMany({
       where: {
         OR: [
-          { externalId: { in: movieIds.filter(Boolean) as string[] } },
+          { externalId: { in: movieIds.filter(Boolean) } },
           { id: { in: movieIds } },
-          { slug: { in: movieIds.filter(Boolean) as string[] } },
+          { slug: { in: movieIds.filter(Boolean) } },
         ],
       },
       select: {
@@ -292,9 +292,9 @@ export class PrismaRoomRepository implements IRoomRepository {
     const movies = await this.prisma.movie.findMany({
       where: {
         OR: [
-          { externalId: { in: movieIds.filter(Boolean) as string[] } },
+          { externalId: { in: movieIds.filter(Boolean) } },
           { id: { in: movieIds } },
-          { slug: { in: movieIds.filter(Boolean) as string[] } },
+          { slug: { in: movieIds.filter(Boolean) } },
         ],
       },
       select: {

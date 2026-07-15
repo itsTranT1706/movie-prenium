@@ -40,6 +40,7 @@ export interface AdminCuratedMovie {
     category?: string | null;
     quality?: string | null;
     lang?: string | null;
+    movie?: any;
 }
 
 // ...
@@ -74,6 +75,9 @@ export function CuratedMovieCard({
     const controls = useDragControls();
     const categoryInfo = movie.category ? CATEGORY_MAP[movie.category] : null;
     const [isRefreshing, setIsRefreshing] = useState(false);
+    
+    // Resolve movie metadata from relation if present, otherwise fallback to root object
+    const displayMovie = movie.movie || movie;
 
     const handleRefresh = async () => {
         setIsRefreshing(true);
@@ -123,10 +127,10 @@ export function CuratedMovieCard({
 
             {/* Poster Preview */}
             <div className="relative w-24 md:w-20 aspect-[2/3] rounded-lg overflow-hidden bg-black/50 border border-white/5 flex-shrink-0">
-                {movie.posterUrl ? (
+                {displayMovie.posterUrl ? (
                     <img 
-                        src={movie.posterUrl} 
-                        alt={movie.title} 
+                        src={displayMovie.posterUrl} 
+                        alt={displayMovie.title} 
                         className="w-full h-full object-cover" 
                     />
                 ) : (
@@ -138,8 +142,8 @@ export function CuratedMovieCard({
                 {/* Visual Badges */}
                 <div className="absolute top-1 left-1 flex flex-col gap-1">
                     <div className="px-1.5 py-0.5 bg-black/60 backdrop-blur-md rounded-[4px] text-[8px] font-bold uppercase tracking-wider text-white border border-white/10">
-                        {movie.mediaType === 'MOVIE' ? <Film className="w-2 h-2 inline mr-1" /> : <Tv className="w-2 h-2 inline mr-1" />}
-                        {movie.mediaType}
+                        {displayMovie.mediaType === 'MOVIE' ? <Film className="w-2 h-2 inline mr-1" /> : <Tv className="w-2 h-2 inline mr-1" />}
+                        {displayMovie.mediaType || 'MOVIE'}
                     </div>
                     {categoryInfo && (
                         <div className={cn("px-1.5 py-0.5 backdrop-blur-md rounded-[4px] text-[7px] font-black uppercase tracking-tight border", categoryInfo.color)}>
@@ -152,7 +156,7 @@ export function CuratedMovieCard({
             {/* Info Section */}
             <div className="flex-1 min-w-0 space-y-1.5 py-1">
                 <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="text-sm font-bold text-white truncate max-w-[300px]">{movie.title}</h3>
+                    <h3 className="text-sm font-bold text-white truncate max-w-[300px]">{displayMovie.title}</h3>
                     {categoryInfo && (
                         <span className={cn("px-1.5 py-0.5 text-[9px] font-black uppercase rounded border", categoryInfo.color)}>
                             {categoryInfo.label}
@@ -164,34 +168,34 @@ export function CuratedMovieCard({
                 </div>
                 
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                    {movie.slug && (
+                    {displayMovie.slug && (
                         <div className="flex items-center gap-1 text-[11px] text-zinc-500 font-medium">
                             <Hash className="w-3 h-3 text-[#e50914]" />
-                            <span className="text-zinc-400">{movie.slug}</span>
+                            <span className="text-zinc-400">{displayMovie.slug}</span>
                         </div>
                     )}
-                    {movie.ageRating && (
+                    {displayMovie.ageRating && (
                         <div className="flex items-center gap-1 text-[10px] bg-[#e50914]/10 text-[#e50914] px-1.5 py-0.5 rounded border border-[#e50914]/20 font-bold">
-                           {movie.ageRating}
+                           {displayMovie.ageRating}
                         </div>
                     )}
-                    {movie.episodeCurrent && (
+                    {displayMovie.episodeCurrent && (
                         <div className="flex items-center gap-1 text-[10px] bg-blue-500/10 text-blue-500 px-1.5 py-0.5 rounded border border-blue-500/20 font-bold">
-                           {movie.episodeCurrent}
+                           {displayMovie.episodeCurrent}
                         </div>
                     )}
-                    {movie.externalId && (
+                    {displayMovie.externalId && (
                         <div className="flex items-center gap-1.5 text-[10px] text-zinc-500 font-medium font-mono">
                             <span className="text-[9px] bg-white/5 px-1 py-0.5 rounded text-zinc-500 uppercase tracking-tighter">TMDB ID</span>
-                            <span className="text-zinc-400">{movie.externalId}</span>
+                            <span className="text-zinc-400">{displayMovie.externalId}</span>
                         </div>
                     )}
-                    {movie.rating && (
+                    {displayMovie.rating && (
                          <div className="flex items-center gap-1 text-[10px] bg-yellow-500/10 text-yellow-500 px-1.5 py-0.5 rounded-md font-bold">
-                            ★ {movie.rating.toFixed(1)}
+                            ★ {displayMovie.rating.toFixed(1)}
                          </div>
                     )}
-                    {movie.trailerUrl && (
+                    {displayMovie.trailerUrl && (
                         <div className="flex items-center gap-1 text-[9px] bg-red-500/10 text-red-500 px-1.5 py-0.5 rounded-md font-bold uppercase tracking-tighter">
                            <Youtube className="w-3 h-3" />
                            Trailer
@@ -199,9 +203,9 @@ export function CuratedMovieCard({
                     )}
                 </div>
                 
-                {movie.genres && movie.genres.length > 0 && (
+                {displayMovie.genres && displayMovie.genres.length > 0 && (
                     <div className="flex flex-wrap gap-1.5 pt-1">
-                        {movie.genres.slice(0, 5).map((genre, idx) => (
+                        {displayMovie.genres.slice(0, 5).map((genre: string, idx: number) => (
                             <span 
                                 key={idx} 
                                 className="px-2 py-0.5 bg-zinc-800/50 text-zinc-500 text-[9px] font-medium rounded-full border border-white/5 group-hover:border-zinc-700 transition-colors"
@@ -209,14 +213,14 @@ export function CuratedMovieCard({
                                 {genre}
                             </span>
                         ))}
-                        {movie.genres.length > 5 && (
-                            <span className="text-[9px] text-zinc-600 font-mono">+{movie.genres.length - 5}</span>
+                        {displayMovie.genres.length > 5 && (
+                            <span className="text-[9px] text-zinc-600 font-mono">+{displayMovie.genres.length - 5}</span>
                         )}
                     </div>
                 )}
 
                 <p className="text-[11px] text-zinc-600 line-clamp-1 max-w-xl italic">
-                    {movie.description || "Không có mô tả..."}
+                    {displayMovie.description || "Không có mô tả..."}
                 </p>
             </div>
 
@@ -224,11 +228,11 @@ export function CuratedMovieCard({
             <div className="flex items-center gap-2 mt-4 md:mt-0">
                 <button 
                     onClick={handleRefresh}
-                    disabled={isRefreshing || !movie.slug}
-                    title={movie.slug ? 'Đồng bộ từ KKPhim' : 'Không có slug để đồng bộ'}
+                    disabled={isRefreshing || !displayMovie.slug}
+                    title={displayMovie.slug ? 'Đồng bộ từ KKPhim' : 'Không có slug để đồng bộ'}
                     className={cn(
                         "p-2 rounded-xl transition-all duration-200",
-                        movie.slug
+                        displayMovie.slug
                             ? "bg-white/5 text-zinc-400 hover:text-cyan-400 hover:bg-cyan-500/10 disabled:opacity-40 disabled:cursor-not-allowed"
                             : "bg-white/5 text-zinc-700 cursor-not-allowed opacity-30"
                     )}

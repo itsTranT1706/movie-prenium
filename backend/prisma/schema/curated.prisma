@@ -1,6 +1,8 @@
 model TopBanner {
   id             String    @id @default(uuid())
   externalId     String?   @unique
+  movieId        String?   @map("movie_id")
+  movie          Movie?    @relation(fields: [movieId], references: [id], onDelete: SetNull)
   title          String
   originalTitle  String?
   mediaType      MediaType @default(MOVIE)
@@ -25,48 +27,31 @@ model TopBanner {
   slug           String?
 
   @@index([slug])
+  @@index([movieId])
   @@map("top_banners")
   @@schema("public")
 }
 
-
 model CuratedMovie {
-  id             String      @id @default(uuid())
-  externalId     String?
-  slug           String?
-  title          String
-  originalTitle  String?
-  mediaType      MediaType   @default(MOVIE)
-  description    String?
-  posterUrl      String?
-  backdropUrl    String?
-  logoUrl        String?
-  trailerUrl     String?
-  releaseDate    DateTime?
-  duration       Int?
-  rating         Float?
-  genres         String[]
-  episodeCurrent String?
-  quality        String?
-  lang           String?
-  backdrops      String[]
-  posters        String[]
-  order          Int         @default(0)
-  listKey        String
-  isActive       Boolean     @default(true)
-  createdAt      DateTime    @default(now())
-  updatedAt      DateTime    @updatedAt
-  ageRating      String?
-  category       String?
-  list           CuratedList @relation(fields: [listKey], references: [key], onDelete: Cascade)
+  id         String      @id @default(uuid())
+  externalId String?
+  movieId    String?     @map("movie_id")
+  movie      Movie?      @relation(fields: [movieId], references: [id], onDelete: SetNull)
+  order      Int         @default(0)
+  listKey    String
+  isActive   Boolean     @default(true)
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+  ageRating  String?
+  category   String?
+  list       CuratedList @relation(fields: [listKey], references: [key], onDelete: Cascade)
 
   @@unique([listKey, externalId])
   @@index([listKey, order])
-  @@index([slug])
+  @@index([movieId])
   @@map("curated_movies")
   @@schema("public")
 }
-
 
 model CuratedList {
   id          String         @id @default(uuid())

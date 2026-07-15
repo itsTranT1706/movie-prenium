@@ -258,7 +258,7 @@ export class WatchProgressFlushCron {
 
           const alreadyWarned = new Set<string>();
           for (const rem of recentReminders) {
-            const info = rem.data as any;
+            const info = rem.data;
             if (info && info.movieId) {
               alreadyWarned.add(`${rem.userId}:${info.movieId}`);
             }

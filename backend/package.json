@@ -20,7 +20,11 @@
     "test:e2e": "jest --config ./test/jest-e2e.json",
     "sync:movie-collections": "ts-node -r tsconfig-paths/register src/scripts/sync-movie-collections.ts",
     "sync:movie-collections:dry": "ts-node -r tsconfig-paths/register src/scripts/sync-movie-collections.ts --dry-run",
-    "sync:movie-collections:8": "ts-node -r tsconfig-paths/register src/scripts/sync-movie-collections.ts --workers=8"
+    "sync:movie-collections:8": "ts-node -r tsconfig-paths/register src/scripts/sync-movie-collections.ts --workers=8",
+    "migrate:images": "ts-node -r tsconfig-paths/register src/scripts/migrate-kkphim-images/index.ts",
+    "migrate:images:dry": "ts-node -r tsconfig-paths/register src/scripts/migrate-kkphim-images/index.ts --dry-run",
+    "migrate:images:8": "ts-node -r tsconfig-paths/register src/scripts/migrate-kkphim-images/index.ts --workers=8",
+    "migrate:images:16": "ts-node -r tsconfig-paths/register src/scripts/migrate-kkphim-images/index.ts --workers=16"
   },
   "dependencies": {
     "@nestjs/axios": "^4.0.1",
@@ -46,6 +50,7 @@
     "class-validator": "^0.14.3",
     "cloudinary": "^1.41.3",
     "cookie-parser": "^1.4.7",
+    "dayjs": "^1.11.21",
     "dotenv": "^17.2.3",
     "fuse.js": "^7.4.2",
     "multer": "^2.2.0",

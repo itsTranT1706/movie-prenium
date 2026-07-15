@@ -75,35 +75,41 @@ export default async function MovieDetailPage({ params }: { params: Promise<{ id
         });
 
     const similarMoviesPromise = serverApi.getCuratedMovies('TOP10', true, 6)
-        .then(res => (res.movies || []).map((m) => ({
-            id: m.id,
-            externalId: m.externalId,
-            slug: m.slug,
-            provider: m.provider || 'kkphim',
-            title: m.title,
-            originalTitle: m.originalTitle || '',
-            posterUrl: m.posterUrl,
-            rating: m.rating || 0,
-            year: m.releaseDate ? new Date(m.releaseDate).getFullYear() : 2024,
-            quality: m.quality || 'HD',
-        })))
+        .then(res => (res.movies || []).map((cm) => {
+            const m = cm.movie || {} as any;
+            return {
+                id: m.id || cm.id,
+                externalId: cm.externalId,
+                slug: m.slug,
+                provider: m.provider || 'kkphim',
+                title: m.title || '',
+                originalTitle: m.originalTitle || '',
+                posterUrl: m.posterUrl,
+                rating: m.rating || 0,
+                year: m.releaseDate ? new Date(m.releaseDate).getFullYear() : 2024,
+                quality: m.quality || 'HD',
+            };
+        }))
         .catch(err => {
             console.error('Failed to fetch similar movies:', err);
             return [];
         });
 
     const topWeeklyMoviesPromise = serverApi.getCuratedMovies('TOP10')
-        .then(res => (res.movies || []).slice(0, 6).map((m) => ({
-            id: m.id,
-            externalId: m.externalId,
-            slug: m.slug,
-            provider: m.provider || 'kkphim',
-            title: m.title,
-            subtitle: m.originalTitle || '',
-            posterUrl: m.posterUrl,
-            quality: m.quality || 'HD',
-            year: m.releaseDate ? new Date(m.releaseDate).getFullYear() : 2024,
-        })))
+        .then(res => (res.movies || []).slice(0, 6).map((cm) => {
+            const m = cm.movie || {} as any;
+            return {
+                id: m.id || cm.id,
+                externalId: cm.externalId,
+                slug: m.slug,
+                provider: m.provider || 'kkphim',
+                title: m.title || '',
+                subtitle: m.originalTitle || '',
+                posterUrl: m.posterUrl,
+                quality: m.quality || 'HD',
+                year: m.releaseDate ? new Date(m.releaseDate).getFullYear() : 2024,
+            };
+        }))
         .catch(err => {
             console.error('[MovieDetailPage] Error fetching curated TOP10:', err);
             return [];

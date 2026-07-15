@@ -12,6 +12,7 @@ import { CommentSection } from '@/features/comments';
 import { EpisodeSelector } from './episode-selector';
 import { CurvedVideoPlayer } from './curved-video-player';
 import { EpisodeTabs } from './episode-tabs';
+import { ReportMovieModal } from './report-movie-modal';
 import { MovieReactionSelector } from '@/features/movies/components/movie-reaction-selector';
 import { watchHistoryService } from '@/features/movies/api/watch-history.service';
 import { TopWeeklyMoviesSidebar } from '@/features/movies/components/top-weekly-movies-sidebar';
@@ -272,6 +273,7 @@ export function WatchPageClient({
                         seasons={seasons}
                         currentServerId={activeServerId}
                         currentEpisodeId={activeEpisodeId}
+                        currentEpisodeExternalId={currentEpisodeId}
                         videoUrl={videoUrl}
                         m3u8Url={m3u8Url}
                         embedUrl={embedUrl}
@@ -485,6 +487,14 @@ export function WatchPageClient({
 
                                         <PhePhimTooltip text="Thêm vào danh sách xem" widthClass="w-max whitespace-nowrap">
                                             <AddToWatchlistButton movie={movie} variant="watch-page" />
+                                        </PhePhimTooltip>
+
+                                        <PhePhimTooltip text="Báo lỗi phim" widthClass="w-max whitespace-nowrap">
+                                            <ReportMovieModal 
+                                                movieId={movie.id}
+                                                movieTitle={movie.title}
+                                                episodeId={activeEpisodeId}
+                                            />
                                         </PhePhimTooltip>
                                     </div>
 

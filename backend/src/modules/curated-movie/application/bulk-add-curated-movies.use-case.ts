@@ -1,21 +1,23 @@
-import { Injectable, Inject } from '@nestjs/common';
+import { Injectable, Inject, Logger } from '@nestjs/common';
 import {
   CURATED_MOVIE_REPOSITORY,
   ICuratedMovieRepository,
-  CreateCuratedMovieData,
   CuratedMovie,
 } from '../domain';
-import { TMDBMovieProvider } from '@/modules/movie/infrastructure/adapters/tmdb-movie.provider';
+import { MOVIE_SYNC_PORT, MovieSyncPort } from '@/modules/movie/domain';
 
 @Injectable()
 export class BulkAddCuratedMoviesUseCase {
+  private readonly logger = new Logger(BulkAddCuratedMoviesUseCase.name);
+
   constructor(
     @Inject(CURATED_MOVIE_REPOSITORY)
     private readonly repository: ICuratedMovieRepository,
-    private readonly tmdbProvider: TMDBMovieProvider,
+    @Inject(MOVIE_SYNC_PORT)
+    private readonly movieSyncService: MovieSyncPort,
   ) {}
 
-  async execute(movies: CreateCuratedMovieData[]) {
+  async execute(movies: any[]) {
     try {
       // Find current max order for this listKey to append
       const listKey = movies[0]?.listKey;
@@ -34,61 +36,40 @@ export class BulkAddCuratedMoviesUseCase {
       let skippedCount = 0;
 
       for (const movieData of movies) {
+        // externalId must be purely numeric (TMDB ID) — otherwise discard
+        const externalId =
+          movieData.externalId && /^\d+$/.test(String(movieData.externalId))
+            ? String(movieData.externalId)
+            : undefined;
+
         // Check if already exists in this list to avoid duplicates
-        const lookupId = movieData.externalId || movieData.slug;
+        const lookupId = externalId || movieData.slug;
         if (!lookupId) continue;
 
-        const existing = await this.repository.findByExternalId(
-          listKey,
-          lookupId,
-        );
+        const existing = externalId
+          ? await this.repository.findByExternalId(listKey, externalId)
+          : null;
         if (!existing) {
-          // AUTO-ENRICH: If details are missing, fetch from provider
-          let finalMovieData = { ...movieData };
-
-          if (
-            movieData.externalId &&
-            (!movieData.logoUrl || (movieData.backdrops?.length ?? 0) === 0)
-          ) {
+          // Sync movie to movies table if slug exists
+          let movieId: string | null = null;
+          if (movieData.slug) {
             try {
-              const fullDetails =
-                movieData.mediaType === 'TV'
-                  ? await this.tmdbProvider.getTVShowDetails(
-                      movieData.externalId,
-                    )
-                  : await this.tmdbProvider.getMovieDetails(
-                      movieData.externalId,
-                    );
-
-              if (fullDetails) {
-                finalMovieData = {
-                  ...finalMovieData,
-                  logoUrl: fullDetails.logoUrl || finalMovieData.logoUrl,
-                  backdropUrl:
-                    fullDetails.backdropUrl || finalMovieData.backdropUrl,
-                  backdrops:
-                    (fullDetails.backdrops?.length ?? 0) > 0
-                      ? fullDetails.backdrops
-                      : finalMovieData.backdrops,
-                  posters:
-                    (fullDetails.posters?.length ?? 0) > 0
-                      ? fullDetails.posters
-                      : finalMovieData.posters,
-                  trailerUrl:
-                    fullDetails.trailerUrl || finalMovieData.trailerUrl,
-                  description:
-                    fullDetails.description || finalMovieData.description,
-                  rating: fullDetails.rating || finalMovieData.rating,
-                };
-              }
-            } catch (e) {
-              // Ignore enrichment errors and proceed with basic data
+              movieId = await this.movieSyncService.syncBySlug(movieData.slug);
+            } catch (e: any) {
+              this.logger.warn(
+                `Failed to sync movie ${movieData.slug}: ${e.message}`,
+              );
             }
           }
 
           const created = await this.repository.create({
-            ...finalMovieData,
+            externalId,
+            movieId: movieId || undefined,
+            listKey,
             order: nextOrder++,
+            isActive: movieData.isActive,
+            ageRating: movieData.ageRating,
+            category: movieData.category,
           });
           results.push(created);
         } else {

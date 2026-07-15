@@ -417,7 +417,7 @@ export function CommentSection({ movieId }: CommentSectionProps) {
                         ) : comments.length === 0 ? (
                             <div className="flex flex-col items-center justify-center py-6 text-center animate-in fade-in slide-in-from-bottom-4 duration-700">
                                 <div className="mb-2">
-                                    <img src="/svg_comment.png" alt="No comments" className="w-40 h-auto opacity-100" />
+                                    <img src="/svg_comment.webp" alt="No comments" className="w-40 h-auto opacity-100" />
                                 </div>
                                 <h3 className="text-xl font-bold text-zinc-200 mb-2 tracking-tight">
                                     Chưa có bình luận nào
@@ -454,7 +454,7 @@ export function CommentSection({ movieId }: CommentSectionProps) {
                     ) : reviews.length === 0 ? (
                         <div className="flex flex-col items-center justify-center py-6 text-center animate-in fade-in slide-in-from-bottom-4 duration-700">
                             <div className="mb-2">
-                                <img src="/review-section.png" alt="No reviews" className="w-40 h-auto opacity-100" />
+                                <img src="/review-section.webp" alt="No reviews" className="w-40 h-auto opacity-100" />
                             </div>
                             <h3 className="text-xl font-bold text-zinc-200 mb-2 tracking-tight">
                                 Chưa có đánh giá nào

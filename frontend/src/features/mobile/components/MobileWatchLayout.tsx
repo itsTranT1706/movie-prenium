@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useRef } from 'react';
-import { Heart, Bell, BellRing, Users, Pen, Loader2 } from 'lucide-react';
+import { Heart, Bell, Users, Pen, Loader2, Flag } from 'lucide-react';
 import { toast } from 'sonner';
 import { MobileWatchPlayer } from './MobileWatchPlayer';
 import { MobileWatchContent } from './MobileWatchContent';
@@ -9,12 +9,15 @@ import { NavigationLink, ExpandableText } from '@/shared/components/ui';
 import { useFavorite } from '@/shared/hooks/use-favorite';
 import { motion } from 'framer-motion';
 import { PlayerActions } from '@/features/watch/components/hls-video-player';
+import { ReportMovieModal } from '@/features/watch/components/report-movie-modal';
+import { MobileIntroTimelinePanel } from './MobileIntroTimelinePanel';
 
 interface MobileWatchLayoutProps {
     movie: any;
     seasons: any[];
     currentServerId?: string;
     currentEpisodeId?: string;
+    currentEpisodeExternalId?: string;
     videoUrl: string;
     m3u8Url?: string;
     embedUrl?: string;
@@ -25,6 +28,7 @@ export function MobileWatchLayout({
     seasons,
     currentServerId,
     currentEpisodeId,
+    currentEpisodeExternalId,
     videoUrl,
     m3u8Url,
     embedUrl,
@@ -54,6 +58,8 @@ export function MobileWatchLayout({
 
     const isTVSeries = movie.mediaType === 'TV' || movie.mediaType === 'tv' || movie.mediaType === 'series' || (seasons && seasons.length > 0);
     const playerActionsRef = useRef<PlayerActions | null>(null);
+    const [isIntroTimelineOpen, setIsIntroTimelineOpen] = useState(false);
+    const episodeNumber = seasons?.flatMap((s: any) => s.episodes || []).find((ep: any) => ep.id === currentEpisodeId)?.number;
 
     return (
         <div className="flex flex-col min-h-screen bg-[#0a0a0a] pb-24">
@@ -83,7 +89,17 @@ export function MobileWatchLayout({
 
             {/* Action Tabs & Movie Info Section */}
             <div className="px-4 pt-4 pb-2">
-                {/* Netflix-style Action Tabs Row - Positioned between Episode List and Logo/Title */}
+
+                {/* Mobile Intro Timeline Panel (above action tabs) */}
+                <MobileIntroTimelinePanel
+                    isOpen={isIntroTimelineOpen}
+                    onClose={() => setIsIntroTimelineOpen(false)}
+                    movieId={movie?.id}
+                    episodeNumber={episodeNumber}
+                    playerActionsRef={playerActionsRef}
+                />
+
+                {/* Netflix-style Action Tabs Row */}
                 <div className="flex items-center border-b border-white/5 mb-6">
                     {/* Favorite (Yêu thích) Tab */}
                     <button
@@ -148,19 +164,42 @@ export function MobileWatchLayout({
 
                     {/* Contribute Skip Intro Tab */}
                     <button
-                        onClick={() => playerActionsRef.current?.startMarkIntro()}
-                        className="flex-1 flex flex-col items-center gap-1.5 py-3 text-zinc-500 hover:text-white transition-all outline-none relative cursor-pointer"
+                        onClick={() => setIsIntroTimelineOpen(prev => !prev)}
+                        className={`flex-1 flex flex-col items-center gap-1.5 py-3 transition-all outline-none relative cursor-pointer ${
+                            isIntroTimelineOpen ? 'text-white' : 'text-zinc-500 hover:text-white'
+                        }`}
                     >
                         <Pen className="w-5 h-5" />
                         <span className="text-[10px] font-black uppercase tracking-wider">
                             Góp ý
                         </span>
+                        {isIntroTimelineOpen && (
+                            <motion.div
+                                layoutId="activeTab"
+                                className="absolute bottom-0 left-0 right-0 h-0.5 bg-white"
+                            />
+                        )}
                     </button>
+
+                    {/* Report Tab */}
+                    <ReportMovieModal
+                        movieId={movie?.id}
+                        movieTitle={movie?.title}
+                        episodeId={currentEpisodeExternalId || currentEpisodeId}
+                        trigger={
+                            <button className="flex-1 flex flex-col items-center gap-1.5 py-3 text-zinc-500 hover:text-red-500 transition-all outline-none relative cursor-pointer">
+                                <Flag className="w-5 h-5" />
+                                <span className="text-[10px] font-black uppercase tracking-wider">
+                                    Báo lỗi
+                                </span>
+                            </button>
+                        }
+                    />
                 </div>
 
                 <div className="flex justify-start">
                     <img 
-                        src="/logo-phephim-remake.png" 
+                        src="/logo-phephim-remake.webp" 
                         alt="PhePhim Logo" 
                         className="h-20 w-auto object-contain -ml-5 filter drop-shadow-[0_2px_8px_rgba(0,0,0,0.5)]"
                     />

@@ -7,6 +7,7 @@ import {
   HttpStatus,
   UseGuards,
 } from '@nestjs/common';
+import { Public } from '@/shared/infrastructure/auth/decorators/public.decorator';
 import { TierGuard } from '@/shared/infrastructure/auth/guards';
 import {
   SearchMoviesUseCase,
@@ -18,12 +19,15 @@ import {
   GetMovieCollectionUseCase,
   GetMoviesByActorUseCase,
   UnifiedSearchUseCase,
+  GetTopMoviesUseCase,
+  TopTimeframe,
 } from '../../application';
 import { KKPhimMovieProvider, TMDBMovieProvider } from '../adapters';
 import { MovieSyncCronService } from '../services/movie-sync.cron';
 import { BilingualCacheService } from '../services/bilingual-cache.service';
 import { MovieCacheService } from '../services/movie-cache.service';
 import { PrismaService } from '@/shared/infrastructure/prisma/prisma.service';
+import { ImageService } from '@/modules/image/image.service';
 
 /**
  * Movie Controller
@@ -31,6 +35,7 @@ import { PrismaService } from '@/shared/infrastructure/prisma/prisma.service';
  * Refactored to use KKPhim as the sole provider for lists and metadata.
  * Removed OPhim and multi-source aggregation dependencies.
  */
+@Public()
 @Controller('movies')
 export class MovieController {
   constructor(
@@ -43,12 +48,14 @@ export class MovieController {
     private readonly getActorProfileUseCase: GetActorProfileUseCase,
     private readonly getMoviesByActorUseCase: GetMoviesByActorUseCase,
     private readonly unifiedSearchUseCase: UnifiedSearchUseCase,
+    private readonly getTopMoviesUseCase: GetTopMoviesUseCase,
     private readonly kkphimProvider: KKPhimMovieProvider,
     private readonly tmdbProvider: TMDBMovieProvider,
     private readonly movieSyncCronService: MovieSyncCronService,
     private readonly prisma: PrismaService,
     private readonly bilingualCacheService: BilingualCacheService,
     private readonly movieCache: MovieCacheService,
+    private readonly imageService: ImageService,
   ) {}
 
   @Get('sync/force')
@@ -84,6 +91,32 @@ export class MovieController {
     }
   }
 
+  @Get('top')
+  async getTopMovies(
+    @Query('timeframe') timeframe: TopTimeframe = 'daily',
+    @Query('limit') limit: number = 10,
+  ) {
+    try {
+      const parsedLimit = parseInt(String(limit), 10) || 10;
+      const movies = await this.getTopMoviesUseCase.execute(
+        timeframe,
+        parsedLimit,
+      );
+      return {
+        success: true,
+        data: {
+          items: movies.map((m) => this.toMovieCardResponse(m)),
+          timeframe,
+        },
+      };
+    } catch (error) {
+      throw new HttpException(
+        error.message || 'Failed to fetch top movies',
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
+  }
+
   @Get('search/local')
   async searchLocalMovies(
     @Query('q') query: string,
@@ -107,7 +140,7 @@ export class MovieController {
     return {
       success: true,
       data: {
-        items: movies.map((m) => this.toResponse(m)),
+        items: movies.map((m) => this.toMovieCardResponse(m)),
         total: movies.length,
       },
     };
@@ -139,7 +172,7 @@ export class MovieController {
     return {
       success: true,
       data: {
-        items: items.map((movie) => this.toResponse(movie)),
+        items: items.map((movie) => this.toMovieCardResponse(movie)),
         total: result.value.total,
       },
     };
@@ -159,7 +192,9 @@ export class MovieController {
       success: true,
       data: {
         ...result.value,
-        movies: result.value.movies.map((movie) => this.toResponse(movie)),
+        movies: result.value.movies.map((movie) =>
+          this.toMovieCardResponse(movie),
+        ),
       },
     };
   }
@@ -256,15 +291,36 @@ export class MovieController {
     @Query('limit') limit = 18,
   ) {
     const cacheKey = this.movieCache.buildKey(
-      'filter', search || '', genres || '', countries || '',
-      yearFrom || '', yearTo || '', year || '', languages || '', type || '',
-      page, limit,
+      'filter',
+      search || '',
+      genres || '',
+      countries || '',
+      yearFrom || '',
+      yearTo || '',
+      year || '',
+      languages || '',
+      type || '',
+      page,
+      limit,
     );
 
-    const cached = this.movieCache.get<{
-      movies: any[]; total: number; page: number; totalPages: number;
+    const cached = await this.movieCache.get<{
+      movies: any[];
+      total: number;
+      page: number;
+      totalPages: number;
     }>(cacheKey);
-    if (cached) return { success: true, data: cached.movies, pagination: { total: cached.total, page: cached.page, totalPages: cached.totalPages, limit } };
+    if (cached)
+      return {
+        success: true,
+        data: cached.movies,
+        pagination: {
+          total: cached.total,
+          page: cached.page,
+          totalPages: cached.totalPages,
+          limit,
+        },
+      };
 
     const effectiveYearFrom = year || yearFrom;
     const filters = {
@@ -289,10 +345,15 @@ export class MovieController {
     }
 
     const { movies, total, page: currentPage, totalPages } = result.value;
-    const responseMovies = movies.map((movie) => this.toResponse(movie));
+    const responseMovies = movies.map((movie) =>
+      this.toMovieCardResponse(movie),
+    );
 
-    this.movieCache.set(cacheKey, {
-      movies: responseMovies, total, page: currentPage, totalPages,
+    await this.movieCache.set(cacheKey, {
+      movies: responseMovies,
+      total,
+      page: currentPage,
+      totalPages,
     });
 
     return {
@@ -310,15 +371,20 @@ export class MovieController {
   @Get('type/:type')
   async getMoviesByType(@Param('type') type: string, @Query('page') page = 1) {
     const cacheKey = this.movieCache.buildKey('type', type, page);
-    const cached = this.movieCache.get<any[]>(cacheKey);
-    if (cached) return { success: true, data: cached, pagination: { total: cached.length, page, totalPages: 1, limit: 24 } };
+    const cached = await this.movieCache.get<any[]>(cacheKey);
+    if (cached)
+      return {
+        success: true,
+        data: cached,
+        pagination: { total: cached.length, page, totalPages: 1, limit: 24 },
+      };
 
     try {
       const { movies, totalPages, currentPage } =
         await this.kkphimProvider.getMoviesByType(type, Number(page));
 
-      const response = movies.map((movie) => this.toResponse(movie));
-      this.movieCache.set(cacheKey, response);
+      const response = movies.map((movie) => this.toMovieCardResponse(movie));
+      await this.movieCache.set(cacheKey, response);
 
       return {
         success: true,
@@ -344,15 +410,20 @@ export class MovieController {
     @Query('page') page = 1,
   ) {
     const cacheKey = this.movieCache.buildKey('genre', genre, page);
-    const cached = this.movieCache.get<any[]>(cacheKey);
-    if (cached) return { success: true, data: cached, pagination: { total: cached.length, page, totalPages: 1, limit: 24 } };
+    const cached = await this.movieCache.get<any[]>(cacheKey);
+    if (cached)
+      return {
+        success: true,
+        data: cached,
+        pagination: { total: cached.length, page, totalPages: 1, limit: 24 },
+      };
 
     try {
       const { movies, totalPages, currentPage } =
         await this.kkphimProvider.getMoviesByGenre(genre, Number(page));
 
-      const response = movies.map((movie) => this.toResponse(movie));
-      this.movieCache.set(cacheKey, response);
+      const response = movies.map((movie) => this.toMovieCardResponse(movie));
+      await this.movieCache.set(cacheKey, response);
 
       return {
         success: true,
@@ -378,15 +449,20 @@ export class MovieController {
     @Query('page') page = 1,
   ) {
     const cacheKey = this.movieCache.buildKey('country', country, page);
-    const cached = this.movieCache.get<any[]>(cacheKey);
-    if (cached) return { success: true, data: cached, pagination: { total: cached.length, page, totalPages: 1, limit: 24 } };
+    const cached = await this.movieCache.get<any[]>(cacheKey);
+    if (cached)
+      return {
+        success: true,
+        data: cached,
+        pagination: { total: cached.length, page, totalPages: 1, limit: 24 },
+      };
 
     try {
       const { movies, totalPages, currentPage } =
         await this.kkphimProvider.getMoviesByCountry(country, Number(page));
 
-      const response = movies.map((movie) => this.toResponse(movie));
-      this.movieCache.set(cacheKey, response);
+      const response = movies.map((movie) => this.toMovieCardResponse(movie));
+      await this.movieCache.set(cacheKey, response);
 
       return {
         success: true,
@@ -406,19 +482,13 @@ export class MovieController {
     }
   }
 
-  /**
-   * Helper to extract slug and TMDB ID from a URL identifier.
-   */
   private parseIdentifier(identifier: string): {
     slug: string;
     tmdbId?: string;
   } {
-    const tmdbMatch = identifier.match(/^(.+)\.tmdb\.([0-9a-z]+)$/i);
-    if (tmdbMatch) {
-      const slug = tmdbMatch[1];
-      const numericId = parseInt(tmdbMatch[2], 36);
-      const tmdbId = isNaN(numericId) ? undefined : String(numericId);
-      return { slug, tmdbId };
+    if (identifier.includes('.tmdb.')) {
+      const slug = identifier.split('.tmdb.')[0];
+      return { slug };
     }
     return { slug: identifier };
   }
@@ -513,7 +583,10 @@ export class MovieController {
   }
 
   @Get(':id/collection')
-  async getMovieCollection(@Param('id') id: string) {
+  async getMovieCollection(
+    @Param('id') id: string,
+    @Query('mediaType') mediaType?: 'movie' | 'tv',
+  ) {
     const { tmdbId } = this.parseIdentifier(id);
     if (!tmdbId) {
       throw new HttpException(
@@ -522,7 +595,10 @@ export class MovieController {
       );
     }
 
-    const result = await this.getMovieCollectionUseCase.execute(tmdbId);
+    const result = await this.getMovieCollectionUseCase.execute(
+      tmdbId,
+      mediaType,
+    );
 
     if (result.isFailure) {
       throw new HttpException(
@@ -539,7 +615,9 @@ export class MovieController {
       success: true,
       data: {
         ...result.value,
-        parts: result.value.parts.map((movie) => this.toResponse(movie)),
+        parts: result.value.parts.map((movie) =>
+          this.toMovieCardResponse(movie),
+        ),
       },
     };
   }
@@ -619,7 +697,7 @@ export class MovieController {
 
     return {
       success: true,
-      data: result.value.map((movie) => this.toResponse(movie)),
+      data: result.value.map((movie) => this.toMovieCardResponse(movie)),
     };
   }
 
@@ -640,7 +718,7 @@ export class MovieController {
       success: true,
       data: {
         ...profile,
-        movies: profile.movies.map((movie) => this.toResponse(movie)),
+        movies: profile.movies.map((movie) => this.toMovieCardResponse(movie)),
       },
     };
   }
@@ -672,7 +750,11 @@ export class MovieController {
 
       return {
         success: true,
-        data: companies,
+        data: companies.map((c) => ({
+          ...c,
+          logoUrl: this.imageService.processExternalImageUrl(c.logoUrl),
+          backdropUrl: this.imageService.processExternalImageUrl(c.backdropUrl),
+        })),
         pagination: {
           total,
           page: pageNum,
@@ -713,7 +795,13 @@ export class MovieController {
         success: true,
         data: {
           ...company,
-          movies: company.movies.map((movie) => this.toResponse(movie)),
+          logoUrl: this.imageService.processExternalImageUrl(company.logoUrl),
+          backdropUrl: this.imageService.processExternalImageUrl(
+            company.backdropUrl,
+          ),
+          movies: company.movies.map((movie) =>
+            this.toMovieCardResponse(movie),
+          ),
         },
       };
     } catch (error) {
@@ -731,6 +819,41 @@ export class MovieController {
       slug: movie.slug,
       logoUrl: movie.logoUrl,
       trailerUrl: movie.trailerUrl,
+      isBilingual: movie.slug
+        ? this.bilingualCacheService.isBilingual(movie.slug)
+        : false,
+    };
+  }
+
+  private toMovieCardResponse(movie: any) {
+    const releaseDateObj =
+      movie.releaseDate instanceof Date
+        ? movie.releaseDate
+        : movie.releaseDate
+          ? new Date(movie.releaseDate)
+          : null;
+
+    return {
+      id: movie.id,
+      externalId: movie.externalId,
+      slug: movie.slug,
+      title: movie.title,
+      originalTitle: movie.originalTitle,
+      mediaType: movie.mediaType,
+      posterUrl: movie.posterUrl,
+      backdropUrl: movie.backdropUrl,
+      logoUrl: movie.logoUrl,
+      rating: movie.rating,
+      year: releaseDateObj ? releaseDateObj.getFullYear() : undefined,
+      releaseDate: releaseDateObj
+        ? releaseDateObj.getFullYear().toString()
+        : undefined,
+      quality: movie.quality || '',
+      lang: movie.lang || '',
+      episodeCurrent: movie.episodeCurrent || '',
+      duration: movie.duration,
+      genres: movie.genres || [],
+      viewCount: movie.viewCount || 0,
       isBilingual: movie.slug
         ? this.bilingualCacheService.isBilingual(movie.slug)
         : false,
