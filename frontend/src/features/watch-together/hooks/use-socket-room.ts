@@ -16,7 +16,7 @@ interface UseSocketRoomReturn {
   isConnected: boolean;
   isReconnecting: boolean;
   joinRoom: (roomId: string, password?: string) => Promise<any>;
-  leaveRoom: () => void;
+  leaveRoom: (isIntentionalClose?: boolean) => void;
   sendPlaybackControl: (control: any) => void;
   sendMessage: (content: string, type?: string) => void;
   sendTyping: (isTyping: boolean) => void;
@@ -101,6 +101,10 @@ export function useSocketRoom(options: UseSocketRoomOptions): UseSocketRoomRetur
     if (onRoomClosed) socket.on('room-closed', onRoomClosed);
     if (onUserTyping) socket.on('user-typing', onUserTyping);
 
+    socket.on('timeline-sync', (syncState: TimelineState) => {
+      setTimelineState(syncState);
+    });
+
     return () => {
       socket.off('connect', onConnect);
       socket.off('disconnect', onDisconnect);
@@ -109,6 +113,7 @@ export function useSocketRoom(options: UseSocketRoomOptions): UseSocketRoomRetur
       if (onChatMessage) socket.off('chat-message', onChatMessage);
       if (onRoomClosed) socket.off('room-closed', onRoomClosed);
       if (onUserTyping) socket.off('user-typing', onUserTyping);
+      socket.off('timeline-sync');
     };
   }, [socket, onParticipantJoined, onParticipantLeft, onChatMessage, onRoomClosed, onUserTyping]);
 
@@ -148,9 +153,9 @@ export function useSocketRoom(options: UseSocketRoomOptions): UseSocketRoomRetur
     });
   }, [socket, user]);
 
-  const leaveRoomFn = useCallback(() => {
+  const leaveRoomFn = useCallback((isIntentionalClose: boolean = false) => {
     if (socket && roomIdRef.current && user) {
-      socket.emit('leaveRoom', { roomId: roomIdRef.current, userId: user.id });
+      socket.emit('leaveRoom', { roomId: roomIdRef.current, userId: user.id, isIntentionalClose });
       socket.disconnect();
     }
     roomIdRef.current = null;

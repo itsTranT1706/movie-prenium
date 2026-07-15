@@ -3,6 +3,9 @@
 import { useEffect, useRef } from 'react';
 import { toast } from 'sonner';
 
+const STARTUP_BUFFER_GRACE_MS = 4000; // Ignore waiting events within 4s of startup
+const STALL_BROADCAST_THROTTLE_MS = 3000; // Minimum gap between PAUSE broadcasts
+
 export function usePlaybackSync(
     artInstance: any,
     isOwnerOrModerator: boolean,
@@ -16,6 +19,9 @@ export function usePlaybackSync(
     useEffect(() => { clockOffsetRef.current = clockOffset; }, [clockOffset]);
 
     const seekTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+    const lastPauseBroadcastRef = useRef(0);
+    const playStartTimeRef = useRef(0);
+    const isStalledRef = useRef(false);
 
     // Periodic heartbeat — only owner/moderator
     useEffect(() => {
@@ -41,6 +47,8 @@ export function usePlaybackSync(
         if (!artInstance || !isOwnerOrModerator) return;
 
         const onPlay = () => {
+            playStartTimeRef.current = Date.now();
+            isStalledRef.current = false;
             sendPlaybackControlRef.current({
                 action: 'PLAY',
                 state: 'playing',
@@ -61,6 +69,22 @@ export function usePlaybackSync(
         };
 
         const onWaiting = () => {
+            // During initial startup buffering or brief HLS level switch, do NOT send PAUSE
+            const elapsedSincePlay = Date.now() - playStartTimeRef.current;
+            if (elapsedSincePlay < STARTUP_BUFFER_GRACE_MS) {
+                return;
+            }
+
+            if (isStalledRef.current) return;
+            isStalledRef.current = true;
+
+            // Throttle repeated PAUSE broadcasts
+            const now = Date.now();
+            if (now - lastPauseBroadcastRef.current < STALL_BROADCAST_THROTTLE_MS) return;
+            lastPauseBroadcastRef.current = now;
+
+            toast.loading('Mạng chậm, đang tạm dừng phòng để chờ tải phim...', { id: 'host-buffering', duration: 3000 });
+
             sendPlaybackControlRef.current({
                 action: 'PAUSE',
                 state: 'paused',
@@ -68,11 +92,12 @@ export function usePlaybackSync(
                 serverTime: Date.now() + clockOffsetRef.current,
                 playbackRate: 1.0,
             });
-            toast.loading('Mạng chậm, đang tạm dừng phòng để chờ tải phim...', { id: 'host-buffering', duration: 3000 });
         };
 
         const onPlaying = () => {
             toast.dismiss('host-buffering');
+            isStalledRef.current = false;
+
             sendPlaybackControlRef.current({
                 action: 'PLAY',
                 state: 'playing',

@@ -97,6 +97,9 @@ export function useTimelineSync(
   /**
    * Unified, flattened synchronization engine.
    * Handles immediate reaction to host commands and periodic drift correction ticks.
+   * Owner/moderator: skip play/pause alignment, rate adjustment & periodic drift
+   * correction, but still allow initial hard-seek (e.g. on reload) so the video
+   * jumps to the server-authoritative position.
    */
   const syncVideoWithState = useCallback((currentState: TimelineState) => {
     if (!videoElement) return;
@@ -112,7 +115,6 @@ export function useTimelineSync(
 
     // 2. Guard clauses for timeline adjustments - Không seek/đổi tốc độ nếu đang buffer hoặc seeking
     if (videoElement.seeking || isStallingRef.current || videoElement.readyState < 3) {
-      // Đang buffer -> không tua, để nguyên cho video load
       return; 
     }
 
@@ -129,7 +131,7 @@ export function useTimelineSync(
     // Tối thiểu 1.5s, tối đa 5s
     const adaptiveHardSeekThreshold = Math.min(5, Math.max(HARD_SEEK_DRIFT_THRESHOLD_S, (clockOffsetMs / 1000) * 2 + 1));
 
-    // 3. Hard Seek Alignment
+    // 3. Hard Seek Alignment (also applies to owner on initial load/reload)
     const isStabilizing = !isPausedState && (Date.now() - lastStallRecoveryRef.current < BUFFER_STABILIZATION_MS);
     const needsHardSeek = absDrift > adaptiveHardSeekThreshold && !isStabilizing;
 
@@ -162,15 +164,15 @@ export function useTimelineSync(
     }
   }, [videoElement, getCorrectedTime, isOwnerOrModerator]);
 
-  // Luồng 1: Kích hoạt TỨC THỜI khi Host gửi lệnh mới (Play/Pause/Seek)
+  // Luồng 1: Kích hoạt TỨC THỜI khi Host gửi lệnh mới (Play/Pause/Seek) — owner included
   useEffect(() => {
     if (!timelineState) return;
     syncVideoWithState(timelineState);
   }, [timelineState, syncVideoWithState]);
 
-  // Luồng 2: Kích hoạt ĐỊNH KỲ 500ms để giữ nhịp phát mượt mà
+  // Luồng 2: Kích hoạt ĐỊNH KỲ 500ms để giữ nhịp phát mượt mà — owner excluded
   useEffect(() => {
-    if (!videoElement) return;
+    if (!videoElement || isOwnerOrModerator) return;
 
     const syncInterval = setInterval(() => {
       const currentState = stateRef.current;
@@ -179,7 +181,7 @@ export function useTimelineSync(
     }, SYNC_INTERVAL_MS);
 
     return () => clearInterval(syncInterval);
-  }, [videoElement, syncVideoWithState]);
+  }, [videoElement, syncVideoWithState, isOwnerOrModerator]);
 
   const getDrift = useCallback(() => driftRef.current, []);
 

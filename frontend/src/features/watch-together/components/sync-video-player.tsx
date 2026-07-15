@@ -103,7 +103,7 @@ export const SyncVideoPlayer: React.FC<SyncVideoPlayerProps> = ({
             poster: posterUrl || '',
             volume: 0.5,
             isLive: false,
-            muted: false,
+            muted: !isOwnerOrModerator, // Muted for viewers to bypass Autoplay Policy
             autoplay: false,
             pip: false,
             autoSize: false,
@@ -138,15 +138,16 @@ export const SyncVideoPlayer: React.FC<SyncVideoPlayerProps> = ({
                     name: 'backward-10s',
                     position: 'left',
                     index: 12,
-                    html: `<div title="Tua lùi 10s" style="display:flex;align-items:center;justify-content:center;width:26px;height:36px;opacity:0.85;cursor:pointer;transition:all 0.2s;margin:0 -4px 0 8px" onmouseenter="this.style.opacity='1';this.style.transform='scale(1.1)'" onmouseleave="this.style.opacity='0.85';this.style.transform='scale(1)'">${renderToStaticMarkup(<SeekBackward10Icon size={22} color="white" />)}</div>`,
-                    click: function (art: any) {
-                        if (art && art.currentTime !== undefined) {
-                            const newTime = Math.max(0, art.currentTime - 10);
-                            art.currentTime = newTime;
-                            if (typeof art.seek === 'function') {
-                                art.seek(newTime);
+                    html: `<div title="Tua lùi 10s" style="display:flex;align-items:center;justify-content:center;width:30px;height:36px;opacity:0.85;cursor:pointer;transition:all 0.2s;margin:0 -4px 0 8px" onmouseenter="this.style.opacity='1';this.style.transform='scale(1.1)'" onmouseleave="this.style.opacity='0.85';this.style.transform='scale(1)'">${renderToStaticMarkup(<SeekBackward10Icon size={26} color="white" />)}</div>`,
+                    click: function (this: any) {
+                        const player = playerRef.current || this;
+                        if (player && player.currentTime !== undefined) {
+                            const newTime = Math.max(0, player.currentTime - 10);
+                            player.currentTime = newTime;
+                            if (typeof (player as any).seek === 'function') {
+                                (player as any).seek(newTime);
                             } else {
-                                art.seek = newTime;
+                                (player as any).seek = newTime;
                             }
                         }
                     },
@@ -155,15 +156,16 @@ export const SyncVideoPlayer: React.FC<SyncVideoPlayerProps> = ({
                     name: 'forward-10s',
                     position: 'left',
                     index: 13,
-                    html: `<div title="Tua tiến 10s" style="display:flex;align-items:center;justify-content:center;width:26px;height:36px;opacity:0.85;cursor:pointer;transition:all 0.2s;margin:0 0 0 -4px" onmouseenter="this.style.opacity='1';this.style.transform='scale(1.1)'" onmouseleave="this.style.opacity='0.85';this.style.transform='scale(1)'">${renderToStaticMarkup(<SeekForward10Icon size={22} color="white" />)}</div>`,
-                    click: function (art: any) {
-                        if (art && art.currentTime !== undefined && art.duration) {
-                            const newTime = Math.min(art.duration, art.currentTime + 10);
-                            art.currentTime = newTime;
-                            if (typeof art.seek === 'function') {
-                                art.seek(newTime);
+                    html: `<div title="Tua tiến 10s" style="display:flex;align-items:center;justify-content:center;width:30px;height:36px;opacity:0.85;cursor:pointer;transition:all 0.2s;margin:0 0 0 -4px" onmouseenter="this.style.opacity='1';this.style.transform='scale(1.1)'" onmouseleave="this.style.opacity='0.85';this.style.transform='scale(1)'">${renderToStaticMarkup(<SeekForward10Icon size={26} color="white" />)}</div>`,
+                    click: function (this: any) {
+                        const player = playerRef.current || this;
+                        if (player && player.currentTime !== undefined && player.duration) {
+                            const newTime = Math.min(player.duration, player.currentTime + 10);
+                            player.currentTime = newTime;
+                            if (typeof (player as any).seek === 'function') {
+                                (player as any).seek(newTime);
                             } else {
-                                art.seek = newTime;
+                                (player as any).seek = newTime;
                             }
                         }
                     },
@@ -173,7 +175,7 @@ export const SyncVideoPlayer: React.FC<SyncVideoPlayerProps> = ({
                         name: 'prev-episode',
                         position: 'left',
                         index: 9,
-                        html: `<div title="Tập trước" style="display:flex;align-items:center;justify-content:center;width:26px;height:36px;opacity:${currentEpisode && currentEpisode <= 1 ? '0.3' : '0.85'};cursor:${currentEpisode && currentEpisode <= 1 ? 'not-allowed' : 'pointer'};transition:all 0.2s;margin:0 -4px 0 0" ${currentEpisode && currentEpisode <= 1 ? '' : 'onmouseenter="this.style.opacity=\'1\';this.style.transform=\'scale(1.1)\'" onmouseleave="this.style.opacity=\'0.85\';this.style.transform=\'scale(1)\'"'}>${renderToStaticMarkup(<PrevEpisodeIcon size={22} color="white" />)}</div>`,
+                        html: `<div title="Tập trước" style="display:flex;align-items:center;justify-content:center;width:30px;height:36px;opacity:${currentEpisode && currentEpisode <= 1 ? '0.3' : '0.85'};cursor:${currentEpisode && currentEpisode <= 1 ? 'not-allowed' : 'pointer'};transition:all 0.2s;margin:0 -4px 0 0" ${currentEpisode && currentEpisode <= 1 ? '' : 'onmouseenter="this.style.opacity=\'1\';this.style.transform=\'scale(1.1)\'" onmouseleave="this.style.opacity=\'0.85\';this.style.transform=\'scale(1)\'"'}>${renderToStaticMarkup(<PrevEpisodeIcon size={26} color="white" />)}</div>`,
                         click: () => {
                             if (currentEpisode && currentEpisode > 1 && onPrevRef.current) {
                                 onPrevRef.current();
@@ -184,7 +186,7 @@ export const SyncVideoPlayer: React.FC<SyncVideoPlayerProps> = ({
                         name: 'next-episode',
                         position: 'left',
                         index: 11,
-                        html: `<div title="Tập sau" style="display:flex;align-items:center;justify-content:center;width:26px;height:36px;opacity:${currentEpisode && currentEpisode >= totalEpisodes ? '0.3' : '0.85'};cursor:${currentEpisode && currentEpisode >= totalEpisodes ? 'not-allowed' : 'pointer'};transition:all 0.2s;margin:0 0 0 -4px" ${currentEpisode && currentEpisode >= totalEpisodes ? '' : 'onmouseenter="this.style.opacity=\'1\';this.style.transform=\'scale(1.1)\'" onmouseleave="this.style.opacity=\'0.85\';this.style.transform=\'scale(1)\'"'}>${renderToStaticMarkup(<NextEpisodeIcon size={22} color="white" />)}</div>`,
+                        html: `<div title="Tập sau" style="display:flex;align-items:center;justify-content:center;width:30px;height:36px;opacity:${currentEpisode && currentEpisode >= totalEpisodes ? '0.3' : '0.85'};cursor:${currentEpisode && currentEpisode >= totalEpisodes ? 'not-allowed' : 'pointer'};transition:all 0.2s;margin:0 0 0 -4px" ${currentEpisode && currentEpisode >= totalEpisodes ? '' : 'onmouseenter="this.style.opacity=\'1\';this.style.transform=\'scale(1.1)\'" onmouseleave="this.style.opacity=\'0.85\';this.style.transform=\'scale(1)\'"'}>${renderToStaticMarkup(<NextEpisodeIcon size={26} color="white" />)}</div>`,
                         click: () => {
                             if (currentEpisode && totalEpisodes && currentEpisode < totalEpisodes && onNextRef.current) {
                                 onNextRef.current();
