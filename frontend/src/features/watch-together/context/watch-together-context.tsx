@@ -170,7 +170,7 @@ export const WatchTogetherProvider: React.FC<{ children: React.ReactNode }> = ({
     }, [socketJoinRoom, joinUsers, agoraClient]);
 
     const leaveRoom = useCallback((isIntentionalClose: boolean = false, redirectTo: string = '/watch-together') => {
-        socketLeaveRoom();
+        socketLeaveRoom(isIntentionalClose);
         agoraLeaveChannel();
         setVideoElement(null);
         router.push(redirectTo);

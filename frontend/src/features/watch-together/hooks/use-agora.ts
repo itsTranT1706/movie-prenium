@@ -85,7 +85,7 @@ export function useAgora(): UseAgoraReturn {
     if (!agoraClient) return;
 
     await agoraClient.join(
-      process.env.NEXT_PUBLIC_AGORA_APP_ID || '',
+      (process.env.NEXT_PUBLIC_AGORA_APP_ID || '').trim(),
       channelName,
       token,
       uid,

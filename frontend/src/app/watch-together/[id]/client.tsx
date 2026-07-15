@@ -46,7 +46,48 @@ export const WatchTogetherClient = ({ roomId, publicCode, initialRoom, movie }: 
     const [showGrid, setShowGrid] = useState(true);
     const [showExitDialog, setShowExitDialog] = useState(false);
     const [showReconnecting, setShowReconnecting] = useState(false);
-    const [isHovered, setIsHovered] = useState(false);
+    const [showOverlay, setShowOverlay] = useState(false);
+    const hoverTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+    const resetHoverTimeout = useCallback(() => {
+        if (hoverTimeoutRef.current) {
+            clearTimeout(hoverTimeoutRef.current);
+        }
+        setShowOverlay(true);
+        hoverTimeoutRef.current = setTimeout(() => {
+            setShowOverlay(false);
+        }, 3000);
+    }, []);
+
+    const handleMouseMove = useCallback(() => {
+        if (!isMobile) {
+            resetHoverTimeout();
+        }
+    }, [isMobile, resetHoverTimeout]);
+
+    const handleMouseEnter = useCallback(() => {
+        if (!isMobile) {
+            resetHoverTimeout();
+        }
+    }, [isMobile, resetHoverTimeout]);
+
+    const handleMouseLeave = useCallback(() => {
+        if (!isMobile) {
+            if (hoverTimeoutRef.current) {
+                clearTimeout(hoverTimeoutRef.current);
+            }
+            setShowOverlay(false);
+        }
+    }, [isMobile]);
+
+    useEffect(() => {
+        return () => {
+            if (hoverTimeoutRef.current) {
+                clearTimeout(hoverTimeoutRef.current);
+            }
+        };
+    }, []);
+
     const [currentEpisode, setCurrentEpisode] = useState(initialRoom?.currentEpisode || 1);
     const [serverIdx, setServerIdx] = useState(initialRoom?.serverIndex || 0);
     const [artInstance, setArtInstance] = useState<any>(null);
@@ -176,12 +217,13 @@ export const WatchTogetherClient = ({ roomId, publicCode, initialRoom, movie }: 
                 <div
                     id="wt-video-column"
                     className={`${isMobile ? 'w-full shrink-0' : 'flex-1'} flex flex-col min-w-0 min-h-0 overflow-hidden relative bg-[#050505]`}
-                    onMouseEnter={() => setIsHovered(true)}
-                    onMouseLeave={() => setIsHovered(false)}
+                    onMouseEnter={handleMouseEnter}
+                    onMouseMove={handleMouseMove}
+                    onMouseLeave={handleMouseLeave}
                 >
                     {/* Header / Top Bar */}
                     <div className={`${isMobile ? 'relative bg-[#141414]' : 'absolute top-0 left-0 right-0 pointer-events-none'} z-50 px-4 pt-4 pb-8 flex justify-between transition-opacity duration-300 ${
-                        !isMobile && !isHovered ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'
+                        !isMobile && !showOverlay ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'
                     }`}>
                         {!isMobile && <div className="absolute inset-0 bg-gradient-to-b from-black/90 via-black/60 to-transparent pointer-events-none" />}
                         <div className="group pointer-events-auto relative z-10 flex items-center gap-3">
@@ -264,7 +306,7 @@ export const WatchTogetherClient = ({ roomId, publicCode, initialRoom, movie }: 
                     {!isMobile && (
                         <div className="relative shrink-0 z-30 pb-2">
                             <div className={`absolute -top-10 left-1/2 -translate-x-1/2 z-50 transition-all duration-300 ${
-                                !isHovered ? 'opacity-0 translate-y-2 pointer-events-none' : 'opacity-100 translate-y-0 pointer-events-auto'
+                                !showOverlay ? 'opacity-0 translate-y-2 pointer-events-none' : 'opacity-100 translate-y-0 pointer-events-auto'
                             }`}>
                                 <button
                                     onClick={() => setShowGrid(!showGrid)}
@@ -304,7 +346,7 @@ export const WatchTogetherClient = ({ roomId, publicCode, initialRoom, movie }: 
                             initial={{ width: 0, opacity: 0, x: 50 }}
                             animate={{ width: !isMobile ? '384px' : '100%', opacity: 1, x: 0 }}
                             exit={{ width: 0, opacity: 0, x: 50 }}
-                            className={`relative w-full md:w-80 lg:w-96 shrink-0 ${isMobile ? 'flex-1 min-h-0' : 'h-full'} border-t md:border-t-0 md:border-l border-white/10 z-[9999] bg-[#0a0a0a] overflow-hidden`}
+                            className={`relative w-full md:w-80 lg:w-96 shrink-0 ${isMobile ? 'flex-1 min-h-0' : 'h-full'} border-t md:border-t-0 z-[9999] bg-[#0d0d0f] md:rounded-l-2xl md:border-l md:border-white/10 overflow-hidden`}
                         >
                             <motion.button
                                 initial={{ opacity: 0, x: -10 }}

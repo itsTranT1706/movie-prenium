@@ -107,7 +107,7 @@ export const WatchPartyControls = () => {
             <div className="flex-1 overflow-hidden relative bg-[#121212]">
                 {/* Logo Watermark */}
                 <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-10 z-0">
-                    <img src="/logo-footer.png" alt="Watermark" className="w-96 object-contain grayscale" />
+                    <img src="/logo-footer.webp" alt="Watermark" className="w-96 object-contain grayscale" />
                 </div>
 
                 {activeTab === 'chat' ? (

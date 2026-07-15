@@ -32,17 +32,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({ messages, currentUse
         <>
             <div className="flex-1 overflow-y-auto p-4 space-y-4 scrollbar-thin scrollbar-thumb-white/10 scrollbar-track-transparent relative">
                 <div className="flex flex-col items-center justify-center p-8 mt-4 mb-6 mx-2 relative overflow-hidden">
-                    <div className="absolute top-0 inset-x-0 h-[100px] bg-gradient-to-b from-white/5 to-transparent pointer-events-none" />
-                    <div className="w-20 h-20 flex items-center justify-center mb-4 relative z-10">
-                        <img
-                            src="/popcorn.png"
-                            alt="Popcorn"
-                            width="50"
-                            height="50"
-                            className="drop-shadow-lg"
-                        />
-                    </div>
-                    <h3 className="text-white/95 text-lg font-bold mb-2 tracking-tight relative z-10">Phòng chat đã sẵn sàng</h3>
+                    <h3 className="text-white/95 text-lg font-bold mb-2 tracking-tight relative z-10 mt-6">Phòng chat đã sẵn sàng</h3>
                     <p className="text-center text-[#808080] text-[13.5px] max-w-[220px] leading-relaxed relative z-10">
                         Cùng trò chuyện và chia sẻ cảm xúc khi xem phim với hội bạn nhé!
                     </p>
@@ -52,7 +42,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({ messages, currentUse
                     if (msg.type === 'SYSTEM') {
                         return (
                             <div key={msg.id || i} className="flex justify-center my-1.5">
-                                <span className="text-xs text-white/40 px-3 py-1 rounded-full bg-white/5 border border-white/10 backdrop-blur-sm">
+                                <span className="text-xs text-white/40">
                                     {msg.content}
                                 </span>
                             </div>
