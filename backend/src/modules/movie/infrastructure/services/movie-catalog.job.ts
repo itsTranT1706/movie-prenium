@@ -29,6 +29,7 @@ interface KKPhimMovie {
   lang: string;
   time: string;
   episode_current: string;
+  content?: string;
   category: { id: string; name: string; slug: string }[];
   country: { id: string; name: string; slug: string }[];
   tmdb: {
@@ -478,6 +479,7 @@ export class MovieCatalogJob implements OnApplicationBootstrap {
         slug: item.slug,
         title: item.name,
         originalTitle: item.origin_name || null,
+        description: item.content || null,
         mediaType,
         genres: item.category?.map((c) => c.name) || [],
         rating: item.tmdb?.vote_average || null,
