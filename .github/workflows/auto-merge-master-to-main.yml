@@ -16,7 +16,7 @@ jobs:
       - name: Checkout phep-vn
         uses: actions/checkout@v4
         with:
-          repository: phep-vn/web-movie
+          repository: itsTranT1706/phep-vn
           token: ${{ secrets.PHEP_VN_PAT }}
           path: dest
           fetch-depth: 0
