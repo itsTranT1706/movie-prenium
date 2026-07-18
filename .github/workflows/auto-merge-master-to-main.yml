@@ -1,0 +1,38 @@
+name: Auto Merge master → phep-vn/main
+
+on:
+  push:
+    branches:
+      - master
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: source
+
+      - name: Checkout phep-vn
+        uses: actions/checkout@v4
+        with:
+          repository: phep-vn/web-movie
+          token: ${{ secrets.PHEP_VN_PAT }}
+          path: dest
+          fetch-depth: 0
+
+      - name: Merge master from movie-prenium into main of phep-vn
+        working-directory: ./dest
+        env:
+          GH_TOKEN: ${{ secrets.PHEP_VN_PAT }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          git remote add source ../source
+          git fetch source master
+
+          git checkout main
+          git merge source/master --no-ff -m "chore: auto-sync master → main [skip ci]"
+
+          git push origin main
