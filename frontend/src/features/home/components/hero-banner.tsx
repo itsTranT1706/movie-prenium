@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useMemo, useRef } from 'react';
-import { Play, Plus, Info } from 'lucide-react';
+import { Play, Info } from 'lucide-react';
 import { NavigationLink } from '@/shared/components/ui';
 import { optimizeImageUrl } from '@/shared/lib/utils/image-utils';
 import { useQuery } from '@tanstack/react-query';
@@ -184,7 +184,7 @@ export default function HeroBanner({ movies, isLoading }: HeroBannerProps) {
                                         {movie.logoUrl ? (
                                             <>
                                                 <NavigationLink
-                                                    href={`/movies/${getWatchUrlId(movie) || movie.slug || movie.id}`}
+                                                    href={`/movies/${getWatchUrlId(movie) || movie.slug}`}
                                                     className="block transition-all duration-300 hover:scale-105 hover:brightness-110"
                                                 >
                                                     <img
@@ -276,8 +276,8 @@ export default function HeroBanner({ movies, isLoading }: HeroBannerProps) {
                                             </button>
                                         )}
                                         <NavigationLink
-                                            href={`/movies/${getWatchUrlId(movie) || movie.slug || movie.id}`}
-                                            className="flex items-center justify-center gap-2 w-full px-6 py-3.5 bg-white/20 hover:bg-white/30 text-white font-semibold text-base rounded-lg backdrop-blur-sm transition-all active:scale-95"
+                                            href={`/movies/${getWatchUrlId(movie) || movie.slug}`}
+                                            className="flex items-center justify-center gap-2 w-full px-6 py-3.5 border border-white bg-transparent hover:bg-white/10 text-white font-semibold text-base rounded-lg transition-all active:scale-95"
                                         >
                                             <Info className="w-5 h-5" />
                                             <span>Thông Tin</span>
@@ -294,7 +294,7 @@ export default function HeroBanner({ movies, isLoading }: HeroBannerProps) {
                                             {movie.logoUrl ? (
                                                 <div className="flex flex-col items-start">
                                                     <NavigationLink
-                                                        href={`/movies/${getWatchUrlId(movie) || movie.slug || movie.id}`}
+                                                        href={`/movies/${getWatchUrlId(movie) || movie.slug}`}
                                                         className="block transition-all duration-300 hover:scale-105 hover:brightness-110"
                                                     >
                                                         <img
@@ -385,13 +385,13 @@ export default function HeroBanner({ movies, isLoading }: HeroBannerProps) {
                                                     <span>Upcoming</span>
                                                 </button>
                                             )}
-                                            <NavigationLink
-                                                href={`/movies/${getWatchUrlId(movie) || movie.slug || movie.id}`}
-                                                className="inline-flex items-center gap-2 px-4 lg:px-5 py-2 md:py-2.5 bg-gray-500/40 hover:bg-gray-500/60 text-white font-semibold text-xs md:text-sm rounded backdrop-blur-sm transition-all active:scale-95"
-                                            >
-                                                <Plus className="w-5 h-5" />
-                                                <span>Chi tiết</span>
-                                            </NavigationLink>
+                                        <NavigationLink
+                                            href={`/movies/${getWatchUrlId(movie) || movie.slug}`}
+                                            className="inline-flex items-center gap-2 px-4 lg:px-5 py-2 md:py-2.5 border border-white bg-transparent hover:bg-white/10 text-white font-semibold text-xs md:text-sm rounded transition-all active:scale-95"
+                                        >
+                                            <Info className="w-5 h-5" />
+                                            <span>Chi tiết</span>
+                                        </NavigationLink>
                                         </div>
                                     </div>
                                 </div>
