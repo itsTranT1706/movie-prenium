@@ -277,7 +277,7 @@ export default function HeroBanner({ movies, isLoading }: HeroBannerProps) {
                                         )}
                                         <NavigationLink
                                             href={`/movies/${getWatchUrlId(movie) || movie.slug}`}
-                                            className="flex items-center justify-center gap-2 w-full px-6 py-3.5 border border-white bg-transparent hover:bg-white/10 text-white font-semibold text-base rounded-lg transition-all active:scale-95"
+                                            className="flex items-center justify-center gap-2 w-full px-6 py-3.5 border-2 border-white bg-transparent hover:bg-white/10 text-white font-semibold text-base rounded-lg transition-all active:scale-95"
                                         >
                                             <Info className="w-5 h-5" />
                                             <span>Thông Tin</span>
@@ -387,7 +387,7 @@ export default function HeroBanner({ movies, isLoading }: HeroBannerProps) {
                                             )}
                                         <NavigationLink
                                             href={`/movies/${getWatchUrlId(movie) || movie.slug}`}
-                                            className="inline-flex items-center gap-2 px-4 lg:px-5 py-2 md:py-2.5 border border-white bg-transparent hover:bg-white/10 text-white font-semibold text-xs md:text-sm rounded transition-all active:scale-95"
+                                            className="inline-flex items-center gap-2 px-4 lg:px-5 py-2 md:py-2.5 border-2 border-white bg-transparent hover:bg-white/10 text-white font-semibold text-xs md:text-sm rounded transition-all active:scale-95"
                                         >
                                             <Info className="w-5 h-5" />
                                             <span>Chi tiết</span>
