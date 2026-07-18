@@ -115,8 +115,8 @@ export class PrismaTopBannerRepository implements TopBannerRepository {
       originalTitle: movie?.originalTitle || banner.originalTitle,
       mediaType: movie?.mediaType || banner.mediaType,
       description: movie?.description || banner.description,
-      posterUrl: movie?.posterUrl || banner.posterUrl,
-      backdropUrl: movie?.backdropUrl || banner.backdropUrl,
+      posterUrl: banner.posterUrl || movie?.posterUrl,
+      backdropUrl: banner.backdropUrl || movie?.backdropUrl,
       logoUrl: banner.logoUrl,
       trailerUrl: movie?.trailerUrl || banner.trailerUrl,
       releaseDate: movie?.releaseDate
