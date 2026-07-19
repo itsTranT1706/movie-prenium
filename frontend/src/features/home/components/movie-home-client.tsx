@@ -16,11 +16,12 @@ export default function MovieHomeClient({ topBanners, children }: MovieHomeClien
   // Map top banners for hero section
   const featuredMovies = (topBanners || []).map((banner) => {
     const parsedYear = banner.releaseDate ? new Date(banner.releaseDate).getFullYear() : null;
+    const movie = banner.movie;
     return {
-      id: banner.id,
-      externalId: banner.externalId,
-      slug: banner.slug,
-      provider: banner.provider,
+      id: movie?.id || banner.id,
+      externalId: movie?.externalId || banner.externalId,
+      slug: movie?.slug || banner.slug,
+      provider: movie?.provider || banner.provider,
       title: banner.title,
       description: banner.description || '',
       logoUrl: banner.logoUrl,
