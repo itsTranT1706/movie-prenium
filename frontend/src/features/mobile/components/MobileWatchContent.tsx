@@ -90,7 +90,7 @@ export function MobileWatchContent({
         provider: movie.provider,
         id: movie.id,
         title: movie.title,
-    }) || movie.slug || movie.id;
+    }) || movie.slug;
 
     // Filter episodes based on user search query
     const filteredEpisodes = useMemo(() => {

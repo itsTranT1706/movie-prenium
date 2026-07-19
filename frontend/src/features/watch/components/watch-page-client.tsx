@@ -160,7 +160,7 @@ export function WatchPageClient({
         if (hasPrevEpisode) {
             const prevEp = activeEpisodes[currentEpisodeIndex - 1];
             setActiveEpisodeId(prevEp.id);
-            const newUrl = `/watch/${getWatchUrlId(movie) || movie.slug || movie.id}?server=${activeServerId}&episode=${prevEp.id}`;
+            const newUrl = `/watch/${getWatchUrlId(movie) || movie.slug}?server=${activeServerId}&episode=${prevEp.id}`;
             window.history.pushState({ ...window.history.state, as: newUrl, url: newUrl }, '', newUrl);
         }
     };
@@ -169,14 +169,14 @@ export function WatchPageClient({
         if (hasNextEpisode) {
             const nextEp = activeEpisodes[currentEpisodeIndex + 1];
             setActiveEpisodeId(nextEp.id);
-            const newUrl = `/watch/${getWatchUrlId(movie) || movie.slug || movie.id}?server=${activeServerId}&episode=${nextEp.id}`;
+            const newUrl = `/watch/${getWatchUrlId(movie) || movie.slug}?server=${activeServerId}&episode=${nextEp.id}`;
             window.history.pushState({ ...window.history.state, as: newUrl, url: newUrl }, '', newUrl);
         }
     };
 
     const handleEpisodeSelect = (epId: string) => {
         setActiveEpisodeId(epId);
-        const newUrl = `/watch/${getWatchUrlId(movie) || movie.slug || movie.id}?server=${activeServerId}&episode=${epId}`;
+        const newUrl = `/watch/${getWatchUrlId(movie) || movie.slug}?server=${activeServerId}&episode=${epId}`;
         window.history.pushState({ ...window.history.state, as: newUrl, url: newUrl }, '', newUrl);
     };
 
@@ -386,7 +386,7 @@ export function WatchPageClient({
                                 <div className="flex-1">
                                     <div className="mb-2">
                                         <NavigationLink
-                                            href={`/movies/${getWatchUrlId(movie) || movie.slug || movie.id}`}
+                                            href={`/movies/${getWatchUrlId(movie) || movie.slug}`}
                                             className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white/10 hover:bg-white/20 rounded-full text-xs font-medium text-gray-300 hover:text-white transition-colors"
                                         >
                                             <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -520,7 +520,7 @@ export function WatchPageClient({
                                             </Suspense>
                                         </ErrorBoundary>
                                     )}
-                                    <CommentSection movieId={getWatchUrlId(movie) || movie.slug || movie.id} />
+                                    <CommentSection movieId={getWatchUrlId(movie) || movie.slug} />
                                 </div>
 
                                 <div className="w-full lg:w-80 flex-shrink-0 lg:pl-8 lg:border-l lg:border-white/10">

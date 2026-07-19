@@ -179,7 +179,7 @@ function Top10LeaderboardCard({ movie, index }: { movie: any, index: number }) {
                     delay={600}
                 >
                     <Link
-                        href={`/movies/${getWatchUrlId(movie as any) || movie.slug || movie.id}`}
+                        href={`/movies/${getWatchUrlId(movie as any) || movie.slug}`}
                         className="block w-full h-full"
                     >
                         <div className="relative w-full h-full rounded-md overflow-hidden bg-[#0a0a0a] transition-all duration-300 group-hover/card:shadow-[0_0_15px_rgba(255,255,255,0.15)] group-hover/card:border-white/20 border border-transparent">

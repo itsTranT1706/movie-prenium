@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ChevronDown, Play } from 'lucide-react';
 import { apiClient } from '@/shared/lib/api';
+import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
 
 interface CollectionMovie {
   id: string;
@@ -60,11 +61,7 @@ export function CollectionSelector({ movieId, currentMovieSlug }: CollectionSele
   );
 
   const handleSelectSeason = (movie: CollectionMovie) => {
-    if (movie.slug) {
-      router.push(`/watch/${movie.slug}`);
-    } else {
-      router.push(`/watch/${movie.id}`);
-    }
+    router.push(`/watch/${getWatchUrlId(movie as any) || movie.slug}`);
     setIsOpen(false);
   };
 

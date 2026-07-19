@@ -9,6 +9,7 @@ import { NavigationLink } from '@/shared/components/ui';
 import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from '@/shared/components/ui/pagination';
 import { downloadCollectionAsImage } from './downloadCollectionCanvas';
 import { useAuth } from '@/features/auth';
+import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
 
 interface WatchlistDetailModalProps {
     watchlistId: string;
@@ -276,7 +277,7 @@ export function WatchlistDetailModal({ watchlistId, onClose }: WatchlistDetailMo
                                                     </button>
                                                 </div>
                                                 <NavigationLink
-                                                    href={movie.slug ? `/movies/${movie.slug}` : `/movies/${movie.id}`}
+                                                    href={`/movies/${movie.slug || getWatchUrlId(movie as any)}`}
                                                     className="pointer-events-auto w-full text-center bg-white text-black text-[9px] md:text-[10px] font-bold py-1 rounded hover:bg-zinc-200 transition-colors"
                                                 >
                                                     Xem phim
@@ -396,7 +397,7 @@ export function WatchlistDetailModal({ watchlistId, onClose }: WatchlistDetailMo
                                                     </button>
                                                 </div>
                                                 <NavigationLink
-                                                    href={movie.slug ? `/movies/${movie.slug}` : `/movies/${movie.id}`}
+                                                    href={`/movies/${movie.slug || getWatchUrlId(movie as any)}`}
                                                     className="pointer-events-auto w-full text-center bg-white text-black text-[9px] md:text-[10px] font-bold py-1 rounded hover:bg-zinc-200 transition-colors"
                                                 >
                                                     Xem phim

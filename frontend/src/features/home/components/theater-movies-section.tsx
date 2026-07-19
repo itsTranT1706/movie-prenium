@@ -393,7 +393,7 @@ export default function TheaterMoviesSection({
                                                     <div className="flex gap-2.5 sm:gap-4 lg:gap-6 items-end">
                                                         {/* Poster - Smaller on mobile */}
                                                         <Link
-                                                            href={`/movies/${getWatchUrlId(movie) || movie.slug || movie.id}`}
+                                                            href={`/movies/${getWatchUrlId(movie) || movie.slug}`}
                                                             className="flex-shrink-0 w-14 sm:w-16 md:w-24 lg:w-32 aspect-[2/3] rounded-md md:rounded-lg overflow-hidden shadow-2xl transition-transform hover:scale-105"
                                                         >
                                                             <img
@@ -408,7 +408,7 @@ export default function TheaterMoviesSection({
                                                             {/* Logo — above genres row */}
                                                             {movie.logoUrl && (
                                                                 <Link
-                                                                    href={`/movies/${getWatchUrlId(movie) || movie.slug || movie.id}`}
+                                                                    href={`/movies/${getWatchUrlId(movie) || movie.slug}`}
                                                                     className="block mb-1.5 md:mb-2"
                                                                 >
                                                                     <img
@@ -421,7 +421,7 @@ export default function TheaterMoviesSection({
 
                                                             {/* Title — only shown if logo is missing to avoid redundancy */}
                                                             {!movie.logoUrl && (
-                                                                <Link href={`/movies/${getWatchUrlId(movie) || movie.slug || movie.id}`}>
+                                                                <Link href={`/movies/${getWatchUrlId(movie) || movie.slug}`}>
                                                                     <h3 className="text-xs sm:text-sm md:text-lg lg:text-xl font-bold text-white hover:text-gray-200 transition-colors line-clamp-1">
                                                                         {movie.title}
                                                                     </h3>

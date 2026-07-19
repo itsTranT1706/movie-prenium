@@ -189,7 +189,7 @@ export const WatchTogetherClient = ({ roomId, publicCode, initialRoom, movie }: 
     const handleEndForAll = () => leaveRoom(true, '/watch-together');
 
     const handleLeaveOnly = () => {
-        const watchId = movie ? (movie.slug || movie.id) : null;
+        const watchId = movie ? (movie.slug) : null;
         leaveRoom(false, watchId ? `/movies/${watchId}` : '/watch-together');
     };
 

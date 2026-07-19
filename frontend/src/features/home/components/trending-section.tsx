@@ -230,7 +230,7 @@ export default function TrendingSection({
                                                 <p className="text-xs text-gray-300 line-clamp-1 mb-0.5 leading-normal">{comment.content}</p>
                                                 <div className="flex items-center gap-2">
                                                     <Link 
-                                                        href={`/movies/${getWatchUrlId({ id: comment.movieId, externalId: comment.movieExternalId, slug: comment.movieSlug, provider: comment.movieProvider } as any) || comment.movieId}`} 
+                                                        href={`/movies/${getWatchUrlId({ id: comment.movieId, externalId: comment.movieExternalId, slug: comment.movieSlug, provider: comment.movieProvider } as any) || comment.movieSlug}`} 
                                                         className="text-[9px] text-gray-500 hover:text-gray-300 truncate"
                                                     >
                                                         via {comment.movieTitle}
@@ -248,7 +248,7 @@ export default function TrendingSection({
                                             </div>
                                             {comment.moviePoster && (
                                                 <Link 
-                                                    href={`/movies/${getWatchUrlId({ id: comment.movieId, externalId: comment.movieExternalId, slug: comment.movieSlug, provider: comment.movieProvider } as any) || comment.movieId}`} 
+                                                    href={`/movies/${getWatchUrlId({ id: comment.movieId, externalId: comment.movieExternalId, slug: comment.movieSlug, provider: comment.movieProvider } as any) || comment.movieSlug}`} 
                                                     className="flex-shrink-0"
                                                 >
                                                     <img src={comment.moviePoster} alt={comment.movieTitle} className="w-8 h-10 rounded shadow-sm object-cover" />

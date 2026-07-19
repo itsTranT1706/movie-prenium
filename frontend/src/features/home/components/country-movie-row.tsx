@@ -151,7 +151,7 @@ function CountryMovieRow({
                                     delay={600}
                                 >
                                     <Link
-                                        href={`/movies/${getWatchUrlId(movie as any) || movie.slug || movie.id}`}
+                                        href={`/movies/${getWatchUrlId(movie as any) || movie.slug}`}
                                         className="country-movie-card group/card block w-full"
                                     >
                                         <div className="relative w-full aspect-video rounded-lg overflow-hidden">

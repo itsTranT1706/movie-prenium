@@ -129,7 +129,7 @@ function Top10Card({ movie, index }: { movie: Top10Movie, index: number }) {
                     delay={600}
                 >
                     <Link
-                        href={`/movies/${getWatchUrlId(movie as any) || movie.slug || movie.id}`}
+                        href={`/movies/${getWatchUrlId(movie as any) || movie.slug}`}
                         className="block"
                     >
                         <div className="relative">

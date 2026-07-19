@@ -333,7 +333,7 @@ export function MobileBottomNav() {
                                                 onClick={() => {
                                                     closeSearch();
                                                     showLoading('fade');
-                                                    const identifier = getWatchUrlId(movie as any) || movie.slug || movie.id;
+                                                    const identifier = getWatchUrlId(movie as any) || movie.slug;
                                                     router.push(`/movies/${identifier}`);
                                                 }}
                                                 className="cursor-pointer active:scale-95 transition-transform"

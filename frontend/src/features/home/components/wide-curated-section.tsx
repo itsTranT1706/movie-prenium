@@ -85,7 +85,7 @@ function WideMovieCard({ movie }: { movie: WideMovie }) {
     const [backdropLoaded, setBackdropLoaded] = useState(false);
     const [posterLoaded, setPosterLoaded] = useState(false);
 
-    const watchUrl = `/movies/${getWatchUrlId(movie) ?? movie.id}`;
+    const watchUrl = `/movies/${getWatchUrlId(movie) || movie.slug}`;
     const episodeNum = movie.episodeCurrent?.match(/\d+/)?.[0] || movie.episodeCurrent || 'Full';
     const lang = movie.lang?.toLowerCase() || '';
     const labels = [];

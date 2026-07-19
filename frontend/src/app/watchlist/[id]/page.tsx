@@ -138,7 +138,7 @@ export default function PublicWatchlistPage() {
                                 const movie = item.movie;
                                 if (!movie) return null;
                                 const isFocused = activeColIndex === idx;
-                                const slug = movie.slug || movie.id;
+                                const slug = movie.slug;
 
                                 return (
                                     <div

@@ -106,7 +106,7 @@ export function HeaderSearchModal({ isOpen, onClose }: HeaderSearchModalProps) {
     const handleMovieClick = useCallback((movie: any) => {
         onClose();
         showLoading('fade');
-        const identifier = getWatchUrlId(movie) || movie.slug || movie.id;
+        const identifier = getWatchUrlId(movie) || movie.slug;
         router.push(`/movies/${identifier}`);
     }, [router, onClose, showLoading]);
 

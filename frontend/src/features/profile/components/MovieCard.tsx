@@ -101,7 +101,7 @@ export const MovieCard: React.FC<MovieCardProps> = ({
   const paddingBottom = aspectRatio === '16:9' ? '56.25%' : '150%';
 
   // Use slug.hash format for links, fallback to slug or internal ID
-  const movieLink = getWatchUrlId(movie as any) || movie.slug || movie.id;
+  const movieLink = getWatchUrlId(movie as any) || movie.slug || '';
 
   return (
     <div

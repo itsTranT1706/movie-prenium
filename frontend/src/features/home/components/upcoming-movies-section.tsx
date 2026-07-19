@@ -103,7 +103,7 @@ function UpcomingMovieCard({ movie }: { movie: UpcomingMovie }) {
 
     return (
         <Link
-            href={`/movies/${getWatchUrlId(movie as any) || movie.slug || movie.id}`}
+            href={`/movies/${getWatchUrlId(movie as any) || movie.slug}`}
             className="upcoming-movie-card group/card block"
         >
             {/* Card Container - Landscape aspect ratio */}
