@@ -34,6 +34,7 @@ export default async function SeriesTypeRootPage({ params }: SeriesPageProps) {
     const movies = movieData.map((movie: any) => ({
         id: movie.id,
         externalId: movie.externalId,
+        slug: movie.slug,
         title: movie.title,
         posterUrl: movie.posterUrl || '',
         backdropUrl: movie.backdropUrl,

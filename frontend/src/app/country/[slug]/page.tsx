@@ -65,6 +65,7 @@ export default async function CountryPage({ params }: CountryPageProps) {
     const movies = movieData.map((movie) => ({
         id: movie.id,
         externalId: movie.externalId,
+        slug: movie.slug,
         title: movie.title,
         posterUrl: movie.posterUrl || '',
         backdropUrl: movie.backdropUrl,

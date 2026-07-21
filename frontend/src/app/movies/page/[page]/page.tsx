@@ -21,6 +21,7 @@ export default async function MoviesPaginationPage({ params }: { params: Promise
     const movies = movieData.map((movie) => ({
         id: movie.id,
         externalId: movie.externalId,
+        slug: movie.slug,
         title: movie.title,
         posterUrl: movie.posterUrl || '',
         backdropUrl: movie.backdropUrl,

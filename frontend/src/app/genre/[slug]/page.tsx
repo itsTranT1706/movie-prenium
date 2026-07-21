@@ -50,6 +50,7 @@ export default async function GenrePage({ params }: GenrePageProps) {
     const movies = movieData.map((movie) => ({
         id: movie.id,
         externalId: movie.externalId,
+        slug: movie.slug,
         title: movie.title,
         posterUrl: movie.posterUrl || '',
         backdropUrl: movie.backdropUrl,
