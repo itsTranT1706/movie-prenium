@@ -1,0 +1,4 @@
+# This is your Prisma migration lock file.
+# Please do not edit it manually; it is managed by Prisma.
+
+provider = "postgresql"
