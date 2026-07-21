@@ -177,15 +177,29 @@ export function MoviesFilterPage({
 
     // React Query to fetch movies based on filters and pagination
     const { data: queryData, isLoading: isQueryLoading } = useQuery({
-        queryKey: ['movies-filter', { apiEndpoint, filters, currentPage, isMobile }],
+        queryKey: ['movies-filter', { apiEndpoint, filters, currentPage }],
         queryFn: async () => {
+            // Normalize a raw API movie to always include slug, matching the SSR map in page.tsx.
+            // This prevents intermittent missing slug when client fetches overwrite SSR initialData.
+            const normalizeMovie = (m: any): Movie => ({
+                ...m,
+                slug: m.slug ?? undefined,
+                id: m.id,
+                title: m.title,
+                posterUrl: m.posterUrl || m.poster_path || '',
+                backdropUrl: m.backdropUrl || m.backdrop_path,
+                rating: m.rating ?? 0,
+                genres: m.genres || [],
+                mediaType: m.mediaType || 'movie',
+            });
+
             // When only type is active, use the dedicated type API (mapped to KKPhim's danh-sach API)
             const onlyType = !!filters.type && !filters.search && !filters.genres.length && !filters.countries.length && !filters.languages.length && !filters.sort && !filters.rating && !filters.year && filters.yearRange[0] === FILTER_DEFAULTS.YEAR_FROM && filters.yearRange[1] === FILTER_DEFAULTS.YEAR_TO;
             if (onlyType) {
                 const limit = isMobile ? 9 : 18;
                 const response = await apiClient.getMoviesByType(filters.type!, currentPage, limit);
                 if (response.success && response.data) {
-                    const moviesList = response.data as Movie[];
+                    const moviesList = (response.data as any[]).map(normalizeMovie);
                     let calcTotalPages = 1;
                     if (response.pagination?.totalPages) {
                         calcTotalPages = response.pagination.totalPages;
@@ -220,18 +234,19 @@ export function MoviesFilterPage({
                 if (response.success && response.data) {
                     let calcTotalPages = 1;
                     const limit = isMobile ? 9 : FILTER_DEFAULTS.PAGE_LIMIT;
+                    const normalizedData = (response.data as any[]).map(normalizeMovie);
                     if (response.pagination?.totalPages) {
                         calcTotalPages = response.pagination.totalPages;
-                    } else if (response.data.length >= limit) {
+                    } else if (normalizedData.length >= limit) {
                         calcTotalPages = currentPage + 1;
-                    } else if (response.data.length > 0) {
+                    } else if (normalizedData.length > 0) {
                         calcTotalPages = currentPage;
                     }
 
                     return {
-                        movies: response.data,
+                        movies: normalizedData,
                         totalPages: calcTotalPages,
-                        totalResults: response.pagination?.total !== undefined ? response.pagination.total : response.data.length,
+                        totalResults: response.pagination?.total !== undefined ? response.pagination.total : normalizedData.length,
                         isUsingFilterApi: true,
                     };
                 }
@@ -239,7 +254,7 @@ export function MoviesFilterPage({
                 const limit = isMobile ? 9 : 18;
                 const response = await apiClient.get(`${apiEndpoint}?page=${currentPage}&limit=${limit}`);
                 if (response.success && response.data) {
-                    const moviesList = response.data as Movie[];
+                    const moviesList = (response.data as any[]).map(normalizeMovie);
                     let calcTotalPages = 1;
                     if (response.pagination?.totalPages) {
                         calcTotalPages = response.pagination.totalPages;
