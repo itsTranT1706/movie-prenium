@@ -67,3 +67,8 @@ scripts/
 
 # But allow .github/scripts/
 !.github/scripts/
+
+# But allow backup scripts
+!scripts/backup/
+scripts/backup/data/
+scripts/backup/.env

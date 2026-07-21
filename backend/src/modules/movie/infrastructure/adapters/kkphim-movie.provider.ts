@@ -10,6 +10,7 @@ import {
   MovieDetailResult,
 } from '../../domain';
 import { KKPhimUtils } from './kkphim.utils';
+import { ImageService } from '@/modules/image/image.service';
 
 /**
  * KKPhim response interfaces
@@ -100,6 +101,7 @@ export class KKPhimMovieProvider implements MovieProviderPort {
   constructor(
     private readonly httpService: HttpService,
     private readonly configService: ConfigService,
+    private readonly imageService: ImageService,
   ) {
     this.baseUrl = this.configService.get<string>('kkphim.baseUrl') || '';
     this.cdnImageUrl =
@@ -797,9 +799,13 @@ export class KKPhimMovieProvider implements MovieProviderPort {
     // Extract countries
     const country = kkphimMovie.country?.map((c) => c.name) || [];
 
-    // Build full image URLs
-    const posterUrl = this.buildImageUrl(kkphimMovie.poster_url, imageCdn);
-    const backdropUrl = this.buildImageUrl(kkphimMovie.thumb_url, imageCdn);
+    // Build full image URLs → chuyển sang Cloudinary Fetch WebP nếu chưa phải .webp
+    const posterUrl = this.imageService.processExternalImageUrl(
+      this.buildImageUrl(kkphimMovie.poster_url, imageCdn),
+    ) || undefined;
+    const backdropUrl = this.imageService.processExternalImageUrl(
+      this.buildImageUrl(kkphimMovie.thumb_url, imageCdn),
+    ) || undefined;
 
     return Movie.create(uuidv4(), {
       externalId: kkphimMovie.tmdb?.id

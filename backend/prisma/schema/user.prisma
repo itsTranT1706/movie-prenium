@@ -26,6 +26,9 @@ model User {
   skipIntros     SkipIntro[]
   skipIntroVotes SkipIntroVote[]
   movieReports   MovieReport[]
+  userEvents     UserEvent[]
+  userEmbedding  Unsupported("vector(3072)")?
+  lastEventProcessedAt DateTime?
 
   @@map("users")
   @@schema("public")

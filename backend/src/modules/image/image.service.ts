@@ -62,27 +62,18 @@ export class ImageService {
   }
 
   /**
-   * Automatically process external image URLs to use Cloudinary Fetch API
-   * Zero delay (synchronous string manipulation).
+   * Convert external image URL to Cloudinary Fetch API URL (WebP).
+   * Chỉ bỏ qua nếu đã là .webp hoặc đã qua Cloudinary.
    */
   processExternalImageUrl(url?: string | null): string | null | undefined {
     if (!url) return url;
-
-    // Do not process internal paths, KKPhim, or already processed Cloudinary URLs
-    if (
-      url.startsWith('/') ||
-      url.includes('phimimg.com') ||
-      url.includes('kkphim') ||
-      url.includes('res.cloudinary.com')
-    ) {
-      return url;
-    }
+    if (url.includes('res.cloudinary.com') || url.endsWith('.webp')) return url;
 
     try {
-      // Use Cloudinary fetch API to auto-convert to webp on the fly
       return cloudinary.url(url, {
         type: 'fetch',
         fetch_format: 'webp',
+        secure: true,
       });
     } catch (e) {
       this.logger.error(`Failed to process external image url: ${e.message}`);

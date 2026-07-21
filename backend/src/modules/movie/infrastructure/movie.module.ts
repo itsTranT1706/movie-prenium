@@ -42,6 +42,7 @@ import { ActorSyncService } from './services/actor-sync.service';
 import { BilingualCacheService } from './services/bilingual-cache.service';
 import { MovieCacheService } from './services/movie-cache.service';
 import { MovieSaveQueue } from './services/movie-save-queue.service';
+import { GeminiEmbeddingService } from './services/gemini-embedding.service';
 import { MovieController, MovieReactionController } from './controllers';
 import { MovieCatalogJobController } from './controllers/movie-catalog-job.controller';
 
@@ -132,6 +133,8 @@ import { MovieCatalogJobController } from './controllers/movie-catalog-job.contr
       provide: MOVIE_SYNC_PORT,
       useExisting: MovieSyncService,
     },
+
+    GeminiEmbeddingService,
   ],
   exports: [
     MOVIE_REPOSITORY,

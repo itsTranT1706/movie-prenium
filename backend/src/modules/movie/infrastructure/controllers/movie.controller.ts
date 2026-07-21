@@ -6,6 +6,7 @@ import {
   HttpException,
   HttpStatus,
   UseGuards,
+  Logger,
 } from '@nestjs/common';
 import { Public } from '@/shared/infrastructure/auth/decorators/public.decorator';
 import { TierGuard } from '@/shared/infrastructure/auth/guards';
@@ -23,9 +24,11 @@ import {
   TopTimeframe,
 } from '../../application';
 import { KKPhimMovieProvider, TMDBMovieProvider } from '../adapters';
+import { ActorSyncService } from '../services/actor-sync.service';
 import { MovieSyncCronService } from '../services/movie-sync.cron';
 import { BilingualCacheService } from '../services/bilingual-cache.service';
 import { MovieCacheService } from '../services/movie-cache.service';
+import { GeminiEmbeddingService } from '../services/gemini-embedding.service';
 import { PrismaService } from '@/shared/infrastructure/prisma/prisma.service';
 import { ImageService } from '@/modules/image/image.service';
 
@@ -51,12 +54,16 @@ export class MovieController {
     private readonly getTopMoviesUseCase: GetTopMoviesUseCase,
     private readonly kkphimProvider: KKPhimMovieProvider,
     private readonly tmdbProvider: TMDBMovieProvider,
+    private readonly actorSyncService: ActorSyncService,
     private readonly movieSyncCronService: MovieSyncCronService,
     private readonly prisma: PrismaService,
     private readonly bilingualCacheService: BilingualCacheService,
     private readonly movieCache: MovieCacheService,
     private readonly imageService: ImageService,
+    private readonly geminiEmbedding: GeminiEmbeddingService,
   ) {}
+
+  private readonly logger = new Logger(MovieController.name);
 
   @Get('sync/force')
   async forceSyncMovies() {
@@ -366,6 +373,124 @@ export class MovieController {
         limit: Number(limit),
       },
     };
+  }
+
+  @Get('search/semantic')
+  async searchSemantic(
+    @Query('q') query: string,
+    @Query('limit') limit = 10,
+  ) {
+    if (!query) {
+      return { success: true, data: { items: [], total: 0 } };
+    }
+
+    const limitNum = Math.min(Math.max(Number(limit) || 10, 1), 50);
+
+    try {
+      const embedding = await this.geminiEmbedding.embedText(query);
+      const embeddingStr = `[${embedding.join(',')}]`;
+
+      const rows = await this.prisma.$queryRawUnsafe<
+        { id: string; title: string; similarity: number }[]
+      >(
+        `SELECT id, title, 1 - (embedding <=> $1::vector) AS similarity
+         FROM movies
+         WHERE embedding IS NOT NULL
+         ORDER BY embedding <=> $1::vector
+         LIMIT $2`,
+        embeddingStr,
+        limitNum,
+      );
+
+      const ids = rows.map((r) => r.id);
+      if (ids.length === 0) {
+        return { success: true, data: { items: [], total: 0 } };
+      }
+
+      const movies = await this.prisma.movie.findMany({
+        where: { id: { in: ids } },
+      });
+
+      const movieMap = new Map(movies.map((m) => [m.id, m]));
+      const items = rows
+        .map((r) => {
+          const movie = movieMap.get(r.id);
+          if (!movie) return null;
+          return { ...this.toMovieCardResponse(movie), similarity: r.similarity };
+        })
+        .filter(Boolean);
+
+      return { success: true, data: { items, total: items.length } };
+    } catch (error) {
+      this.logger.error(`Semantic search failed: ${error.message}`);
+      throw new HttpException(
+        `Semantic search failed: ${error.message}`,
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
+  }
+
+  @Get('similar/:id')
+  async getSimilarMovies(
+    @Param('id') id: string,
+    @Query('limit') limit = 10,
+  ) {
+    const limitNum = Math.min(Math.max(Number(limit) || 10, 1), 50);
+
+    try {
+      const rows = await this.prisma.$queryRawUnsafe<
+        { embedding: number[] }[]
+      >(
+        'SELECT embedding FROM movies WHERE id = $1 AND embedding IS NOT NULL',
+        id,
+      );
+
+      if (!rows || rows.length === 0) {
+        return { success: true, data: { items: [], total: 0 } };
+      }
+
+      const embedding = rows[0].embedding;
+      const embeddingStr = `[${embedding.join(',')}]`;
+
+      const similar = await this.prisma.$queryRawUnsafe<
+        { id: string; title: string; similarity: number }[]
+      >(
+        `SELECT id, title, 1 - (embedding <=> $1::vector) AS similarity
+         FROM movies
+         WHERE embedding IS NOT NULL AND id != $2
+         ORDER BY embedding <=> $1::vector
+         LIMIT $3`,
+        embeddingStr,
+        id,
+        limitNum,
+      );
+
+      const ids = similar.map((r) => r.id);
+      if (ids.length === 0) {
+        return { success: true, data: { items: [], total: 0 } };
+      }
+
+      const movies = await this.prisma.movie.findMany({
+        where: { id: { in: ids } },
+      });
+
+      const movieMap = new Map(movies.map((m) => [m.id, m]));
+      const items = similar
+        .map((r) => {
+          const movie = movieMap.get(r.id);
+          if (!movie) return null;
+          return { ...this.toMovieCardResponse(movie), similarity: r.similarity };
+        })
+        .filter(Boolean);
+
+      return { success: true, data: { items, total: items.length } };
+    } catch (error) {
+      this.logger.error(`Similar movies search failed: ${error.message}`);
+      throw new HttpException(
+        error.message,
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
   }
 
   @Get('type/:type')
@@ -698,6 +823,68 @@ export class MovieController {
     return {
       success: true,
       data: result.value.map((movie) => this.toMovieCardResponse(movie)),
+    };
+  }
+
+  @Get('actor/:actorId/debug')
+  async debugActorMovies(@Param('actorId') actorId: string) {
+    try {
+      const [tmdbCredits, dbActor] = await Promise.all([
+        this.tmdbProvider.getMoviesByActor(actorId),
+        this.prisma.actor.findUnique({
+          where: { externalId: actorId },
+          include: { movies: true },
+        }),
+      ]);
+
+      return {
+        success: true,
+        data: {
+          tmdbMovieCount: tmdbCredits?.length || 0,
+          tmdbMovies: tmdbCredits?.map((m: any) => ({
+            externalId: m.externalId,
+            title: m.title,
+            originalTitle: m.originalTitle,
+            mediaType: m.mediaType,
+          })) || [],
+          dbActorExists: !!dbActor,
+          dbActorName: dbActor?.name || null,
+          dbLinkedMoviesCount: dbActor?.movies?.length || 0,
+          dbLinkedMovies: dbActor?.movies?.map((m: any) => ({
+            externalId: m.externalId,
+            title: m.title,
+            originalTitle: m.originalTitle,
+            provider: m.provider,
+          })) || [],
+        },
+      };
+    } catch (error) {
+      return {
+        success: false,
+        error: error.message,
+      };
+    }
+  }
+
+  @Get('actor/:actorId/sync')
+  async triggerActorSync(@Param('actorId') actorId: string) {
+    const result = await this.actorSyncService.syncActorMovies(actorId);
+    const profile = await this.getActorProfileUseCase.execute(actorId);
+    return {
+      success: true,
+      data: {
+        syncResult: result,
+        actorProfile: profile.isSuccess ? {
+          name: profile.value.name,
+          movieCount: profile.value.movies.length,
+          movies: profile.value.movies.map((m: any) => ({
+            externalId: m.externalId,
+            title: m.title,
+            originalTitle: m.originalTitle,
+            provider: m.provider,
+          })),
+        } : null,
+      },
     };
   }
 

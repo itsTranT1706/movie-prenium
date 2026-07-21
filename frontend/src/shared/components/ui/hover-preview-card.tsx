@@ -119,13 +119,13 @@ export function HoverPreviewCard({
         return () => clearTimeout(timer);
     }, [isHovered]);
 
-    const tmdbId = getWatchUrlId(movie as any) || movie.slug || movie.id;
+    const slug = movie.slug || '';
 
     // React Query to fetch movie details when hovered
     const { data: movieDetailResponse, isLoading: isQueryLoading } = useQuery({
-        queryKey: ['movies', 'preview', tmdbId],
-        queryFn: () => apiClient.getMovieDetails(tmdbId, true),
-        enabled: debouncedIsHovered && needsMoreData,
+        queryKey: ['movies', 'preview', slug],
+        queryFn: () => apiClient.getMovieDetails(slug, true),
+        enabled: debouncedIsHovered && needsMoreData && !!slug,
         staleTime: 60 * 1000,
     });
 
@@ -388,7 +388,7 @@ export function HoverPreviewCard({
                     {/* Action Buttons */}
                     <div className="flex items-center gap-2 mb-4">
                         <NavigationLink
-                            href={watchProgress ? `/watch/${getWatchUrlId(displayMovie as any) || displayMovie.slug || displayMovie.id}${watchProgress.episodeNumber ? `?ep=${watchProgress.episodeNumber}` : ''}${watchProgress.serverName ? `&sv=${watchProgress.serverName}` : ''}` : `/watch/${getWatchUrlId(displayMovie as any) || displayMovie.slug || displayMovie.id}`}
+                            href={watchProgress ? `/watch/${getWatchUrlId(displayMovie as any) || displayMovie.slug || ''}${watchProgress.episodeNumber ? `?ep=${watchProgress.episodeNumber}` : ''}${watchProgress.serverName ? `&sv=${watchProgress.serverName}` : ''}` : `/watch/${getWatchUrlId(displayMovie as any) || displayMovie.slug || ''}`}
                             className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-white hover:bg-gray-200 text-black font-semibold text-sm rounded transition-colors relative overflow-hidden"
                         >
                             {watchProgress && (
@@ -422,7 +422,7 @@ export function HoverPreviewCard({
                         </button>
 
                         <NavigationLink
-                            href={`/movies/${getWatchUrlId(displayMovie as any) || displayMovie.slug || displayMovie.id}`}
+                            href={`/movies/${getWatchUrlId(displayMovie as any) || displayMovie.slug || ''}`}
                             className="w-10 h-10 rounded-full border-2 border-gray-500 hover:border-white flex items-center justify-center text-white transition-colors"
                         >
                             <Info className="w-4 h-4" />

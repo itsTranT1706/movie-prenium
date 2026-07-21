@@ -12,6 +12,81 @@ export class ActorSyncService {
   ) {}
 
   /**
+   * Sync và link movies cho một actor cụ thể bằng externalId (TMDB ID)
+   * Dùng cả matching bằng externalId AND originalTitle
+   */
+  async syncActorMovies(actorExternalId: string): Promise<{ linkedCount: number; byExternalId: number; byTitle: number }> {
+    const actor = await this.prisma.actor.findUnique({
+      where: { externalId: actorExternalId },
+    });
+    if (!actor) {
+      this.logger.warn(`Actor ${actorExternalId} not found in DB`);
+      return { linkedCount: 0, byExternalId: 0, byTitle: 0 };
+    }
+
+    const credits = await this.tmdbClient.getPersonMovieCredits(actorExternalId);
+    if (!credits?.cast?.length) {
+      this.logger.warn(`No credits found for actor ${actorExternalId}`);
+      return { linkedCount: 0, byExternalId: 0, byTitle: 0 };
+    }
+
+    const tmdbIds: string[] = [];
+    const movieMap = new Map<string, number>();
+
+    credits.cast.forEach((c: any) => {
+      if (c.id) tmdbIds.push(String(c.id));
+      const title = c.original_title || c.original_name;
+      const dateStr = c.release_date || c.first_air_date;
+      if (title && dateStr) {
+        const year = new Date(dateStr).getFullYear();
+        if (!isNaN(year)) {
+          movieMap.set(title.toLowerCase(), year);
+        }
+      }
+    });
+
+    const [matchedByExternalId, matchedByTitle] = await Promise.all([
+      tmdbIds.length > 0
+        ? this.prisma.movie.findMany({
+            where: { externalId: { in: tmdbIds }, provider: 'kkphim' },
+            select: { id: true },
+          })
+        : Promise.resolve([]),
+      movieMap.size > 0
+        ? (async () => {
+            const candidates = await this.prisma.movie.findMany({
+              where: {
+                originalTitle: { in: Array.from(movieMap.keys()), mode: 'insensitive' },
+              },
+              select: { id: true, originalTitle: true, releaseDate: true },
+            });
+            return candidates.filter((movie) => {
+              if (!movie.originalTitle || !movie.releaseDate) return false;
+              const dbYear = new Date(movie.releaseDate).getFullYear();
+              const tmdbYear = movieMap.get(movie.originalTitle.toLowerCase());
+              return dbYear && tmdbYear ? Math.abs(dbYear - tmdbYear) <= 1 : false;
+            });
+          })()
+        : Promise.resolve([]),
+    ]);
+
+    const seen = new Set<string>();
+    const movieConnects = [...matchedByExternalId, ...matchedByTitle]
+      .filter((m) => { if (seen.has(m.id)) return false; seen.add(m.id); return true; })
+      .map((m) => ({ id: m.id }));
+
+    if (movieConnects.length > 0) {
+      await this.prisma.actor.update({
+        where: { id: actor.id },
+        data: { movies: { set: movieConnects } },
+      });
+      this.logger.log(`Synced actor ${actorExternalId}: ${movieConnects.length} movies (${matchedByExternalId.length} by externalId, ${matchedByTitle.length} by title)`);
+    }
+
+    return { linkedCount: movieConnects.length, byExternalId: matchedByExternalId.length, byTitle: matchedByTitle.length };
+  }
+
+  /**
    * Temporary debug method to get movies from TMDB for a specific actor
    */
   async debugActorMovies(actorExternalId: string): Promise<any> {
@@ -142,71 +217,87 @@ export class ActorSyncService {
             await this.tmdbClient.getPersonMovieCredits(externalId);
 
           if (credits && credits.cast && credits.cast.length > 0) {
-            // Strictly match using original titles from TMDB (original_title for movies, original_name for TV shows)
+            const tmdbIds: string[] = [];
             const movieMap = new Map<string, number>(); // Map original title -> release year
+
             credits.cast.forEach((c: any) => {
+              if (c.id) tmdbIds.push(String(c.id));
               const title = c.original_title || c.original_name;
               const dateStr = c.release_date || c.first_air_date;
               if (title && dateStr) {
                 const year = new Date(dateStr).getFullYear();
-                if (!isNaN(year) && year >= 2000) {
-                  // Chỉ lấy phim từ năm 2000 trở đi
+                if (!isNaN(year)) {
                   movieMap.set(title.toLowerCase(), year);
                 }
               }
             });
 
-            const originalTitles = Array.from(movieMap.keys());
-
-            if (originalTitles.length > 0) {
-              // 3. Find matching movies in local DB by originalTitle candidates
-              const candidates = await this.prisma.movie.findMany({
-                where: {
-                  originalTitle: {
-                    in: originalTitles,
-                    mode: 'insensitive',
-                  },
-                },
-                select: {
-                  id: true,
-                  originalTitle: true,
-                  releaseDate: true,
-                },
-              });
-
-              // Filter candidates where release year matches (allowing ±1 year difference for release date variances)
-              const matchedMovies = candidates.filter((movie) => {
-                if (!movie.originalTitle || !movie.releaseDate) return false;
-
-                const dbYear = new Date(movie.releaseDate).getFullYear();
-                const tmdbYear = movieMap.get(
-                  movie.originalTitle.toLowerCase(),
-                );
-
-                if (dbYear && tmdbYear) {
-                  return Math.abs(dbYear - tmdbYear) <= 1;
-                }
-                return false;
-              });
-
-              if (matchedMovies.length > 0) {
-                const movieConnects = matchedMovies.map((m) => ({ id: m.id }));
-
-                // 4. Update Actor relationship with matched Movies
-                await this.prisma.actor.update({
-                  where: { id: actor.id },
-                  data: {
-                    movies: {
-                      set: movieConnects, // Connect only these matched movies
+            const [matchedByExternalId, matchedByTitle] = await Promise.all([
+              // 3a. Match by externalId (TMDB ID) — chính xác nhất
+              tmdbIds.length > 0
+                ? this.prisma.movie.findMany({
+                    where: {
+                      externalId: { in: tmdbIds },
+                      provider: 'kkphim',
                     },
-                  },
-                });
+                    select: { id: true },
+                  })
+                : Promise.resolve([]),
 
-                linkedMoviesCount += matchedMovies.length;
-                this.logger.debug(
-                  `Linked actor ${name} to ${matchedMovies.length} movies in database`,
-                );
-              }
+              // 3b. Match by originalTitle + release year (fallback)
+              movieMap.size > 0
+                ? (async () => {
+                    const candidates = await this.prisma.movie.findMany({
+                      where: {
+                        originalTitle: {
+                          in: Array.from(movieMap.keys()),
+                          mode: 'insensitive',
+                        },
+                      },
+                      select: {
+                        id: true,
+                        originalTitle: true,
+                        releaseDate: true,
+                      },
+                    });
+                    return candidates.filter((movie) => {
+                      if (!movie.originalTitle || !movie.releaseDate)
+                        return false;
+                      const dbYear = new Date(movie.releaseDate).getFullYear();
+                      const tmdbYear = movieMap.get(
+                        movie.originalTitle.toLowerCase(),
+                      );
+                      return dbYear && tmdbYear
+                        ? Math.abs(dbYear - tmdbYear) <= 1
+                        : false;
+                    });
+                  })()
+                : Promise.resolve([]),
+            ]);
+
+            const seen = new Set<string>();
+            const movieConnects = [...matchedByExternalId, ...matchedByTitle]
+              .filter((m) => {
+                if (seen.has(m.id)) return false;
+                seen.add(m.id);
+                return true;
+              })
+              .map((m) => ({ id: m.id }));
+
+            if (movieConnects.length > 0) {
+              await this.prisma.actor.update({
+                where: { id: actor.id },
+                data: {
+                  movies: {
+                    set: movieConnects,
+                  },
+                },
+              });
+
+              linkedMoviesCount += movieConnects.length;
+              this.logger.debug(
+                `Linked actor ${name} to ${movieConnects.length} movies in database (${matchedByExternalId.length} by externalId, ${matchedByTitle.length} by title)`,
+              );
             }
           }
 

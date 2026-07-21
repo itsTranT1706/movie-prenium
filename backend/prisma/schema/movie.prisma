@@ -39,7 +39,9 @@ model Movie {
   topBanners          TopBanner[]
   curatedMovies       CuratedMovie[]
   movieReports        MovieReport[]
+  userEvents          UserEvent[]
   viewCount           Int                 @default(0)
+  embedding           Unsupported("vector(3072)")?
 
   @@index([slug])
   @@map("movies")
