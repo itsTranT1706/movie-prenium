@@ -1,0 +1,36 @@
+enum UserEventType {
+  REACTION_LOVE
+  REACTION_GOOD
+  REACTION_MEH
+  FAVORITE_ADD
+  FAVORITE_REMOVE
+  WATCHLIST_ADD
+  WATCHLIST_REMOVE
+  WATCH_COMPLETED
+  WATCH_ABANDONED
+  WATCH_PARTIAL
+  WATCH_REWATCH
+  SEARCH_CLICK
+  VIEW_DETAIL
+  COMMENT_POST
+
+  @@schema("public")
+}
+
+model UserEvent {
+  id        String         @id @default(uuid())
+  userId    String
+  movieId   String
+  eventType UserEventType
+  weight    Float
+  metadata  Json?
+  createdAt DateTime       @default(now())
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  movie Movie @relation(fields: [movieId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([userId, eventType])
+  @@map("user_events")
+  @@schema("public")
+}
