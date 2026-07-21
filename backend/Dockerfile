@@ -18,8 +18,7 @@ WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 
-# Generate Prisma Client (needs prisma.config.ts)
-RUN npx prisma generate
+RUN ./node_modules/.bin/prisma generate
 
 # Build the NestJS application
 RUN npm run build
@@ -40,4 +39,4 @@ COPY --from=builder /app/prisma ./prisma
 EXPOSE 3001
 
 # Start the application with Prisma migration
-CMD ["sh", "-c", "npx prisma migrate deploy && node dist/src/main.js"]
+CMD ["sh", "-c", "./node_modules/.bin/prisma migrate deploy && node dist/src/main.js"]
