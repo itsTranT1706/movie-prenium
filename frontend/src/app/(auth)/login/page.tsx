@@ -48,10 +48,13 @@ function LoginForm() {
             toast.error(result.error || 'Đăng nhập thất bại');
         }
     };
+    
 
     return (
         <div className="min-h-screen relative overflow-hidden flex flex-col">
             {/* Background Image with Overlay */}
+
+
             <div className="absolute inset-0 z-0">
                 <div
                     className="absolute inset-0 bg-cover bg-center bg-no-repeat"
