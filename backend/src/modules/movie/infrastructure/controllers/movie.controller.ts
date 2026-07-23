@@ -216,19 +216,40 @@ export class MovieController {
       const pageNum = Number(page);
       const limitNum = Number(limit);
       const offset = (pageNum - 1) * limitNum;
-      const where = query
-        ? { name: { contains: query, mode: 'insensitive' as const } }
-        : {};
+      let actors: any[];
+      let total: number;
 
-      const [actors, total] = await Promise.all([
-        this.prisma.actor.findMany({
-          where,
-          orderBy: { name: 'asc' },
-          skip: offset,
-          take: limitNum,
-        }),
-        this.prisma.actor.count({ where }),
-      ]);
+      if (query) {
+        [actors, total] = await Promise.all([
+          this.prisma.$queryRaw<any[]>`
+            SELECT * FROM public.actors
+            WHERE unaccent(name) % unaccent(${query})
+               OR EXISTS (SELECT 1 FROM unnest("alternativeNames") AS alt WHERE unaccent(alt) % unaccent(${query}))
+            ORDER BY
+              CASE WHEN unaccent(name) % unaccent(${query}) THEN 0 ELSE 1 END,
+              similarity(unaccent(name), unaccent(${query})) DESC,
+              name ASC
+            LIMIT ${limitNum} OFFSET ${offset}
+          `,
+          (async () => {
+            const [r] = await this.prisma.$queryRaw<{ count: bigint }[]>`
+              SELECT COUNT(*)::bigint AS count FROM public.actors
+              WHERE unaccent(name) % unaccent(${query})
+                 OR EXISTS (SELECT 1 FROM unnest("alternativeNames") AS alt WHERE unaccent(alt) % unaccent(${query}))
+            `;
+            return Number(r?.count ?? 0);
+          })(),
+        ]);
+      } else {
+        [actors, total] = await Promise.all([
+          this.prisma.actor.findMany({
+            orderBy: { name: 'asc' },
+            skip: offset,
+            take: limitNum,
+          }),
+          this.prisma.actor.count(),
+        ]);
+      }
 
       return {
         success: true,
@@ -762,19 +783,21 @@ export class MovieController {
       let total: number;
 
       if (search) {
-        const searchPattern = `%${search}%`;
         const [rawActors, rawTotal] = await Promise.all([
           this.prisma.$queryRaw<any[]>`
             SELECT * FROM public.actors
-            WHERE name ILIKE ${searchPattern}
-               OR EXISTS (SELECT 1 FROM unnest("alternativeNames") AS alt WHERE alt ILIKE ${searchPattern})
-            ORDER BY name ASC
+            WHERE unaccent(name) % unaccent(${search})
+               OR EXISTS (SELECT 1 FROM unnest("alternativeNames") AS alt WHERE unaccent(alt) % unaccent(${search}))
+            ORDER BY
+              CASE WHEN unaccent(name) % unaccent(${search}) THEN 0 ELSE 1 END,
+              similarity(unaccent(name), unaccent(${search})) DESC,
+              name ASC
             LIMIT ${limitNum} OFFSET ${offset}
           `,
           this.prisma.$queryRaw<{ count: bigint }[]>`
             SELECT COUNT(*)::bigint AS count FROM public.actors
-            WHERE name ILIKE ${searchPattern}
-               OR EXISTS (SELECT 1 FROM unnest("alternativeNames") AS alt WHERE alt ILIKE ${searchPattern})
+            WHERE unaccent(name) % unaccent(${search})
+               OR EXISTS (SELECT 1 FROM unnest("alternativeNames") AS alt WHERE unaccent(alt) % unaccent(${search}))
           `,
         ]);
         actors = rawActors;

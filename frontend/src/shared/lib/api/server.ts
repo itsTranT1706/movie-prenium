@@ -300,7 +300,8 @@ export const serverApi = {
     async getProductionCompaniesList(page: number = 1, limit: number = 24, search?: string): Promise<{ data: any[], pagination: any }> {
         let url = `/movies/production-companies/list?page=${page}&limit=${limit}`;
         if (search) url += `&search=${encodeURIComponent(search)}`;
-        const result = await serverFetch<any[]>(url, { revalidate: 86400 });
+        const cache = search ? false : 86400;
+        const result = await serverFetch<any[]>(url, { revalidate: cache });
         return {
             data: result.data || [],
             pagination: result.pagination
