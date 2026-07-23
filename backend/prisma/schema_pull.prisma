@@ -80,13 +80,15 @@ model Movie {
 }
 
 model Actor {
-  id                 String   @id @default(uuid())
-  externalId         String   @unique
-  name               String
-  profileUrl         String?
-  knownForDepartment String?
-  createdAt          DateTime @default(now())
-  movies             Movie[]  @relation("ActorToMovie")
+  id                        String   @id @default(uuid())
+  externalId                String   @unique
+  name                      String
+  alternativeNames          String[]
+  alternativeNamesCheckedAt DateTime?
+  profileUrl                String?
+  knownForDepartment        String?
+  createdAt                 DateTime @default(now())
+  movies                    Movie[]  @relation("ActorToMovie")
 
   @@map("actors")
   @@schema("public")

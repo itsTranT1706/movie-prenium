@@ -758,19 +758,39 @@ export class MovieController {
       const limitNum = Number(limit);
       const offset = (pageNum - 1) * limitNum;
 
-      const where = search
-        ? { name: { contains: search, mode: 'insensitive' as const } }
-        : {};
+      let actors: any[];
+      let total: number;
 
-      const [actors, total] = await Promise.all([
-        this.prisma.actor.findMany({
-          where,
-          orderBy: { name: 'asc' },
-          skip: offset,
-          take: limitNum,
-        }),
-        this.prisma.actor.count({ where }),
-      ]);
+      if (search) {
+        const searchPattern = `%${search}%`;
+        const [rawActors, rawTotal] = await Promise.all([
+          this.prisma.$queryRaw<any[]>`
+            SELECT * FROM public.actors
+            WHERE name ILIKE ${searchPattern}
+               OR EXISTS (SELECT 1 FROM unnest("alternativeNames") AS alt WHERE alt ILIKE ${searchPattern})
+            ORDER BY name ASC
+            LIMIT ${limitNum} OFFSET ${offset}
+          `,
+          this.prisma.$queryRaw<{ count: bigint }[]>`
+            SELECT COUNT(*)::bigint AS count FROM public.actors
+            WHERE name ILIKE ${searchPattern}
+               OR EXISTS (SELECT 1 FROM unnest("alternativeNames") AS alt WHERE alt ILIKE ${searchPattern})
+          `,
+        ]);
+        actors = rawActors;
+        total = Number(rawTotal[0]?.count ?? 0);
+      } else {
+        const [rawActors, rawTotal] = await Promise.all([
+          this.prisma.actor.findMany({
+            orderBy: { name: 'asc' },
+            skip: offset,
+            take: limitNum,
+          }),
+          this.prisma.actor.count(),
+        ]);
+        actors = rawActors;
+        total = rawTotal;
+      }
 
       return {
         success: true,
