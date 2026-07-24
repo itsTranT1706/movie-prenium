@@ -232,16 +232,20 @@ export class MovieSyncCronService {
           });
 
           if (localMovie) {
+            const updateData: any = {
+              status: isMovieCompleteFromStr ? 'complete' : 'ongoing',
+              episodeCurrent: latestEpisodeStr,
+              time: item.time,
+              quality: item.quality,
+              lang: item.lang,
+              modifiedAt: modifiedTime,
+            };
+            if (item.content) {
+              updateData.description = item.content;
+            }
             await this.prisma.movie.update({
               where: { id: localMovie.id },
-              data: {
-                status: isMovieCompleteFromStr ? 'complete' : 'ongoing',
-                episodeCurrent: latestEpisodeStr,
-                time: item.time,
-                quality: item.quality,
-                lang: item.lang,
-                modifiedAt: modifiedTime,
-              },
+              data: updateData,
             });
           }
 
