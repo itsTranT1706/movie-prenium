@@ -89,7 +89,7 @@ export class PrismaWatchHistoryRepository implements WatchHistoryRepository {
                 : null,
               rating: movieData.rating,
               genres: movieData.genres || [],
-              provider: 'tmdb',
+              provider: movieData.provider || 'kkphim',
               status: movieData.status
                 ? movieData.status === 'completed' ||
                   movieData.status === 'complete'

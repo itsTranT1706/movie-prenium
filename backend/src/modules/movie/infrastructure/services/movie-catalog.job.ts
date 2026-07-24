@@ -477,6 +477,7 @@ export class MovieCatalogJob implements OnApplicationBootstrap {
       const data: any = {
         externalId,
         slug: item.slug,
+        provider: 'kkphim',
         title: item.name,
         originalTitle: item.origin_name || null,
         description: item.content || null,
@@ -522,7 +523,6 @@ export class MovieCatalogJob implements OnApplicationBootstrap {
         savedMovie = await this.prisma.movie.create({
           data: {
             id: uuidv4(),
-            provider: 'kkphim',
             ...data,
           },
         });
