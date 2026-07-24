@@ -77,3 +77,44 @@ export function formatServerName(name?: string): string {
 
     return cleaned || 'Server';
 }
+
+export function cleanHtml(htmlStr: string): string {
+    if (!htmlStr) return '';
+    
+    let text = htmlStr;
+    
+    // 1. Decode common HTML entities
+    const entities: Record<string, string> = {
+      '&quot;': '"',
+      '&ldquo;': '“',
+      '&rdquo;': '”',
+      '&amp;': '&',
+      '&lt;': '<',
+      '&gt;': '>',
+      '&nbsp;': ' ',
+      '&apos;': "'",
+      '&rsquo;': "'",
+      '&#39;': "'",
+      '&#039;': "'",
+      '&#x27;': "'",
+      '&#x2F;': '/',
+      '&ndash;': '–',
+      '&mdash;': '—'
+    };
+    
+    text = text.replace(/&[a-zA-Z0-9#x]+;/g, (match) => {
+      return entities[match] || match;
+    });
+
+    // 2. Strip HTML tags but preserve clean spacing/newlines
+    text = text
+      .replace(/<br\s*\/?>/gi, '\n')
+      .replace(/<\/p>/gi, '\n\n')
+      .replace(/<[^>]+>/g, '') // Strip all other tags
+      .trim();
+
+    // 3. Normalize multiple consecutive newlines down to max 2
+    text = text.replace(/\n{3,}/g, '\n\n');
+    
+    return text;
+}

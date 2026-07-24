@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
+import { cleanHtml } from '@/shared/lib/utils';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -15,6 +16,8 @@ export function ExpandableText({ content, className = '', maxLines = 3 }: Expand
     const [isOverflowing, setIsOverflowing] = useState(false);
     const contentRef = useRef<HTMLDivElement>(null);
     const collapsedHeight = 72; // Approx height for 3 lines (text-sm + leading-relaxed)
+
+    const cleanedText = cleanHtml(content);
 
     useEffect(() => {
         const checkOverflow = () => {
@@ -39,7 +42,9 @@ export function ExpandableText({ content, className = '', maxLines = 3 }: Expand
                     transition={{ duration: 0.4, ease: [0.4, 0, 0.2, 1] }}
                     className="overflow-hidden text-gray-300 text-sm leading-relaxed"
                 >
-                    <div ref={contentRef} dangerouslySetInnerHTML={{ __html: content }} />
+                    <div ref={contentRef} className="whitespace-pre-wrap">
+                        {cleanedText}
+                    </div>
                 </motion.div>
 
                 {/* Gradient Mask for Fade Effect when collapsed */}
