@@ -70,12 +70,12 @@ export default function ActorDetailPage({ initialProfile }: { initialProfile: Ac
                     <div className="w-full lg:w-72 flex-shrink-0 lg:border-r lg:border-white/10 lg:pr-8">
                         <div className="sticky top-24 space-y-6">
                             {/* Avatar */}
-                            <div className="relative w-48 lg:w-full mx-auto lg:mx-0 aspect-[2/3] rounded-2xl overflow-hidden shadow-2xl border border-white/10 group">
+                            <div className="relative w-44 lg:w-56 mx-auto aspect-[3/4] max-h-72 rounded-2xl overflow-hidden shadow-2xl group">
                                 {profile.profileUrl ? (
                                     <img
                                         src={profile.profileUrl}
                                         alt={actorDisplayName}
-                                        className="w-full h-full object-cover"
+                                        className="w-full h-full object-cover object-top"
                                     />
                                 ) : (
                                     <div className="w-full h-full relative">

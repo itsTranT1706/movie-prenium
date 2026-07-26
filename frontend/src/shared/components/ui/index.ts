@@ -48,3 +48,4 @@ export { TabSwitcher } from './tab-switcher';
 export type { TabItem } from './tab-switcher';
 export { MoviesTimeline } from './movies-timeline';
 export * from './movie-status-badge';
+export { CompanyCard, type CompanyCardProps } from './company-card';

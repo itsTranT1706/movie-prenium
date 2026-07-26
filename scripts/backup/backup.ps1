@@ -19,17 +19,28 @@ function Read-EnvFile($path) {
     return $envVars
 }
 
-if (-not $DatabaseUrl) {
-    $envFile = Join-Path (Get-Item $PSScriptRoot).Parent.Parent "backend\.env.production"
-    $vars = Read-EnvFile $envFile
-    $DatabaseUrl = $vars['DATABASE_URL']
-}
-
-if (-not $TelegramBotToken -or -not $TelegramChatId) {
-    $envFile = Join-Path $PSScriptRoot "\.env"
-    $vars = Read-EnvFile $envFile
+# Load from scripts/backup/.env if present
+$scriptEnvFile = Join-Path $PSScriptRoot ".env"
+if (Test-Path $scriptEnvFile) {
+    $vars = Read-EnvFile $scriptEnvFile
     if (-not $TelegramBotToken) { $TelegramBotToken = $vars['TELEGRAM_BOT_TOKEN'] }
     if (-not $TelegramChatId) { $TelegramChatId = $vars['TELEGRAM_CHAT_ID'] }
+    if (-not $DatabaseUrl) { $DatabaseUrl = $vars['DATABASE_URL'] }
+}
+
+# Fallback DATABASE_URL from backend/.env or backend/.env.production if not set
+if (-not $DatabaseUrl) {
+    $rootDir = (Get-Item $PSScriptRoot).Parent.Parent.FullName
+    foreach ($envPath in @("backend\.env", "backend\.env.production", "backend\.env.local")) {
+        $backendEnvFile = Join-Path $rootDir $envPath
+        if (Test-Path $backendEnvFile) {
+            $bVars = Read-EnvFile $backendEnvFile
+            if ($bVars['DATABASE_URL']) {
+                $DatabaseUrl = $bVars['DATABASE_URL']
+                break
+            }
+        }
+    }
 }
 
 if (-not $DatabaseUrl -or -not $TelegramBotToken -or -not $TelegramChatId) {

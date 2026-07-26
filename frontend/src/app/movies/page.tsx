@@ -62,7 +62,7 @@ export default async function MoviesPage({ searchParams }: { searchParams: Promi
             initialTotal={initialTotal}
             pageTitle="Phim Mới Cập Nhật"
             baseUrl="/movies"
-            spotlightColor="cyan"
+            spotlightColor="orange"
             initialFilters={{
                 search,
                 genres: genres ? genres.split(',') : [],

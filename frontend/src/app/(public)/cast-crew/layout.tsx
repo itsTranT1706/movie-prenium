@@ -23,7 +23,7 @@ export default function CastCrewLayout({ children }: { children: React.ReactNode
 
     return (
         <div className="min-h-screen bg-[#0a0a0a] text-white pt-32 relative overflow-hidden pb-16">
-            <StageSpotlight color={activeTab === 'actors' ? "purple" : "red"} intensity="low" />
+            <StageSpotlight color="blue" intensity="high" />
 
             <div className="container mx-auto px-4 md:px-12 max-w-7xl relative z-10">
                 {/* Header & Tab Switcher */}

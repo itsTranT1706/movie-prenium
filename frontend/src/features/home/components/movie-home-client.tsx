@@ -1,4 +1,5 @@
 'use client';
+import { cleanHtml } from '@/shared/lib/utils';
 
 import React from 'react';
 import HeroBanner from './hero-banner';
@@ -23,7 +24,7 @@ export default function MovieHomeClient({ topBanners, children }: MovieHomeClien
       slug: movie?.slug || banner.slug,
       provider: movie?.provider || banner.provider,
       title: banner.title,
-      description: banner.description || '',
+      description: cleanHtml(movie?.description || banner.description || ''),
       logoUrl: banner.logoUrl,
       posterUrl: banner.posterUrl || '',
       backdropUrl: banner.backdropUrl || '',

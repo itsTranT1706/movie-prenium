@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Search, Building2 } from 'lucide-react';
 import { SimplePagination } from '@/features/movies';
+import { CompanyCard } from '@/shared/components/ui';
 
 interface ProductionCompany {
     id: string;
@@ -20,7 +21,7 @@ export function ProducerTab({ initialCompanies, currentPage, totalPages, initial
 
     const handleSearchSubmit = (e?: React.FormEvent) => {
         if (e) e.preventDefault();
-        
+
         if (searchQuery.trim()) {
             router.push(`/cast-crew/producers/page/1?search=${encodeURIComponent(searchQuery)}`);
         } else {
@@ -46,7 +47,7 @@ export function ProducerTab({ initialCompanies, currentPage, totalPages, initial
     return (
         <div className="animate-in fade-in duration-500">
             {/* Search Bar & Section Header */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-10 border-b border-zinc-900 pb-8">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-8 border-b border-zinc-900 pb-8">
                 <div>
                     <h2 className="text-2xl font-black text-white mb-2">Hãng Sản Xuất</h2>
                     <p className="text-zinc-500 text-xs">
@@ -86,33 +87,16 @@ export function ProducerTab({ initialCompanies, currentPage, totalPages, initial
                 </div>
             ) : (
                 <>
-                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-6">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-7 gap-4">
                         {initialCompanies.map((company: ProductionCompany) => (
-                            <Link 
-                                key={company.id} 
-                                href={`/production-companies/${company.externalId}`}
-                                className="group flex flex-col items-center bg-zinc-900/30 border border-white/10 hover:border-white rounded-lg p-5 transition-all duration-300 hover:-translate-y-1 cursor-pointer"
-                            >
-                                <div className="w-full aspect-[4/3] relative flex items-center justify-center bg-white rounded border border-white/5 p-4 mb-4 shadow-[0_0_15px_rgba(255,255,255,0.05)] transition-all group-hover:shadow-[0_0_20px_rgba(255,255,255,0.15)]">
-                                    {company.logoUrl ? (
-                                        <img
-                                            src={company.logoUrl}
-                                            alt={company.name}
-                                            className="w-full h-full object-contain filter transition-all group-hover:scale-105"
-                                        />
-                                    ) : (
-                                        <Building2 className="w-12 h-12 text-zinc-300 group-hover:text-zinc-500 transition-colors" />
-                                    )}
-                                </div>
-                                <h3 className="font-bold text-center text-sm text-white group-hover:text-red-500 transition-colors line-clamp-2 w-full">
-                                    {company.name}
-                                </h3>
-                                {company.originCountry && (
-                                    <span className="text-[10px] bg-zinc-800 text-zinc-400 font-extrabold uppercase tracking-widest px-2 py-0.5 rounded mt-2 border border-white/5 group-hover:border-white/20 transition-all">
-                                        {company.originCountry}
-                                    </span>
-                                )}
-                            </Link>
+                            <CompanyCard
+                                key={company.id}
+                                id={company.id}
+                                externalId={company.externalId}
+                                name={company.name}
+                                logoUrl={company.logoUrl}
+                                originCountry={company.originCountry}
+                            />
                         ))}
                     </div>
 

@@ -8,7 +8,7 @@ import { FilterBar } from './filter-bar';
 import { FilterState } from '@/shared/constants/filter-options';
 import { MobileFilterDrawer } from './mobile-filter-drawer';
 import { useMediaQuery } from '@/shared/hooks/use-media-query';
-import { StageSpotlight, MovieCard, NavigationLink } from '@/shared/components/ui';
+import { StageSpotlight, MovieCard, NavigationLink, CompanyCard } from '@/shared/components/ui';
 import { CinematicFallback } from '@/shared/components/ui/cinematic-fallback';
 import { SimplePagination } from './simple-pagination';
 import { apiClient } from '@/shared/lib/api';
@@ -614,33 +614,16 @@ export function MoviesFilterPage({
                             </div>
                         ) : (
                             <>
-                                <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 gap-2 sm:gap-4 lg:gap-5">
+                                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-7 gap-4">
                                     {companies.map((company: any) => (
-                                        <NavigationLink
+                                        <CompanyCard
                                             key={company.id}
-                                            href={`/production-companies/${company.id}`}
-                                            className="group flex flex-col items-center bg-zinc-900/30 border border-white/10 hover:border-white rounded-lg p-3 transition-all duration-300 hover:-translate-y-1 cursor-pointer"
-                                        >
-                                            <div className="w-full aspect-[4/3] relative flex items-center justify-center bg-white rounded border border-white/5 p-3 mb-3 shadow-[0_0_15px_rgba(255,255,255,0.05)] transition-all group-hover:shadow-[0_0_20px_rgba(255,255,255,0.15)]">
-                                                {company.logoUrl ? (
-                                                    <img
-                                                        src={company.logoUrl}
-                                                        alt={company.name}
-                                                        className="w-full h-full object-contain filter transition-all group-hover:scale-105"
-                                                    />
-                                                ) : (
-                                                    <Building2 className="w-8 h-8 text-zinc-300 group-hover:text-zinc-500 transition-colors" />
-                                                )}
-                                            </div>
-                                            <h3 className="font-bold text-center text-xs sm:text-sm text-white group-hover:text-red-500 transition-colors line-clamp-2 w-full">
-                                                {company.name}
-                                            </h3>
-                                            {company.originCountry && (
-                                                <span className="text-[9px] bg-zinc-800 text-zinc-400 font-extrabold uppercase tracking-widest px-2 py-0.5 rounded mt-1 border border-white/5 group-hover:border-white/20 transition-all">
-                                                    {company.originCountry}
-                                                </span>
-                                            )}
-                                        </NavigationLink>
+                                            id={company.id}
+                                            externalId={company.externalId}
+                                            name={company.name}
+                                            logoUrl={company.logoUrl}
+                                            originCountry={company.originCountry}
+                                        />
                                     ))}
                                 </div>
 

@@ -32,22 +32,22 @@ const COLOR_SCHEMES = {
         ],
     },
     blue: {
-        beam: 'rgba(59, 130, 246, 0.12)',
-        beamMid: 'rgba(96, 165, 250, 0.06)',
-        beamEnd: 'rgba(37, 99, 235, 0.02)',
-        left: 'rgba(99, 102, 241, 0.1)',
-        leftMid: 'rgba(129, 140, 248, 0.05)',
-        right: 'rgba(147, 197, 253, 0.1)',
-        rightMid: 'rgba(191, 219, 254, 0.05)',
-        glow: 'rgba(59, 130, 246, 0.12)',
-        glowMid: 'rgba(96, 165, 250, 0.05)',
+        beam: 'rgba(59, 130, 246, 0.3)',
+        beamMid: 'rgba(96, 165, 250, 0.18)',
+        beamEnd: 'rgba(37, 99, 235, 0.06)',
+        left: 'rgba(99, 102, 241, 0.28)',
+        leftMid: 'rgba(129, 140, 248, 0.14)',
+        right: 'rgba(147, 197, 253, 0.28)',
+        rightMid: 'rgba(191, 219, 254, 0.14)',
+        glow: 'rgba(59, 130, 246, 0.38)',
+        glowMid: 'rgba(96, 165, 250, 0.20)',
         particles: [
-            'rgba(147, 197, 253, 0.5)',
-            'rgba(96, 165, 250, 0.4)',
-            'rgba(191, 219, 254, 0.45)',
-            'rgba(59, 130, 246, 0.35)',
-            'rgba(37, 99, 235, 0.3)',
-            'rgba(29, 78, 216, 0.4)',
+            'rgba(147, 197, 253, 0.8)',
+            'rgba(96, 165, 250, 0.7)',
+            'rgba(191, 219, 254, 0.75)',
+            'rgba(59, 130, 246, 0.65)',
+            'rgba(37, 99, 235, 0.6)',
+            'rgba(29, 78, 216, 0.7)',
         ],
     },
     red: {
@@ -139,16 +139,16 @@ const COLOR_SCHEMES = {
         particles: ['rgba(255, 0, 255, 0.5)', 'rgba(232, 121, 249, 0.4)', 'rgba(244, 114, 182, 0.45)'],
     },
     orange: {
-        beam: 'rgba(249, 115, 22, 0.15)',
-        beamMid: 'rgba(251, 146, 60, 0.08)',
-        beamEnd: 'rgba(234, 88, 12, 0.02)',
-        left: 'rgba(253, 186, 116, 0.12)',
-        leftMid: 'rgba(254, 215, 170, 0.06)',
-        right: 'rgba(251, 191, 36, 0.12)',
-        rightMid: 'rgba(253, 230, 138, 0.06)',
-        glow: 'rgba(249, 115, 22, 0.15)',
-        glowMid: 'rgba(251, 146, 60, 0.08)',
-        particles: ['rgba(249, 115, 22, 0.5)', 'rgba(253, 186, 116, 0.4)', 'rgba(251, 191, 36, 0.45)'],
+        beam: 'rgba(249, 115, 22, 0.3)',
+        beamMid: 'rgba(251, 146, 60, 0.18)',
+        beamEnd: 'rgba(234, 88, 12, 0.06)',
+        left: 'rgba(253, 186, 116, 0.28)',
+        leftMid: 'rgba(254, 215, 170, 0.14)',
+        right: 'rgba(251, 191, 36, 0.28)',
+        rightMid: 'rgba(253, 230, 138, 0.14)',
+        glow: 'rgba(249, 115, 22, 0.38)',
+        glowMid: 'rgba(251, 146, 60, 0.20)',
+        particles: ['rgba(249, 115, 22, 0.8)', 'rgba(253, 186, 116, 0.7)', 'rgba(251, 191, 36, 0.75)'],
     },
     cyan: {
         beam: 'rgba(6, 182, 212, 0.15)',
@@ -177,9 +177,9 @@ const COLOR_SCHEMES = {
 };
 
 const INTENSITY_MULTIPLIER = {
-    low: 0.5,
-    medium: 1,
-    high: 1.5,
+    low: 0.8,
+    medium: 1.4,
+    high: 2.2,
 };
 
 export function StageSpotlight({
@@ -192,13 +192,13 @@ export function StageSpotlight({
     const mult = INTENSITY_MULTIPLIER[intensity];
 
     return (
-        <div className="stage-spotlight hidden lg:block pointer-events-none absolute inset-0">
+        <div className="stage-spotlight pointer-events-none absolute inset-0 overflow-hidden">
             {/* Single smooth ambient glow at top */}
             <div
-                className="absolute top-0 left-0 w-full h-[600px]"
+                className="absolute top-0 left-0 w-full h-[650px]"
                 style={{
-                    background: `radial-gradient(ellipse 120% 100% at 50% -10%, ${scheme.glow}, ${scheme.glowMid} 50%, transparent 100%)`,
-                    opacity: mult * 3,
+                    background: `radial-gradient(ellipse 130% 100% at 50% -10%, ${scheme.glow}, ${scheme.glowMid} 55%, transparent 100%)`,
+                    opacity: mult * 2.8,
                 }}
             />
 

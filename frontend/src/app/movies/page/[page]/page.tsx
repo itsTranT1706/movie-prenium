@@ -44,7 +44,7 @@ export default async function MoviesPaginationPage({ params }: { params: Promise
             initialTotal={initialTotal}
             pageTitle="Phim Mới Cập Nhật"
             baseUrl="/movies"
-            spotlightColor="cyan"
+            spotlightColor="orange"
             initialFilters={{}}
             useRoutePagination={true}
         />
