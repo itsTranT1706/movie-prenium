@@ -35,6 +35,7 @@ import { CollectionModule } from './modules/collection/collection.module';
 import { SubtitleModule } from './modules/subtitle/subtitle.module';
 import { SkipIntroModule } from './modules/skip-intro/infrastructure/skip-intro.module';
 import { ReportModule } from './modules/report/report.module';
+import { BackupModule } from './modules/backup/backup.module';
 
 @Module({
   imports: [
@@ -70,6 +71,7 @@ import { ReportModule } from './modules/report/report.module';
     SubtitleModule,
     SkipIntroModule,
     ReportModule,
+    BackupModule,
   ],
   controllers: [],
   providers: [],
