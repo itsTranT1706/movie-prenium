@@ -1,14 +1,12 @@
 import type { Metadata, Viewport } from "next";
 import { Bebas_Neue, Archivo } from "next/font/google";
 import "./globals.css";
-import { cookies } from "next/headers";
+import PremiumGuard from "@/shared/components/layout/premium-guard";
 import { AuthProviderWrapper } from "@/features/auth";
 import { LoadingProvider } from "@/shared/contexts";
 import { NavigationLoadingProvider, QueryProvider } from "@/shared/components/providers";
 import { Toaster } from "sonner";
 import MainLayoutWrapper from "@/shared/components/layout/main-layout-wrapper";
-import PremiumGuard from "@/shared/components/layout/premium-guard";
-export const dynamic = 'force-dynamic';
 
 // Cinematic font for movie titles
 const bebasNeue = Bebas_Neue({
@@ -67,22 +65,11 @@ export const metadata: Metadata = {
   },
 };
 
-export default async function RootLayout({
+export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const cookieStore = await cookies();
-  const isActivated = cookieStore.get('is_activated')?.value === 'true';
-
-  let PremiumLayoutLoader: React.ComponentType<{ children: React.ReactNode }> | null = null;
-  if (isActivated) {
-    try {
-      PremiumLayoutLoader = (await import("@/shared/components/layout/premium-layout-loader")).default;
-    } catch (err) {
-      console.error('[Layout Server] Failed to load PremiumLayoutLoader:', err);
-    }
-  }
 
   return (
     <html lang="en" className={`dark ${bebasNeue.variable} ${archivoBlack.variable} overflow-x-hidden w-full`}>
@@ -90,19 +77,11 @@ export default async function RootLayout({
         <LoadingProvider>
           <NavigationLoadingProvider>
             <QueryProvider>
-              <AuthProviderWrapper initialIsActivated={isActivated}>
+              <AuthProviderWrapper>
                 <PremiumGuard>
-                  {isActivated && PremiumLayoutLoader ? (
-                    <PremiumLayoutLoader>
-                      <MainLayoutWrapper>
-                        {children}
-                      </MainLayoutWrapper>
-                    </PremiumLayoutLoader>
-                  ) : (
-                    <MainLayoutWrapper>
-                      {children}
-                    </MainLayoutWrapper>
-                  )}
+                  <MainLayoutWrapper>
+                    {children}
+                  </MainLayoutWrapper>
                 </PremiumGuard>
 
               {/* Toast Notifications */}

@@ -2,6 +2,7 @@ import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { json, urlencoded } from 'express';
 import * as cookieParser from 'cookie-parser';
+import * as compression from 'compression';
 
 export function setupApp(app: INestApplication): void {
   const configService = app.get(ConfigService);
@@ -12,6 +13,9 @@ export function setupApp(app: INestApplication): void {
 
   // Parse cookies (needed for httpOnly refresh token)
   app.use(cookieParser());
+
+  // Enable gzip compression for HTTP responses
+  app.use(compression());
 
   // Global validation pipe
   app.useGlobalPipes(

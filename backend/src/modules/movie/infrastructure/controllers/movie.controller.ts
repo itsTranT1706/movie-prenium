@@ -31,6 +31,7 @@ import { MovieCacheService } from '../services/movie-cache.service';
 import { GeminiEmbeddingService } from '../services/gemini-embedding.service';
 import { PrismaService } from '@/shared/infrastructure/prisma/prisma.service';
 import { ImageService } from '@/modules/image/image.service';
+import { QdrantService } from '../services/qdrant.service';
 
 /**
  * Movie Controller
@@ -61,6 +62,7 @@ export class MovieController {
     private readonly movieCache: MovieCacheService,
     private readonly imageService: ImageService,
     private readonly geminiEmbedding: GeminiEmbeddingService,
+    private readonly qdrant: QdrantService,
   ) {}
 
   private readonly logger = new Logger(MovieController.name);
@@ -409,35 +411,23 @@ export class MovieController {
 
     try {
       const embedding = await this.geminiEmbedding.embedText(query);
-      const embeddingStr = `[${embedding.join(',')}]`;
+      const results = await this.qdrant.search(embedding, limitNum);
 
-      const rows = await this.prisma.$queryRawUnsafe<
-        { id: string; title: string; similarity: number }[]
-      >(
-        `SELECT id, title, 1 - (embedding <=> $1::vector) AS similarity
-         FROM movies
-         WHERE embedding IS NOT NULL
-         ORDER BY embedding <=> $1::vector
-         LIMIT $2`,
-        embeddingStr,
-        limitNum,
-      );
-
-      const ids = rows.map((r) => r.id);
-      if (ids.length === 0) {
+      if (results.length === 0) {
         return { success: true, data: { items: [], total: 0 } };
       }
 
+      const ids = results.map((r) => r.id);
       const movies = await this.prisma.movie.findMany({
         where: { id: { in: ids } },
       });
 
       const movieMap = new Map(movies.map((m) => [m.id, m]));
-      const items = rows
+      const items = results
         .map((r) => {
           const movie = movieMap.get(r.id);
           if (!movie) return null;
-          return { ...this.toMovieCardResponse(movie), similarity: r.similarity };
+          return { ...this.toMovieCardResponse(movie), similarity: r.score };
         })
         .filter(Boolean);
 
@@ -459,48 +449,29 @@ export class MovieController {
     const limitNum = Math.min(Math.max(Number(limit) || 10, 1), 50);
 
     try {
-      const rows = await this.prisma.$queryRawUnsafe<
-        { embedding: number[] }[]
-      >(
-        'SELECT embedding FROM movies WHERE id = $1 AND embedding IS NOT NULL',
-        id,
-      );
-
-      if (!rows || rows.length === 0) {
+      const vector = await this.qdrant.getVector(id);
+      if (!vector) {
         return { success: true, data: { items: [], total: 0 } };
       }
 
-      const embedding = rows[0].embedding;
-      const embeddingStr = `[${embedding.join(',')}]`;
+      const results = await this.qdrant.search(vector, limitNum + 1);
+      const filtered = results.filter((r) => r.id !== id).slice(0, limitNum);
 
-      const similar = await this.prisma.$queryRawUnsafe<
-        { id: string; title: string; similarity: number }[]
-      >(
-        `SELECT id, title, 1 - (embedding <=> $1::vector) AS similarity
-         FROM movies
-         WHERE embedding IS NOT NULL AND id != $2
-         ORDER BY embedding <=> $1::vector
-         LIMIT $3`,
-        embeddingStr,
-        id,
-        limitNum,
-      );
-
-      const ids = similar.map((r) => r.id);
-      if (ids.length === 0) {
+      if (filtered.length === 0) {
         return { success: true, data: { items: [], total: 0 } };
       }
 
+      const ids = filtered.map((r) => r.id);
       const movies = await this.prisma.movie.findMany({
         where: { id: { in: ids } },
       });
 
       const movieMap = new Map(movies.map((m) => [m.id, m]));
-      const items = similar
+      const items = filtered
         .map((r) => {
           const movie = movieMap.get(r.id);
           if (!movie) return null;
-          return { ...this.toMovieCardResponse(movie), similarity: r.similarity };
+          return { ...this.toMovieCardResponse(movie), similarity: r.score };
         })
         .filter(Boolean);
 
@@ -675,6 +646,12 @@ export class MovieController {
     const isPreview = preview === 'true';
     const { slug, tmdbId } = this.parseIdentifier(id);
 
+    const cacheKey = this.movieCache.buildKey('detail', slug, isPreview ? 'preview' : 'full', tmdbId || 'no-tmdb');
+    const cachedResult = await this.movieCache.get<any>(cacheKey);
+    if (cachedResult) {
+      return cachedResult;
+    }
+
     const result = await this.getMovieDetailsUseCase.execute(slug, {
       preview: isPreview,
       tmdbIdEnrichment: tmdbId,
@@ -701,13 +678,15 @@ export class MovieController {
     const { movie, sources } = result.value;
 
     if (isPreview) {
-      return {
+      const previewResponse = {
         success: true,
         data: this.toPreviewResponse(movie),
       };
+      await this.movieCache.set(cacheKey, previewResponse, 3600000); // 1 hour cache
+      return previewResponse;
     }
 
-    return {
+    const fullResponse = {
       success: true,
       data: {
         ...this.toResponse(movie),
@@ -726,6 +705,9 @@ export class MovieController {
         })),
       },
     };
+
+    await this.movieCache.set(cacheKey, fullResponse, 3600000); // 1 hour cache
+    return fullResponse;
   }
 
   @Get(':id/collection')

@@ -16,6 +16,8 @@ import {
   GetUserFavoritesUseCase,
   RemoveFavoriteUseCase,
 } from '../../application';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { UserEventType, EVENT_WEIGHTS } from '@/modules/user-event/constants/event-weights';
 
 @Controller('favorites')
 export class FavoriteController {
@@ -24,6 +26,7 @@ export class FavoriteController {
     private readonly getUserFavoritesUseCase: GetUserFavoritesUseCase,
     private readonly removeFavoriteUseCase: RemoveFavoriteUseCase,
     private readonly prisma: PrismaService,
+    private readonly eventEmitter: EventEmitter2,
   ) {}
 
   @Get()
@@ -86,6 +89,14 @@ export class FavoriteController {
     }
 
     const favorite = result.value;
+
+    this.eventEmitter.emit('user.event.created', {
+      userId: req.user.userId,
+      movieId: favorite.movieId,
+      eventType: UserEventType.FAVORITE_ADD,
+      weight: EVENT_WEIGHTS[UserEventType.FAVORITE_ADD],
+    });
+
     return {
       success: true,
       data: {
@@ -315,6 +326,15 @@ export class FavoriteController {
     if (result.isFailure) {
       return { success: false, error: result.error.message };
     }
+
+    const internalMovieId = result.value;
+
+    this.eventEmitter.emit('user.event.created', {
+      userId: req.user.userId,
+      movieId: internalMovieId,
+      eventType: UserEventType.FAVORITE_REMOVE,
+      weight: EVENT_WEIGHTS[UserEventType.FAVORITE_REMOVE],
+    });
 
     return {
       success: true,

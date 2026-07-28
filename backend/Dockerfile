@@ -27,6 +27,9 @@ RUN npm run build
 FROM base AS runner
 WORKDIR /app
 
+# Install postgresql-client for pg_dump backups
+RUN apk add --no-cache postgresql-client
+
 ENV NODE_ENV=production
 
 # Copy necessary files

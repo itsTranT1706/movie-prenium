@@ -19,7 +19,7 @@ export class RemoveFavoriteUseCase {
     private readonly movieRepository: MovieRepositoryPort,
   ) {}
 
-  async execute(input: RemoveFavoriteInput): Promise<Result<void>> {
+  async execute(input: RemoveFavoriteInput): Promise<Result<string>> {
     this.logger.log(
       `Removing favorite - userId: ${input.userId}, movieId: ${input.movieId}`,
     );
@@ -76,6 +76,6 @@ export class RemoveFavoriteUseCase {
     this.logger.log(
       `Successfully removed favorite for movieId: ${internalMovieId}`,
     );
-    return Result.ok(undefined);
+    return Result.ok(internalMovieId);
   }
 }

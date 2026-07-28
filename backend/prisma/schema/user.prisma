@@ -27,7 +27,8 @@ model User {
   skipIntroVotes SkipIntroVote[]
   movieReports   MovieReport[]
   userEvents     UserEvent[]
-  userEmbedding  Unsupported("vector(3072)")?
+  searchHistories SearchHistory[]
+  userEmbedding  Unsupported("vector(768)")?
   lastEventProcessedAt DateTime?
 
   @@map("users")
@@ -79,5 +80,33 @@ model Notification {
   @@index([userId, isRead])
   @@index([userId, createdAt])
   @@map("notifications")
+  @@schema("public")
+}
+
+model SearchHistory {
+  id        String   @id @default(uuid())
+  userId    String
+  query     String   // Từ khóa tìm kiếm (đã trim & lowerCase)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, query])
+  @@index([userId, updatedAt(sort: Desc)])
+  @@map("search_histories")
+  @@schema("public")
+}
+
+model PopularSearchKeyword {
+  id           String   @id @default(uuid())
+  keyword      String   @unique // Từ khóa đã chuẩn hóa
+  normalized   String   // Từ khóa không dấu để search nhanh
+  searchCount  Int      @default(1) // Số lần cộng đồng đã tìm kiếm từ khóa này
+  lastSearched DateTime @default(now()) @updatedAt
+
+  @@index([normalized])
+  @@index([searchCount(sort: Desc)])
+  @@map("popular_search_keywords")
   @@schema("public")
 }

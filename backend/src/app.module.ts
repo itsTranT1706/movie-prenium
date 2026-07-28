@@ -15,6 +15,7 @@ import { CryptoModule } from './shared/infrastructure/crypto/crypto.module';
 // Domain Modules
 import { AuthModule } from './modules/auth/infrastructure/auth.module';
 import { UserModule } from './modules/user/infrastructure/user.module';
+import { UserEventModule } from './modules/user-event/infrastructure/user-event.module';
 import { MovieModule } from './modules/movie/infrastructure/movie.module';
 import { FavoriteModule } from './modules/favorite/infrastructure/favorite.module';
 import { WatchHistoryModule } from './modules/watch-history/infrastructure/watch-history.module';
@@ -36,6 +37,7 @@ import { SubtitleModule } from './modules/subtitle/subtitle.module';
 import { SkipIntroModule } from './modules/skip-intro/infrastructure/skip-intro.module';
 import { ReportModule } from './modules/report/report.module';
 import { BackupModule } from './modules/backup/backup.module';
+import { SearchHistoryModule } from './modules/search-history/search-history.module';
 
 @Module({
   imports: [
@@ -51,6 +53,7 @@ import { BackupModule } from './modules/backup/backup.module';
     EventEmitterModule.forRoot(),
     AuthModule,
     UserModule,
+    UserEventModule,
     MovieModule,
     FavoriteModule,
     WatchHistoryModule,
@@ -72,6 +75,7 @@ import { BackupModule } from './modules/backup/backup.module';
     SkipIntroModule,
     ReportModule,
     BackupModule,
+    SearchHistoryModule,
   ],
   controllers: [],
   providers: [],

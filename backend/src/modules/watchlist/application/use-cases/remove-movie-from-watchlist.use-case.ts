@@ -18,7 +18,7 @@ export class RemoveMovieFromWatchlistUseCase {
     private readonly movieRepository: MovieRepositoryPort,
   ) {}
 
-  async execute(input: RemoveMovieFromWatchlistInput): Promise<Result<void>> {
+  async execute(input: RemoveMovieFromWatchlistInput): Promise<Result<string>> {
     const watchlist = await this.watchlistRepository.findByIdAndUser(
       input.watchlistId,
       input.userId,
@@ -53,6 +53,6 @@ export class RemoveMovieFromWatchlistUseCase {
       input.watchlistId,
       resolvedMovieId,
     );
-    return Result.ok();
+    return Result.ok(resolvedMovieId);
   }
 }

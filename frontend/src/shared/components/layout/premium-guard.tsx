@@ -6,6 +6,11 @@ import { useAuth } from '@/features/auth/hooks';
 import { SplashIntro } from '@/features/home/components/splash-intro';
 import { authService } from '@/features/auth/api/auth.service';
 import { Loader2 } from 'lucide-react';
+import dynamic from 'next/dynamic';
+
+const PremiumLayoutLoader = dynamic(() => import('./premium-layout-loader'), {
+    ssr: false,
+});
 
 interface PremiumGuardProps {
     children: React.ReactNode;
@@ -99,6 +104,10 @@ export default function PremiumGuard({ children }: PremiumGuardProps) {
                 <Loader2 className="w-8 h-8 text-zinc-500 animate-spin" />
             </div>
         );
+    }
+
+    if (isActivated) {
+        return <PremiumLayoutLoader>{children}</PremiumLayoutLoader>;
     }
 
     return <>{children}</>;

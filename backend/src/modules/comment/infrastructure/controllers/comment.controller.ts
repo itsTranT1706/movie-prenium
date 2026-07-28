@@ -29,6 +29,8 @@ import {
   UpdateCommentDto,
   VoteCommentDto,
 } from '../../application/dto';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { UserEventType, EVENT_WEIGHTS } from '@/modules/user-event/constants/event-weights';
 
 @Controller('comments')
 export class CommentController {
@@ -41,6 +43,7 @@ export class CommentController {
     private readonly deleteCommentUseCase: DeleteCommentUseCase,
     private readonly voteCommentUseCase: VoteCommentUseCase,
     private readonly getCommentCountUseCase: GetCommentCountUseCase,
+    private readonly eventEmitter: EventEmitter2,
   ) {}
 
   @Post()
@@ -58,6 +61,13 @@ export class CommentController {
         content: dto.content,
         imageUrl: dto.imageUrl,
         isSpoiler: dto.isSpoiler,
+      });
+
+      this.eventEmitter.emit('user.event.created', {
+        userId: req.user.userId,
+        movieId: dto.movieId,
+        eventType: UserEventType.COMMENT_POST,
+        weight: EVENT_WEIGHTS[UserEventType.COMMENT_POST],
       });
 
       return {

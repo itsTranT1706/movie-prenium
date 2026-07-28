@@ -52,6 +52,38 @@ export const NotificationBell: React.FC = () => {
     }
   }, [unreadCount, isOpen]);
 
+  // Update document title with unread count
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+
+    const updateTitle = () => {
+      const currentTitle = document.title;
+      const titleWithoutCount = currentTitle.replace(/^\(\d+\)\s*/, '');
+      
+      if (unreadCount > 0) {
+        const newTitle = `(${unreadCount}) ${titleWithoutCount}`;
+        if (currentTitle !== newTitle) {
+          document.title = newTitle;
+        }
+      } else if (currentTitle !== titleWithoutCount) {
+        document.title = titleWithoutCount;
+      }
+    };
+
+    updateTitle();
+
+    const titleElement = document.querySelector('title');
+    if (!titleElement) return;
+
+    const observer = new MutationObserver(() => {
+      updateTitle();
+    });
+
+    observer.observe(titleElement, { childList: true });
+
+    return () => observer.disconnect();
+  }, [unreadCount]);
+
   if (!user) return null;
 
   return (

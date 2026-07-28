@@ -1,13 +1,11 @@
 import { Body, Controller, Post, Req } from '@nestjs/common';
-import { PrismaService } from '@/shared/infrastructure/prisma';
-import { UserEmbeddingService } from '../../application';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { EVENT_WEIGHTS, UserEventType } from '../../constants/event-weights';
 
 @Controller('user-events')
 export class UserEventController {
   constructor(
-    private readonly prisma: PrismaService,
-    private readonly embeddingService: UserEmbeddingService,
+    private readonly eventEmitter: EventEmitter2,
   ) {}
 
   @Post()
@@ -27,18 +25,15 @@ export class UserEventController {
       dayOfWeek: now.getDay(),
     };
 
-    await this.prisma.userEvent.create({
-      data: {
-        userId: req.user.userId,
-        movieId: body.movieId,
-        eventType: body.eventType,
-        weight,
-        metadata,
-      },
+    // Emit event asynchronously (Fire and Forget)
+    this.eventEmitter.emit('user.event.created', {
+      userId: req.user.userId,
+      movieId: body.movieId,
+      eventType: body.eventType,
+      weight,
+      metadata,
     });
 
-    await this.embeddingService.computeAndSave({ userId: req.user.userId });
-
-    return { success: true };
+    return { success: true, message: 'Event queued for processing' };
   }
 }

@@ -23,6 +23,8 @@ import {
   GetWatchlistDetailsUseCase,
   GetWatchlistsContainingMovieUseCase,
 } from '../../application';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { UserEventType, EVENT_WEIGHTS } from '@/modules/user-event/constants/event-weights';
 
 @Controller('watchlists')
 export class WatchlistController {
@@ -35,6 +37,7 @@ export class WatchlistController {
     private readonly removeMovieFromWatchlistUseCase: RemoveMovieFromWatchlistUseCase,
     private readonly getWatchlistDetailsUseCase: GetWatchlistDetailsUseCase,
     private readonly getWatchlistsContainingMovieUseCase: GetWatchlistsContainingMovieUseCase,
+    private readonly eventEmitter: EventEmitter2,
   ) {}
 
   @Get()
@@ -350,6 +353,13 @@ export class WatchlistController {
       return { success: false, error: result.error.message };
     }
 
+    this.eventEmitter.emit('user.event.created', {
+      userId: req.user.userId,
+      movieId: result.value.movieId,
+      eventType: UserEventType.WATCHLIST_ADD,
+      weight: EVENT_WEIGHTS[UserEventType.WATCHLIST_ADD],
+    });
+
     return {
       success: true,
       message: 'Thêm phim vào danh sách thành công.',
@@ -371,6 +381,13 @@ export class WatchlistController {
     if (result.isFailure) {
       return { success: false, error: result.error.message };
     }
+
+    this.eventEmitter.emit('user.event.created', {
+      userId: req.user.userId,
+      movieId: result.value,
+      eventType: UserEventType.WATCHLIST_REMOVE,
+      weight: EVENT_WEIGHTS[UserEventType.WATCHLIST_REMOVE],
+    });
 
     return {
       success: true,

@@ -8,16 +8,16 @@ class MovieService extends BaseApiClient {
         return this.request<PaginatedResponse<Movie>>(`/movies/search?q=${encodeURIComponent(query)}&page=${page}${limitParam}`);
     }
 
-    async searchActors(query: string, page = 1, limit = 4) {
-        return this.request<PaginatedResponse<any>>(`/movies/search/actors?q=${encodeURIComponent(query)}&page=${page}&limit=${limit}`);
-    }
 
-    async searchCompanies(query: string, page = 1, limit = 4) {
-        return this.request<PaginatedResponse<any>>(`/movies/search/companies?q=${encodeURIComponent(query)}&page=${page}&limit=${limit}`);
-    }
 
     async searchUnified(query: string) {
         return this.request<UnifiedSearchResponse>(`/movies/search/unified?q=${encodeURIComponent(query)}`);
+    }
+
+    async searchSemantic(query: string, limit = 10) {
+        return this.request<{ success: boolean; data: { items: Movie[]; total: number } }>(
+            `/movies/search/semantic?q=${encodeURIComponent(query)}&limit=${limit}`
+        );
     }
 
     async getPopularMovies(page = 1) {

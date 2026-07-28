@@ -10,6 +10,7 @@ import MovieRow from '@/shared/components/ui/movie-row';
 import { Suspense } from 'react';
 import { LazySection } from '@/shared/components/ui';
 import { Top10MoviesSkeleton, WideCuratedSkeleton } from './skeletons';
+import AiRecommendationSection from './ai-recommendation-section';
 
 /**
  * Individual Curated Section (Server Component)
@@ -197,6 +198,9 @@ export default async function DynamicCuratedSections() {
             <div className="space-y-12">
                 {/* 0. Leaderboard (Day/Week/Month) */}
                 <Top10LeaderboardSection />
+
+                {/* AI Recommendations (Client Component, only shows if authenticated & has data) */}
+                <AiRecommendationSection />
 
                 {/* 1. Render manual lists from Admin */}
                 {visibleLists.map((list) => (

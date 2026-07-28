@@ -43,6 +43,7 @@ import { BilingualCacheService } from './services/bilingual-cache.service';
 import { MovieCacheService } from './services/movie-cache.service';
 import { MovieSaveQueue } from './services/movie-save-queue.service';
 import { GeminiEmbeddingService } from './services/gemini-embedding.service';
+import { QdrantService } from './services/qdrant.service';
 import { MovieController, MovieReactionController } from './controllers';
 import { MovieCatalogJobController } from './controllers/movie-catalog-job.controller';
 
@@ -135,6 +136,7 @@ import { MovieCatalogJobController } from './controllers/movie-catalog-job.contr
     },
 
     GeminiEmbeddingService,
+    QdrantService,
   ],
   exports: [
     MOVIE_REPOSITORY,
@@ -149,6 +151,7 @@ import { MovieCatalogJobController } from './controllers/movie-catalog-job.contr
     BilingualCacheService,
     MovieSyncService,
     MOVIE_SYNC_PORT,
+    QdrantService,
   ],
 })
 export class MovieModule {}

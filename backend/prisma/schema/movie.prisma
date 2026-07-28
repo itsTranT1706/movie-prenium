@@ -42,6 +42,7 @@ model Movie {
   userEvents          UserEvent[]
   viewCount           Int                 @default(0)
   embedding           Unsupported("vector(3072)")?
+  embedding_768       Unsupported("vector(768)")?
 
   @@index([slug])
   @@map("movies")

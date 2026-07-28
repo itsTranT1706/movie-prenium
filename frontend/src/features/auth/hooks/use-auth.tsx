@@ -18,10 +18,16 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-export function AuthProvider({ children, initialIsActivated = false }: { children: ReactNode; initialIsActivated?: boolean }) {
+export function AuthProvider({ children }: { children: ReactNode }) {
     const [user, setUser] = useState<User | null>(null);
     const [isLoading, setIsLoading] = useState(true);
-    const [isActivated, setIsActivated] = useState(initialIsActivated);
+    const [isActivated, setIsActivated] = useState<boolean>(() => {
+        if (typeof document !== 'undefined') {
+            const cookieMatch = document.cookie.split('; ').find(row => row.startsWith('is_activated='));
+            return cookieMatch ? cookieMatch.split('=')[1] === 'true' : false;
+        }
+        return false;
+    });
 
     const initialized = useRef(false);
 

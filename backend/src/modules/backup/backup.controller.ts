@@ -1,8 +1,7 @@
 import { Controller, Post, UseGuards } from '@nestjs/common';
 import { TelegramBackupService } from './telegram-backup.service';
 import { JwtAuthGuard } from '../auth/infrastructure/guards/jwt-auth.guard';
-import { RolesGuard } from '../auth/infrastructure/guards/roles.guard';
-import { Roles } from '../auth/infrastructure/decorators/roles.decorator';
+import { Roles, RolesGuard } from '@/shared/infrastructure/auth/guards';
 
 @Controller('backup')
 export class BackupController {

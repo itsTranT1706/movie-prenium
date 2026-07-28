@@ -62,9 +62,9 @@ export const apiClient = {
 
     // Movies
     searchMovies: movieService.searchMovies.bind(movieService),
-    searchActors: movieService.searchActors.bind(movieService),
-    searchCompanies: movieService.searchCompanies.bind(movieService),
+
     searchUnified: movieService.searchUnified.bind(movieService),
+    searchSemantic: movieService.searchSemantic.bind(movieService),
     getPopularMovies: movieService.getPopularMovies.bind(movieService),
     getCinemaMovies: movieService.getCinemaMovies.bind(movieService),
     getMovieStreams: movieService.getMovieStreams.bind(movieService),
@@ -176,6 +176,18 @@ export const apiClient = {
         return authService.request<any>(`/reports/${id}/status`, {
             method: 'PATCH',
             body: JSON.stringify({ status }),
+        });
+    },
+    // Backup
+    triggerBackupTelegram: async () => {
+        return authService.request<any>('/backup/telegram', {
+            method: 'POST',
+        });
+    },
+    // Dashboard
+    getAdminOverviewStats: async () => {
+        return authService.request<any>('/dashboard/overview', {
+            method: 'GET',
         });
     },
 };

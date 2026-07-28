@@ -23,7 +23,8 @@ import {
 import { UPSTASH_REDIS_CLIENT } from '@/shared/infrastructure/redis/upstash-redis.module';
 import { Redis } from '@upstash/redis';
 import { PrismaService } from '@/shared/infrastructure/prisma/prisma.service';
-
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { UserEventType, EVENT_WEIGHTS } from '@/modules/user-event/constants/event-weights';
 @Controller('watch-history')
 export class WatchHistoryController {
   constructor(
@@ -34,6 +35,7 @@ export class WatchHistoryController {
     @Inject(UPSTASH_REDIS_CLIENT)
     private readonly redis: Redis,
     private readonly prisma: PrismaService,
+    private readonly eventEmitter: EventEmitter2,
   ) {}
 
   @Post()
@@ -310,6 +312,25 @@ export class WatchHistoryController {
     } else {
       // 3. Mark as dirty for cron job to flush later
       await this.redis.sadd('user:progress:dirty', progressKey);
+    }
+
+    // Emit event for AI Vector Update
+    // Only emit WATCH_PARTIAL if watchedTime > 300s (5 minutes) to avoid noise,
+    // or if the movie is very short. But for simplicity, we emit if watchedTime > 120s
+    if (isCompleted) {
+      this.eventEmitter.emit('user.event.created', {
+        userId,
+        movieId: resolvedMovieId,
+        eventType: UserEventType.WATCH_COMPLETED,
+        weight: EVENT_WEIGHTS[UserEventType.WATCH_COMPLETED],
+      });
+    } else if (watchedTime > 120) {
+      this.eventEmitter.emit('user.event.created', {
+        userId,
+        movieId: resolvedMovieId,
+        eventType: UserEventType.WATCH_PARTIAL,
+        weight: EVENT_WEIGHTS[UserEventType.WATCH_PARTIAL],
+      });
     }
 
     return { success: true };

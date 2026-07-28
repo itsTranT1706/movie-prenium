@@ -23,6 +23,7 @@ export class GeminiEmbeddingService {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         content: { parts: [{ text }] },
+        outputDimensionality: 768,
       }),
     });
 

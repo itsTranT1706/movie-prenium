@@ -28,7 +28,7 @@ export class AddMovieToWatchlistUseCase {
     private readonly movieRepository: MovieRepositoryPort,
   ) {}
 
-  async execute(input: AddMovieToWatchlistInput): Promise<Result<void>> {
+  async execute(input: AddMovieToWatchlistInput): Promise<Result<{ movieId: string }>> {
     const watchlist = await this.watchlistRepository.findByIdAndUser(
       input.watchlistId,
       input.userId,
@@ -130,7 +130,7 @@ export class AddMovieToWatchlistUseCase {
       movie.id,
       input.note,
     );
-    return Result.ok();
+    return Result.ok({ movieId: movie.id });
   }
 
   private isSlug(id: string): boolean {

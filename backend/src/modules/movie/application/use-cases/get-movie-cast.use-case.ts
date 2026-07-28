@@ -205,6 +205,7 @@ export class GetMovieCastUseCase {
             externalId,
             name: finalName,
             profileUrl: actor.profileUrl || null,
+            alternativeNames: [],
           },
         });
         actorDbIds.push(dbActor.id);

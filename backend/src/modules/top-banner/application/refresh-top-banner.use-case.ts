@@ -53,6 +53,7 @@ export class RefreshTopBannerUseCase {
           : latest.releaseDate;
 
       const updated = await this.topBannerRepository.update(id, {
+        description: latest.description ?? banner.description ?? undefined,
         episodeCurrent:
           latest.episodeCurrent ?? banner.episodeCurrent ?? undefined,
         quality: latest.quality ?? banner.quality ?? undefined,

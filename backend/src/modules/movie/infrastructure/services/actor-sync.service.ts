@@ -204,6 +204,7 @@ export class ActorSyncService {
               name,
               profileUrl,
               knownForDepartment,
+              alternativeNames: [],
             },
           });
 

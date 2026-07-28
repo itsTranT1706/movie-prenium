@@ -1,36 +1,47 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Inject } from '@nestjs/common';
 import { Movie } from '@/modules/movie/domain';
 import { RecommendationEnginePort } from '../../domain';
+import { AIRecommendationPort, AI_RECOMMENDATION } from '../../../ai/domain';
 
-/**
- * Simple Rule-Based Recommendation Engine
- *
- * This is a BASIC implementation using simple heuristics.
- *
- * FUTURE AI INTEGRATION:
- * When AI module is implemented, this can be replaced with:
- * - AIRecommendationEngine: Uses collaborative filtering via ML models
- * - HybridRecommendationEngine: Combines rule-based + AI recommendations
- *
- * The AI module will provide AIRecommendationPort which this adapter
- * can consume to enhance recommendations.
- */
 @Injectable()
 export class SimpleRecommendationEngine implements RecommendationEnginePort {
   private readonly logger = new Logger(SimpleRecommendationEngine.name);
+
+  constructor(
+    @Inject(AI_RECOMMENDATION)
+    private readonly aiRecommendation: AIRecommendationPort,
+  ) {}
 
   async getRecommendationsForUser(
     userId: string,
     limit = 10,
   ): Promise<Movie[]> {
     this.logger.log(
-      `[SIMPLE] Getting recommendations for user: ${userId}, limit: ${limit}`,
+      `[RecommendationEngine] Getting recommendations for user: ${userId}, limit: ${limit}`,
     );
-    // TODO: Implement rule-based recommendation logic
-    // - Based on user's watch history
-    // - Based on user's favorites
-    // - Based on genre preferences
-    return [];
+    try {
+      // 1. Try to get personalized recommendations from AI (Qdrant)
+      const aiRecommendations = await this.aiRecommendation.getPersonalizedRecommendations(
+        userId,
+      );
+
+      // 2. If AI returns results, map them to Movie[] and use them
+      if (aiRecommendations && aiRecommendations.length > 0) {
+        // Take up to 'limit' movies
+        return aiRecommendations.slice(0, limit).map(rec => rec.movie);
+      }
+
+      // 3. Fallback Logic: Return empty array for new users (no vector)
+      // Frontend will hide the recommendation row.
+      this.logger.log(`[RecommendationEngine] No personalized recommendations for user ${userId}, returning empty.`);
+      return [];
+    } catch (error) {
+      this.logger.error(
+        `[RecommendationEngine] Error getting recommendations for user ${userId}:`,
+        error,
+      );
+      return [];
+    }
   }
 
   async getSimilarMovies(movieId: string, limit = 10): Promise<Movie[]> {
