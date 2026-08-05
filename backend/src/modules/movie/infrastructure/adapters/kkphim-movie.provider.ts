@@ -126,9 +126,7 @@ export class KKPhimMovieProvider implements MovieProviderPort {
 
       const cdnUrl =
         response.data.data.APP_DOMAIN_CDN_IMAGE || this.cdnImageUrl;
-      return response.data.data.items.map((movie) =>
-        this.mapToMovie(movie, undefined, cdnUrl),
-      );
+      return await Promise.all(response.data.data.items.map(async (movie) => this.mapToMovie(movie, undefined, cdnUrl)));
     } catch (error) {
       this.logger.error(`Search failed: ${error.message}`);
       return [];
@@ -152,9 +150,7 @@ export class KKPhimMovieProvider implements MovieProviderPort {
 
       const cdnUrl =
         response.data.data.APP_DOMAIN_CDN_IMAGE || this.cdnImageUrl;
-      const items = response.data.data.items.map((movie) =>
-        this.mapToMovie(movie, undefined, cdnUrl),
-      );
+      const items = await Promise.all(response.data.data.items.map(async (movie) => this.mapToMovie(movie, undefined, cdnUrl)));
 
       const total =
         response.data.data.params?.pagination?.totalItems || items.length;
@@ -183,7 +179,7 @@ export class KKPhimMovieProvider implements MovieProviderPort {
       }
 
       // Detail endpoint returns full URLs already
-      return this.mapToMovie(
+      return await this.mapToMovie(
         response.data.movie,
         response.data.movie.trailer_url,
         this.cdnImageUrl,
@@ -269,7 +265,7 @@ export class KKPhimMovieProvider implements MovieProviderPort {
         return null;
       }
 
-      const movie = this.mapToMovie(
+      const movie = await this.mapToMovie(
         response.data.movie,
         response.data.movie.trailer_url,
         this.cdnImageUrl,
@@ -334,9 +330,7 @@ export class KKPhimMovieProvider implements MovieProviderPort {
         return [];
       }
 
-      return response.data.items.map((movie) =>
-        this.mapToMovie(movie, undefined, this.cdnImageUrl),
-      );
+      return await Promise.all(response.data.items.map(async (movie) => this.mapToMovie(movie, undefined, this.cdnImageUrl)));
     } catch (error) {
       this.logger.error(`Get popular failed: ${error.message}`);
       return [];
@@ -363,9 +357,7 @@ export class KKPhimMovieProvider implements MovieProviderPort {
         return { movies: [], totalPages: 1, currentPage: 1, totalItems: 0 };
       }
 
-      const movies = response.data.items.map((movie) =>
-        this.mapToMovie(movie, undefined, this.cdnImageUrl),
-      );
+      const movies = await Promise.all(response.data.items.map(async (movie) => this.mapToMovie(movie, undefined, this.cdnImageUrl)));
 
       const totalPages = response.data.pagination?.totalPages || 1;
       const currentPage = response.data.pagination?.currentPage || page;
@@ -429,9 +421,7 @@ export class KKPhimMovieProvider implements MovieProviderPort {
 
       const cdnUrl =
         response.data.data.APP_DOMAIN_CDN_IMAGE || this.cdnImageUrl;
-      const movies = response.data.data.items.map((movie: KKPhimMovie) =>
-        this.mapToMovie(movie, undefined, cdnUrl),
-      );
+      const movies = await Promise.all(response.data.data.items.map(async (movie: KKPhimMovie) => this.mapToMovie(movie, undefined, cdnUrl)));
       const totalPages = response.data.data.params?.pagination?.totalPages || 1;
       const currentPage =
         response.data.data.params?.pagination?.currentPage || 1;
@@ -484,9 +474,7 @@ export class KKPhimMovieProvider implements MovieProviderPort {
 
       const cdnUrl =
         response.data.data.APP_DOMAIN_CDN_IMAGE || this.cdnImageUrl;
-      const movies = response.data.data.items.map((movie: KKPhimMovie) =>
-        this.mapToMovie(movie, undefined, cdnUrl),
-      );
+      const movies = await Promise.all(response.data.data.items.map(async (movie: KKPhimMovie) => this.mapToMovie(movie, undefined, cdnUrl)));
       const totalPages = response.data.data.params?.pagination?.totalPages || 1;
       const currentPage =
         response.data.data.params?.pagination?.currentPage || 1;
@@ -539,9 +527,7 @@ export class KKPhimMovieProvider implements MovieProviderPort {
 
       const cdnUrl =
         response.data.data.APP_DOMAIN_CDN_IMAGE || this.cdnImageUrl;
-      const movies = response.data.data.items.map((movie) =>
-        this.mapToMovie(movie, undefined, cdnUrl),
-      );
+      const movies = await Promise.all(response.data.data.items.map(async (movie) => this.mapToMovie(movie, undefined, cdnUrl)));
       const totalPages = response.data.data.params?.pagination?.totalPages || 1;
       const currentPage =
         response.data.data.params?.pagination?.currentPage || 1;
@@ -601,9 +587,7 @@ export class KKPhimMovieProvider implements MovieProviderPort {
 
       const cdnUrl =
         response.data.data.APP_DOMAIN_CDN_IMAGE || this.cdnImageUrl;
-      return response.data.data.items.map((movie) =>
-        this.mapToMovie(movie, undefined, cdnUrl),
-      );
+      return await Promise.all(response.data.data.items.map(async (movie) => this.mapToMovie(movie, undefined, cdnUrl)));
     } catch (error) {
       this.logger.error(`Advanced search failed: ${error.message}`);
       return [];
@@ -652,9 +636,7 @@ export class KKPhimMovieProvider implements MovieProviderPort {
 
       const cdnUrl =
         response.data.data.APP_DOMAIN_CDN_IMAGE || this.cdnImageUrl;
-      const movies = response.data.data.items.map((movie: KKPhimMovie) =>
-        this.mapToMovie(movie, undefined, cdnUrl),
-      );
+      const movies = await Promise.all(response.data.data.items.map(async (movie: KKPhimMovie) => this.mapToMovie(movie, undefined, cdnUrl)));
       const totalPages = response.data.data.params?.pagination?.totalPages || 1;
       const currentPage =
         response.data.data.params?.pagination?.currentPage || 1;
@@ -704,9 +686,7 @@ export class KKPhimMovieProvider implements MovieProviderPort {
 
       const cdnUrl =
         response.data.data.APP_DOMAIN_CDN_IMAGE || this.cdnImageUrl;
-      const movies = response.data.data.items.map((movie: KKPhimMovie) =>
-        this.mapToMovie(movie, undefined, cdnUrl),
-      );
+      const movies = await Promise.all(response.data.data.items.map(async (movie: KKPhimMovie) => this.mapToMovie(movie, undefined, cdnUrl)));
       const totalPages = response.data.data.params?.pagination?.totalPages || 1;
       const currentPage =
         response.data.data.params?.pagination?.currentPage || 1;
@@ -736,10 +716,9 @@ export class KKPhimMovieProvider implements MovieProviderPort {
 
       const cdnUrl =
         response.data.data.APP_DOMAIN_CDN_IMAGE || this.cdnImageUrl;
-      return response.data.data.items.map((movie: KKPhimMovie) =>
-        this.mapToMovie(movie, undefined, cdnUrl),
-      );
-    } catch (error) {
+            return await Promise.all(response.data.data.items.map(async (movie: KKPhimMovie) => this.mapToMovie(movie, undefined, cdnUrl)));
+    } catch (error)
+ {
       this.logger.error(`Get cinema movies failed: ${error.message}`);
       return [];
     }
@@ -763,7 +742,7 @@ export class KKPhimMovieProvider implements MovieProviderPort {
         return null;
       }
 
-      return this.mapToMovie(
+      return await this.mapToMovie(
         response.data.movie,
         response.data.movie.trailer_url,
         this.cdnImageUrl,
@@ -777,11 +756,11 @@ export class KKPhimMovieProvider implements MovieProviderPort {
   /**
    * Map KKPhim movie to domain Movie entity
    */
-  private mapToMovie(
+  private async mapToMovie(
     kkphimMovie: KKPhimMovie & { actor?: string[]; director?: string[] },
     trailerUrl?: string,
     cdnUrl?: string,
-  ): Movie {
+  ): Promise<Movie> {
     const now = new Date();
     const imageCdn = cdnUrl || this.cdnImageUrl;
 
@@ -799,13 +778,16 @@ export class KKPhimMovieProvider implements MovieProviderPort {
     // Extract countries
     const country = kkphimMovie.country?.map((c) => c.name) || [];
 
-    // Build full image URLs → chuyển sang Cloudinary Fetch WebP nếu chưa phải .webp
-    const posterUrl = this.imageService.processExternalImageUrl(
+    const posterUrl = (await this.imageService.processExternalImageUrl(
       this.buildImageUrl(kkphimMovie.poster_url, imageCdn),
-    ) || undefined;
-    const backdropUrl = this.imageService.processExternalImageUrl(
+      kkphimMovie.slug,
+      'posters',
+    )) || undefined;
+    const backdropUrl = (await this.imageService.processExternalImageUrl(
       this.buildImageUrl(kkphimMovie.thumb_url, imageCdn),
-    ) || undefined;
+      kkphimMovie.slug,
+      'backdrops',
+    )) || undefined;
 
     return Movie.create(uuidv4(), {
       externalId: kkphimMovie.tmdb?.id

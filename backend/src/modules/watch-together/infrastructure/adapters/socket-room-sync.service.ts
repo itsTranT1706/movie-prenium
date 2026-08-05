@@ -6,6 +6,7 @@ import {
 import { Participant } from '../../domain/entities/participant.entity';
 import { RoomMessage } from '../../domain/entities/room-message.entity';
 import { WatchTogetherGateway } from '../gateways/watch-together.gateway';
+import { resolveImageFieldsInTree } from '@/shared/infrastructure/cdn/cdn.util';
 
 @Injectable()
 export class SocketRoomSyncService implements IRoomSyncService {
@@ -25,6 +26,7 @@ export class SocketRoomSyncService implements IRoomSyncService {
     roomId: string,
     participant: Participant,
   ): Promise<void> {
+    resolveImageFieldsInTree(participant);
     this.gateway.server.to(roomId).emit('participant-joined', participant);
   }
 
@@ -39,6 +41,7 @@ export class SocketRoomSyncService implements IRoomSyncService {
     roomId: string,
     message: RoomMessage,
   ): Promise<void> {
+    resolveImageFieldsInTree(message);
     this.gateway.server.to(roomId).emit('chat-message', message);
   }
 

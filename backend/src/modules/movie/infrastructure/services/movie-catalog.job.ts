@@ -448,15 +448,18 @@ export class MovieCatalogJob implements OnApplicationBootstrap {
         mediaType = MediaType.TV;
       }
 
-      // Xây dựng ảnh
       const posterUrl =
-        this.imageService.processExternalImageUrl(
+        (await this.imageService.processMovieImageForStorage(
           this.buildImageUrl(item.poster_url),
-        ) || null;
+          item.slug,
+          'posters',
+        )) || null;
       const backdropUrl =
-        this.imageService.processExternalImageUrl(
+        (await this.imageService.processMovieImageForStorage(
           this.buildImageUrl(item.thumb_url),
-        ) || null;
+          item.slug,
+          'backdrops',
+        )) || null;
 
       const modifiedTime = new Date(item.modified?.time || Date.now());
 
@@ -494,24 +497,8 @@ export class MovieCatalogJob implements OnApplicationBootstrap {
         modifiedAt: modifiedTime,
       };
 
-      // Preserve Cloudinary URLs; update null/non-Cloudinary fields from API (e.g. jpg→webp)
-      if (existing) {
-        if (
-          !existing.posterUrl ||
-          !existing.posterUrl.includes('res.cloudinary.com')
-        ) {
-          data.posterUrl = posterUrl;
-        }
-        if (
-          !existing.backdropUrl ||
-          !existing.backdropUrl.includes('res.cloudinary.com')
-        ) {
-          data.backdropUrl = backdropUrl;
-        }
-      } else {
-        data.posterUrl = posterUrl;
-        data.backdropUrl = backdropUrl;
-      }
+      data.posterUrl = posterUrl;
+      data.backdropUrl = backdropUrl;
 
       let savedMovie;
       if (existing) {

@@ -6,6 +6,7 @@ import {
 } from '../../domain/ports/review.repository.port';
 import { ReviewPost } from '../../domain/entities/review-post.entity';
 import { v4 as uuidv4 } from 'uuid';
+import { toStoredImagePath } from '@/shared/infrastructure/cdn/cdn.util';
 
 interface CreateReviewRequest {
   title: string;
@@ -46,6 +47,14 @@ export class CreateReviewUseCase {
 
   async execute(request: CreateReviewRequest): Promise<Result<ReviewPost>> {
     try {
+      const normalized: CreateReviewRequest = {
+        ...request,
+        thumbnail: toStoredImagePath(request.thumbnail),
+        backdrop: toStoredImagePath(request.backdrop),
+        logoUrl: toStoredImagePath(request.logoUrl),
+        images: request.images?.map((image) => toStoredImagePath(image)),
+      };
+
       const baseSlug = this.slugify(request.title);
       let slug = baseSlug;
 
@@ -56,7 +65,7 @@ export class CreateReviewUseCase {
       }
 
       const post = ReviewPost.create(uuidv4(), {
-        ...request,
+        ...normalized,
         slug,
         status: 'PUBLISHED', // Default to published for now
       });

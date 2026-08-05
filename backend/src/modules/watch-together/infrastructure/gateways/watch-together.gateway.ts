@@ -22,6 +22,7 @@ import {
   ROOM_REPOSITORY,
 } from '../../domain/ports/room.repository.port';
 import { RoomCacheService } from '../services/room-cache.service';
+import { resolveImageFieldsInTree } from '@/shared/infrastructure/cdn/cdn.util';
 
 // TODO: specialized AuthGuard for WS?
 // For now, assuming client sends JWT in auth query or header, but typical NestJS usage
@@ -156,6 +157,8 @@ export class WatchTogetherGateway
         { roomId, password },
         client.id,
       );
+
+      resolveImageFieldsInTree(result);
 
       // Track connection in memory
       this.clientRoomMap.set(client.id, { userId, roomId });
@@ -397,6 +400,7 @@ export class WatchTogetherGateway
     const room = await this.getRoomUseCase.execute(roomId);
     const participant = room?.participants?.find((p) => p.userId === userId);
     if (participant) {
+      resolveImageFieldsInTree(participant);
       this.server.to(roomId).emit('participant-joined', participant);
     }
 

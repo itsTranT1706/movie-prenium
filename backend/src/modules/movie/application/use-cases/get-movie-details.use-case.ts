@@ -134,14 +134,15 @@ export class GetMovieDetailsUseCase {
           }
 
           if (tmdbData) {
+            const logoUrl =
+              (await this.imageService.processExternalImageUrl(tmdbData.logoUrl)) ||
+              enrichedMovie.logoUrl;
             enrichedMovie = Movie.create(enrichedMovie.id, {
               ...enrichedMovie.getProps(),
               externalId: tmdbId,
               originalTitle:
                 enrichedMovie.originalTitle || tmdbData.originalTitle,
-              logoUrl:
-                this.imageService.processExternalImageUrl(tmdbData.logoUrl) ||
-                enrichedMovie.logoUrl,
+              logoUrl,
               rating: tmdbData.rating || enrichedMovie.rating,
               cast: tmdbData.cast?.length ? tmdbData.cast : enrichedMovie.cast,
               updatedAt: new Date(),

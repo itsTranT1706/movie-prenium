@@ -165,13 +165,8 @@ export class PrismaMovieRepository implements MovieRepositoryPort {
       mediaType: entity.mediaType === 'movie' ? MediaType.MOVIE : MediaType.TV,
       // Preserve existing description if new one is empty
       description: entity.description || existing?.description || undefined,
-      // Preserve existing Cloudinary URLs so KKPhim phimimg.com doesn't overwrite them
-      posterUrl: existing?.posterUrl?.includes('res.cloudinary.com')
-        ? existing.posterUrl
-        : entity.posterUrl,
-      backdropUrl: existing?.backdropUrl?.includes('res.cloudinary.com')
-        ? existing.backdropUrl
-        : entity.backdropUrl,
+      posterUrl: entity.posterUrl,
+      backdropUrl: entity.backdropUrl,
       logoUrl: entity.logoUrl,
       backdrops: entity.backdrops || [],
       posters: entity.posters || [],
@@ -249,12 +244,8 @@ export class PrismaMovieRepository implements MovieRepositoryPort {
         mediaType:
           entity.mediaType === 'movie' ? MediaType.MOVIE : MediaType.TV,
         description: entity.description || existing?.description || undefined,
-        posterUrl: existing?.posterUrl?.includes('res.cloudinary.com')
-          ? existing.posterUrl
-          : entity.posterUrl,
-        backdropUrl: existing?.backdropUrl?.includes('res.cloudinary.com')
-          ? existing.backdropUrl
-          : entity.backdropUrl,
+        posterUrl: entity.posterUrl,
+        backdropUrl: entity.backdropUrl,
         logoUrl: entity.logoUrl,
         backdrops: entity.backdrops || [],
         posters: entity.posters || [],

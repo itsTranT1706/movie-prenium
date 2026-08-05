@@ -11,6 +11,7 @@ import {
   MovieRepositoryPort,
   Movie,
 } from '@/modules/movie/domain';
+import { toStoredImagePath } from '@/shared/infrastructure/cdn/cdn.util';
 
 export interface AddFavoriteInput {
   userId: string;
@@ -115,8 +116,8 @@ export class AddFavoriteUseCase {
         originalTitle: input.movieData.originalTitle,
         mediaType: input.movieData.mediaType || 'movie',
         description: input.movieData.description,
-        posterUrl: input.movieData.posterUrl,
-        backdropUrl: input.movieData.backdropUrl,
+        posterUrl: toStoredImagePath(input.movieData.posterUrl),
+        backdropUrl: toStoredImagePath(input.movieData.backdropUrl),
         trailerUrl: input.movieData.trailerUrl,
         releaseDate: input.movieData.releaseDate
           ? new Date(input.movieData.releaseDate)

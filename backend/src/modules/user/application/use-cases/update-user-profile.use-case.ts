@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { Result } from '@/shared/domain';
 import { User, USER_REPOSITORY, UserRepositoryPort } from '../../domain';
 import { UpdateUserDto } from '../dto/update-user.dto';
+import { toStoredImagePath } from '@/shared/infrastructure/cdn/cdn.util';
 
 export interface UpdateUserProfileInput {
   userId: string;
@@ -32,11 +33,11 @@ export class UpdateUserProfileUseCase {
     }
 
     if (input.updateData.avatar !== undefined) {
-      user.updateAvatar(input.updateData.avatar);
+      user.updateAvatar(toStoredImagePath(input.updateData.avatar));
     }
 
     if (input.updateData.backdrop !== undefined) {
-      user.updateBackdrop(input.updateData.backdrop);
+      user.updateBackdrop(toStoredImagePath(input.updateData.backdrop));
     }
 
     if (input.updateData.bio !== undefined) {

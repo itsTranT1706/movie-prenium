@@ -1,40 +1,26 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { v2 as cloudinary } from 'cloudinary';
+import { v4 as uuidv4 } from 'uuid';
 import * as sharp from 'sharp';
+import { B2Service } from '../../shared/infrastructure/b2/b2.service';
+import { toStoredImagePath } from '../../shared/infrastructure/cdn/cdn.util';
 
 @Injectable()
 export class ImageService {
   private readonly logger = new Logger(ImageService.name);
+  private readonly b2PublicUrl: string;
 
-  constructor(private readonly configService: ConfigService) {
-    const cloud_name = this.configService.get<string>('CLOUDINARY_CLOUD_NAME');
-    const api_key = this.configService.get<string>('CLOUDINARY_API_KEY');
-    const api_secret = this.configService.get<string>('CLOUDINARY_API_SECRET');
-
-    if (!cloud_name || !api_key || !api_secret) {
-      this.logger.warn('Cloudinary credentials are not fully defined in .env');
-    }
-
-    cloudinary.config({
-      cloud_name,
-      api_key,
-      api_secret,
-    });
+  constructor(private readonly b2: B2Service) {
+    this.b2PublicUrl =
+      process.env.B2_PUBLIC_URL ||
+      `https://${process.env.B2_BUCKET || 'phephim'}.s3.us-west-004.backblazeb2.com`;
   }
 
-  /**
-   * Upload an image file buffer directly to Cloudinary via upload_stream
-   * @param file The file object from Multer
-   * @param folder Optional folder name on Cloudinary (defaults to 'general')
-   */
   async uploadImage(file: any, folder: string = 'general'): Promise<string> {
     try {
       this.logger.log(
         `Processing image: ${file.originalname} (${file.size} bytes)`,
       );
 
-      // 1. Convert to WebP and optimize with sharp to save bandwidth
       const webpBuffer = await sharp(file.buffer)
         .webp({ quality: 80, effort: 4 })
         .toBuffer();
@@ -43,40 +29,67 @@ export class ImageService {
         `Image converted to WebP: ${webpBuffer.length} bytes (Reduced: ${Math.round((1 - webpBuffer.length / file.buffer.length) * 100)}%)`,
       );
 
-      // 2. Upload to Cloudinary via stream
-      return new Promise((resolve, reject) => {
-        const uploadStream = cloudinary.uploader.upload_stream(
-          { folder: folder || 'general', format: 'webp' },
-          (error, result) => {
-            if (error) return reject(error);
-            if (result) return resolve(result.secure_url);
-            reject(new Error('Unknown upload error'));
-          },
-        );
-        uploadStream.end(webpBuffer);
-      });
+      const key = `images/${folder}/${uuidv4()}.webp`;
+      await this.b2.uploadFile(key, webpBuffer, 'image/webp');
+      return key;
     } catch (error) {
       this.logger.error(`Failed to upload image: ${error.message}`);
       throw error;
     }
   }
 
-  /**
-   * Convert external image URL to Cloudinary Fetch API URL (WebP).
-   * Chỉ bỏ qua nếu đã là .webp hoặc đã qua Cloudinary.
-   */
-  processExternalImageUrl(url?: string | null): string | null | undefined {
+  async processExternalImageUrl(
+    url?: string | null,
+    slug?: string | null,
+    folder?: 'posters' | 'backdrops',
+  ): Promise<string | null | undefined> {
     if (!url) return url;
-    if (url.includes('res.cloudinary.com') || url.endsWith('.webp')) return url;
+    if (url.startsWith(this.b2PublicUrl)) return toStoredImagePath(url);
+    if (slug) {
+      return this.processMovieImageForStorage(url, slug, folder || 'posters');
+    }
+    return url;
+  }
+
+  /**
+   * Downloads an external image, converts to WebP and uploads to B2 under
+   * `{folder}/{slug}.webp` (matching the batch migration naming so the two
+   * never collide). Skips when the key already exists. Returns the stored path
+   * (no CDN domain) so callers write paths into the DB. Used by WRITE paths
+   * such as the periodic movie sync cron job.
+   */
+  async processMovieImageForStorage(
+    url?: string | null,
+    slug?: string | null,
+    folder: 'posters' | 'backdrops' = 'posters',
+  ): Promise<string | null | undefined> {
+    if (!url) return url;
+    if (url.startsWith(this.b2PublicUrl)) return toStoredImagePath(url);
+    if (url.endsWith('.webp')) return url;
+
+    if (!slug) {
+      this.logger.warn(`No slug for image, falling back to original URL: ${url}`);
+      return url;
+    }
+
+    const key = `${folder}/${slug}.webp`;
+    if (await this.b2.headExists(key)) {
+      return key;
+    }
 
     try {
-      return cloudinary.url(url, {
-        type: 'fetch',
-        fetch_format: 'webp',
-        secure: true,
-      });
-    } catch (e) {
-      this.logger.error(`Failed to process external image url: ${e.message}`);
+      const response = await fetch(url, { signal: AbortSignal.timeout(30000) });
+      if (!response.ok) {
+        this.logger.warn(`Failed to download image (${response.status}): ${url}`);
+        return url;
+      }
+      const buffer = Buffer.from(await response.arrayBuffer());
+      const webpBuffer = await sharp(buffer).webp({ quality: 80, effort: 4 }).toBuffer();
+      await this.b2.uploadFile(key, webpBuffer, 'image/webp');
+      this.logger.log(`Uploaded image to B2: ${key}`);
+      return key;
+    } catch (error) {
+      this.logger.error(`Failed to process movie image to B2: ${error.message}`);
       return url;
     }
   }

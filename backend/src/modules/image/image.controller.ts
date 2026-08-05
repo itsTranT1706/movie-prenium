@@ -13,6 +13,7 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ImageService } from './image.service';
+import { resolveImageUrl } from '../../shared/infrastructure/cdn/cdn.util';
 
 @Controller('images')
 export class ImageController {
@@ -40,10 +41,10 @@ export class ImageController {
       size: file.size,
       folder: folder || 'general',
     });
-    const url = await this.imageService.uploadImage(file, folder);
+    const path = await this.imageService.uploadImage(file, folder);
     return {
       success: true,
-      data: { url },
+      data: { url: resolveImageUrl(path) },
     };
   }
 }

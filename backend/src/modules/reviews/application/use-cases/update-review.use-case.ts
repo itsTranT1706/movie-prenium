@@ -5,6 +5,7 @@ import {
   ReviewRepositoryPort,
 } from '../../domain/ports/review.repository.port';
 import { ReviewPost } from '../../domain/entities/review-post.entity';
+import { toStoredImagePath } from '@/shared/infrastructure/cdn/cdn.util';
 
 interface UpdateReviewRequest {
   id: string;
@@ -53,6 +54,17 @@ export class UpdateReviewUseCase {
       const updates: any = { ...request };
       delete updates.id;
       delete updates.categoryIds;
+
+      if (request.thumbnail !== undefined)
+        updates.thumbnail = toStoredImagePath(request.thumbnail);
+      if (request.backdrop !== undefined)
+        updates.backdrop = toStoredImagePath(request.backdrop);
+      if (request.logoUrl !== undefined)
+        updates.logoUrl = toStoredImagePath(request.logoUrl);
+      if (request.images !== undefined)
+        updates.images = request.images.map((image) =>
+          toStoredImagePath(image),
+        );
 
       if (request.title && request.title !== existingReview.title) {
         updates.slug = this.slugify(request.title);

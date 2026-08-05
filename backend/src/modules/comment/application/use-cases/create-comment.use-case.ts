@@ -14,6 +14,7 @@ import {
   SPAM_DETECTOR,
 } from '../../domain/ports/spam-detector.port';
 import { Comment } from '../../domain/entities';
+import { toStoredImagePath } from '@/shared/infrastructure/cdn/cdn.util';
 
 export interface CreateCommentInput {
   userId: string;
@@ -72,7 +73,7 @@ export class CreateCommentUseCase {
       userId: input.userId,
       movieId: input.movieId,
       content: trimmedContent,
-      imageUrl: input.imageUrl,
+      imageUrl: toStoredImagePath(input.imageUrl),
       isSpoiler: input.isSpoiler ?? false,
       parentId: null,
     });

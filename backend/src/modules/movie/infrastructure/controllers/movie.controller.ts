@@ -30,7 +30,6 @@ import { BilingualCacheService } from '../services/bilingual-cache.service';
 import { MovieCacheService } from '../services/movie-cache.service';
 import { GeminiEmbeddingService } from '../services/gemini-embedding.service';
 import { PrismaService } from '@/shared/infrastructure/prisma/prisma.service';
-import { ImageService } from '@/modules/image/image.service';
 import { QdrantService } from '../services/qdrant.service';
 
 /**
@@ -60,7 +59,6 @@ export class MovieController {
     private readonly prisma: PrismaService,
     private readonly bilingualCacheService: BilingualCacheService,
     private readonly movieCache: MovieCacheService,
-    private readonly imageService: ImageService,
     private readonly geminiEmbedding: GeminiEmbeddingService,
     private readonly qdrant: QdrantService,
   ) {}
@@ -964,8 +962,6 @@ export class MovieController {
         success: true,
         data: companies.map((c) => ({
           ...c,
-          logoUrl: this.imageService.processExternalImageUrl(c.logoUrl),
-          backdropUrl: this.imageService.processExternalImageUrl(c.backdropUrl),
         })),
         pagination: {
           total,
@@ -1007,10 +1003,6 @@ export class MovieController {
         success: true,
         data: {
           ...company,
-          logoUrl: this.imageService.processExternalImageUrl(company.logoUrl),
-          backdropUrl: this.imageService.processExternalImageUrl(
-            company.backdropUrl,
-          ),
           movies: company.movies.map((movie) =>
             this.toMovieCardResponse(movie),
           ),

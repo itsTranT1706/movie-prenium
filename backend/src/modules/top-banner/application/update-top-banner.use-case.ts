@@ -5,6 +5,7 @@ import {
   TopBanner,
 } from '../domain';
 import { MOVIE_SYNC_PORT, MovieSyncPort } from '@/modules/movie/domain';
+import { toStoredImagePath } from '@/shared/infrastructure/cdn/cdn.util';
 
 export interface UpdateTopBannerInput {
   id: string;
@@ -70,10 +71,12 @@ export class UpdateTopBannerUseCase {
       if (input.mediaType !== undefined) updateData.mediaType = input.mediaType;
       if (input.description !== undefined)
         updateData.description = input.description;
-      if (input.posterUrl !== undefined) updateData.posterUrl = input.posterUrl;
+      if (input.posterUrl !== undefined)
+        updateData.posterUrl = toStoredImagePath(input.posterUrl);
       if (input.backdropUrl !== undefined)
-        updateData.backdropUrl = input.backdropUrl;
-      if (input.logoUrl !== undefined) updateData.logoUrl = input.logoUrl;
+        updateData.backdropUrl = toStoredImagePath(input.backdropUrl);
+      if (input.logoUrl !== undefined)
+        updateData.logoUrl = toStoredImagePath(input.logoUrl);
       if (input.trailerUrl !== undefined)
         updateData.trailerUrl = input.trailerUrl;
       if (input.releaseDate !== undefined)

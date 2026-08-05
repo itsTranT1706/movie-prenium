@@ -46,7 +46,7 @@ export class GetMovieCastUseCase {
           // Convert all actor profileUrls to Cloudinary WebP
           for (const actor of tmdbCast) {
             actor.profileUrl =
-              this.imageService.processExternalImageUrl(actor.profileUrl) ??
+              (await this.imageService.processExternalImageUrl(actor.profileUrl)) ??
               null;
           }
 

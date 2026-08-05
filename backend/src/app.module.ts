@@ -6,11 +6,13 @@ import appConfig from './config/app.config';
 import tmdbConfig from './config/tmdb.config';
 
 import kkphimConfig from './config/kkphim.config';
+import b2Config from './config/b2.config';
 import { PrismaModule } from '@/shared/infrastructure/prisma/prisma.module';
 import { TMDBModule } from './shared/infrastructure/tmdb';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { UpstashRedisModule } from './shared/infrastructure/redis/upstash-redis.module';
 import { CryptoModule } from './shared/infrastructure/crypto/crypto.module';
+import { CdnModule } from './shared/infrastructure/cdn/cdn.module';
 
 // Domain Modules
 import { AuthModule } from './modules/auth/infrastructure/auth.module';
@@ -43,7 +45,7 @@ import { SearchHistoryModule } from './modules/search-history/search-history.mod
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
-      load: [databaseConfig, appConfig, tmdbConfig, kkphimConfig],
+      load: [databaseConfig, appConfig, tmdbConfig, kkphimConfig, b2Config],
     }),
     ScheduleModule.forRoot(),
     PrismaModule,
@@ -51,6 +53,7 @@ import { SearchHistoryModule } from './modules/search-history/search-history.mod
     UpstashRedisModule,
     CryptoModule,
     EventEmitterModule.forRoot(),
+    CdnModule,
     AuthModule,
     UserModule,
     UserEventModule,

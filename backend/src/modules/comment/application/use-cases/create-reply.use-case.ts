@@ -27,6 +27,7 @@ export interface CreateReplyInput {
 }
 
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { toStoredImagePath } from '@/shared/infrastructure/cdn/cdn.util';
 
 @Injectable()
 export class CreateReplyUseCase {
@@ -88,7 +89,7 @@ export class CreateReplyUseCase {
       userId: input.userId,
       movieId: parentComment.movieId,
       content: trimmedContent,
-      imageUrl: input.imageUrl,
+      imageUrl: toStoredImagePath(input.imageUrl),
       isSpoiler: input.isSpoiler ?? false,
       parentId: input.parentId,
       repliedToUserId: input.repliedToUserId,

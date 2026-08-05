@@ -9,6 +9,7 @@ import {
   PASSWORD_SERVICE,
   PasswordServicePort,
 } from '@/shared/ports/password.port';
+import { toStoredImagePath } from '@/shared/infrastructure/cdn/cdn.util';
 
 @Injectable()
 export class CreateRoomUseCase {
@@ -32,8 +33,8 @@ export class CreateRoomUseCase {
       currentEpisode: dto.currentEpisode,
       serverIndex: dto.serverIndex,
       title: dto.title,
-      posterUrl: dto.posterUrl,
-      backdropUrl: dto.backdropUrl,
+      posterUrl: toStoredImagePath(dto.posterUrl),
+      backdropUrl: toStoredImagePath(dto.backdropUrl),
       visibility: dto.visibility as RoomVisibility,
       password: hashedPassword,
       maxParticipants: dto.maxParticipants,

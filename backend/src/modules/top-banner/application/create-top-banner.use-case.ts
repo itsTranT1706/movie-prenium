@@ -5,6 +5,7 @@ import {
   TopBanner,
 } from '../domain';
 import { MOVIE_SYNC_PORT, MovieSyncPort } from '@/modules/movie/domain';
+import { toStoredImagePath } from '@/shared/infrastructure/cdn/cdn.util';
 
 export interface CreateTopBannerInput {
   externalId?: string;
@@ -75,9 +76,9 @@ export class CreateTopBannerUseCase {
         originalTitle: input.originalTitle || null,
         mediaType: input.mediaType || 'MOVIE',
         description: input.description || null,
-        posterUrl: input.posterUrl || null,
-        backdropUrl: input.backdropUrl || null,
-        logoUrl: input.logoUrl || null,
+        posterUrl: toStoredImagePath(input.posterUrl) || null,
+        backdropUrl: toStoredImagePath(input.backdropUrl) || null,
+        logoUrl: toStoredImagePath(input.logoUrl) || null,
         trailerUrl: input.trailerUrl || null,
         releaseDate: input.releaseDate || null,
         duration: input.duration || null,
