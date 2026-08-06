@@ -448,21 +448,6 @@ export class MovieCatalogJob implements OnApplicationBootstrap {
         mediaType = MediaType.TV;
       }
 
-      const posterUrl =
-        (await this.imageService.processMovieImageForStorage(
-          this.buildImageUrl(item.poster_url),
-          item.slug,
-          'movies/poster',
-        )) || null;
-      const backdropUrl =
-        (await this.imageService.processMovieImageForStorage(
-          this.buildImageUrl(item.thumb_url),
-          item.slug,
-          'movies/backdrop',
-        )) || null;
-
-      const modifiedTime = new Date(item.modified?.time || Date.now());
-
       const externalId = item.tmdb?.id ? String(item.tmdb.id) : null;
       let existing: any = null;
 
@@ -471,6 +456,15 @@ export class MovieCatalogJob implements OnApplicationBootstrap {
           where: { slug: item.slug },
         });
       }
+
+      const rawPosterUrl = this.buildImageUrl(item.poster_url);
+      const rawBackdropUrl = this.buildImageUrl(item.thumb_url);
+
+      // Avoid reverting B2 paths to KKPhim paths if they are already processed
+      const posterUrl = (existing && existing.posterUrl?.startsWith('movies/poster/')) ? existing.posterUrl : rawPosterUrl;
+      const backdropUrl = (existing && existing.backdropUrl?.startsWith('movies/backdrop/')) ? existing.backdropUrl : rawBackdropUrl;
+
+      const modifiedTime = new Date(item.modified?.time || Date.now());
 
       const isMovieComplete =
         item.status === 'completed' ||
@@ -520,6 +514,13 @@ export class MovieCatalogJob implements OnApplicationBootstrap {
         'movie.saved',
         new MovieSavedEvent(savedMovie.id, savedMovie.mediaType),
       );
+      
+      // Delegate async image upload via event
+      this.eventEmitter.emit('movie.image.upload_requested', {
+        slug: item.slug,
+        posterUrl: rawPosterUrl,
+        backdropUrl: rawBackdropUrl,
+      });
     } catch (err) {
       this.logger.error(
         `❌ [MovieCatalogJob] Failed to upsert movie ${item.slug}: ${err.message}`,

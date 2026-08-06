@@ -3,13 +3,18 @@ import { v4 as uuidv4 } from 'uuid';
 import * as sharp from 'sharp';
 import { B2Service } from '../../shared/infrastructure/b2/b2.service';
 import { toStoredImagePath } from '../../shared/infrastructure/cdn/cdn.util';
+import { PrismaService } from '../../shared/infrastructure/prisma/prisma.service';
+import { OnEvent } from '@nestjs/event-emitter';
 
 @Injectable()
 export class ImageService {
   private readonly logger = new Logger(ImageService.name);
   private readonly b2PublicUrl: string;
 
-  constructor(private readonly b2: B2Service) {
+  constructor(
+    private readonly b2: B2Service,
+    private readonly prisma: PrismaService,
+  ) {
     this.b2PublicUrl =
       process.env.B2_PUBLIC_URL ||
       `https://${process.env.B2_BUCKET || 'phephim'}.s3.us-west-004.backblazeb2.com`;
@@ -65,7 +70,7 @@ export class ImageService {
   ): Promise<string | null | undefined> {
     if (!url) return url;
     if (url.startsWith(this.b2PublicUrl)) return toStoredImagePath(url);
-    if (url.endsWith('.webp')) return url;
+    if (url.endsWith('.webp') && !url.startsWith('http')) return url;
 
     if (!slug) {
       this.logger.warn(`No slug for image, falling back to original URL: ${url}`);
@@ -91,6 +96,36 @@ export class ImageService {
     } catch (error) {
       this.logger.error(`Failed to process movie image to B2: ${error.message}`);
       return url;
+    }
+  }
+
+  @OnEvent('movie.image.upload_requested')
+  async handleImageUploadAsync(payload: { slug: string; posterUrl: string | null; backdropUrl: string | null }) {
+    try {
+      const updates: any = {};
+      if (payload.posterUrl && !payload.posterUrl.startsWith('movies/poster/')) {
+        const key = await this.processMovieImageForStorage(payload.posterUrl, payload.slug, 'movies/poster');
+        if (key && key !== payload.posterUrl) {
+          updates.posterUrl = key;
+        }
+      }
+      
+      if (payload.backdropUrl && !payload.backdropUrl.startsWith('movies/backdrop/')) {
+         const key = await this.processMovieImageForStorage(payload.backdropUrl, payload.slug, 'movies/backdrop');
+         if (key && key !== payload.backdropUrl) {
+           updates.backdropUrl = key;
+         }
+      }
+
+      if (Object.keys(updates).length > 0) {
+        await this.prisma.movie.updateMany({
+          where: { slug: payload.slug },
+          data: updates,
+        });
+        this.logger.log(`Async image upload completed and DB updated for slug: ${payload.slug}`);
+      }
+    } catch (error) {
+      this.logger.error(`Error in handleImageUploadAsync for ${payload.slug}: ${error.message}`);
     }
   }
 }
