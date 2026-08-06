@@ -452,13 +452,13 @@ export class MovieCatalogJob implements OnApplicationBootstrap {
         (await this.imageService.processMovieImageForStorage(
           this.buildImageUrl(item.poster_url),
           item.slug,
-          'posters',
+          'movies/poster',
         )) || null;
       const backdropUrl =
         (await this.imageService.processMovieImageForStorage(
           this.buildImageUrl(item.thumb_url),
           item.slug,
-          'backdrops',
+          'movies/backdrop',
         )) || null;
 
       const modifiedTime = new Date(item.modified?.time || Date.now());
