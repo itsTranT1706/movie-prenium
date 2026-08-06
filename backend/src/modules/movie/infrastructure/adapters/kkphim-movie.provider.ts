@@ -781,12 +781,12 @@ export class KKPhimMovieProvider implements MovieProviderPort {
     const posterUrl = (await this.imageService.processExternalImageUrl(
       this.buildImageUrl(kkphimMovie.poster_url, imageCdn),
       kkphimMovie.slug,
-      'posters',
+      'movies/poster',
     )) || undefined;
     const backdropUrl = (await this.imageService.processExternalImageUrl(
       this.buildImageUrl(kkphimMovie.thumb_url, imageCdn),
       kkphimMovie.slug,
-      'backdrops',
+      'movies/backdrop',
     )) || undefined;
 
     return Movie.create(uuidv4(), {
