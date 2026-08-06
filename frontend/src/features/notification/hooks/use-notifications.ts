@@ -38,7 +38,7 @@ function connectSharedSSE(token: string, queryClient: any) {
   }
 
   sharedToken = token;
-  const apiBase = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+  const apiBase = typeof window === 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001') : '';
   const baseUrl = apiBase.includes('/api/v1') ? apiBase : `${apiBase}/api/v1`;
   const sseUrl = `${baseUrl}/sync/live?token=${token}`;
 
