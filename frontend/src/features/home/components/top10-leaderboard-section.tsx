@@ -57,17 +57,35 @@ export default function Top10LeaderboardSection() {
                         <TrendingUp className="w-5 h-5 sm:w-6 sm:h-6 text-green-500 animate-pulse shrink-0" strokeWidth={3} />
                     </h2>
                     
-                    {/* PhePhim Design System: TabSwitcher */}
-                    <TabSwitcher
-                        tabs={[
-                            { value: 'daily', label: 'Hôm nay' },
-                            { value: 'weekly', label: 'Tuần này' },
-                            { value: 'monthly', label: 'Tháng này' }
-                        ] satisfies TabItem<TopTimeframe>[]}
-                        value={timeframe}
-                        onChange={setTimeframe}
-                        className="flex-shrink-0"
-                    />
+                    {/* PhePhim Design System: TabSwitcher for Desktop, Dropdown for Mobile */}
+                    <div className="flex-shrink-0">
+                        <div className="hidden sm:block">
+                            <TabSwitcher
+                                tabs={[
+                                    { value: 'daily', label: 'Hôm nay' },
+                                    { value: 'weekly', label: 'Tuần này' },
+                                    { value: 'monthly', label: 'Tháng này' }
+                                ] satisfies TabItem<TopTimeframe>[]}
+                                value={timeframe}
+                                onChange={setTimeframe}
+                                className="flex-shrink-0"
+                            />
+                        </div>
+                        <div className="sm:hidden relative">
+                            <select
+                                value={timeframe}
+                                onChange={(e) => setTimeframe(e.target.value as TopTimeframe)}
+                                className="appearance-none bg-[#16161c] border border-white/10 text-white text-xs font-bold py-2 pl-3 pr-8 rounded-full outline-none focus:border-red-500/50"
+                            >
+                                <option value="daily">Hôm nay</option>
+                                <option value="weekly">Tuần này</option>
+                                <option value="monthly">Tháng này</option>
+                            </select>
+                            <div className="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none">
+                                <ChevronRight className="w-3.5 h-3.5 text-white/50 rotate-90" />
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
                 <Carousel
@@ -77,20 +95,20 @@ export default function Top10LeaderboardSection() {
                 >
                     <div className="relative group">
                         {/* Custom Vertically-Stacked Pill Navigation */}
-                        <div className="absolute right-[-10px] md:right-[-20px] top-1/2 -translate-y-1/2 flex flex-col gap-2 z-40 h-[215px] sm:h-[245px] md:h-[280px] lg:h-[315px] w-8 md:w-10">
+                        <div className="absolute right-[-10px] md:right-[-20px] top-1/2 -translate-y-1/2 flex flex-col gap-2 z-40 h-[165px] sm:h-[245px] md:h-[280px] lg:h-[315px] w-7 sm:w-8 md:w-10">
                             <button
                                 onClick={() => api?.scrollNext()}
                                 className="flex-1 bg-[#2a2a30]/90 border border-white/5 text-white/90 hover:bg-white hover:text-black rounded-lg flex items-center justify-center transition-all duration-300 pointer-events-auto active:scale-[0.98] shadow-2xl cursor-pointer"
                                 aria-label="Next"
                             >
-                                <ChevronRight className="w-5 h-5 md:w-6 md:h-6" />
+                                <ChevronRight className="w-4 h-4 sm:w-5 sm:h-5 md:w-6 md:h-6" />
                             </button>
                             <button
                                 onClick={() => api?.scrollPrev()}
                                 className="flex-1 bg-[#16161c]/90 border border-white/5 text-white/40 hover:bg-white hover:text-black rounded-lg flex items-center justify-center transition-all duration-300 pointer-events-auto active:scale-[0.98] shadow-2xl cursor-pointer"
                                 aria-label="Previous"
                             >
-                                <ChevronLeft className="w-5 h-5 md:w-6 md:h-6" />
+                                <ChevronLeft className="w-4 h-4 sm:w-5 sm:h-5 md:w-6 md:h-6" />
                             </button>
                         </div>
 
@@ -99,7 +117,7 @@ export default function Top10LeaderboardSection() {
                                 // Loading Skeletons
                                 Array.from({ length: 5 }).map((_, idx) => (
                                     <CarouselItem key={idx} className="pl-4 basis-auto">
-                                        <div className="w-[200px] sm:w-[235px] md:w-[265px] lg:w-[290px] h-[215px] sm:h-[245px] md:h-[280px] lg:h-[315px] animate-pulse bg-white/5 rounded-lg" />
+                                        <div className="w-[150px] sm:w-[235px] md:w-[265px] lg:w-[290px] h-[165px] sm:h-[245px] md:h-[280px] lg:h-[315px] animate-pulse bg-white/5 rounded-lg" />
                                     </CarouselItem>
                                 ))
                             ) : (
@@ -131,12 +149,12 @@ function Top10LeaderboardCard({ movie, index }: { movie: any, index: number }) {
     };
 
     return (
-        <div className="flex relative group/card w-[200px] sm:w-[235px] md:w-[265px] lg:w-[290px] h-[215px] sm:h-[245px] md:h-[280px] lg:h-[315px]">
+        <div className="flex relative group/card w-[150px] sm:w-[235px] md:w-[265px] lg:w-[290px] h-[165px] sm:h-[245px] md:h-[280px] lg:h-[315px]">
             {/* Left Column: Number and Title */}
-            <div className="flex flex-col items-end justify-end w-12 sm:w-15 md:w-18 lg:w-20 flex-shrink-0 z-20 pb-0 pr-3">
+            <div className="flex flex-col items-end justify-end w-10 sm:w-14 md:w-18 lg:w-20 flex-shrink-0 z-20 pb-0 pr-2 sm:pr-3">
                 {/* Vertical Title (reads from bottom to top) */}
                 <div 
-                    className="text-white text-xs sm:text-sm md:text-base lg:text-[17px] font-black truncate opacity-90 whitespace-nowrap -mb-4 sm:-mb-6 md:-mb-8 lg:-mb-10"
+                    className="text-white text-[10px] sm:text-sm md:text-base lg:text-[17px] font-black truncate opacity-90 whitespace-nowrap -mb-3 sm:-mb-6 md:-mb-8 lg:-mb-10"
                     style={{ 
                         writingMode: 'vertical-rl', 
                         transform: 'rotate(180deg)',
@@ -147,7 +165,7 @@ function Top10LeaderboardCard({ movie, index }: { movie: any, index: number }) {
                     {movie.title}
                 </div>
                 {/* Hollow Number via SVG */}
-                <div className="w-full h-20 sm:h-24 md:h-[110px] lg:h-[125px] flex items-end justify-end pointer-events-none select-none">
+                <div className="w-full h-14 sm:h-24 md:h-[110px] lg:h-[125px] flex items-end justify-end pointer-events-none select-none">
                     <svg
                         width="100%"
                         height="100%"
