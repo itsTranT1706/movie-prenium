@@ -58,10 +58,7 @@ export function MoviesFilterPage({
         search: initialSearchQuery || (searchParams ? searchParams.get('q') || searchParams.get('search') || '' : ''),
         genres: (searchParams ? searchParams.get('genres')?.split(',').filter(Boolean) : null) || initialFilters.genres || [],
         countries: (searchParams ? searchParams.get('countries')?.split(',').filter(Boolean) : null) || initialFilters.countries || [],
-        yearRange: [
-            searchParams ? (searchParams.get('yearFrom') ? Number(searchParams.get('yearFrom')) : (initialFilters.yearRange?.[0] || FILTER_DEFAULTS.YEAR_FROM)) : FILTER_DEFAULTS.YEAR_FROM,
-            searchParams ? (searchParams.get('yearTo') ? Number(searchParams.get('yearTo')) : (initialFilters.yearRange?.[1] || FILTER_DEFAULTS.YEAR_TO)) : FILTER_DEFAULTS.YEAR_TO
-        ],
+        year: searchParams ? (searchParams.get('year') ? Number(searchParams.get('year')) : initialFilters.year) : undefined,
         languages: (searchParams ? searchParams.get('languages')?.split(',').filter(Boolean) : null) || initialFilters.languages || [],
         sort: (searchParams ? searchParams.get('sort') || undefined : undefined) || initialFilters.sort,
         rating: (searchParams ? searchParams.get('rating') || undefined : undefined) || initialFilters.rating,
@@ -92,8 +89,7 @@ export function MoviesFilterPage({
         const urlSearch = searchParams.get('q') || searchParams.get('search') || '';
         const urlGenres = (searchParams.has('genres') ? searchParams.get('genres')?.split(',').filter(Boolean) : null) || initialFilters.genres || [];
         const urlCountries = (searchParams.has('countries') ? searchParams.get('countries')?.split(',').filter(Boolean) : null) || initialFilters.countries || [];
-        const urlYearFrom = searchParams.has('yearFrom') ? Number(searchParams.get('yearFrom')) : (initialFilters.yearRange?.[0] || FILTER_DEFAULTS.YEAR_FROM);
-        const urlYearTo = searchParams.has('yearTo') ? Number(searchParams.get('yearTo')) : (initialFilters.yearRange?.[1] || FILTER_DEFAULTS.YEAR_TO);
+        const urlYear = searchParams.has('year') ? Number(searchParams.get('year')) : initialFilters.year;
         const urlLanguages = (searchParams.has('languages') ? searchParams.get('languages')?.split(',').filter(Boolean) : null) || initialFilters.languages || [];
         const urlSort = (searchParams.has('sort') ? searchParams.get('sort') : undefined) || initialFilters.sort;
         const urlRating = (searchParams.has('rating') ? searchParams.get('rating') : undefined) || initialFilters.rating;
@@ -103,8 +99,7 @@ export function MoviesFilterPage({
             filters.search !== urlSearch ||
             JSON.stringify(filters.genres) !== JSON.stringify(urlGenres) ||
             JSON.stringify(filters.countries) !== JSON.stringify(urlCountries) ||
-            filters.yearRange[0] !== urlYearFrom ||
-            filters.yearRange[1] !== urlYearTo ||
+            filters.year !== urlYear ||
             JSON.stringify(filters.languages) !== JSON.stringify(urlLanguages) ||
             filters.sort !== urlSort ||
             filters.rating !== urlRating ||
@@ -115,7 +110,7 @@ export function MoviesFilterPage({
                 search: urlSearch,
                 genres: urlGenres,
                 countries: urlCountries,
-                yearRange: [urlYearFrom, urlYearTo],
+                year: urlYear,
                 languages: urlLanguages,
                 sort: urlSort,
                 rating: urlRating,
@@ -187,8 +182,6 @@ export function MoviesFilterPage({
                     search: filters.search || undefined,
                     genres: filters.genres.length > 0 ? filters.genres : undefined,
                     countries: filters.countries.length > 0 ? filters.countries : undefined,
-                    yearFrom: filters.yearRange[0] !== FILTER_DEFAULTS.YEAR_FROM ? filters.yearRange[0] : undefined,
-                    yearTo: filters.yearRange[1] !== FILTER_DEFAULTS.YEAR_TO ? filters.yearRange[1] : undefined,
                     year: filters.year,
                     languages: filters.languages.length > 0 ? filters.languages : undefined,
                     type: filters.type,
@@ -273,10 +266,7 @@ export function MoviesFilterPage({
         if (newFilters.search) params.set('search', newFilters.search);
         if (newFilters.genres?.length) params.set('genres', newFilters.genres.join(','));
         if (newFilters.countries?.length) params.set('countries', newFilters.countries.join(','));
-        if (newFilters.yearRange[0] !== FILTER_DEFAULTS.YEAR_FROM || newFilters.yearRange[1] !== FILTER_DEFAULTS.YEAR_TO) {
-            params.set('yearFrom', String(newFilters.yearRange[0]));
-            params.set('yearTo', String(newFilters.yearRange[1]));
-        }
+        if (newFilters.year) params.set('year', String(newFilters.year));
         if (newFilters.languages?.length) params.set('languages', newFilters.languages.join(','));
         if (newFilters.sort) params.set('sort', newFilters.sort);
         if (newFilters.rating) params.set('rating', String(newFilters.rating));
@@ -443,7 +433,7 @@ export function MoviesFilterPage({
                                         search: '',
                                         genres: [],
                                         countries: [],
-                                        yearRange: [FILTER_DEFAULTS.YEAR_FROM, FILTER_DEFAULTS.YEAR_TO],
+                                        year: undefined,
                                         languages: [],
                                     })}
                                     className="mt-8 px-8 py-3 rounded-xl bg-white text-black font-bold hover:bg-gray-200 transition-all active:scale-95"

@@ -2,12 +2,11 @@ export interface FilterState {
     search: string;
     genres: string[];
     countries: string[];
-    yearRange: [number, number];
     languages: string[];
     type?: string;
     sort?: string;
     rating?: string;
-    year?: number; // Single year selection if preferred
+    year?: number; 
 }
 
 export const MOVIE_TYPES = [
@@ -100,9 +99,7 @@ export function hasActiveFilters(filters: FilterState): boolean {
         filters.type !== undefined ||
         filters.sort !== undefined ||
         filters.rating !== undefined ||
-        filters.year !== undefined ||
-        filters.yearRange[0] !== FILTER_DEFAULTS.YEAR_FROM ||
-        filters.yearRange[1] !== FILTER_DEFAULTS.YEAR_TO
+        filters.year !== undefined
     );
 }
 
@@ -115,9 +112,7 @@ export function countActiveFilters(filters: FilterState): number {
         (filters.type ? 1 : 0) +
         (filters.sort ? 1 : 0) +
         (filters.rating ? 1 : 0) +
-        (filters.year ? 1 : 0) +
-        (filters.yearRange[0] !== FILTER_DEFAULTS.YEAR_FROM ||
-            filters.yearRange[1] !== FILTER_DEFAULTS.YEAR_TO ? 1 : 0)
+        (filters.year ? 1 : 0)
     );
 }
 
@@ -130,8 +125,7 @@ export function isUsingOnlyInitialFilters(
         filters.search === (initialSearchQuery || '') &&
         JSON.stringify(filters.genres) === JSON.stringify(initialFilters.genres || []) &&
         JSON.stringify(filters.countries) === JSON.stringify(initialFilters.countries || []) &&
-        filters.yearRange[0] === (initialFilters.yearRange?.[0] || FILTER_DEFAULTS.YEAR_FROM) &&
-        filters.yearRange[1] === (initialFilters.yearRange?.[1] || FILTER_DEFAULTS.YEAR_TO) &&
+        filters.year === initialFilters.year &&
         JSON.stringify(filters.languages) === JSON.stringify(initialFilters.languages || []) &&
         filters.sort === (initialFilters.sort || undefined) &&
         filters.rating === (initialFilters.rating || undefined) &&

@@ -11,7 +11,8 @@ import {
     LANGUAGES,
     FILTER_DEFAULTS,
     hasActiveFilters,
-    countActiveFilters
+    countActiveFilters,
+    YEARS
 } from '@/shared/constants/filter-options';
 
 interface FilterSidebarProps {
@@ -97,7 +98,7 @@ export function FilterSidebar({ filters, onFilterChange, onApply, className }: F
             search: '',
             genres: [],
             countries: [],
-            yearRange: [FILTER_DEFAULTS.YEAR_FROM, FILTER_DEFAULTS.YEAR_TO] as [number, number],
+            year: undefined,
             languages: [],
         };
         setLocalFilters(defaults);
@@ -183,41 +184,21 @@ export function FilterSidebar({ filters, onFilterChange, onApply, className }: F
                     </div>
                 </FilterSection>
 
-                {/* Year Range Filter */}
+                {/* Year Filter */}
                 <FilterSection
                     title="Năm phát hành"
                     isExpanded={isExpanded.year}
                     onToggle={() => setIsExpanded({ ...isExpanded, year: !isExpanded.year })}
                 >
-                    <div className="grid grid-cols-2 gap-3 mt-2">
-                        <div>
-                            <label className="text-gray-400 text-[10px] uppercase tracking-wider mb-1.5 block">Từ</label>
-                            <input
-                                type="number"
-                                min="1900"
-                                max="2030"
-                                value={localFilters.yearRange[0]}
-                                onChange={(e) => {
-                                    const value = parseInt(e.target.value) || FILTER_DEFAULTS.YEAR_FROM;
-                                    updateFilter('yearRange', [value, localFilters.yearRange[1]]);
-                                }}
-                                className="w-full bg-[#1a1a1a] text-white px-3 py-2.5 rounded-xl border border-white/10 focus:border-white/20 focus:outline-none text-sm"
+                    <div className="flex flex-wrap gap-2 mt-2">
+                        {YEARS.filter(y => y >= 2010).map((y) => (
+                            <FilterOptionItem
+                                key={y}
+                                label={y.toString()}
+                                isActive={localFilters.year === y}
+                                onClick={() => updateFilter('year', localFilters.year === y ? undefined : y)}
                             />
-                        </div>
-                        <div>
-                            <label className="text-gray-400 text-[10px] uppercase tracking-wider mb-1.5 block">Đến</label>
-                            <input
-                                type="number"
-                                min="1900"
-                                max="2030"
-                                value={localFilters.yearRange[1]}
-                                onChange={(e) => {
-                                    const value = parseInt(e.target.value) || FILTER_DEFAULTS.YEAR_TO;
-                                    updateFilter('yearRange', [localFilters.yearRange[0], value]);
-                                }}
-                                className="w-full bg-[#1a1a1a] text-white px-3 py-2.5 rounded-xl border border-white/10 focus:border-white/20 focus:outline-none text-sm"
-                            />
-                        </div>
+                        ))}
                     </div>
                 </FilterSection>
 
