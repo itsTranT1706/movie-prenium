@@ -2,12 +2,21 @@
 
 import { useState, useEffect } from 'react';
 import { usePathname } from 'next/navigation';
-import { Film, Tv, Globe, Layers, Bell, Clapperboard, Users } from 'lucide-react';
+import { Film, Tv, Globe, Layers, Bell, Clapperboard, Users, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { NavigationLink, PhePhimTooltip } from '@/shared/components/ui';
 import { useAuth } from '@/features/auth';
 import { useNotifications } from '@/features/notification/hooks/use-notifications';
 import { MobileNotification } from './MobileNotification';
+import { GENRES, COUNTRIES } from '@/shared/constants/filter-options';
+
+const SERIES_OPTIONS = [
+    { name: 'Phim Bộ', slug: 'phim-bo' },
+    { name: 'Phim Lẻ', slug: 'phim-le' },
+    { name: 'Hoạt Hình', slug: 'hoat-hinh' },
+    { name: 'TV Shows', slug: 'tv-shows' },
+    { name: 'Chiếu Rạp', slug: 'phim-chieu-rap' }
+];
 
 /**
  * Premium Mobile Brand Header & Category Navigation (Unified Independent Component)
@@ -19,6 +28,7 @@ export function MobileHeader() {
     const pathname = usePathname();
     const { user, isAuthenticated, isActivated: isPremium } = useAuth();
     const [isScrolled, setIsScrolled] = useState(false);
+    const [activePanel, setActivePanel] = useState<'series' | 'genres' | 'countries' | null>(null);
 
     // Monitor page scroll to dynamically adjust transparency, blur and borders (Netflix-style)
     useEffect(() => {
@@ -78,10 +88,11 @@ export function MobileHeader() {
     if (shouldHide) return null;
 
     const categories = [
-        { href: '/movies', label: 'Movies', icon: Film },
-        { href: '/series', label: 'Series', icon: Tv },
-        { href: '/genres', label: 'Thể Loại', icon: Layers },
-        { href: '/cast-crew', label: 'Cast & Crew', icon: Users },
+        { id: 'movies', href: '/movies', label: 'Movies', icon: Film, isPanel: false },
+        { id: 'series', href: '/movies', label: 'Series', icon: Tv, isPanel: true },
+        { id: 'genres', href: '/genres', label: 'Thể Loại', icon: Layers, isPanel: true },
+        { id: 'countries', href: '/movies', label: 'Quốc Gia', icon: Globe, isPanel: true },
+        { id: 'cast-crew', href: '/cast-crew', label: 'Cast & Crew', icon: Users, isPanel: false },
     ];
 
     return (
@@ -134,32 +145,101 @@ export function MobileHeader() {
                 {/* Row 2: Categories horizontally scrollable */}
                 <div className="flex items-center justify-start gap-3 overflow-x-auto scrollbar-hide py-1 px-1">
                     {categories.map((cat) => {
-                        const isActive = pathname === cat.href || pathname.startsWith(cat.href + '/');
+                        const isPanelActive = activePanel === cat.id;
+                        const isActive = (!cat.isPanel && (pathname === cat.href || pathname.startsWith(cat.href + '/'))) || isPanelActive;
                         const Icon = cat.icon;
 
-                        return (
-                            <NavigationLink
-                                key={cat.href}
-                                href={cat.href}
-                                className={`relative flex items-center gap-2 px-4 py-2 rounded-full text-[10px] font-bold uppercase tracking-wider whitespace-nowrap transition-all duration-300 shrink-0 border-2 overflow-hidden ${isActive
-                                        ? 'text-black border-transparent shadow-lg scale-105'
-                                        : 'bg-white/5 text-zinc-300 border-white/20 hover:bg-white/10 hover:border-white/35'
-                                    }`}
-                            >
+                        const content = (
+                            <>
                                 {isActive && (
                                     <motion.div
                                         layoutId="activeCategoryBg"
                                         transition={{ type: "spring", stiffness: 380, damping: 30 }}
-                                        className="absolute inset-0 bg-white -z-10"
+                                        className="absolute inset-0 bg-white -z-10 rounded-full"
                                     />
                                 )}
                                 <Icon className={`w-3.5 h-3.5 transition-colors duration-300 ${isActive ? 'text-black' : 'text-zinc-400'}`} />
                                 <span className="transition-colors duration-300">{cat.label}</span>
+                            </>
+                        );
+
+                        const className = `relative flex items-center gap-2 px-4 py-2 rounded-full text-[10px] font-bold uppercase tracking-wider whitespace-nowrap transition-all duration-300 shrink-0 border-2 overflow-hidden outline-none ${isActive
+                            ? 'text-black border-transparent shadow-lg scale-105'
+                            : 'bg-white/5 text-zinc-300 border-white/20 hover:bg-white/10 hover:border-white/35'
+                        }`;
+
+                        return cat.isPanel ? (
+                            <button
+                                key={cat.id}
+                                onClick={() => setActivePanel(isPanelActive ? null : cat.id as any)}
+                                className={className}
+                            >
+                                {content}
+                            </button>
+                        ) : (
+                            <NavigationLink
+                                key={cat.id}
+                                href={cat.href}
+                                className={className}
+                            >
+                                {content}
                             </NavigationLink>
                         );
                     })}
                 </div>
             </header>
+
+            {/* Bottom Sheet Panels for Series and Genres */}
+            <AnimatePresence>
+                {activePanel && (
+                    <>
+                        <motion.div
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            onClick={() => setActivePanel(null)}
+                            className="fixed inset-0 z-[100010] bg-black/60 backdrop-blur-sm"
+                        />
+                        <motion.div
+                            initial={{ y: '100%' }}
+                            animate={{ y: 0 }}
+                            exit={{ y: '100%' }}
+                            transition={{ type: 'spring', bounce: 0, duration: 0.4 }}
+                            drag="y"
+                            dragConstraints={{ top: 0, bottom: 0 }}
+                            dragElastic={{ top: 0, bottom: 0.5 }}
+                            onDragEnd={(e, info) => {
+                                if (info.offset.y > 100 || info.velocity.y > 500) {
+                                    setActivePanel(null);
+                                }
+                            }}
+                            className="fixed bottom-0 left-0 right-0 z-[100010] bg-zinc-950 border-t border-white/10 rounded-t-3xl p-5 pb-8 max-h-[80vh] flex flex-col shadow-[0_-10px_40px_rgba(0,0,0,0.5)] cursor-grab active:cursor-grabbing"
+                        >
+                            <div className="w-12 h-1.5 bg-white/20 rounded-full mx-auto mb-6 shrink-0" />
+                            <div className="flex items-center justify-between mb-6 shrink-0">
+                                <h3 className="text-xl font-black text-white uppercase tracking-wider">
+                                    {activePanel === 'series' ? 'Duyệt Phim' : activePanel === 'genres' ? 'Thể Loại' : 'Quốc Gia'}
+                                </h3>
+                                <button onClick={() => setActivePanel(null)} className="p-2 bg-white/5 rounded-full text-zinc-400 hover:text-white pointer-events-auto">
+                                    <X className="w-5 h-5" />
+                                </button>
+                            </div>
+                            <div className="overflow-y-auto scrollbar-hide flex flex-wrap gap-2.5 touch-pan-y" onPointerDownCapture={(e) => e.stopPropagation()}>
+                                {(activePanel === 'series' ? SERIES_OPTIONS : activePanel === 'genres' ? GENRES : COUNTRIES).map(item => (
+                                    <NavigationLink
+                                        key={item.slug}
+                                        href={activePanel === 'series' ? `/movies?type=${item.slug}` : activePanel === 'genres' ? `/movies?genres=${item.slug}` : `/movies?countries=${item.slug}`}
+                                        onClick={() => setActivePanel(null)}
+                                        className="px-4 py-2.5 bg-white/5 border border-white/10 rounded-full text-sm font-bold text-zinc-300 hover:text-white hover:bg-white/20 transition-all active:scale-95 text-center flex-grow sm:flex-grow-0"
+                                    >
+                                        {item.name}
+                                    </NavigationLink>
+                                ))}
+                            </div>
+                        </motion.div>
+                    </>
+                )}
+            </AnimatePresence>
 
             {/* Render Standalone Mobile Notification Card Overlay */}
             {isAuthenticated && user && (
