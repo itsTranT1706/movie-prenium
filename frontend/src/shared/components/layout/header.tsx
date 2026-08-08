@@ -66,7 +66,7 @@ export default function Header() {
     const navLinks = [
         { href: '/', label: 'Trang chủ' },
         { href: '/topics', label: 'Chủ đề' },
-        { href: '/movies', label: 'Phim' },
+        { href: '/movies', label: 'Duyệt tìm' },
         { href: '/cast-crew', label: 'Diễn viên' },
     ];
 
