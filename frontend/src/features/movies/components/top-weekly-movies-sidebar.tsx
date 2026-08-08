@@ -31,10 +31,10 @@ export function TopWeeklyMoviesSidebar({ movies, title = 'Top phim tuần này' 
                     <NavigationLink
                         key={item.id}
                         href={`/movies/${getWatchUrlId(item)}`}
-                        className="group flex items-center relative pl-8 pr-2 py-2 hover:bg-white/5 rounded-lg transition-colors"
+                        className="group flex items-center relative pl-10 pr-3 py-2.5 hover:bg-white/5 rounded-xl transition-all duration-300"
                     >
                         {/* Big Outlined Rank Number */}
-                        <div className="absolute -left-3 w-24 h-full flex items-center justify-center pointer-events-none select-none z-0">
+                        <div className="absolute -left-3 w-28 h-full flex items-center justify-center pointer-events-none select-none z-0">
                             <svg
                                 width="100%"
                                 height="100%"
@@ -47,7 +47,7 @@ export function TopWeeklyMoviesSidebar({ movies, title = 'Top phim tuần này' 
                                     y="60%"
                                     dominantBaseline="middle"
                                     textAnchor="middle"
-                                    fontSize="120"
+                                    fontSize="135"
                                     fill="none"
                                     stroke="#555"
                                     strokeWidth="3.5"
@@ -60,21 +60,26 @@ export function TopWeeklyMoviesSidebar({ movies, title = 'Top phim tuần này' 
                         </div>
 
                         {/* Poster */}
-                        <div className="relative z-10 w-[70px] h-[100px] flex-shrink-0 rounded shadow-md ml-6 group-hover:scale-105 transition-transform duration-300">
+                        <div className="relative z-10 w-[88px] h-[125px] flex-shrink-0 rounded-md shadow-lg ml-6 group-hover:scale-105 transition-transform duration-300 overflow-hidden">
                             <img
                                 src={item.posterUrl}
                                 alt={item.title}
-                                className="w-full h-full object-cover rounded"
+                                className="w-full h-full object-cover rounded-md"
                                 loading="lazy"
                             />
                         </div>
 
                         {/* Info */}
                         <div className="flex-1 min-w-0 pl-4 z-10 relative">
-                            <h3 className="text-white text-sm font-bold mb-1 line-clamp-2 group-hover:text-[#E50914] transition-colors leading-snug">
+                            <h3 className="text-white text-base font-bold mb-1 line-clamp-2 group-hover:text-[#E50914] transition-colors leading-snug">
                                 {item.title}
                             </h3>
-                            <div className="flex items-center gap-2 text-[10px] text-zinc-400 font-medium">
+                            {item.originalTitle && item.originalTitle !== item.title && (
+                                <p className="text-xs text-zinc-400 font-normal line-clamp-1 mb-1.5">
+                                    {item.originalTitle}
+                                </p>
+                            )}
+                            <div className="flex items-center gap-2 text-[11px] text-zinc-400 font-medium">
                                 <span className="px-1.5 py-0.5 bg-gradient-to-r from-slate-100 via-yellow-100 to-zinc-300 border border-white rounded text-zinc-900 font-black shadow-sm">{item.quality || 'HD'}</span>
                                 <span>•</span>
                                 <span>{item.year || new Date().getFullYear()}</span>

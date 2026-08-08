@@ -112,14 +112,6 @@ export function CommunityPulse({ movie }: CommunityPulseProps) {
         window.dispatchEvent(new CustomEvent('switch-comment-tab', { detail: 'reviews' }));
     };
 
-    if (loading) {
-        return (
-            <div className="flex items-center justify-center p-8 bg-[#0B0C0E] rounded-2xl border border-purple-500/20">
-                <Loader2 className="w-6 h-6 animate-spin text-purple-500" />
-            </div>
-        );
-    }
-
     return (
         <div className="relative p-[1px] rounded-2xl bg-gradient-to-bl from-amber-400/50 via-amber-500/10 to-transparent max-w-4xl mx-auto mt-6 shadow-2xl overflow-visible">
             <div className="relative overflow-visible rounded-2xl bg-[#0B0C0E] p-6">
@@ -142,7 +134,11 @@ export function CommunityPulse({ movie }: CommunityPulseProps) {
                                     className="relative z-10 w-24 h-24 object-contain"
                                 />
                             </div>
-                            <span className="text-2xl font-black text-[#FF2E55] -mt-5 relative z-20 leading-none">{Math.round(communityScore)}%</span>
+                            {loading ? (
+                                <div className="h-6 w-12 bg-white/10 rounded animate-pulse -mt-4 relative z-20" />
+                            ) : (
+                                <span className="text-2xl font-black text-[#FF2E55] -mt-5 relative z-20 leading-none">{Math.round(communityScore)}%</span>
+                            )}
                         </div>
 
                         {/* Vertical Divider */}
@@ -152,29 +148,44 @@ export function CommunityPulse({ movie }: CommunityPulseProps) {
                         <div className="flex-grow flex flex-col justify-between py-1">
                             <div>
                                 <h3 className="text-xl font-black text-white tracking-wider uppercase mb-1.5">NHỊP ĐẬP CỘNG ĐỒNG</h3>
-                                <div className="inline-block px-3 py-1 border border-zinc-800 text-white text-xs font-bold bg-transparent">
-                                    {totalVotes} Reactions
-                                </div>
+                                {loading ? (
+                                    <div className="h-6 w-24 bg-white/10 rounded animate-pulse my-0.5" />
+                                ) : (
+                                    <div className="inline-block px-3 py-1 border border-zinc-800 text-white text-xs font-bold bg-transparent">
+                                        {totalVotes} Reactions
+                                    </div>
+                                )}
                             </div>
 
-                            <div className="flex items-center gap-1.5 mt-4">
-                                {[1, 2, 3, 4, 5].map((star) => {
-                                    const ratingValue = star * 20;
-                                    const isFilled = communityScore >= ratingValue;
-                                    return (
-                                        <Star 
-                                            key={star} 
-                                            className="w-5 h-5" 
-                                            fill={isFilled ? "#F5C518" : "none"} 
-                                            stroke={isFilled ? "#F5C518" : "#3f3f46"} 
-                                            strokeWidth={1.5}
-                                        />
-                                    );
-                                })}
-                                <span className="text-sm text-zinc-500 ml-2 font-medium">
-                                    {totalVotes === 0 ? '(Chưa có đánh giá)' : `(${distribution.positive}% tích cực)`}
-                                </span>
-                            </div>
+                            {loading ? (
+                                <div className="flex items-center gap-2 mt-4">
+                                    <div className="flex gap-1.5">
+                                        {[1, 2, 3, 4, 5].map((s) => (
+                                            <div key={s} className="w-5 h-5 rounded bg-white/10 animate-pulse" />
+                                        ))}
+                                    </div>
+                                    <div className="h-4 w-28 bg-white/10 rounded animate-pulse ml-2" />
+                                </div>
+                            ) : (
+                                <div className="flex items-center gap-1.5 mt-4">
+                                    {[1, 2, 3, 4, 5].map((star) => {
+                                        const ratingValue = star * 20;
+                                        const isFilled = communityScore >= ratingValue;
+                                        return (
+                                            <Star 
+                                                key={star} 
+                                                className="w-5 h-5" 
+                                                fill={isFilled ? "#F5C518" : "none"} 
+                                                stroke={isFilled ? "#F5C518" : "#3f3f46"} 
+                                                strokeWidth={1.5}
+                                            />
+                                        );
+                                    })}
+                                    <span className="text-sm text-zinc-500 ml-2 font-medium">
+                                        {totalVotes === 0 ? '(Chưa có đánh giá)' : `(${distribution.positive}% tích cực)`}
+                                    </span>
+                                </div>
+                            )}
                         </div>
                     </div>
 
@@ -190,7 +201,12 @@ export function CommunityPulse({ movie }: CommunityPulseProps) {
                             />
                         </div>
                         <div className="flex-1 pt-1 min-w-0">
-                            {reviews && reviews.length > 0 ? (
+                            {loading ? (
+                                <div className="space-y-2">
+                                    <div className="h-3.5 w-1/3 bg-white/10 rounded animate-pulse" />
+                                    <div className="h-3.5 w-2/3 bg-white/10 rounded animate-pulse" />
+                                </div>
+                            ) : reviews && reviews.length > 0 ? (
                                 <div className="animate-in fade-in duration-300">
                                     <div className="flex items-center gap-2 mb-1">
                                         <span className="text-xs font-semibold text-white">{reviews[0].userName}</span>

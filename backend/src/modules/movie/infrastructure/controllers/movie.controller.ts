@@ -133,24 +133,38 @@ export class MovieController {
       return { success: true, data: { items: [], total: 0 } };
     }
 
-    const movies = await this.prisma.movie.findMany({
-      where: {
-        OR: [
-          { title: { contains: query, mode: 'insensitive' } },
-          { originalTitle: { contains: query, mode: 'insensitive' } },
-        ],
-      },
-      take: limit ? Number(limit) : 10,
-      orderBy: { createdAt: 'desc' },
-    });
+    const cacheKey = this.movieCache.buildKey('search-local', query, limit || 10);
+    const cached = await this.movieCache.get<any>(cacheKey);
+    if (cached) return cached;
 
-    return {
+    const limitNum = limit ? Number(limit) : 10;
+
+    // Use pg_trgm similarity for fuzzy matching (requires GIN index on title)
+    const movies = await this.prisma.$queryRaw<any[]>`
+      SELECT id, title, "originalTitle", slug, "posterUrl", "backdropUrl",
+             rating, "mediaType", genres, "releaseDate", status
+      FROM public.movies
+      WHERE title ILIKE ${'%' + query + '%'}
+         OR "originalTitle" ILIKE ${'%' + query + '%'}
+         OR slug ILIKE ${'%' + query + '%'}
+      ORDER BY
+        CASE WHEN title ILIKE ${query + '%'} THEN 0
+             WHEN "originalTitle" ILIKE ${query + '%'} THEN 1
+             ELSE 2 END,
+        "createdAt" DESC
+      LIMIT ${limitNum}
+    `;
+
+    const result = {
       success: true,
       data: {
         items: movies.map((m) => this.toMovieCardResponse(m)),
         total: movies.length,
       },
     };
+
+    await this.movieCache.set(cacheKey, result, 60000); // 1 min cache
+    return result;
   }
 
   @Get('search')

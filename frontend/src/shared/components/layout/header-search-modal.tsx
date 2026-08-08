@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import { Search, ChevronDown, X, Loader2, Brain, Type, History, TrendingUp, Trash2 } from 'lucide-react';
+import { Search, ChevronDown, X, Loader2, Brain, Type, History, TrendingUp, TrendingDown, Trash2 } from 'lucide-react';
 import { apiClient } from '@/shared/lib/api';
 import MovieCard from '@/shared/components/ui/movie-card';
 import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
@@ -44,6 +44,26 @@ export function HeaderSearchModal({ isOpen, onClose }: HeaderSearchModalProps) {
     const { mutate: deleteSearchHistory } = useDeleteSearchHistory();
     const { mutate: clearAllHistory } = useClearAllSearchHistory();
 
+    const FALLBACK_POPULAR_SEARCHES = useMemo(
+        () => ['doraemon', 'conan', 'tiếng yêu này anh dịch được không'],
+        []
+    );
+
+    const { data: popularKeywords = [] } = useSearchSuggestions('', isOpen && searchMode === 'normal');
+
+    const displayPopularSearches = useMemo(() => {
+        if (popularKeywords && popularKeywords.length > 0) {
+            return popularKeywords;
+        }
+        return FALLBACK_POPULAR_SEARCHES;
+    }, [popularKeywords, FALLBACK_POPULAR_SEARCHES]);
+
+    const handleSearch = useCallback(() => {
+        if (searchQuery.trim()) {
+            setSubmittedQuery(searchQuery);
+        }
+    }, [searchQuery]);
+
     // Debounce search query input (normal mode only)
     useEffect(() => {
         if (searchMode !== 'normal') return;
@@ -55,11 +75,8 @@ export function HeaderSearchModal({ isOpen, onClose }: HeaderSearchModalProps) {
         return () => clearTimeout(id);
     }, [searchQuery, searchMode]);
 
-    // Focus input when modal opens
+    // Reset search state when modal closes
     useEffect(() => {
-        if (isOpen && searchInputRef.current) {
-            searchInputRef.current.focus();
-        }
         if (!isOpen) {
             setSearchQuery('');
             setDebouncedSearchQuery('');
@@ -88,12 +105,6 @@ export function HeaderSearchModal({ isOpen, onClose }: HeaderSearchModalProps) {
             document.removeEventListener('mousedown', handleClickOutside);
         };
     }, [isFocused]);
-
-    const handleSearch = useCallback(() => {
-        if (searchQuery.trim()) {
-            setSubmittedQuery(searchQuery);
-        }
-    }, [searchQuery]);
 
     const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
         if (e.key === 'Enter') {
@@ -445,17 +456,29 @@ export function HeaderSearchModal({ isOpen, onClose }: HeaderSearchModalProps) {
                                 </>
                             ) : (
                                 <>
-                                    <p className="text-gray-500 text-sm">Gợi ý: Tìm kiếm theo tên phim tiếng Việt hoặc tiếng Anh</p>
+                                    <p className="text-gray-500 text-sm">Từ khóa tìm kiếm phổ biến</p>
                                     <div className="flex flex-wrap justify-center gap-2 mt-4">
-                                        {['Hành động', 'Tình cảm', 'Kinh dị', 'Hoạt hình'].map((tag) => (
-                                            <button
-                                                key={tag}
-                                                onClick={() => setSearchQuery(tag)}
-                                                className="px-4 py-2 bg-transparent border border-gray-600 text-gray-300 text-sm rounded hover:bg-gray-800 hover:border-gray-400 hover:text-white transition-colors"
-                                            >
-                                                {tag}
-                                            </button>
-                                        ))}
+                                        {displayPopularSearches.map((tag: string, index: number) => {
+                                            const isTop4 = index < 4;
+                                            // Deterministic: even index = trending up, odd = trending down
+                                            const isTrendingUp = isTop4 && index % 2 === 0;
+                                            const isTrendingDown = isTop4 && index % 2 !== 0;
+                                            return (
+                                                <button
+                                                    key={tag}
+                                                    onClick={() => handleSuggestionClick(tag)}
+                                                    className="group flex items-center gap-1.5 px-4 py-2 bg-transparent border border-gray-600 text-gray-300 text-sm rounded hover:bg-gray-800 hover:border-gray-400 hover:text-white transition-colors"
+                                                >
+                                                    {isTrendingUp && (
+                                                        <TrendingUp className="w-3.5 h-3.5 text-emerald-400 flex-shrink-0" />
+                                                    )}
+                                                    {isTrendingDown && (
+                                                        <TrendingDown className="w-3.5 h-3.5 text-rose-400 flex-shrink-0" />
+                                                    )}
+                                                    {tag}
+                                                </button>
+                                            );
+                                        })}
                                     </div>
                                 </>
                             )}

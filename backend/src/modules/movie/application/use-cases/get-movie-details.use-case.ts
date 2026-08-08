@@ -97,67 +97,77 @@ export class GetMovieDetailsUseCase {
 
       let enrichedMovie = movie;
 
-      // 2. Fetch images from KKPhim images API
-      const kkImages = await this.kkphimProvider.getMovieImages(slug);
-      if (kkImages) {
-        enrichedMovie = Movie.create(movie.id, {
-          ...movie.getProps(),
-          posterUrl: kkImages.posters.length
-            ? kkImages.posters[0]
-            : movie.posterUrl,
-          backdropUrl: kkImages.backdrops.length
-            ? kkImages.backdrops[0]
-            : movie.backdropUrl,
-          backdrops: kkImages.backdrops.length
-            ? kkImages.backdrops
-            : movie.backdrops,
-          posters: kkImages.posters.length ? kkImages.posters : movie.posters,
-        });
-      }
-
-      // 3. Enrich with TMDB (metadata only — images come from KKPhim)
       const tmdbId =
         options.tmdbIdEnrichment ||
         (movie.externalId && this.isTmdbId(movie.externalId)
           ? movie.externalId
           : null);
 
-      if (tmdbId) {
-        try {
-          let tmdbData: Movie | null = null;
-          if (movie.mediaType === 'tv') {
-            tmdbData = await (this.tmdbProvider as any).getTVShowDetails?.(
-              tmdbId,
+      // Chạy song song 3 API để tăng tốc độ tải
+      const [kkImages, tmdbData, sources] = await Promise.all([
+        // 2. Fetch images from KKPhim images API
+        this.kkphimProvider.getMovieImages(slug).catch((e) => {
+          this.logger.warn(`KKPhim images failed for ${slug}: ${e.message}`);
+          return null;
+        }),
+        // 3. Fetch TMDB Enrichment
+        (async () => {
+          if (!tmdbId) return null;
+          try {
+            if (movie.mediaType === 'tv') {
+              return await (this.tmdbProvider as any).getTVShowDetails?.(tmdbId);
+            }
+            return await this.tmdbProvider.getMovieDetails(tmdbId);
+          } catch (e) {
+            this.logger.warn(`TMDB enrichment failed for ${slug}: ${e.message}`);
+            return null;
+          }
+        })(),
+        // 4. Get streams ONLY from KKPhim
+        (async () => {
+          if (!options.preview) {
+            return await this.streamingRegistry.getMovieStreams(
+              slug,
+              movie.mediaType,
             );
-          } else {
-            tmdbData = await this.tmdbProvider.getMovieDetails(tmdbId);
           }
+          return [];
+        })(),
+      ]);
 
-          if (tmdbData) {
-            const logoUrl =
-              (await this.imageService.processExternalImageUrl(tmdbData.logoUrl)) ||
-              enrichedMovie.logoUrl;
-            enrichedMovie = Movie.create(enrichedMovie.id, {
-              ...enrichedMovie.getProps(),
-              externalId: tmdbId,
-              originalTitle:
-                enrichedMovie.originalTitle || tmdbData.originalTitle,
-              logoUrl,
-              rating: tmdbData.rating || enrichedMovie.rating,
-              cast: tmdbData.cast?.length ? tmdbData.cast : enrichedMovie.cast,
-              updatedAt: new Date(),
-            });
-          }
-        } catch (e) {
-          this.logger.warn(`TMDB enrichment failed for ${slug}: ${e.message}`);
-        }
+      if (kkImages) {
+        enrichedMovie = Movie.create(enrichedMovie.id, {
+          ...enrichedMovie.getProps(),
+          posterUrl: kkImages.posters.length
+            ? kkImages.posters[0]
+            : enrichedMovie.posterUrl,
+          backdropUrl: kkImages.backdrops.length
+            ? kkImages.backdrops[0]
+            : enrichedMovie.backdropUrl,
+          backdrops: kkImages.backdrops.length
+            ? kkImages.backdrops
+            : enrichedMovie.backdrops,
+          posters: kkImages.posters.length ? kkImages.posters : enrichedMovie.posters,
+        });
       }
 
-      // 3. Get streams ONLY from KKPhim
-      const sources = await this.streamingRegistry.getMovieStreams(
-        slug,
-        movie.mediaType,
-      );
+      if (tmdbData) {
+        // Fix: Đã thêm slug để xử lý nén và upload logo lên B2
+        const logoUrl =
+          (await this.imageService.processExternalImageUrl(tmdbData.logoUrl, slug)) ||
+          enrichedMovie.logoUrl;
+        
+        enrichedMovie = Movie.create(enrichedMovie.id, {
+          ...enrichedMovie.getProps(),
+          externalId: tmdbId ?? undefined,
+          originalTitle:
+            enrichedMovie.originalTitle || tmdbData.originalTitle,
+          logoUrl,
+          rating: tmdbData.rating || enrichedMovie.rating,
+          cast: tmdbData.cast?.length ? tmdbData.cast : enrichedMovie.cast,
+          updatedAt: new Date(),
+        });
+      }
 
       // 4. Save/Cache
       const savedMovie = await this.movieRepository.save(enrichedMovie);
@@ -204,10 +214,13 @@ export class GetMovieDetailsUseCase {
       const tmdbData = await this.tmdbProvider.getMovieDetails(tmdbId);
       if (!tmdbData) return Result.fail(new Error('Movie not found on TMDB'));
 
-      const sources = await this.streamingRegistry.getMovieStreams(
-        '',
-        tmdbData.mediaType,
-      );
+      let sources: StreamSource[] = [];
+      if (!options.preview) {
+        sources = await this.streamingRegistry.getMovieStreams(
+          '',
+          tmdbData.mediaType,
+        );
+      }
 
       return Result.ok({ movie: tmdbData, sources });
     } catch (error) {

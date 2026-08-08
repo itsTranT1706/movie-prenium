@@ -464,46 +464,49 @@ export function CommentSection({ movieId }: CommentSectionProps) {
                             </p>
                         </div>
                     ) : (
-                        <div className="space-y-4">
+                        <div className="space-y-5">
                             {reviews.map((review, index) => (
-                                <div key={review.id} className="flex gap-4 pb-5 pt-1 border-b border-white/5 last:border-0 last:pb-0 animate-in fade-in slide-in-from-bottom-2 duration-300" style={{ animationDelay: `${index * 50}ms` }}>
+                                <div key={review.id} className="flex gap-3.5 items-start animate-in fade-in slide-in-from-bottom-2 duration-300" style={{ animationDelay: `${index * 50}ms` }}>
                                     {/* Cột 1: Avatar */}
-                                    <div className="flex-shrink-0">
+                                    <div className="flex-shrink-0 mt-0.5">
                                         {review.userAvatar ? (
-                                            <img src={review.userAvatar} alt={review.userName} className="w-12 h-12 rounded-full object-cover" />
+                                            <img src={review.userAvatar} alt={review.userName} className="w-10 h-10 rounded-full object-cover ring-2 ring-white/10" />
                                         ) : (
-                                            <div className="w-12 h-12 rounded-full bg-white/10 flex items-center justify-center text-lg font-bold text-white uppercase">
+                                            <div className="w-10 h-10 rounded-full bg-zinc-800 flex items-center justify-center text-sm font-bold text-white uppercase ring-2 ring-white/10">
                                                 {review.userName?.[0] || '?'}
                                             </div>
                                         )}
                                     </div>
 
-                                    {/* Cột 2: Content */}
-                                    <div className="flex-grow min-w-0 flex flex-col gap-1.5">
-                                        {/* Hàng 1: User info & Reaction badge */}
-                                        <div className="flex items-center gap-2 flex-wrap">
+                                    {/* Cột 2: Content (Tên ở ngoài, Hộp thoại chỉ bao bọc nội dung) */}
+                                    <div className="flex-grow min-w-0 flex flex-col items-start gap-1">
+                                        {/* Hàng 1: User info & Reaction badge (Ở NGOÀI HỘP) */}
+                                        <div className="flex items-center gap-2 flex-wrap w-full">
                                             <span className="text-sm font-bold text-white">{review.userName}</span>
                                             {REACTIONS.find(r => r.id === review.reaction) && (
-                                                <div className="flex items-center gap-1.5 bg-white/5 px-2.5 py-1 rounded-full border border-white/5 ml-1">
+                                                <div className="flex items-center gap-1.5 bg-white/5 px-2.5 py-0.5 rounded-full border border-white/10">
                                                     <img
                                                         src={REACTIONS.find(r => r.id === review.reaction)?.icon}
                                                         alt="Reaction"
-                                                        className="w-4 h-4 object-contain"
+                                                        className="w-3.5 h-3.5 object-contain"
                                                     />
-                                                    <span className="text-xs text-white/70 font-semibold">
+                                                    <span className="text-xs text-white/80 font-semibold">
                                                         {REACTIONS.find(r => r.id === review.reaction)?.label}
                                                     </span>
                                                 </div>
                                             )}
-                                            <span className="text-xs text-white/30 ml-auto font-medium">
+                                            <span className="text-xs text-zinc-500 ml-auto font-medium">
                                                 {new Date(review.createdAt).toLocaleDateString()}
                                             </span>
                                         </div>
 
-                                        {/* Hàng 2: Review text */}
-                                        <p className="text-[15px] text-zinc-200/90 font-medium leading-relaxed italic pt-0.5">
-                                            "{review.review}"
-                                        </p>
+                                        {/* Hàng 2: Hộp lời thoại (Speech Bubble) CHỈ bao bọc text */}
+                                        <div className="relative bg-[#16171a] border border-white/10 px-4 py-3 rounded-2xl rounded-tl-none shadow-md mt-1 max-w-full">
+                                            {/* Review text */}
+                                            <p className="text-[14.5px] text-zinc-200 font-normal leading-relaxed italic">
+                                                "{review.review}"
+                                            </p>
+                                        </div>
                                     </div>
                                 </div>
                             ))}

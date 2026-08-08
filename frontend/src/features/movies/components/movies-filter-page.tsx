@@ -55,7 +55,7 @@ export function MoviesFilterPage({
     const searchParams = useSearchParams();
 
     const [filters, setFilters] = useState<FilterState>({
-        search: initialSearchQuery || (searchParams ? searchParams.get('search') || '' : ''),
+        search: initialSearchQuery || (searchParams ? searchParams.get('q') || searchParams.get('search') || '' : ''),
         genres: (searchParams ? searchParams.get('genres')?.split(',').filter(Boolean) : null) || initialFilters.genres || [],
         countries: (searchParams ? searchParams.get('countries')?.split(',').filter(Boolean) : null) || initialFilters.countries || [],
         yearRange: [
@@ -88,7 +88,8 @@ export function MoviesFilterPage({
             setCurrentPage(urlPage);
         }
 
-        const urlSearch = searchParams.get('search') || '';
+        // Support both ?q= (from header search) and ?search= (from filter bar URL updates)
+        const urlSearch = searchParams.get('q') || searchParams.get('search') || '';
         const urlGenres = (searchParams.has('genres') ? searchParams.get('genres')?.split(',').filter(Boolean) : null) || initialFilters.genres || [];
         const urlCountries = (searchParams.has('countries') ? searchParams.get('countries')?.split(',').filter(Boolean) : null) || initialFilters.countries || [];
         const urlYearFrom = searchParams.has('yearFrom') ? Number(searchParams.get('yearFrom')) : (initialFilters.yearRange?.[0] || FILTER_DEFAULTS.YEAR_FROM);

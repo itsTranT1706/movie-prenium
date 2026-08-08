@@ -14,10 +14,10 @@ export function MovieStatusBadge({ status, episodeCurrent, className = '' }: Mov
     const formattedEpisode = episodeCurrent?.replace(/Tập\s*/i, 'Tập ') || '';
 
     return (
-        <div className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-sm font-semibold transition-all border ${className} ${
+        <div className={`inline-flex items-center gap-2 py-1 pl-3 pr-8 text-sm font-semibold transition-all ${className} ${
             isCompleted 
-                ? 'bg-transparent text-[#22C55E] border-[#22C55E]/50'
-                : 'bg-transparent text-[#3B82F6] border-[#3B82F6]/50'
+                ? 'bg-gradient-to-r from-[#22C55E]/30 via-[#22C55E]/10 to-transparent text-[#22C55E]'
+                : 'bg-gradient-to-r from-[#3B82F6]/30 via-[#3B82F6]/10 to-transparent text-[#3B82F6]'
         }`}>
             {isCompleted ? (
                 <>
