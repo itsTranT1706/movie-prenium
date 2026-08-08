@@ -10,7 +10,6 @@ import { promisify } from 'util';
 import axios from 'axios';
 import FormData = require('form-data');
 import { pipeline } from 'stream/promises';
-import { Prisma } from '@prisma/client';
 
 const execAsync = promisify(exec);
 
@@ -59,29 +58,41 @@ export class TelegramBackupService {
         fs.mkdirSync(backupDir, { recursive: true });
       }
 
-      const dumpPath = path.join(backupDir, `phephim_db_${timestamp}.jsonl`);
+      const dumpPath = path.join(backupDir, `phephim_db_${timestamp}.sql`);
       const gzPath = `${dumpPath}.gz`;
 
-      let dumpSuccess = false;
-
-      // 1. Attempt pg_dump if available on system
-      if (dbUrl) {
-        try {
-          this.logger.log('Attempting pg_dump database export...');
-          await execAsync(`pg_dump "${dbUrl}" --no-owner --no-acl -f "${dumpPath}"`);
-          if (fs.existsSync(dumpPath) && fs.statSync(dumpPath).size > 0) {
-            dumpSuccess = true;
-          }
-        } catch {
-          this.logger.warn(
-            'pg_dump binary not available on system, using fallback Prisma data export...',
-          );
-        }
+      // 1. Clean DB URL (remove Prisma-specific query params)
+      let cleanDbUrl = dbUrl;
+      try {
+        const urlObj = new URL(dbUrl);
+        urlObj.search = '';
+        cleanDbUrl = urlObj.toString();
+      } catch (e) {
+        // ignore parsing errors
       }
 
-      // 2. Fallback: Export application tables to JSONL dump via Prisma
-      if (!dumpSuccess) {
-        await this.generateJsonlDump(dumpPath);
+      // 2. Run pg_dump
+      this.logger.log('Attempting pg_dump database export...');
+      let dumpSuccess = false;
+      try {
+        const { stderr } = await execAsync(`pg_dump "${cleanDbUrl}" --no-owner --no-acl -f "${dumpPath}"`);
+        if (stderr) {
+          this.logger.warn(`pg_dump stderr: ${stderr}`);
+        }
+        
+        if (fs.existsSync(dumpPath) && fs.statSync(dumpPath).size > 0) {
+          dumpSuccess = true;
+        } else {
+          throw new Error('pg_dump completed but output file is empty or missing.');
+        }
+      } catch (err: any) {
+        this.logger.error(`pg_dump execution failed!`);
+        this.logger.error(`Error message: ${err.message}`);
+        if (err.stderr) {
+          this.logger.error(`pg_dump stderr: ${err.stderr}`);
+        }
+        this.logger.error(`Ensure postgresql-client is installed in your Docker container and your database URL is correct.`);
+        return false;
       }
 
       // 3. Compress to .gz using Streams (Prevents RAM overflow)
@@ -149,60 +160,7 @@ export class TelegramBackupService {
     }
   }
 
-  /**
-   * Universal Fallback JSONL Dump generator when pg_dump CLI is not installed.
-   * Exports ALL tables dynamically using Prisma DMMF to avoid missing data.
-   */
-  private async generateJsonlDump(outputPath: string): Promise<void> {
-    this.logger.log('Generating fallback JSONL export from Prisma database for ALL tables...');
 
-    const writeStream = fs.createWriteStream(outputPath, { encoding: 'utf-8' });
-    
-    // Metadata header
-    writeStream.write(JSON.stringify({ __metadata: { generatedAt: new Date().toISOString(), format: 'jsonl' } }) + '\n');
-
-    try {
-      const models = Prisma.dmmf.datamodel.models;
-      
-      for (const model of models) {
-        const modelName = model.name;
-        // Convert 'UserEvent' to 'userEvent' to match Prisma client delegate property
-        const delegateName = modelName.charAt(0).toLowerCase() + modelName.slice(1);
-        const delegate = (this.prisma as any)[delegateName];
-        
-        if (!delegate || typeof delegate.findMany !== 'function') {
-          continue;
-        }
-
-        let skip = 0;
-        const take = 2000;
-        let fetched = 0;
-        let totalFetched = 0;
-
-        do {
-          const rows = await delegate.findMany({ skip, take }).catch(() => []);
-          fetched = rows.length;
-          
-          for (const row of rows) {
-            writeStream.write(JSON.stringify({ __table: modelName, ...row }) + '\n');
-          }
-          
-          skip += take;
-          totalFetched += fetched;
-        } while (fetched === take);
-        
-        if (totalFetched > 0) {
-          this.logger.log(`Exported ${totalFetched} rows from table: ${modelName}`);
-        }
-      }
-    } catch (e) {
-      this.logger.error(`Error during Prisma JSONL dump: ${e.message}`);
-    } finally {
-      writeStream.end();
-      // Wait for stream to finish writing
-      await new Promise((resolve) => writeStream.on('finish', resolve));
-    }
-  }
 
   /**
    * Remove backups older than retentionDays
