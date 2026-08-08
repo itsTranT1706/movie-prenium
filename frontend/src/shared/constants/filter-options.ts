@@ -6,7 +6,8 @@ export interface FilterState {
     type?: string;
     sort?: string;
     rating?: string;
-    year?: number; 
+    year?: number;
+    yearRange?: [number, number];
 }
 
 export const MOVIE_TYPES = [

@@ -69,7 +69,7 @@ export function MoviesPageClient({
             }
 
             // Year range filter
-            if (movie.releaseDate) {
+            if (movie.releaseDate && filters.yearRange) {
                 const year = new Date(movie.releaseDate).getFullYear();
                 if (year < filters.yearRange[0] || year > filters.yearRange[1]) {
                     return false;

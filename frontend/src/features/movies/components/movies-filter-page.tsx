@@ -156,7 +156,7 @@ export function MoviesFilterPage({
             });
 
             // When only type is active, use the dedicated type API (mapped to KKPhim's danh-sach API)
-            const onlyType = !!filters.type && !filters.search && !filters.genres.length && !filters.countries.length && !filters.languages.length && !filters.sort && !filters.rating && !filters.year && filters.yearRange[0] === FILTER_DEFAULTS.YEAR_FROM && filters.yearRange[1] === FILTER_DEFAULTS.YEAR_TO;
+            const onlyType = !!filters.type && !filters.search && !filters.genres.length && !filters.countries.length && !filters.languages.length && !filters.sort && !filters.rating && !filters.year && (!filters.yearRange || (filters.yearRange[0] === FILTER_DEFAULTS.YEAR_FROM && filters.yearRange[1] === FILTER_DEFAULTS.YEAR_TO));
             if (onlyType) {
                 const limit = isMobile ? 9 : 18;
                 const response = await apiClient.getMoviesByType(filters.type!, currentPage, limit);
