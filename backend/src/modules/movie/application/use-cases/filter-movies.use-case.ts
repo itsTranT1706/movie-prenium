@@ -154,6 +154,23 @@ export class FilterMoviesUseCase {
           `Country filter (${filters.countries.join(', ')}) returned ${movies.length} movies, ${apiTotalPages} total pages`,
         );
       }
+      // Priority 5: Language or Year filter only (use advanced search with empty keyword)
+      else if (sortLang || year) {
+        const result = await this.kkphimProvider.advancedSearchWithPagination({
+          keyword: '', // Empty keyword for pure filtering
+          page,
+          limit,
+          sortField: 'modified.time',
+          sortType: 'desc',
+          sortLang,
+          year,
+        });
+        movies = result.movies;
+        apiTotalPages = result.totalPages || 1;
+        console.log(
+          `Language/Year filter (lang: ${sortLang}, year: ${year}) returned ${movies.length} movies, ${apiTotalPages} total pages`,
+        );
+      }
       // Default: Get popular movies
       else {
         const result =
