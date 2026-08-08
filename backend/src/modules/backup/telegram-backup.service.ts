@@ -63,12 +63,14 @@ export class TelegramBackupService {
 
       // 1. Clean DB URL (remove Prisma-specific query params)
       let cleanDbUrl = dbUrl;
-      try {
-        const urlObj = new URL(dbUrl);
-        urlObj.search = '';
-        cleanDbUrl = urlObj.toString();
-      } catch (e) {
-        // ignore parsing errors
+      if (dbUrl) {
+        try {
+          const urlObj = new URL(dbUrl);
+          urlObj.search = '';
+          cleanDbUrl = urlObj.toString();
+        } catch (e) {
+          // ignore parsing errors
+        }
       }
 
       // 2. Run pg_dump
