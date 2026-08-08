@@ -80,6 +80,7 @@ export interface MovieCardProps {
   onRemove?: () => void;
   onPlay?: () => void;
   metadata?: MovieCardMetadata;
+  layout?: 'vertical' | 'horizontal';
 }
 
 export const MovieCard: React.FC<MovieCardProps> = ({
@@ -90,6 +91,7 @@ export const MovieCard: React.FC<MovieCardProps> = ({
   onRemove,
   onPlay,
   metadata,
+  layout = 'vertical',
 }) => {
   const [isHovered, setIsHovered] = useState(false);
   const [imageError, setImageError] = useState(false);
@@ -102,6 +104,100 @@ export const MovieCard: React.FC<MovieCardProps> = ({
 
   // Use slug.hash format for links, fallback to slug or internal ID
   const movieLink = getWatchUrlId(movie as any) || movie.slug || '';
+
+  if (layout === 'horizontal') {
+    return (
+      <div
+        className="group relative flex flex-row gap-4 items-center bg-transparent py-1 cursor-pointer w-full"
+      >
+        {/* Thumbnail Left (16:9) with Progress Bar below */}
+        <div className="flex flex-col flex-shrink-0 w-[140px] sm:w-[180px]">
+          <div className="relative w-full rounded-sm aspect-video overflow-hidden bg-netflix-secondary">
+            {imageUrl && !imageError ? (
+              <img
+                src={imageUrl}
+                alt={movie.title}
+                className="absolute inset-0 w-full h-full object-cover"
+                loading="lazy"
+                onError={() => setImageError(true)}
+              />
+            ) : (
+              <div className="absolute inset-0 flex items-center justify-center bg-netflix-elevated">
+                <span className="text-text-tertiary text-[10px] text-center px-1 line-clamp-2">
+                  {movie.title}
+                </span>
+              </div>
+            )}
+
+            {/* Play Icon Overlay */}
+            <div className="absolute inset-0 flex items-center justify-center bg-black/10 group-hover:bg-black/30 transition-colors">
+              {onPlay ? (
+                <NavigationLink
+                  href={`/watch/${movieLink}${metadata?.serverName || metadata?.episode ? '?' : ''}${metadata?.serverName ? `server=${encodeURIComponent(metadata.serverName || '')}` : ''}${metadata?.serverName && metadata?.episode ? '&' : ''}${metadata?.episode ? `episode=e${metadata.episode.match(/\d+/)?.[0] || '1'}` : ''}${metadata?.serverName || metadata?.episode ? '&' : '?'}resume=true`}
+                  loadingType="fade"
+                  className="w-8 h-8 sm:w-10 sm:h-10 rounded-full border border-white/80 bg-black/40 hover:bg-white hover:text-black hover:scale-105 flex items-center justify-center text-white transition-all duration-200 opacity-0 group-hover:opacity-100"
+                >
+                  <PlayIcon size={20} className="ml-0.5 sm:ml-1" />
+                </NavigationLink>
+              ) : null}
+            </div>
+          </div>
+          
+          {/* Progress bar outside thumbnail */}
+          {showProgress && (
+            <div className="w-full h-[3px] bg-zinc-800">
+              <div
+                className="h-full bg-red-600 transition-all duration-300"
+                style={{ width: `${(metadata?.duration ?? 0) > 0 ? Math.min(progress, 100) : 0}%` }}
+              />
+            </div>
+          )}
+        </div>
+
+        {/* Info Right */}
+        <div className="flex-1 min-w-0 py-0 flex flex-col justify-center">
+          {metadata && (
+            <div className="mb-0.5">
+              <span className="text-[11px] font-bold text-red-600 uppercase tracking-wider line-clamp-1">
+                {metadata.episode ? `Tập ${metadata.episode.match(/\d+/)?.[0] || metadata.episode}` : (metadata.serverDisplayName || metadata.serverName ? formatServerName(metadata.serverDisplayName || metadata.serverName) : 'Đang xem')}
+              </span>
+            </div>
+          )}
+          
+          <h3 className="text-[13px] sm:text-sm font-semibold text-white line-clamp-2 leading-snug mb-1">
+            {movie.title}
+          </h3>
+
+          {/* Optional: Show remaining time or genres if needed */}
+          {metadata && (metadata.duration ?? 0) > 0 && (
+            <p className="text-[11px] text-zinc-400">
+              {formatTime(metadata.watchedTime || 0)} / {formatTime(metadata.duration)}
+            </p>
+          )}
+          {!metadata && movie.genres && movie.genres.length > 0 && (
+            <p className="text-[11px] text-zinc-400 line-clamp-1">
+              {movie.genres.slice(0, 2).join(', ')}
+            </p>
+          )}
+        </div>
+
+        {/* Remove button at the far right edge, small and subtle */}
+        {onRemove && (
+          <button
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              onRemove();
+            }}
+            className="flex-shrink-0 p-2 text-zinc-600 hover:text-white rounded-full transition-colors active:scale-95"
+            title="Xóa khỏi danh sách"
+          >
+            <X className="w-4 h-4 sm:w-5 sm:h-5" strokeWidth={2} />
+          </button>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div
