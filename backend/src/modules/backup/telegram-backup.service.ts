@@ -10,6 +10,7 @@ import { promisify } from 'util';
 import axios from 'axios';
 import FormData = require('form-data');
 import { pipeline } from 'stream/promises';
+import { Prisma } from '@prisma/client';
 
 const execAsync = promisify(exec);
 
@@ -58,7 +59,7 @@ export class TelegramBackupService {
         fs.mkdirSync(backupDir, { recursive: true });
       }
 
-      const dumpPath = path.join(backupDir, `phephim_db_${timestamp}.sql`);
+      const dumpPath = path.join(backupDir, `phephim_db_${timestamp}.jsonl`);
       const gzPath = `${dumpPath}.gz`;
 
       let dumpSuccess = false;
@@ -78,9 +79,9 @@ export class TelegramBackupService {
         }
       }
 
-      // 2. Fallback: Export application tables to SQL dump via Prisma
+      // 2. Fallback: Export application tables to JSONL dump via Prisma
       if (!dumpSuccess) {
-        await this.generateFallbackSqlDump(dumpPath);
+        await this.generateJsonlDump(dumpPath);
       }
 
       // 3. Compress to .gz using Streams (Prevents RAM overflow)
@@ -149,37 +150,58 @@ export class TelegramBackupService {
   }
 
   /**
-   * Fallback SQL Dump generator when pg_dump CLI is not installed
+   * Universal Fallback JSONL Dump generator when pg_dump CLI is not installed.
+   * Exports ALL tables dynamically using Prisma DMMF to avoid missing data.
    */
-  private async generateFallbackSqlDump(outputPath: string): Promise<void> {
-    this.logger.log('Generating fallback SQL export from Prisma database...');
+  private async generateJsonlDump(outputPath: string): Promise<void> {
+    this.logger.log('Generating fallback JSONL export from Prisma database for ALL tables...');
 
-    let sql = `-- PhePhim Backup Fallback SQL Dump\n`;
-    sql += `-- Generated: ${new Date().toISOString()}\n\n`;
+    const writeStream = fs.createWriteStream(outputPath, { encoding: 'utf-8' });
+    
+    // Metadata header
+    writeStream.write(JSON.stringify({ __metadata: { generatedAt: new Date().toISOString(), format: 'jsonl' } }) + '\n');
 
     try {
-      // Export Users
-      const users = await (this.prisma as any).user?.findMany().catch(() => []);
-      if (users && users.length) {
-        sql += `-- Table: users (${users.length} rows)\n`;
-        sql += `INSERT INTO "users" ("id", "email", "name", "role", "createdAt") VALUES\n`;
-        const rows = users.map((u: any) =>
-          `('${u.id}', '${u.email}', '${(u.name || '').replace(/'/g, "''")}', '${u.role || 'USER'}', '${u.createdAt?.toISOString() || new Date().toISOString()}')`
-        );
-        sql += rows.join(',\n') + ';\n\n';
-      }
+      const models = Prisma.dmmf.datamodel.models;
+      
+      for (const model of models) {
+        const modelName = model.name;
+        // Convert 'UserEvent' to 'userEvent' to match Prisma client delegate property
+        const delegateName = modelName.charAt(0).toLowerCase() + modelName.slice(1);
+        const delegate = (this.prisma as any)[delegateName];
+        
+        if (!delegate || typeof delegate.findMany !== 'function') {
+          continue;
+        }
 
-      // Export Movies summary
-      const movies = await (this.prisma as any).movie?.findMany({ take: 5000 }).catch(() => []);
-      if (movies && movies.length) {
-        sql += `-- Table: movies (${movies.length} rows)\n`;
-        sql += `/* Total Movies Backed Up: ${movies.length} */\n\n`;
+        let skip = 0;
+        const take = 2000;
+        let fetched = 0;
+        let totalFetched = 0;
+
+        do {
+          const rows = await delegate.findMany({ skip, take }).catch(() => []);
+          fetched = rows.length;
+          
+          for (const row of rows) {
+            writeStream.write(JSON.stringify({ __table: modelName, ...row }) + '\n');
+          }
+          
+          skip += take;
+          totalFetched += fetched;
+        } while (fetched === take);
+        
+        if (totalFetched > 0) {
+          this.logger.log(`Exported ${totalFetched} rows from table: ${modelName}`);
+        }
       }
     } catch (e) {
-      sql += `-- Error dumping some tables: ${e.message}\n`;
+      this.logger.error(`Error during Prisma JSONL dump: ${e.message}`);
+    } finally {
+      writeStream.end();
+      // Wait for stream to finish writing
+      await new Promise((resolve) => writeStream.on('finish', resolve));
     }
-
-    fs.writeFileSync(outputPath, sql, 'utf-8');
   }
 
   /**
