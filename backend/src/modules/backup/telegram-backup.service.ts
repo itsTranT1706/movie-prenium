@@ -115,43 +115,85 @@ export class TelegramBackupService {
       this.logger.log(`Compressed backup file ready: ${fileName} (${sizeMB} MB). Uploading to Telegram...`);
 
       // 4. Upload to Telegram Bot API using Streams
-      const formData = new FormData();
-      formData.append('chat_id', chatId);
-      formData.append(
-        'caption',
-        `📦 [PhePhim DB Backup]\n📌 Trigger: ${triggerSource}\n📅 Date: ${new Date().toLocaleString('vi-VN')}\n💾 File: ${fileName} (${sizeMB} MB)\n✅ Status: Backup Completed`,
-      );
-      // Append file stream to FormData
-      formData.append('document', fs.createReadStream(gzPath), fileName);
+      // 4. Upload to Telegram Bot API
+      const maxTelegramSize = 45 * 1024 * 1024; // 45 MB to be safe
+      const stat = fs.statSync(gzPath);
+      
+      if (stat.size <= maxTelegramSize) {
+        // Upload as single file
+        const form = new FormData();
+        form.append('chat_id', chatId);
+        form.append(
+          'caption',
+          `📦 [PhePhim DB Backup]\n📌 Trigger: ${triggerSource}\n📅 Date: ${new Date().toLocaleString('vi-VN')}\n💾 File: ${fileName} (${sizeMB} MB)\n✅ Status: Backup Completed`,
+        );
+        form.append('document', fs.createReadStream(gzPath), {
+          filename: path.basename(gzPath),
+        });
 
-      const response = await axios.post(
-        `https://api.telegram.org/bot${botToken}/sendDocument`,
-        formData,
-        {
-          headers: {
-            ...formData.getHeaders(),
+        const response = await axios.post(
+          `https://api.telegram.org/bot${botToken}/sendDocument`,
+          form,
+          {
+            headers: form.getHeaders(),
+            maxBodyLength: Infinity,
+            maxContentLength: Infinity,
           },
-          maxContentLength: Infinity,
-          maxBodyLength: Infinity,
+        );
+        this.logger.log('Database backup successfully sent to Telegram!');
+      } else {
+        // File is too large, need to split and upload
+        this.logger.log(`File size is ${Math.round(stat.size / 1024 / 1024)}MB. Splitting into 45MB chunks...`);
+        const totalParts = Math.ceil(stat.size / maxTelegramSize);
+        
+        for (let i = 0; i < totalParts; i++) {
+          const start = i * maxTelegramSize;
+          const end = Math.min(start + maxTelegramSize - 1, stat.size - 1);
+          
+          const partPath = `${gzPath}.part${(i + 1).toString().padStart(3, '0')}`;
+          const partFilename = path.basename(partPath);
+          
+          // Extract chunk to a temporary file
+          const chunkData = await this.readChunk(gzPath, start, end);
+          fs.writeFileSync(partPath, chunkData);
+          
+          const form = new FormData();
+          form.append('chat_id', chatId);
+          form.append('document', fs.createReadStream(partPath), {
+            filename: partFilename,
+          });
+          
+          let caption = `Part ${i + 1} of ${totalParts}`;
+          if (i === 0) {
+            caption = `Database Backup (Too large, split into ${totalParts} parts).\nTo restore: cat ${path.basename(gzPath)}.part* > ${path.basename(gzPath)}`;
+          }
+          form.append('caption', caption);
+
+          this.logger.log(`Uploading part ${i + 1}/${totalParts} (${Math.round(chunkData.length / 1024 / 1024)}MB)...`);
+          await axios.post(
+            `https://api.telegram.org/bot${botToken}/sendDocument`,
+            form,
+            {
+              headers: form.getHeaders(),
+              maxBodyLength: Infinity,
+              maxContentLength: Infinity,
+            },
+          );
+          
+          // Clean up part
+          fs.unlinkSync(partPath);
         }
-      );
+        this.logger.log('All backup parts successfully sent to Telegram!');
+      }
 
-      const result = response.data;
-
+      // 5. Cleanup primary files
+      if (fs.existsSync(dumpPath)) fs.unlinkSync(dumpPath);
+      if (fs.existsSync(gzPath)) fs.unlinkSync(gzPath);
+      
       // Clean up local gz file after 7 days retention
       this.cleanupOldBackups(backupDir, 7);
 
-      if (result.ok) {
-        this.logger.log(
-          `Successfully uploaded database backup to Telegram! Message ID: ${result.result.message_id}`,
-        );
-        return true;
-      } else {
-        this.logger.error(
-          `Telegram upload failed: ${result.description || JSON.stringify(result)}`,
-        );
-        return false;
-      }
+      return true;
     } catch (error) {
       if (axios.isAxiosError(error)) {
         this.logger.error(`Telegram upload failed: ${error.response?.data?.description || error.message}`);
@@ -163,6 +205,19 @@ export class TelegramBackupService {
   }
 
 
+
+  /**
+   * Helper to read a chunk of a file
+   */
+  private readChunk(filePath: string, start: number, end: number): Promise<Buffer> {
+    return new Promise((resolve, reject) => {
+      const stream = fs.createReadStream(filePath, { start, end });
+      const chunks: Buffer[] = [];
+      stream.on('data', (chunk) => chunks.push(Buffer.from(chunk)));
+      stream.on('error', (err) => reject(err));
+      stream.on('end', () => resolve(Buffer.concat(chunks)));
+    });
+  }
 
   /**
    * Remove backups older than retentionDays
