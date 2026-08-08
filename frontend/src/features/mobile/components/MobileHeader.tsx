@@ -132,7 +132,7 @@ export function MobileHeader() {
                 </div>
 
                 {/* Row 2: Categories horizontally scrollable */}
-                <div className="flex items-center justify-center gap-3 overflow-x-auto scrollbar-hide py-1">
+                <div className="flex items-center justify-start gap-3 overflow-x-auto scrollbar-hide py-1 px-1">
                     {categories.map((cat) => {
                         const isActive = pathname === cat.href || pathname.startsWith(cat.href + '/');
                         const Icon = cat.icon;
