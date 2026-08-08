@@ -7,6 +7,9 @@ import * as path from 'path';
 import * as zlib from 'zlib';
 import { exec } from 'child_process';
 import { promisify } from 'util';
+import axios from 'axios';
+import FormData = require('form-data');
+import { pipeline } from 'stream/promises';
 
 const execAsync = promisify(exec);
 
@@ -80,10 +83,11 @@ export class TelegramBackupService {
         await this.generateFallbackSqlDump(dumpPath);
       }
 
-      // 3. Compress to .gz
-      const buffer = fs.readFileSync(dumpPath);
-      const compressed = zlib.gzipSync(buffer);
-      fs.writeFileSync(gzPath, compressed);
+      // 3. Compress to .gz using Streams (Prevents RAM overflow)
+      const gzip = zlib.createGzip();
+      const source = fs.createReadStream(dumpPath);
+      const destination = fs.createWriteStream(gzPath);
+      await pipeline(source, gzip, destination);
 
       // Clean up raw sql file
       if (fs.existsSync(dumpPath)) {
@@ -96,25 +100,29 @@ export class TelegramBackupService {
 
       this.logger.log(`Compressed backup file ready: ${fileName} (${sizeMB} MB). Uploading to Telegram...`);
 
-      // 4. Upload to Telegram Bot API
-      const fileBuffer = fs.readFileSync(gzPath);
+      // 4. Upload to Telegram Bot API using Streams
       const formData = new FormData();
       formData.append('chat_id', chatId);
       formData.append(
         'caption',
         `📦 [PhePhim DB Backup]\n📌 Trigger: ${triggerSource}\n📅 Date: ${new Date().toLocaleString('vi-VN')}\n💾 File: ${fileName} (${sizeMB} MB)\n✅ Status: Backup Completed`,
       );
-      formData.append('document', new Blob([fileBuffer]), fileName);
+      // Append file stream to FormData
+      formData.append('document', fs.createReadStream(gzPath), fileName);
 
-      const response = await fetch(
+      const response = await axios.post(
         `https://api.telegram.org/bot${botToken}/sendDocument`,
+        formData,
         {
-          method: 'POST',
-          body: formData,
-        },
+          headers: {
+            ...formData.getHeaders(),
+          },
+          maxContentLength: Infinity,
+          maxBodyLength: Infinity,
+        }
       );
 
-      const result = await response.json();
+      const result = response.data;
 
       // Clean up local gz file after 7 days retention
       this.cleanupOldBackups(backupDir, 7);
@@ -131,7 +139,11 @@ export class TelegramBackupService {
         return false;
       }
     } catch (error) {
-      this.logger.error(`Error during Telegram database backup: ${error.message}`, error.stack);
+      if (axios.isAxiosError(error)) {
+        this.logger.error(`Telegram upload failed: ${error.response?.data?.description || error.message}`);
+      } else {
+        this.logger.error(`Error during Telegram database backup: ${error.message}`, error.stack);
+      }
       return false;
     }
   }
