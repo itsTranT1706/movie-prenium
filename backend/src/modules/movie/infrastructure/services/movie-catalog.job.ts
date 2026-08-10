@@ -516,11 +516,12 @@ export class MovieCatalogJob implements OnApplicationBootstrap {
       );
       
       // Delegate async image upload via event
-      this.eventEmitter.emit('movie.image.upload_requested', {
-        slug: item.slug,
-        posterUrl: rawPosterUrl,
-        backdropUrl: rawBackdropUrl,
-      });
+      // [DISABLED TEMPORARILY]
+      // this.eventEmitter.emit('movie.image.upload_requested', {
+      //   slug: item.slug,
+      //   posterUrl: rawPosterUrl,
+      //   backdropUrl: rawBackdropUrl,
+      // });
     } catch (err) {
       this.logger.error(
         `❌ [MovieCatalogJob] Failed to upsert movie ${item.slug}: ${err.message}`,
