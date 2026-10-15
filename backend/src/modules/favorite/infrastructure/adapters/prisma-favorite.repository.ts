@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '@/shared/infrastructure/prisma';
 import { Favorite, FavoriteRepositoryPort } from '../../domain';
+import { MOVIE_CARD_SELECT } from '../../../../shared/infrastructure/prisma/movie-card.select';
 
 @Injectable()
 export class PrismaFavoriteRepository implements FavoriteRepositoryPort {
@@ -20,7 +21,7 @@ export class PrismaFavoriteRepository implements FavoriteRepositoryPort {
   async findByUserId(userId: string): Promise<Favorite[]> {
     const favs = await this.prisma.favorite.findMany({
       where: { userId },
-      include: { movie: true }, // Include movie details
+      include: { movie: { select: MOVIE_CARD_SELECT } },
     });
     return favs.map((fav) => {
       const favorite = this.toDomain(fav);

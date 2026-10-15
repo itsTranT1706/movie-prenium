@@ -82,3 +82,12 @@ export function resolveImageFieldsInTree(
     }
   }
 }
+
+/**
+ * A logo stored under the poster folder is leftover from a bug that returned the poster as the logo.
+ * Treat it as "no logo" so clients fall back to the title text instead of showing a poster.
+ */
+export function sanitizeLogoPath<T extends string | null | undefined>(logo: T): T | undefined {
+  if (!logo) return undefined;
+  return logo.replace(/^\/+/, '').startsWith('movies/poster/') ? undefined : logo;
+}

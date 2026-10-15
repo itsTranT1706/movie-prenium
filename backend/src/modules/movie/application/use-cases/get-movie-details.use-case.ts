@@ -153,9 +153,18 @@ export class GetMovieDetailsUseCase {
 
       if (tmdbData) {
         // Fix: Đã thêm slug để xử lý nén và upload logo lên B2
+        // Logos live under their own folder: sharing `movies/poster/{slug}` made the
+        // "already uploaded" check hit the poster and return it as the logo.
+        // A logo stored under the poster folder is that bug's leftover, so it is ignored.
+        const storedLogo = enrichedMovie.logoUrl?.startsWith('movies/poster/')
+          ? undefined
+          : enrichedMovie.logoUrl;
         const logoUrl =
-          (await this.imageService.processExternalImageUrl(tmdbData.logoUrl, slug)) ||
-          enrichedMovie.logoUrl;
+          (await this.imageService.processExternalImageUrl(
+            tmdbData.logoUrl,
+            slug,
+            'movies/logo',
+          )) || storedLogo;
         
         enrichedMovie = Movie.create(enrichedMovie.id, {
           ...enrichedMovie.getProps(),

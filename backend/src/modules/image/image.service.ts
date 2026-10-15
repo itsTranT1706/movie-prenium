@@ -46,7 +46,7 @@ export class ImageService {
   async processExternalImageUrl(
     url?: string | null,
     slug?: string | null,
-    folder?: 'movies/poster' | 'movies/backdrop',
+    folder?: 'movies/poster' | 'movies/backdrop' | 'movies/logo',
   ): Promise<string | null | undefined> {
     if (!url) return url;
     if (url.startsWith(this.b2PublicUrl)) return toStoredImagePath(url);
@@ -66,7 +66,7 @@ export class ImageService {
   async processMovieImageForStorage(
     url?: string | null,
     slug?: string | null,
-    folder: 'movies/poster' | 'movies/backdrop' = 'movies/poster',
+    folder: 'movies/poster' | 'movies/backdrop' | 'movies/logo' = 'movies/poster',
   ): Promise<string | null | undefined> {
     if (!url) return url;
     if (url.startsWith(this.b2PublicUrl)) return toStoredImagePath(url);
