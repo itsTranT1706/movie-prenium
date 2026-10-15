@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { TokenServicePort, TokenPayload } from '../../domain';
+import { resolveJwtSecret } from '@/shared/infrastructure/auth/jwt-secrets';
 
 @Injectable()
 export class JwtTokenService implements TokenServicePort {
@@ -16,8 +17,7 @@ export class JwtTokenService implements TokenServicePort {
 
   generateRefreshToken(payload: TokenPayload): string {
     const refreshSecret =
-      this.configService.get<string>('JWT_REFRESH_SECRET') ||
-      'default-refresh-secret';
+      resolveJwtSecret(this.configService, 'JWT_REFRESH_SECRET');
     return this.jwtService.sign(payload, {
       secret: refreshSecret,
       expiresIn: '30d',

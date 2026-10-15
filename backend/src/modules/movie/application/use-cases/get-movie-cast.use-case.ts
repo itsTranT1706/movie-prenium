@@ -12,6 +12,7 @@ import { KKPhimMovieProvider } from '../../infrastructure/adapters';
 import { PrismaService } from '@/shared/infrastructure/prisma';
 import { TMDBApiClient } from '@/shared/infrastructure/tmdb';
 import { ImageService } from '@/modules/image/image.service';
+import { mapWithConcurrency } from '@/shared/utils/map-with-concurrency';
 
 @Injectable()
 export class GetMovieCastUseCase {
@@ -145,6 +146,22 @@ export class GetMovieCastUseCase {
     return this.latinRegex.test(name);
   }
 
+  /** Max concurrent TMDB person lookups; keeps the burst small for the rate-limited TMDB API and the DB pool. */
+  private static readonly PERSON_LOOKUP_CONCURRENCY = 4;
+
+  /** Picks a Latin display name for an actor, asking TMDB for alternative names only when needed. */
+  private async resolveLatinName(actor: MovieCastDTO): Promise<string | null> {
+    if (this.isValidLatinName(actor.name)) return actor.name;
+    if (this.isValidLatinName(actor.originalName)) return actor.originalName;
+    try {
+      const personDetails = await this.tmdbClient.getPersonDetails(actor.id);
+      return personDetails?.also_known_as?.find((n) => this.isValidLatinName(n)) ?? null;
+    } catch (e: any) {
+      this.logger.warn(`Failed to fetch TMDB person details for actor ${actor.id}: ${e.message}`);
+      return null;
+    }
+  }
+
   private async syncActorsToDatabase(
     movieId: string,
     cast: MovieCastDTO[],
@@ -154,77 +171,48 @@ export class GetMovieCastUseCase {
       const dbMovie = await this.movieRepository.findBySlug(movieId);
       if (!dbMovie) return;
 
-      // 2. Limit to top 20 cast members to avoid DB bloat
+      // 2. Already synced? The cast endpoint is read on every page view; do not redo 20+ writes each time.
+      const linked = await this.prisma.movie.findUnique({
+        where: { id: dbMovie.id },
+        select: { _count: { select: { actors: true } } },
+      });
+      if (linked && linked._count.actors > 0) return;
+
+      // 3. Limit to top 20 cast members to avoid DB bloat; resolve names with bounded concurrency
       const topCast = cast.slice(0, 20);
-      const actorDbIds: string[] = [];
+      const names = await mapWithConcurrency(
+        topCast,
+        GetMovieCastUseCase.PERSON_LOOKUP_CONCURRENCY,
+        (actor) => this.resolveLatinName(actor),
+      );
 
-      for (const actor of topCast) {
-        let finalName: string | null = null;
-
-        // Check if current names are Latin
-        if (this.isValidLatinName(actor.name)) {
-          finalName = actor.name;
-        } else if (this.isValidLatinName(actor.originalName)) {
-          finalName = actor.originalName;
-        } else {
-          // Fallback: Fetch TMDB person details to find an alternative Latin name
-          try {
-            const personDetails = await this.tmdbClient.getPersonDetails(
-              actor.id,
-            );
-            if (personDetails && personDetails.also_known_as) {
-              const latinName = personDetails.also_known_as.find((n) =>
-                this.isValidLatinName(n),
-              );
-              if (latinName) finalName = latinName;
-            }
-          } catch (e: any) {
-            this.logger.warn(
-              `Failed to fetch TMDB person details for actor ${actor.id}: ${e.message}`,
-            );
-          }
-        }
-
-        // If no valid Latin name found, skip this actor
+      const resolved = topCast.flatMap((actor, i) => {
+        const finalName = names[i];
         if (!finalName) {
-          this.logger.debug(
-            `Skipping actor ${actor.id} (${actor.name}) - No valid Latin name found`,
-          );
-          continue;
+          this.logger.debug(`Skipping actor ${actor.id} (${actor.name}) - No valid Latin name found`);
+          return [];
         }
+        return [{ externalId: actor.id.toString(), name: finalName, profileUrl: actor.profileUrl || null }];
+      });
+      if (resolved.length === 0) return;
 
-        // Upsert actor
-        const externalId = actor.id.toString();
-        const dbActor = await this.prisma.actor.upsert({
-          where: { externalId },
-          update: {
-            name: finalName,
-            profileUrl: actor.profileUrl || null,
-          },
-          create: {
-            externalId,
-            name: finalName,
-            profileUrl: actor.profileUrl || null,
-            alternativeNames: [],
-          },
-        });
-        actorDbIds.push(dbActor.id);
-      }
+      // 4. Upsert all actors in one transaction (one round trip instead of one per actor), then connect
+      const dbActors = await this.prisma.$transaction(
+        resolved.map(({ externalId, name, profileUrl }) =>
+          this.prisma.actor.upsert({
+            where: { externalId },
+            update: { name, profileUrl },
+            create: { externalId, name, profileUrl, alternativeNames: [] },
+            select: { id: true },
+          }),
+        ),
+      );
 
-      // 3. Connect to the movie
-      if (actorDbIds.length > 0) {
-        await this.prisma.movie.update({
-          where: { id: dbMovie.id },
-          data: {
-            actors: {
-              connect: actorDbIds.map((id) => ({ id })),
-            },
-          },
-        });
-        this.logger.log(
-          `Synced ${actorDbIds.length} actors for movie ${dbMovie.title}`,
-        );
-      }
+      await this.prisma.movie.update({
+        where: { id: dbMovie.id },
+        data: { actors: { connect: dbActors.map((a) => ({ id: a.id })) } },
+      });
+      this.logger.log(`Synced ${dbActors.length} actors for movie ${dbMovie.title}`);
     } catch (error) {
       this.logger.error(`Error syncing actors for movie ${movieId}:`, error);
     }

@@ -5,6 +5,7 @@ import { ConfigService } from '@nestjs/config';
 import { Redis } from '@upstash/redis';
 import { UPSTASH_REDIS_CLIENT } from '@/shared/infrastructure/redis/upstash-redis.module';
 import { TokenPayload } from '../../domain';
+import { resolveJwtSecret } from '@/shared/infrastructure/auth/jwt-secrets';
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
@@ -21,7 +22,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         },
       ]),
       ignoreExpiration: false,
-      secretOrKey: configService.get<string>('JWT_SECRET') || 'default-secret',
+      secretOrKey: resolveJwtSecret(configService, 'JWT_SECRET'),
     });
   }
 

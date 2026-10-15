@@ -18,6 +18,7 @@ import {
 } from '../../application';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { UserEventType, EVENT_WEIGHTS } from '@/modules/user-event/constants/event-weights';
+import { toMovieSummary } from '@/shared/mappers/movie-summary.mapper';
 
 @Controller('favorites')
 export class FavoriteController {
@@ -51,20 +52,9 @@ export class FavoriteController {
         createdAt: f.createdAt,
         movie: f.movie
           ? {
-              id: f.movie.id,
-              externalId: f.movie.externalId,
-              title: f.movie.title,
+              ...toMovieSummary(f.movie),
               originalTitle: f.movie.originalTitle,
-              mediaType: f.movie.mediaType,
-              description: f.movie.description,
-              posterUrl: f.movie.posterUrl,
-              backdropUrl: f.movie.backdropUrl,
               trailerUrl: f.movie.trailerUrl,
-              releaseDate: f.movie.releaseDate,
-              duration: f.movie.duration,
-              rating: f.movie.rating,
-              genres: f.movie.genres,
-              slug: f.movie.slug,
             }
           : null,
       })),

@@ -9,6 +9,7 @@ interface CacheEntry<T> {
 
 @Injectable()
 export class MovieCacheService {
+  private static readonly MAX_LOCAL_ENTRIES = 500;
   private readonly logger = new Logger(MovieCacheService.name);
   private readonly localCache = new Map<string, CacheEntry<unknown>>();
   private readonly DEFAULT_TTL = 60_000;
@@ -36,6 +37,7 @@ export class MovieCacheService {
       );
       if (entry && Date.now() <= entry.expiry) {
         this.localCache.set(key, { data: entry.data, expiry: entry.expiry });
+        this.evictOverflow();
         return entry.data as T;
       }
     } catch (error) {
@@ -47,7 +49,9 @@ export class MovieCacheService {
   async set<T>(key: string, data: T, ttl = this.DEFAULT_TTL): Promise<void> {
     const expiry = Date.now() + ttl;
 
+    this.localCache.delete(key); // re-insert so Map order reflects recency
     this.localCache.set(key, { data, expiry });
+    this.evictOverflow();
     this.scheduleCleanup();
 
     if (!this.redis) return;
@@ -80,6 +84,15 @@ export class MovieCacheService {
     return parts.join(':');
   }
 
+  /** Keys include user-typed search strings, so the in-process cache must have a ceiling. */
+  private evictOverflow(): void {
+    while (this.localCache.size > MovieCacheService.MAX_LOCAL_ENTRIES) {
+      const oldest = this.localCache.keys().next().value;
+      if (oldest === undefined) break;
+      this.localCache.delete(oldest);
+    }
+  }
+
   private scheduleCleanup(): void {
     if (this.cleanupTimer) return;
     this.cleanupTimer = setTimeout(() => {
@@ -89,5 +102,6 @@ export class MovieCacheService {
         if (now > entry.expiry) this.localCache.delete(key);
       }
     }, 120_000);
+    this.cleanupTimer.unref?.(); // never keep the process (or a test run) alive just for cache housekeeping
   }
 }
