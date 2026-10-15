@@ -31,6 +31,16 @@ import { MovieCacheService } from '../services/movie-cache.service';
 import { GeminiEmbeddingService } from '../services/gemini-embedding.service';
 import { PrismaService } from '@/shared/infrastructure/prisma/prisma.service';
 import { QdrantService } from '../services/qdrant.service';
+import { sanitizeLogoPath } from '@/shared/infrastructure/cdn/cdn.util';
+
+const MAX_IMAGES_PER_MOVIE = 8;
+
+/** Parses a query value as an integer inside [min, max]; falls back to `fallback` when not numeric. */
+function clampInt(value: unknown, fallback: number, max: number, min = 1): number {
+  const n = Math.trunc(Number(value));
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(Math.max(n, min), max);
+}
 
 /**
  * Movie Controller
@@ -104,7 +114,7 @@ export class MovieController {
     @Query('limit') limit: number = 10,
   ) {
     try {
-      const parsedLimit = parseInt(String(limit), 10) || 10;
+      const parsedLimit = clampInt(limit, 10, 50);
       const movies = await this.getTopMoviesUseCase.execute(
         timeframe,
         parsedLimit,
@@ -137,7 +147,7 @@ export class MovieController {
     const cached = await this.movieCache.get<any>(cacheKey);
     if (cached) return cached;
 
-    const limitNum = limit ? Number(limit) : 10;
+    const limitNum = clampInt(limit, 10, 50);
 
     // Use pg_trgm similarity for fuzzy matching (requires GIN index on title)
     const movies = await this.prisma.$queryRaw<any[]>`
@@ -227,8 +237,8 @@ export class MovieController {
     @Query('limit') limit = 20,
   ) {
     try {
-      const pageNum = Number(page);
-      const limitNum = Number(limit);
+      const pageNum = clampInt(page, 1, 100000);
+      const limitNum = clampInt(limit, 20, 100);
       const offset = (pageNum - 1) * limitNum;
       let actors: any[];
       let total: number;
@@ -287,8 +297,8 @@ export class MovieController {
     @Query('limit') limit = 20,
   ) {
     try {
-      const pageNum = Number(page);
-      const limitNum = Number(limit);
+      const pageNum = clampInt(page, 1, 100000);
+      const limitNum = clampInt(limit, 20, 100);
       const offset = (pageNum - 1) * limitNum;
       const where = query
         ? { name: { contains: query, mode: 'insensitive' as const } }
@@ -332,6 +342,7 @@ export class MovieController {
     @Query('page') page = 1,
     @Query('limit') limit = 18,
   ) {
+    limit = clampInt(limit, 18, 60);
     const cacheKey = this.movieCache.buildKey(
       'filter',
       search || '',
@@ -769,8 +780,8 @@ export class MovieController {
     @Query('search') search = '',
   ) {
     try {
-      const pageNum = Number(page);
-      const limitNum = Number(limit);
+      const pageNum = clampInt(page, 1, 100000);
+      const limitNum = clampInt(limit, 20, 100);
       const offset = (pageNum - 1) * limitNum;
 
       let actors: any[];
@@ -954,8 +965,8 @@ export class MovieController {
     @Query('search') search = '',
   ) {
     try {
-      const pageNum = Number(page);
-      const limitNum = Number(limit);
+      const pageNum = clampInt(page, 1, 100000);
+      const limitNum = clampInt(limit, 20, 100);
       const offset = (pageNum - 1) * limitNum;
 
       const where = search
@@ -1035,7 +1046,7 @@ export class MovieController {
     return {
       id: movie.id,
       slug: movie.slug,
-      logoUrl: movie.logoUrl,
+      logoUrl: sanitizeLogoPath(movie.logoUrl),
       trailerUrl: movie.trailerUrl,
       isBilingual: movie.slug
         ? this.bilingualCacheService.isBilingual(movie.slug)
@@ -1060,7 +1071,7 @@ export class MovieController {
       mediaType: movie.mediaType,
       posterUrl: movie.posterUrl,
       backdropUrl: movie.backdropUrl,
-      logoUrl: movie.logoUrl,
+      logoUrl: sanitizeLogoPath(movie.logoUrl),
       rating: movie.rating,
       year: releaseDateObj ? releaseDateObj.getFullYear() : undefined,
       releaseDate: releaseDateObj
@@ -1096,9 +1107,10 @@ export class MovieController {
       description: movie.description,
       posterUrl: movie.posterUrl,
       backdropUrl: movie.backdropUrl,
-      logoUrl: movie.logoUrl,
-      backdrops: movie.backdrops || [],
-      posters: movie.posters || [],
+      logoUrl: sanitizeLogoPath(movie.logoUrl),
+      // TMDB can attach dozens of images; the web gallery only shows 5 and picks random ones.
+      backdrops: (movie.backdrops || []).slice(0, MAX_IMAGES_PER_MOVIE),
+      posters: (movie.posters || []).slice(0, MAX_IMAGES_PER_MOVIE),
       trailerUrl: movie.trailerUrl,
       releaseDate: releaseDateObj
         ? releaseDateObj.getFullYear().toString()

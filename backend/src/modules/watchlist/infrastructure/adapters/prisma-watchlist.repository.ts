@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '@/shared/infrastructure/prisma';
 import { Watchlist, WatchlistRepositoryPort } from '../../domain';
+import { MOVIE_CARD_SELECT } from '../../../../shared/infrastructure/prisma/movie-card.select';
 
 @Injectable()
 export class PrismaWatchlistRepository implements WatchlistRepositoryPort {
@@ -12,7 +13,7 @@ export class PrismaWatchlistRepository implements WatchlistRepositoryPort {
       include: {
         movies: {
           include: {
-            movie: true,
+            movie: { select: MOVIE_CARD_SELECT },
           },
         },
       },
@@ -26,7 +27,7 @@ export class PrismaWatchlistRepository implements WatchlistRepositoryPort {
       include: {
         movies: {
           include: {
-            movie: true,
+            movie: { select: MOVIE_CARD_SELECT },
           },
         },
       },
@@ -47,7 +48,7 @@ export class PrismaWatchlistRepository implements WatchlistRepositoryPort {
       include: {
         movies: {
           include: {
-            movie: true,
+            movie: { select: MOVIE_CARD_SELECT },
           },
         },
       },
@@ -67,7 +68,7 @@ export class PrismaWatchlistRepository implements WatchlistRepositoryPort {
       include: {
         movies: {
           include: {
-            movie: true,
+            movie: { select: MOVIE_CARD_SELECT },
           },
         },
       },
@@ -82,7 +83,7 @@ export class PrismaWatchlistRepository implements WatchlistRepositoryPort {
       include: {
         movies: {
           include: {
-            movie: true,
+            movie: { select: MOVIE_CARD_SELECT },
           },
         },
       },
@@ -111,7 +112,7 @@ export class PrismaWatchlistRepository implements WatchlistRepositoryPort {
       include: {
         movies: {
           include: {
-            movie: true,
+            movie: { select: MOVIE_CARD_SELECT },
           },
         },
       },
@@ -188,7 +189,7 @@ export class PrismaWatchlistRepository implements WatchlistRepositoryPort {
       take,
       orderBy: { addedAt: 'desc' },
       include: {
-        movie: true,
+        movie: { select: MOVIE_CARD_SELECT },
       },
     });
     return movies;
