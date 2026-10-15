@@ -16,13 +16,15 @@ export class PrismaUserEventRepository implements UserEventRepositoryPort {
     return raws.map(this.toDomain);
   }
 
-  async findByUserId(userId: string, sinceDays = 90): Promise<UserEvent[]> {
+  /** Newest `limit` events inside the window. Recent events carry the most weight, so older ones are dropped first. */
+  async findByUserId(userId: string, sinceDays = 90, limit = 1000): Promise<UserEvent[]> {
     const since = new Date();
     since.setDate(since.getDate() - sinceDays);
 
     const raws = await this.prisma.userEvent.findMany({
       where: { userId, createdAt: { gte: since } },
       orderBy: { createdAt: 'desc' },
+      take: limit,
     });
     return raws.map(this.toDomain);
   }

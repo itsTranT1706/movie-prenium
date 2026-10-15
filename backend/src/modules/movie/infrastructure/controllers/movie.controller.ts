@@ -32,6 +32,8 @@ import { GeminiEmbeddingService } from '../services/gemini-embedding.service';
 import { PrismaService } from '@/shared/infrastructure/prisma/prisma.service';
 import { QdrantService } from '../services/qdrant.service';
 import { sanitizeLogoPath } from '@/shared/infrastructure/cdn/cdn.util';
+import { Throttle } from '@nestjs/throttler';
+import { Roles } from '@/shared/infrastructure/auth/guards';
 
 const MAX_IMAGES_PER_MOVIE = 8;
 
@@ -76,6 +78,7 @@ export class MovieController {
   private readonly logger = new Logger(MovieController.name);
 
   @Get('sync/force')
+  @Roles('ADMIN')
   async forceSyncMovies() {
     try {
       const result = await this.movieSyncCronService.syncLatestMovies();
@@ -93,6 +96,7 @@ export class MovieController {
   }
 
   @Get('sync/logs')
+  @Roles('ADMIN')
   async getSyncLogs() {
     try {
       const logs = await this.movieSyncCronService.getLogs();
@@ -422,6 +426,7 @@ export class MovieController {
   }
 
   @Get('search/semantic')
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
   async searchSemantic(
     @Query('q') query: string,
     @Query('limit') limit = 10,
@@ -842,6 +847,12 @@ export class MovieController {
   async getMovieCast(@Param('id') id: string) {
     const { slug, tmdbId } = this.parseIdentifier(id);
     const lookupId = slug !== id ? slug : (tmdbId ?? slug);
+
+    // Cast is stable; without a cache every page view cost a TMDB call (plus actor writes).
+    const cacheKey = this.movieCache.buildKey('cast', lookupId);
+    const cached = await this.movieCache.get<any>(cacheKey);
+    if (cached) return cached;
+
     const result = await this.getMovieCastUseCase.execute(lookupId);
 
     if (result.isFailure) {
@@ -851,10 +862,12 @@ export class MovieController {
       );
     }
 
-    return {
-      success: true,
-      data: result.value,
-    };
+    const response = { success: true, data: result.value };
+    // Do not pin an empty/degraded answer (e.g. TMDB hiccup) for hours.
+    if (Array.isArray(result.value) && result.value.length > 0) {
+      await this.movieCache.set(cacheKey, response, 6 * 3600_000); // 6 hours
+    }
+    return response;
   }
 
   @Get('actor/:actorId')
@@ -875,6 +888,7 @@ export class MovieController {
   }
 
   @Get('actor/:actorId/debug')
+  @Roles('ADMIN')
   async debugActorMovies(@Param('actorId') actorId: string) {
     try {
       const [tmdbCredits, dbActor] = await Promise.all([
@@ -915,6 +929,7 @@ export class MovieController {
   }
 
   @Get('actor/:actorId/sync')
+  @Roles('ADMIN')
   async triggerActorSync(@Param('actorId') actorId: string) {
     const result = await this.actorSyncService.syncActorMovies(actorId);
     const profile = await this.getActorProfileUseCase.execute(actorId);

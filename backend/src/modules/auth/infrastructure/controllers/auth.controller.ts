@@ -23,6 +23,7 @@ import { JwtRefreshGuard } from '../guards';
 import { Public } from '@/shared/infrastructure/auth/decorators';
 import { UseGuards } from '@nestjs/common';
 import { TokenPayload } from '../../domain';
+import { Throttle } from '@nestjs/throttler';
 
 const REFRESH_COOKIE_NAME = 'refreshToken';
 const COOKIE_OPTIONS = {
@@ -47,6 +48,7 @@ export class AuthController {
   ) {}
 
   @Public()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('register')
   async register(
     @Body() dto: RegisterDto,
@@ -83,6 +85,7 @@ export class AuthController {
   }
 
   @Public()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('login')
   @HttpCode(HttpStatus.OK)
   async login(
@@ -128,6 +131,7 @@ export class AuthController {
 
   @Public()
   @UseGuards(JwtRefreshGuard)
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
   async refresh(

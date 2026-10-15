@@ -25,6 +25,7 @@ import {
 } from '../../application';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { UserEventType, EVENT_WEIGHTS } from '@/modules/user-event/constants/event-weights';
+import { toMovieSummary } from '@/shared/mappers/movie-summary.mapper';
 
 @Controller('watchlists')
 export class WatchlistController {
@@ -239,22 +240,7 @@ export class WatchlistController {
           id: m.id,
           addedAt: m.addedAt,
           note: m.note,
-          movie: m.movie
-            ? {
-                id: m.movie.id,
-                externalId: m.movie.externalId,
-                title: m.movie.title,
-                mediaType: m.movie.mediaType,
-                description: m.movie.description,
-                posterUrl: m.movie.posterUrl,
-                backdropUrl: m.movie.backdropUrl,
-                releaseDate: m.movie.releaseDate,
-                duration: m.movie.duration,
-                rating: m.movie.rating,
-                genres: m.movie.genres,
-                slug: m.movie.slug,
-              }
-            : null,
+          movie: toMovieSummary(m.movie),
         })),
         totalMovies,
         page: pageNum,
@@ -304,22 +290,7 @@ export class WatchlistController {
           id: m.id,
           addedAt: m.addedAt,
           note: m.note,
-          movie: m.movie
-            ? {
-                id: m.movie.id,
-                externalId: m.movie.externalId,
-                title: m.movie.title,
-                mediaType: m.movie.mediaType,
-                description: m.movie.description,
-                posterUrl: m.movie.posterUrl,
-                backdropUrl: m.movie.backdropUrl,
-                releaseDate: m.movie.releaseDate,
-                duration: m.movie.duration,
-                rating: m.movie.rating,
-                genres: m.movie.genres,
-                slug: m.movie.slug,
-              }
-            : null,
+          movie: toMovieSummary(m.movie),
         })),
         totalMovies,
         page: pageNum,

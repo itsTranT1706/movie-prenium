@@ -284,6 +284,7 @@ export class MovieCatalogJob implements OnApplicationBootstrap {
       const latestMovie = await this.prisma.movie.findFirst({
         where: { provider: 'kkphim' },
         orderBy: { updatedAt: 'desc' },
+        select: { updatedAt: true }, // was SELECT * (description, image arrays...) on a 30k-row sort
       });
 
       // Nếu không có phim nào, đặt mốc xa xưa

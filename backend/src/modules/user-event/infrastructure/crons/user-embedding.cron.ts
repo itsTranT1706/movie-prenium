@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { PrismaService } from '@/shared/infrastructure/prisma';
 import { UserEmbeddingService } from '../../application';
+import { selectUsersToRecompute } from '../../application/services/select-users-to-recompute';
 
 @Injectable()
 export class UserEmbeddingCron {
@@ -16,20 +17,18 @@ export class UserEmbeddingCron {
   async computeAllUserEmbeddings() {
     this.logger.log('Starting batch user embedding computation...');
 
-    const users = await this.prisma.user.findMany({
-      where: {
-        userEvents: { some: {} },
-        OR: [
-          { lastEventProcessedAt: null },
-          {
-            lastEventProcessedAt: {
-              lt: await this.getLatestEventDate(),
-            },
-          },
-        ],
-      },
-      select: { id: true },
+    const latestRows = await this.prisma.userEvent.groupBy({
+      by: ['userId'],
+      _max: { createdAt: true },
     });
+    const latestEventByUser = new Map<string, Date>(
+      latestRows.flatMap((r) => (r._max.createdAt ? [[r.userId, r._max.createdAt] as [string, Date]] : [])),
+    );
+    const candidates = await this.prisma.user.findMany({
+      where: { id: { in: [...latestEventByUser.keys()] } },
+      select: { id: true, lastEventProcessedAt: true },
+    });
+    const users = selectUsersToRecompute(latestEventByUser, candidates).map((id) => ({ id }));
 
     this.logger.log(`Found ${users.length} users with new events`);
 
@@ -46,13 +45,5 @@ export class UserEmbeddingCron {
     }
 
     this.logger.log('Batch user embedding computation complete.');
-  }
-
-  private async getLatestEventDate(): Promise<Date> {
-    const result = await this.prisma.userEvent.findFirst({
-      orderBy: { createdAt: 'desc' },
-      select: { createdAt: true },
-    });
-    return result?.createdAt ?? new Date(0);
   }
 }

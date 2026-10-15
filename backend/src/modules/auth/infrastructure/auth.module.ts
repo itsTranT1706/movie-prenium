@@ -18,6 +18,7 @@ import { RolesGuard } from '@/shared/infrastructure/auth/guards';
 import { AuthController } from './controllers';
 import { UserModule } from '@/modules/user/infrastructure/user.module';
 import { PrismaModule } from '@/shared/infrastructure/prisma/prisma.module';
+import { resolveJwtSecret } from '@/shared/infrastructure/auth/jwt-secrets';
 
 @Module({
   imports: [
@@ -28,7 +29,7 @@ import { PrismaModule } from '@/shared/infrastructure/prisma/prisma.module';
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
-        secret: configService.get<string>('JWT_SECRET') || 'default-secret',
+        secret: resolveJwtSecret(configService, 'JWT_SECRET'),
         signOptions: {
           expiresIn: configService.get<string>('JWT_EXPIRES_IN', '15m') as any,
         },

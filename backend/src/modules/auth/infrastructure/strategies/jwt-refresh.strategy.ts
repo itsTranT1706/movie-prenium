@@ -4,6 +4,7 @@ import { ExtractJwt, Strategy } from 'passport-jwt';
 import { ConfigService } from '@nestjs/config';
 import { Request } from 'express';
 import { TokenPayload } from '../../domain';
+import { resolveJwtSecret } from '@/shared/infrastructure/auth/jwt-secrets';
 
 @Injectable()
 export class JwtRefreshStrategy extends PassportStrategy(
@@ -26,8 +27,7 @@ export class JwtRefreshStrategy extends PassportStrategy(
       ]),
       ignoreExpiration: false,
       secretOrKey:
-        configService.get<string>('JWT_REFRESH_SECRET') ||
-        'default-refresh-secret',
+        resolveJwtSecret(configService, 'JWT_REFRESH_SECRET'),
       passReqToCallback: true,
     });
   }

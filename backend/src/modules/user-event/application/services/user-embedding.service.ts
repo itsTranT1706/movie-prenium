@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '@/shared/infrastructure/prisma';
 import { USER_EVENT_REPOSITORY, UserEventRepositoryPort } from '../../domain';
 import { EVENT_WEIGHTS, EVENT_WEIGHT_HALF_LIFE_DAYS } from '../../constants/event-weights';
@@ -9,6 +9,8 @@ export interface ComputeEmbeddingInput {
 
 @Injectable()
 export class UserEmbeddingService {
+  private readonly logger = new Logger(UserEmbeddingService.name);
+
   constructor(
     @Inject(USER_EVENT_REPOSITORY)
     private readonly eventRepo: UserEventRepositoryPort,
@@ -16,13 +18,13 @@ export class UserEmbeddingService {
   ) {}
 
   async computeAndSave(input: ComputeEmbeddingInput): Promise<void> {
-    console.log(`[UserEmbeddingService] Bắt đầu tính toán cho user: ${input.userId}`);
+    this.logger.debug(`Bắt đầu tính toán cho user: ${input.userId}`);
     const events = await this.eventRepo.findByUserId(input.userId, 90);
-    console.log(`[UserEmbeddingService] Tìm thấy ${events.length} events cho user này.`);
+    this.logger.debug(`Tìm thấy ${events.length} events cho user này.`);
     if (events.length === 0) return;
 
     const movieIds = [...new Set(events.map((e) => e.movieId))];
-    console.log(`[UserEmbeddingService] Có ${movieIds.length} phim unique:`, movieIds);
+    this.logger.debug(`Có ${movieIds.length} phim unique`);
 
     const rows = await this.prisma.$queryRawUnsafe<
       { id: string; embedding_768: string | number[] }[]
@@ -30,7 +32,7 @@ export class UserEmbeddingService {
       `SELECT id, "embedding_768"::text FROM movies WHERE id = ANY($1) AND embedding_768 IS NOT NULL`,
       movieIds,
     );
-    console.log(`[UserEmbeddingService] Tìm thấy ${rows.length} phim có embedding_768 trong DB.`);
+    this.logger.debug(`Tìm thấy ${rows.length} phim có embedding_768 trong DB.`);
 
     if (rows.length === 0) return;
 
@@ -66,10 +68,10 @@ export class UserEmbeddingService {
       totalWeight += Math.abs(w);
     }
 
-    console.log(`[UserEmbeddingService] Đã tính xong totalWeighted, array length: ${totalWeighted?.length}`);
+    this.logger.debug(`Đã tính xong totalWeighted, array length: ${totalWeighted?.length}`);
 
     if (!totalWeighted || totalWeight === 0) {
-      console.log(`[UserEmbeddingService] Không thể tính totalWeighted hoặc weight = 0. Hủy.`);
+      this.logger.debug(`Không thể tính totalWeighted hoặc weight = 0. Hủy.`);
       return;
     }
 
@@ -77,7 +79,7 @@ export class UserEmbeddingService {
     const normalized = totalWeighted.map((v) => v / mag);
 
     const embeddingStr = `[${normalized.join(',')}]`;
-    console.log(`[UserEmbeddingService] Bắt đầu update DB với vector size: ${normalized.length}`);
+    this.logger.debug(`Bắt đầu update DB với vector size: ${normalized.length}`);
 
     try {
       await this.prisma.$executeRawUnsafe(
@@ -85,9 +87,9 @@ export class UserEmbeddingService {
         embeddingStr,
         input.userId,
       );
-      console.log(`[UserEmbeddingService] Update DB thành công!`);
+      this.logger.debug(`Update DB thành công!`);
     } catch (e: any) {
-      console.error(`[UserEmbeddingService] LỖI KHI UPDATE DB:`, e.message);
+      this.logger.error(`Lỗi khi update embedding: ${e.message}`);
     }
   }
 }

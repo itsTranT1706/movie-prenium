@@ -1,4 +1,7 @@
 import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { AppThrottlerGuard } from './shared/infrastructure/http/app-throttler.guard';
 import { ConfigModule } from '@nestjs/config';
 import { ScheduleModule } from '@nestjs/schedule';
 import databaseConfig from './config/database.config';
@@ -48,6 +51,8 @@ import { SearchHistoryModule } from './modules/search-history/search-history.mod
       load: [databaseConfig, appConfig, tmdbConfig, kkphimConfig, b2Config],
     }),
     ScheduleModule.forRoot(),
+    // Generous global default; abuse-prone routes tighten it with @Throttle.
+    ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 600 }]),
     PrismaModule,
     TMDBModule,
     UpstashRedisModule,
@@ -81,6 +86,6 @@ import { SearchHistoryModule } from './modules/search-history/search-history.mod
     SearchHistoryModule,
   ],
   controllers: [],
-  providers: [],
+  providers: [{ provide: APP_GUARD, useClass: AppThrottlerGuard }],
 })
 export class AppModule {}
