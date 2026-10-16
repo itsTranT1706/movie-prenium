@@ -2,7 +2,11 @@ import { Injectable, Logger } from '@nestjs/common';
 import { v4 as uuidv4 } from 'uuid';
 import * as sharp from 'sharp';
 import { B2Service } from '../../shared/infrastructure/b2/b2.service';
-import { toStoredImagePath } from '../../shared/infrastructure/cdn/cdn.util';
+import {
+  ImageKind,
+  MANAGED_IMAGE_FOLDERS,
+  toStoredImagePath,
+} from '../../shared/infrastructure/cdn/cdn.util';
 import { PrismaService } from '../../shared/infrastructure/prisma/prisma.service';
 import { OnEvent } from '@nestjs/event-emitter';
 
@@ -43,16 +47,27 @@ export class ImageService {
     }
   }
 
+  /**
+   * Stored form of an image URL we do not re-host (actor photos, provider posters): our own CDN URLs
+   * become stored paths, anything else passes through untouched.
+   */
+  normalizeStoredUrl(url?: string | null): string | null | undefined {
+    if (!url) return url;
+    return url.startsWith(this.b2PublicUrl) ? toStoredImagePath(url) : url;
+  }
+
+  /**
+   * Re-hosts an external image of [kind] for [slug]. [kind] is required on purpose: the storage folder
+   * is derived from it, so a caller can never silently land an image in another kind's namespace.
+   */
   async processExternalImageUrl(
-    url?: string | null,
-    slug?: string | null,
-    folder?: 'movies/poster' | 'movies/backdrop' | 'movies/logo',
+    url: string | null | undefined,
+    slug: string | null | undefined,
+    kind: ImageKind,
   ): Promise<string | null | undefined> {
     if (!url) return url;
     if (url.startsWith(this.b2PublicUrl)) return toStoredImagePath(url);
-    if (slug) {
-      return this.processMovieImageForStorage(url, slug, folder || 'movies/poster');
-    }
+    if (slug) return this.processMovieImageForStorage(url, slug, kind);
     return url;
   }
 
@@ -64,10 +79,11 @@ export class ImageService {
    * such as the periodic movie sync cron job.
    */
   async processMovieImageForStorage(
-    url?: string | null,
-    slug?: string | null,
-    folder: 'movies/poster' | 'movies/backdrop' | 'movies/logo' = 'movies/poster',
+    url: string | null | undefined,
+    slug: string | null | undefined,
+    kind: ImageKind,
   ): Promise<string | null | undefined> {
+    const folder = MANAGED_IMAGE_FOLDERS[kind];
     if (!url) return url;
     if (url.startsWith(this.b2PublicUrl)) return toStoredImagePath(url);
     if (url.endsWith('.webp') && !url.startsWith('http')) return url;
@@ -104,14 +120,14 @@ export class ImageService {
     try {
       const updates: any = {};
       if (payload.posterUrl && !payload.posterUrl.startsWith('movies/poster/')) {
-        const key = await this.processMovieImageForStorage(payload.posterUrl, payload.slug, 'movies/poster');
+        const key = await this.processMovieImageForStorage(payload.posterUrl, payload.slug, 'poster');
         if (key && key !== payload.posterUrl) {
           updates.posterUrl = key;
         }
       }
       
       if (payload.backdropUrl && !payload.backdropUrl.startsWith('movies/backdrop/')) {
-         const key = await this.processMovieImageForStorage(payload.backdropUrl, payload.slug, 'movies/backdrop');
+         const key = await this.processMovieImageForStorage(payload.backdropUrl, payload.slug, 'backdrop');
          if (key && key !== payload.backdropUrl) {
            updates.backdropUrl = key;
          }

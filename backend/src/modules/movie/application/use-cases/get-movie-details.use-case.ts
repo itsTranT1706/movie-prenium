@@ -15,6 +15,7 @@ import {
   KKPhimMovieProvider,
 } from '../../infrastructure/adapters';
 import { ImageService } from '@/modules/image/image.service';
+import { sanitizeLogoPath } from '@/shared/infrastructure/cdn/cdn.util';
 
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { MovieSavedEvent } from '@/shared/domain/events/movie.events';
@@ -155,15 +156,13 @@ export class GetMovieDetailsUseCase {
         // Fix: Đã thêm slug để xử lý nén và upload logo lên B2
         // Logos live under their own folder: sharing `movies/poster/{slug}` made the
         // "already uploaded" check hit the poster and return it as the logo.
-        // A logo stored under the poster folder is that bug's leftover, so it is ignored.
-        const storedLogo = enrichedMovie.logoUrl?.startsWith('movies/poster/')
-          ? undefined
-          : enrichedMovie.logoUrl;
+        // Only a valid logo is kept (see isImageOfKind); anything else is "no logo", never another image.
+        const storedLogo = sanitizeLogoPath(enrichedMovie.logoUrl);
         const logoUrl =
           (await this.imageService.processExternalImageUrl(
-            tmdbData.logoUrl,
+            sanitizeLogoPath(tmdbData.logoUrl),
             slug,
-            'movies/logo',
+            'logo',
           )) || storedLogo;
         
         enrichedMovie = Movie.create(enrichedMovie.id, {

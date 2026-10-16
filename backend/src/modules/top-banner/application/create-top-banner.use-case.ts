@@ -5,7 +5,7 @@ import {
   TopBanner,
 } from '../domain';
 import { MOVIE_SYNC_PORT, MovieSyncPort } from '@/modules/movie/domain';
-import { toStoredImagePath } from '@/shared/infrastructure/cdn/cdn.util';
+import { imageForStorage, isLogoPath, toStoredImagePath } from '@/shared/infrastructure/cdn/cdn.util';
 
 export interface CreateTopBannerInput {
   externalId?: string;
@@ -45,6 +45,9 @@ export class CreateTopBannerUseCase {
     value?: TopBanner;
     error?: { message: string };
   }> {
+    if (input.logoUrl && !isLogoPath(input.logoUrl)) {
+      return { isFailure: true, error: { message: 'logoUrl must be a logo (movies/logo/... or a TMDB logo), not a poster/backdrop/other image' } };
+    }
     try {
       // Check if externalId already exists
       if (input.externalId) {
@@ -78,7 +81,7 @@ export class CreateTopBannerUseCase {
         description: input.description || null,
         posterUrl: toStoredImagePath(input.posterUrl) || null,
         backdropUrl: toStoredImagePath(input.backdropUrl) || null,
-        logoUrl: toStoredImagePath(input.logoUrl) || null,
+        logoUrl: imageForStorage('logo', input.logoUrl, input) ?? null,
         trailerUrl: input.trailerUrl || null,
         releaseDate: input.releaseDate || null,
         duration: input.duration || null,

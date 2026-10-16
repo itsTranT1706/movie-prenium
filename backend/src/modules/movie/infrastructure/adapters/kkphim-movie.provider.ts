@@ -778,10 +778,10 @@ export class KKPhimMovieProvider implements MovieProviderPort {
     // Extract countries
     const country = kkphimMovie.country?.map((c) => c.name) || [];
 
-    const posterUrl = (await this.imageService.processExternalImageUrl(
+    const posterUrl = (await this.imageService.normalizeStoredUrl(
       this.buildImageUrl(kkphimMovie.poster_url, imageCdn)
     )) || undefined;
-    const backdropUrl = (await this.imageService.processExternalImageUrl(
+    const backdropUrl = (await this.imageService.normalizeStoredUrl(
       this.buildImageUrl(kkphimMovie.thumb_url, imageCdn)
     )) || undefined;
 

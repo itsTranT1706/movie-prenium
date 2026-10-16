@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { MediaType } from '@prisma/client';
 import { PrismaService } from '@/shared/infrastructure/prisma';
+import { imageForStorage } from '@/shared/infrastructure/cdn/cdn.util';
 import { Movie, MovieRepositoryPort } from '../../domain';
 
 @Injectable()
@@ -165,9 +166,9 @@ export class PrismaMovieRepository implements MovieRepositoryPort {
       mediaType: entity.mediaType === 'movie' ? MediaType.MOVIE : MediaType.TV,
       // Preserve existing description if new one is empty
       description: entity.description || existing?.description || undefined,
-      posterUrl: entity.posterUrl,
-      backdropUrl: entity.backdropUrl,
-      logoUrl: entity.logoUrl,
+      posterUrl: imageForStorage('poster', entity.posterUrl),
+      backdropUrl: imageForStorage('backdrop', entity.backdropUrl),
+      logoUrl: imageForStorage('logo', entity.logoUrl, entity),
       backdrops: entity.backdrops || [],
       posters: entity.posters || [],
       // Smart merge: Only update trailerUrl if new value is not null
@@ -244,9 +245,9 @@ export class PrismaMovieRepository implements MovieRepositoryPort {
         mediaType:
           entity.mediaType === 'movie' ? MediaType.MOVIE : MediaType.TV,
         description: entity.description || existing?.description || undefined,
-        posterUrl: entity.posterUrl,
-        backdropUrl: entity.backdropUrl,
-        logoUrl: entity.logoUrl,
+        posterUrl: imageForStorage('poster', entity.posterUrl),
+        backdropUrl: imageForStorage('backdrop', entity.backdropUrl),
+        logoUrl: imageForStorage('logo', entity.logoUrl, entity),
         backdrops: entity.backdrops || [],
         posters: entity.posters || [],
         trailerUrl:
