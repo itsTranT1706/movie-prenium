@@ -4,6 +4,7 @@ import { CollectionGroupingService } from '@/shared/domain/utils/collection-grou
 import { PrismaCollectionRepository } from '../../infrastructure/adapters/prisma-collection.repository';
 import { TMDBApiClient } from '../../../../shared/infrastructure/tmdb/tmdb-api.client';
 import { TMDBConfigService } from '../../../../shared/infrastructure/tmdb/tmdb.config';
+import { ImageService } from '@/modules/image/image.service';
 import type { Movie } from '@prisma/client';
 
 @Injectable()
@@ -15,6 +16,7 @@ export class ProcessMovieForCollectionUseCase {
     private readonly collectionRepo: PrismaCollectionRepository,
     private readonly tmdbClient: TMDBApiClient,
     private readonly tmdbConfig: TMDBConfigService,
+    private readonly imageService: ImageService,
   ) {}
 
   async execute(movieId: string): Promise<void> {
@@ -150,15 +152,19 @@ export class ProcessMovieForCollectionUseCase {
     const targetSlug = CollectionGroupingService.generateSlug(
       tmdbCollection.name,
     );
+    // The database stores our own image paths only: re-host the TMDB pictures (undefined when that fails).
+    const posterSrc = this.tmdbConfig.getImageUrl(tmdbCollection.poster_path);
+    const backdropSrc = this.tmdbConfig.getImageUrl(tmdbCollection.backdrop_path, 'w1280');
     const collection = await this.collectionRepo.upsert({
       tmdbId: `col-${tmdbCollectionId}`,
       name: tmdbCollection.name,
       slug: targetSlug,
-      posterUrl:
-        this.tmdbConfig.getImageUrl(tmdbCollection.poster_path) || undefined,
-      backdropUrl:
-        this.tmdbConfig.getImageUrl(tmdbCollection.backdrop_path, 'w1280') ||
-        undefined,
+      posterUrl: posterSrc
+        ? (await this.imageService.rehostToKey(posterSrc, `collections/poster/${tmdbCollectionId}.webp`)) ?? undefined
+        : undefined,
+      backdropUrl: backdropSrc
+        ? (await this.imageService.rehostToKey(backdropSrc, `collections/backdrop/${tmdbCollectionId}.webp`)) ?? undefined
+        : undefined,
       description: tmdbCollection.overview || undefined,
     });
 

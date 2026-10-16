@@ -7,7 +7,7 @@ import {
   MovieRepositoryPort,
   Movie,
 } from '@/modules/movie/domain';
-import { toStoredImagePath } from '@/shared/infrastructure/cdn/cdn.util';
+import { toStoredImagePath, withoutTmdbLink } from '@/shared/infrastructure/cdn/cdn.util';
 
 export interface AddMovieToWatchlistInput {
   watchlistId: string;
@@ -91,8 +91,8 @@ export class AddMovieToWatchlistUseCase {
         originalTitle: input.movieData.originalTitle,
         mediaType: input.movieData.mediaType || 'movie',
         description: input.movieData.description,
-        posterUrl: toStoredImagePath(input.movieData.posterUrl),
-        backdropUrl: toStoredImagePath(input.movieData.backdropUrl),
+        posterUrl: toStoredImagePath(withoutTmdbLink(input.movieData.posterUrl)),
+        backdropUrl: toStoredImagePath(withoutTmdbLink(input.movieData.backdropUrl)),
         trailerUrl: input.movieData.trailerUrl,
         releaseDate: input.movieData.releaseDate
           ? new Date(input.movieData.releaseDate)

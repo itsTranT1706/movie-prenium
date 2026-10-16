@@ -5,6 +5,7 @@ import { Redis } from '@upstash/redis';
 import { UPSTASH_REDIS_CLIENT } from '@/shared/infrastructure/redis/upstash-redis.module';
 import * as dayjs from 'dayjs';
 import * as isoWeek from 'dayjs/plugin/isoWeek';
+import { withoutTmdbLink } from '@/shared/infrastructure/cdn/cdn.util';
 
 dayjs.extend(isoWeek);
 
@@ -82,8 +83,8 @@ export class PrismaWatchHistoryRepository implements WatchHistoryRepository {
               mediaType:
                 movieData.mediaType?.toUpperCase() === 'TV' ? 'TV' : 'MOVIE',
               description: movieData.description,
-              posterUrl: movieData.posterUrl,
-              backdropUrl: movieData.backdropUrl,
+              posterUrl: withoutTmdbLink(movieData.posterUrl),
+              backdropUrl: withoutTmdbLink(movieData.backdropUrl),
               releaseDate: movieData.releaseDate
                 ? new Date(movieData.releaseDate)
                 : null,

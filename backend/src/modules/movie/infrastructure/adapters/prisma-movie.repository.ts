@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { MediaType } from '@prisma/client';
 import { PrismaService } from '@/shared/infrastructure/prisma';
-import { imageForStorage } from '@/shared/infrastructure/cdn/cdn.util';
+import { imageForStorage, withoutTmdbLinks } from '@/shared/infrastructure/cdn/cdn.util';
 import { Movie, MovieRepositoryPort } from '../../domain';
 
 @Injectable()
@@ -169,8 +169,8 @@ export class PrismaMovieRepository implements MovieRepositoryPort {
       posterUrl: imageForStorage('poster', entity.posterUrl),
       backdropUrl: imageForStorage('backdrop', entity.backdropUrl),
       logoUrl: imageForStorage('logo', entity.logoUrl, entity),
-      backdrops: entity.backdrops || [],
-      posters: entity.posters || [],
+      backdrops: withoutTmdbLinks(entity.backdrops),
+      posters: withoutTmdbLinks(entity.posters),
       // Smart merge: Only update trailerUrl if new value is not null
       // This prevents list API (without trailer) from overwriting detail API (with trailer)
       trailerUrl:
@@ -248,8 +248,8 @@ export class PrismaMovieRepository implements MovieRepositoryPort {
         posterUrl: imageForStorage('poster', entity.posterUrl),
         backdropUrl: imageForStorage('backdrop', entity.backdropUrl),
         logoUrl: imageForStorage('logo', entity.logoUrl, entity),
-        backdrops: entity.backdrops || [],
-        posters: entity.posters || [],
+        backdrops: withoutTmdbLinks(entity.backdrops),
+        posters: withoutTmdbLinks(entity.posters),
         trailerUrl:
           entity.trailerUrl !== null
             ? entity.trailerUrl

@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../../shared/infrastructure/prisma/prisma.service';
 import type { CollectionEntity } from '../../domain/entities/collection.entity';
 import type { CollectionRepositoryPort } from '../../domain/ports/collection.repository.port';
+import { dropTmdbImageFields } from '@/shared/infrastructure/cdn/cdn.util';
 
 @Injectable()
 export class PrismaCollectionRepository implements CollectionRepositoryPort {
@@ -89,6 +90,11 @@ export class PrismaCollectionRepository implements CollectionRepositoryPort {
   ): Promise<CollectionEntity> {
     const targetSlug =
       collection.slug || this.generateSlug(collection.name || '');
+    // The database stores our own image paths only: a TMDB link is dropped (the column is left untouched).
+    const images = dropTmdbImageFields(
+      { posterUrl: collection.posterUrl, backdropUrl: collection.backdropUrl },
+      ['posterUrl', 'backdropUrl'],
+    );
 
     // 1. Cố gắng upsert bằng tmdbId trước (nếu có)
     if (collection.tmdbId) {
@@ -97,15 +103,13 @@ export class PrismaCollectionRepository implements CollectionRepositoryPort {
           where: { tmdbId: collection.tmdbId },
           update: {
             // Không nên update lại slug hay name nếu đã tồn tại, chỉ update các thông tin phụ
-            posterUrl: collection.posterUrl,
-            backdropUrl: collection.backdropUrl,
+            ...images,
           },
           create: {
             name: collection.name || '',
             slug: targetSlug,
             tmdbId: collection.tmdbId,
-            posterUrl: collection.posterUrl,
-            backdropUrl: collection.backdropUrl,
+            ...images,
             description: collection.description,
           },
         });
@@ -130,14 +134,12 @@ export class PrismaCollectionRepository implements CollectionRepositoryPort {
       return await this.prisma.collection.upsert({
         where: { slug: targetSlug },
         update: {
-          posterUrl: collection.posterUrl,
-          backdropUrl: collection.backdropUrl,
+          ...images,
         },
         create: {
           name: collection.name || '',
           slug: targetSlug,
-          posterUrl: collection.posterUrl,
-          backdropUrl: collection.backdropUrl,
+          ...images,
           description: collection.description,
         },
       });

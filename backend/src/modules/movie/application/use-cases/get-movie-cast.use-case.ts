@@ -186,22 +186,34 @@ export class GetMovieCastUseCase {
         (actor) => this.resolveLatinName(actor),
       );
 
-      const resolved = topCast.flatMap((actor, i) => {
+      const named = topCast.flatMap((actor, i) => {
         const finalName = names[i];
         if (!finalName) {
           this.logger.debug(`Skipping actor ${actor.id} (${actor.name}) - No valid Latin name found`);
           return [];
         }
-        return [{ externalId: actor.id.toString(), name: finalName, profileUrl: actor.profileUrl || null }];
+        return [{ actor, name: finalName }];
       });
-      if (resolved.length === 0) return;
+      if (named.length === 0) return;
+
+      // The database stores our own photo path only: re-host each TMDB photo on our storage (null if that fails).
+      const resolved = await mapWithConcurrency(
+        named,
+        GetMovieCastUseCase.PERSON_LOOKUP_CONCURRENCY,
+        async ({ actor, name }) => ({
+          externalId: actor.id.toString(),
+          name,
+          profileUrl: await this.imageService.rehostActorPhoto(actor.id, actor.profileUrl),
+        }),
+      );
 
       // 4. Upsert all actors in one transaction (one round trip instead of one per actor), then connect
       const dbActors = await this.prisma.$transaction(
         resolved.map(({ externalId, name, profileUrl }) =>
           this.prisma.actor.upsert({
             where: { externalId },
-            update: { name, profileUrl },
+            // a failed re-host (null) must not wipe a photo the actor already has
+            update: { name, ...(profileUrl ? { profileUrl } : {}) },
             create: { externalId, name, profileUrl, alternativeNames: [] },
             select: { id: true },
           }),

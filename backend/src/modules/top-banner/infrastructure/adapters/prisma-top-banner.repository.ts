@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '@/shared/infrastructure/prisma';
 import { TopBannerRepository, TopBanner } from '../../domain';
+import { dropTmdbImageFields } from '@/shared/infrastructure/cdn/cdn.util';
 
 @Injectable()
 export class PrismaTopBannerRepository implements TopBannerRepository {
@@ -22,7 +23,8 @@ export class PrismaTopBannerRepository implements TopBannerRepository {
       formatted.releaseDate = null;
     }
 
-    return formatted;
+    // The database stores our own image paths only: a TMDB link is dropped (the column is left untouched).
+    return dropTmdbImageFields(formatted, ['posterUrl', 'backdropUrl', 'logoUrl']);
   }
 
   private readonly include = {

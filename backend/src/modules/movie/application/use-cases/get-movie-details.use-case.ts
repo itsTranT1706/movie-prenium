@@ -15,7 +15,7 @@ import {
   KKPhimMovieProvider,
 } from '../../infrastructure/adapters';
 import { ImageService } from '@/modules/image/image.service';
-import { sanitizeLogoPath } from '@/shared/infrastructure/cdn/cdn.util';
+import { managedKindOf, sanitizeLogoPath } from '@/shared/infrastructure/cdn/cdn.util';
 
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { MovieSavedEvent } from '@/shared/domain/events/movie.events';
@@ -44,6 +44,21 @@ export class GetMovieDetailsUseCase {
 
   private isTmdbId(identifier: string): boolean {
     return /^\d+$/.test(identifier);
+  }
+
+  /**
+   * Re-hosts [sourceUrl] as the movie's main [kind] image. Returns our storage path, or undefined when there is nothing to
+   * do (no source, or [current] is already our file) or the re-host failed.
+   */
+  private async rehostMain(
+    sourceUrl: string | undefined,
+    slug: string,
+    kind: 'poster' | 'backdrop',
+    current: string | undefined,
+  ): Promise<string | undefined> {
+    if (!sourceUrl || managedKindOf(current ?? '') === kind) return undefined;
+    const stored = await this.imageService.processExternalImageUrl(sourceUrl, slug, kind);
+    return typeof stored === 'string' && managedKindOf(stored) === kind ? stored : undefined;
   }
 
   async execute(
@@ -137,18 +152,15 @@ export class GetMovieDetailsUseCase {
       ]);
 
       if (kkImages) {
+        // KKPhim's images API serves TMDB pictures. The database stores only our own paths, so each picture is re-hosted on
+        // our storage first; if that fails the existing value stays (a TMDB link is never a fallback). The TMDB gallery
+        // lists are not copied here: they are filled with re-hosted files by the backfill.
+        const poster = await this.rehostMain(kkImages.posters[0], slug, 'poster', enrichedMovie.posterUrl);
+        const backdrop = await this.rehostMain(kkImages.backdrops[0], slug, 'backdrop', enrichedMovie.backdropUrl);
         enrichedMovie = Movie.create(enrichedMovie.id, {
           ...enrichedMovie.getProps(),
-          posterUrl: kkImages.posters.length
-            ? kkImages.posters[0]
-            : enrichedMovie.posterUrl,
-          backdropUrl: kkImages.backdrops.length
-            ? kkImages.backdrops[0]
-            : enrichedMovie.backdropUrl,
-          backdrops: kkImages.backdrops.length
-            ? kkImages.backdrops
-            : enrichedMovie.backdrops,
-          posters: kkImages.posters.length ? kkImages.posters : enrichedMovie.posters,
+          posterUrl: poster ?? enrichedMovie.posterUrl,
+          backdropUrl: backdrop ?? enrichedMovie.backdropUrl,
         });
       }
 

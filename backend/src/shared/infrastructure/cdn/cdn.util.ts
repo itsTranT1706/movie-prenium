@@ -142,10 +142,46 @@ export function imageForStorage(
   siblings: { posterUrl?: string | null; backdropUrl?: string | null } = {},
 ): string | null | undefined {
   if (value === null || value === '') return null;
-  if (value === undefined || !isImageOfKind(kind, value)) return undefined;
+  if (value === undefined || isExternalTmdbImage(value) || !isImageOfKind(kind, value)) return undefined;
   const stored = toStoredImagePath(value.trim());
   const same = (other?: string | null) => !!other && toStoredImagePath(other.trim()) === stored;
   return kind === 'logo' && (same(siblings.posterUrl) || same(siblings.backdropUrl))
     ? undefined
     : stored;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The database stores our own image paths only. A link to TMDB's image CDN must never be persisted: producers re-host
+// the picture on our storage first, and every write path runs its payload through these helpers.
+// ---------------------------------------------------------------------------------------------------------------------
+
+const EXTERNAL_TMDB_IMAGE = /^https?:\/\/image\.tmdb\.org\//i;
+
+/** True for a link to TMDB's image CDN (any size/protocol/case). */
+export function isExternalTmdbImage(value: string | null | undefined): boolean {
+  return !!value && EXTERNAL_TMDB_IMAGE.test(value.trim());
+}
+
+/** A single image value with a TMDB link mapped to undefined (so the column is left untouched). */
+export function withoutTmdbLink<T extends string | null | undefined>(value: T): T | undefined {
+  return isExternalTmdbImage(value) ? undefined : value;
+}
+
+/** An image array without empty entries and without TMDB links. */
+export function withoutTmdbLinks(values: readonly string[] | null | undefined): string[] {
+  return (values ?? []).filter((v) => !!v && v.trim() !== '' && !isExternalTmdbImage(v));
+}
+
+/**
+ * Copy of a Prisma write payload with TMDB links removed from the given image fields: a string field that is a TMDB link
+ * is dropped (so the column is left untouched), an array field keeps only its non-TMDB entries. Does not mutate the input.
+ */
+export function dropTmdbImageFields<T extends Record<string, any>>(data: T, fields: readonly string[]): T {
+  const out: Record<string, any> = { ...data };
+  for (const f of fields) {
+    const v = out[f];
+    if (typeof v === 'string' && isExternalTmdbImage(v)) delete out[f];
+    else if (Array.isArray(v)) out[f] = withoutTmdbLinks(v);
+  }
+  return out as T;
 }

@@ -100,3 +100,45 @@ describe('resolveImageFieldsInTree logo guard', () => {
     ]);
   });
 });
+
+import { isExternalTmdbImage, withoutTmdbLinks, dropTmdbImageFields, withoutTmdbLink } from './cdn.util';
+
+describe('external TMDB links are never storable', () => {
+  it('recognises TMDB image links (any size, http or https, any case)', () => {
+    expect(isExternalTmdbImage('https://image.tmdb.org/t/p/w500/a.jpg')).toBe(true);
+    expect(isExternalTmdbImage('HTTP://IMAGE.TMDB.ORG/t/p/original/a.png')).toBe(true);
+    expect(isExternalTmdbImage('  https://image.tmdb.org/t/p/w780/a.jpg ')).toBe(true);
+    for (const ok of ['movies/poster/a.webp', 'https://img.phephimblog.buzz/movies/poster/a.webp', 'https://phimimg.com/uploads/a.webp', '', null, undefined]) {
+      expect(isExternalTmdbImage(ok as any)).toBe(false);
+    }
+  });
+
+  it('imageForStorage refuses a TMDB link for every kind (the column is left untouched)', () => {
+    const tmdb = 'https://image.tmdb.org/t/p/w500/a.jpg';
+    expect(imageForStorage('poster', tmdb)).toBeUndefined();
+    expect(imageForStorage('backdrop', tmdb)).toBeUndefined();
+    expect(imageForStorage('logo', tmdb)).toBeUndefined();
+    expect(imageForStorage('poster', 'movies/poster/a.webp')).toBe('movies/poster/a.webp');
+  });
+
+  it('withoutTmdbLinks removes TMDB entries from an image array and keeps the rest', () => {
+    expect(withoutTmdbLinks(['movies/gallery/backdrop/a/1.webp', 'https://image.tmdb.org/t/p/w780/x.jpg', '', 'https://phimimg.com/b.webp']))
+      .toEqual(['movies/gallery/backdrop/a/1.webp', 'https://phimimg.com/b.webp']);
+    expect(withoutTmdbLinks(undefined)).toEqual([]);
+  });
+
+  it('dropTmdbImageFields strips TMDB links from a write payload without touching other keys', () => {
+    const data = { title: 'T', posterUrl: 'https://image.tmdb.org/t/p/w500/a.jpg', backdropUrl: 'movies/backdrop/a.webp', backdrops: ['https://image.tmdb.org/t/p/w780/b.jpg', 'movies/gallery/backdrop/a/1.webp'], profileUrl: 'https://image.tmdb.org/t/p/w185/p.jpg' };
+    const out = dropTmdbImageFields(data, ['posterUrl', 'backdropUrl', 'backdrops', 'profileUrl']);
+    expect(out).toEqual({ title: 'T', backdropUrl: 'movies/backdrop/a.webp', backdrops: ['movies/gallery/backdrop/a/1.webp'] });
+    expect('posterUrl' in out).toBe(false);
+    expect(data.posterUrl).toContain('tmdb'); // input not mutated
+  });
+
+  it('withoutTmdbLink maps a single TMDB link to undefined and passes everything else through', () => {
+    expect(withoutTmdbLink('https://image.tmdb.org/t/p/w500/a.jpg')).toBeUndefined();
+    expect(withoutTmdbLink('movies/poster/a.webp')).toBe('movies/poster/a.webp');
+    expect(withoutTmdbLink(null)).toBeNull();
+    expect(withoutTmdbLink(undefined)).toBeUndefined();
+  });
+});
