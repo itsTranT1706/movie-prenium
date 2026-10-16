@@ -190,6 +190,11 @@ export class PrismaRoomRepository implements IRoomRepository {
       where: {
         visibility: RoomVisibility.PUBLIC as any,
         status: { not: RoomStatus.ENDED as any },
+        // Hide abandoned rooms; a brand-new room gets a grace period for its host to join.
+        OR: [
+          { participants: { some: {} } },
+          { createdAt: { gte: new Date(Date.now() - 30 * 60 * 1000) } },
+        ],
       },
       take: limit,
       skip: offset,
@@ -363,6 +368,13 @@ export class PrismaRoomRepository implements IRoomRepository {
     await this.prisma.watchTogetherRoom.delete({
       where: { id },
     });
+  }
+
+  async deleteStaleEmptyRooms(olderThan: Date): Promise<number> {
+    const result = await this.prisma.watchTogetherRoom.deleteMany({
+      where: { createdAt: { lt: olderThan }, participants: { none: {} } },
+    });
+    return result.count;
   }
 
   async updateSyncState(roomId: string, syncState: SyncState): Promise<void> {

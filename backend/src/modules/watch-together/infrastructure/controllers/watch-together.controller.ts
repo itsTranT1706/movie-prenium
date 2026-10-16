@@ -10,6 +10,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { TierGuard } from '@/shared/infrastructure/auth/guards';
+import { toSafeRoom } from './safe-room';
 import { CreateRoomUseCase } from '../../application/use-cases/create-room.use-case';
 import { GetRoomUseCase } from '../../application/use-cases/get-room.use-case';
 import { CreateRoomDto } from '../../application/dto/create-room.dto';
@@ -59,7 +60,7 @@ export class WatchTogetherController {
     const room = await this.createRoomUseCase.execute(dto);
     return {
       success: true,
-      data: room,
+      data: toSafeRoom(room),
     };
   }
 
@@ -77,32 +78,18 @@ export class WatchTogetherController {
   @Get('rooms/code/:publicCode')
   async getRoomByCode(@Param('publicCode') publicCode: string) {
     const room = await this.getRoomByCodeUseCase.execute(publicCode);
-    if (room) {
-      const { password, ...safeRoom } = room as any;
-      return {
-        success: true,
-        data: safeRoom,
-      };
-    }
     return {
       success: true,
-      data: room,
+      data: toSafeRoom(room),
     };
   }
 
   @Get('rooms/:id')
   async getRoom(@Param('id') id: string) {
     const room = await this.getRoomUseCase.execute(id);
-    if (room) {
-      const { password, ...safeRoom } = room as any;
-      return {
-        success: true,
-        data: safeRoom,
-      };
-    }
     return {
       success: true,
-      data: room,
+      data: toSafeRoom(room),
     };
   }
 }
