@@ -18,7 +18,9 @@ describe('computeGaps', () => {
   it('treats an invalid logo (poster folder / unknown host) as a gap', () => {
     expect(computeGaps({ ...full, logoUrl: 'movies/poster/s.webp' })).toEqual(['logoUrl']);
     expect(computeGaps({ ...full, logoUrl: 'https://example.com/x.png' })).toEqual(['logoUrl']);
-    expect(computeGaps({ ...full, logoUrl: 'https://image.tmdb.org/t/p/w500/x.png' })).toEqual([]);
+    // DB stores only our own format: a TMDB link is a gap so it gets re-hosted on B2, an owned file (path or CDN URL) is not.
+    expect(computeGaps({ ...full, logoUrl: 'https://image.tmdb.org/t/p/w500/x.png' })).toEqual(['logoUrl']);
+    expect(computeGaps({ ...full, logoUrl: 'https://img.phephimblog.buzz/movies/logo/x.webp' })).toEqual([]);
   });
 
   it('a rating of 0 is a value, not a gap', () => {

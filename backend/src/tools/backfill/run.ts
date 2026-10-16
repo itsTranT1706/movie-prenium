@@ -83,7 +83,7 @@ async function main() {
           stats.columns += r.applied.length;
           if (r.applied.length) stats.changed++;
           if (!dry && withCredits && (out.credits || out.companies)) {
-            const l = await linkCredits(db, row.id, out.credits, out.companies);
+            const l = await linkCredits(db, row.id, out.credits, out.companies, images);
             stats.actors += l.actors; stats.companies += l.companies;
             for (const k of l.links) log.record({ id: row.id, column: `link:${k.kind}`, old: null, new: { a: k.a, b: k.b }, via: out.via });
           }

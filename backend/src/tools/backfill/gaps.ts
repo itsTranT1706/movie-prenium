@@ -1,4 +1,3 @@
-import { isLogoPath } from '@/shared/infrastructure/cdn/cdn.util';
 
 export interface MovieRow {
   id: string; slug: string; title: string; originalTitle: string | null; mediaType: 'MOVIE' | 'TV';
@@ -9,6 +8,11 @@ export interface MovieRow {
   /** Set by selectCandidates when credits are requested: the movie has no actor link yet. */
   needsCredits?: boolean;
 }
+
+// The DB stores our own format only. A logo counts as present only when it is a file we host (movies/logo/..., as a
+// stored path or a CDN URL); a link to another site (e.g. TMDB) is a gap so it gets re-hosted on B2.
+const OWNED_LOGO = /^(https?:\/\/[^/]+)?\/*movies\/logo\//i;
+export const isOwnedLogo = (v: string | null | undefined): boolean => !!v && OWNED_LOGO.test(v.trim());
 
 export type Gap =
   | 'description' | 'originalTitle' | 'genres' | 'time' | 'duration' | 'rating' | 'releaseDate' | 'externalId'
@@ -30,7 +34,7 @@ export function computeGaps(r: MovieRow, only?: Gap[]): Gap[] {
   if (blank(r.imdbId)) g.push('imdbId');
   if (blank(r.originalLanguage)) g.push('originalLanguage');
   if (blank(r.trailerUrl)) g.push('trailerUrl');
-  if (blank(r.logoUrl) || !isLogoPath(r.logoUrl)) g.push('logoUrl');
+  if (blank(r.logoUrl) || !isOwnedLogo(r.logoUrl)) g.push('logoUrl');
   if (emptyArr(r.backdrops)) g.push('backdrops');
   if (emptyArr(r.posters)) g.push('posters');
   if (blank(r.posterUrl)) g.push('posterUrl');
@@ -58,8 +62,8 @@ export function activeGaps(phases: Set<1 | 2 | 3>, gallery: { backdrops: number;
 
 const txt = (c: string) => `("${c}" IS NULL OR "${c}" ~ '^\\s*$')`;
 const arr = (c: string) => `("${c}" IS NULL OR cardinality("${c}") = 0)`;
-// Same rule as isLogoPath: an owned file under movies/logo/ (stored path or CDN URL) or a TMDB image.
-export const LOGO_OK_REGEX = '^((https?://[^/]+)?/*movies/logo/|https://image\\.tmdb\\.org/)';
+// Same rule as isOwnedLogo.
+export const LOGO_OK_REGEX = '^((https?://[^/]+)?/*movies/logo/)';
 
 export const GAP_SQL: Record<Gap, string> = {
   description: txt('description'), originalTitle: txt('originalTitle'), genres: arr('genres'), time: txt('time'),

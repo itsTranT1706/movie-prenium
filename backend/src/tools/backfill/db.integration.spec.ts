@@ -53,6 +53,13 @@ d('applyPatch on a real Postgres', () => {
     expect((await applyPatch(db, 'ghost', { description: 'x' })).applied).toEqual([]);
   });
 
+  it('treats a TMDB-link logo as a gap (replaced by our own file) but keeps an owned CDN-URL logo', async () => {
+    await insert('m6', { logoUrl: 'https://image.tmdb.org/t/p/w500/x.png' });
+    await insert('m7', { logoUrl: 'https://img.phephimblog.buzz/movies/logo/m7.webp' });
+    expect((await applyPatch(db, 'm6', { logoUrl: 'movies/logo/m6.webp' })).applied).toEqual(['logoUrl']);
+    expect((await applyPatch(db, 'm7', { logoUrl: 'movies/logo/other.webp' })).applied).toEqual([]);
+  });
+
   it('a whitespace-only value counts as empty on both sides', async () => {
     await insert('m5', { description: '\n ' });
     expect((await applyPatch(db, 'm5', { description: 'real' })).applied).toEqual(['description']);
@@ -82,11 +89,13 @@ d('linkCredits on a real Postgres', () => {
   const companies = [{ id: 9, name: 'Co', origin_country: 'US' }];
 
   it('links Latin cast and companies once, shares actors across movies, and is idempotent', async () => {
-    const r1 = await linkCredits(db, 'm1', { cast }, companies);
+    const imgs = { upload: async (k: string) => k };
+    const r1 = await linkCredits(db, 'm1', { cast: cast.map((c) => ({ ...c, profile_path: '/p.jpg' })) }, companies, imgs);
     expect(r1).toMatchObject({ actors: 1, companies: 1 });
-    const again = await linkCredits(db, 'm1', { cast }, companies);
+    const again = await linkCredits(db, 'm1', { cast }, companies, imgs);
     expect(again).toMatchObject({ actors: 0, companies: 0 });
-    await linkCredits(db, 'm2', { cast }, companies);
+    await linkCredits(db, 'm2', { cast }, companies, imgs);
+    expect((await db.query(`SELECT "profileUrl" FROM public.actors`)).rows[0].profileUrl).toBe('actors/1.webp');
     expect((await db.query('SELECT count(*)::int n FROM public.actors')).rows[0].n).toBe(1);
     expect((await db.query('SELECT count(*)::int n FROM public."_ActorToMovie"')).rows[0].n).toBe(2);
     expect((await db.query('SELECT count(*)::int n FROM public.production_companies')).rows[0].n).toBe(1);

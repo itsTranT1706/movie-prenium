@@ -1,8 +1,8 @@
 import { randomUUID } from 'crypto';
 import { TmdbFull } from './clients';
-import { Gap, GAP_SQL, MovieRow } from './gaps';
+import { Gap, GAP_SQL, isOwnedLogo, MovieRow } from './gaps';
+import { ImageStore } from './images';
 import { Patch } from './merge';
-import { isLogoPath } from '@/shared/infrastructure/cdn/cdn.util';
 
 export interface Queryable { query(sql: string, params?: unknown[]): Promise<{ rows: any[]; rowCount: number | null }> }
 
@@ -61,7 +61,7 @@ export async function applyPatch(db: Queryable, id: string, patch: Patch): Promi
 function isEmptyOld(v: unknown, col: string): boolean {
   if (v == null) return true;
   if (Array.isArray(v)) return v.length === 0;
-  if (typeof v === 'string') return v.trim() === '' || (col === 'logoUrl' && !isLogoPath(v));
+  if (typeof v === 'string') return v.trim() === '' || (col === 'logoUrl' && !isOwnedLogo(v));
   return false;
 }
 
@@ -75,9 +75,11 @@ export interface CreditLink { kind: 'actor' | 'company'; a: string; b: string }
 /**
  * Links cast and production companies to a movie that has none yet. Each table is ONE statement (insert the people/companies,
  * then the links), so a failure can never leave a half-linked movie, and a movie that already has links is left untouched.
+ * Photos/logos are re-hosted on B2 (`actors/{tmdbId}.webp`, `companies/{tmdbId}.webp`); the DB only ever gets our own path, never a TMDB link.
  */
 export async function linkCredits(
-  db: Queryable, movieId: string, credits: TmdbFull['credits'], companies: TmdbFull['production_companies'], opts: { maxCast?: number } = {},
+  db: Queryable, movieId: string, credits: TmdbFull['credits'], companies: TmdbFull['production_companies'],
+  images: Pick<ImageStore, 'upload'>, opts: { maxCast?: number } = {},
 ): Promise<{ actors: number; companies: number; links: CreditLink[] }> {
   const links: CreditLink[] = [];
 
@@ -89,6 +91,7 @@ export async function linkCredits(
     .map((p) => ({ p, name: latinName(p) }))
     .filter((x): x is { p: (typeof x)['p']; name: string } => !!x.name);
   if (people.length) {
+    const photos = await Promise.all(people.map((x) => (x.p.profile_path ? images.upload(`actors/${x.p.id}.webp`, `${TMDB_IMG}/w185${x.p.profile_path}`) : Promise.resolve(null))));
     const r = await db.query(
       `WITH data AS (
          SELECT * FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::text[]) AS t(gid, ext, name, profile, dept)
@@ -101,7 +104,7 @@ export async function linkCredits(
        INSERT INTO public."_ActorToMovie" ("A", "B") SELECT id, $6 FROM ins ON CONFLICT DO NOTHING RETURNING "A", "B"`,
       [
         people.map(() => randomUUID()), people.map((x) => String(x.p.id)), people.map((x) => x.name),
-        people.map((x) => (x.p.profile_path ? `${TMDB_IMG}/w185${x.p.profile_path}` : null)),
+        photos,
         people.map((x) => x.p.known_for_department ?? null), movieId,
       ],
     );
@@ -111,6 +114,7 @@ export async function linkCredits(
   const seenCompanies = new Set<number>();
   const comps = (companies ?? []).filter((c) => (seenCompanies.has(c.id) ? false : (seenCompanies.add(c.id), true)));
   if (comps.length) {
+    const logos = await Promise.all(comps.map((c) => (c.logo_path ? images.upload(`companies/${c.id}.webp`, `${TMDB_IMG}/w185${c.logo_path}`) : Promise.resolve(null))));
     const r = await db.query(
       `WITH data AS (
          SELECT * FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::text[]) AS t(gid, ext, name, logo, country)
@@ -123,7 +127,7 @@ export async function linkCredits(
        INSERT INTO public."_MovieToProductionCompany" ("A", "B") SELECT $6, id FROM ins ON CONFLICT DO NOTHING RETURNING "A", "B"`,
       [
         comps.map(() => randomUUID()), comps.map((c) => String(c.id)), comps.map((c) => c.name),
-        comps.map((c) => (c.logo_path ? `${TMDB_IMG}/w185${c.logo_path}` : null)),
+        logos,
         comps.map((c) => c.origin_country ?? null), movieId,
       ],
     );
