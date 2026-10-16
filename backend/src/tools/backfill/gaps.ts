@@ -1,0 +1,52 @@
+import { isLogoPath } from '@/shared/infrastructure/cdn/cdn.util';
+
+export interface MovieRow {
+  id: string; slug: string; title: string; originalTitle: string | null; mediaType: 'MOVIE' | 'TV';
+  description: string | null; externalId: string | null; imdbId: string | null; originalLanguage: string | null;
+  trailerUrl: string | null; posterUrl: string | null; backdropUrl: string | null; logoUrl: string | null;
+  backdrops: string[]; posters: string[]; genres: string[]; duration: number | null; rating: number | null;
+  releaseDate: Date | null; time: string | null;
+}
+
+export type Gap =
+  | 'description' | 'originalTitle' | 'genres' | 'time' | 'duration' | 'rating' | 'releaseDate' | 'externalId'
+  | 'imdbId' | 'originalLanguage' | 'trailerUrl' | 'logoUrl' | 'backdrops' | 'posters' | 'posterUrl' | 'backdropUrl';
+
+const blank = (v: string | null | undefined) => v == null || v.trim() === '';
+const emptyArr = (v: string[] | null | undefined) => !v || v.length === 0;
+
+export function computeGaps(r: MovieRow): Gap[] {
+  const g: Gap[] = [];
+  if (blank(r.description)) g.push('description');
+  if (blank(r.originalTitle)) g.push('originalTitle');
+  if (emptyArr(r.genres)) g.push('genres');
+  if (blank(r.time)) g.push('time');
+  if (r.duration == null) g.push('duration');
+  if (r.rating == null) g.push('rating');
+  if (r.releaseDate == null) g.push('releaseDate');
+  if (blank(r.externalId)) g.push('externalId');
+  if (blank(r.imdbId)) g.push('imdbId');
+  if (blank(r.originalLanguage)) g.push('originalLanguage');
+  if (blank(r.trailerUrl)) g.push('trailerUrl');
+  if (blank(r.logoUrl) || !isLogoPath(r.logoUrl)) g.push('logoUrl');
+  if (emptyArr(r.backdrops)) g.push('backdrops');
+  if (emptyArr(r.posters)) g.push('posters');
+  if (blank(r.posterUrl)) g.push('posterUrl');
+  if (blank(r.backdropUrl)) g.push('backdropUrl');
+  return g;
+}
+
+const txt = (c: string) => `("${c}" IS NULL OR btrim("${c}") = '')`;
+const arr = (c: string) => `("${c}" IS NULL OR cardinality("${c}") = 0)`;
+export const LOGO_OK_REGEX = '^(movies/logo/|https://image\\.tmdb\\.org/)';
+
+export const GAP_SQL: Record<Gap, string> = {
+  description: txt('description'), originalTitle: txt('originalTitle'), genres: arr('genres'), time: txt('time'),
+  duration: '"duration" IS NULL', rating: '"rating" IS NULL', releaseDate: '"releaseDate" IS NULL',
+  externalId: txt('externalId'), imdbId: txt('imdbId'), originalLanguage: txt('originalLanguage'),
+  trailerUrl: txt('trailerUrl'),
+  logoUrl: `(${txt('logoUrl')} OR "logoUrl" !~ '${LOGO_OK_REGEX}')`,
+  backdrops: arr('backdrops'), posters: arr('posters'), posterUrl: txt('posterUrl'), backdropUrl: txt('backdropUrl'),
+};
+
+export const ANY_GAP_SQL = `(${Object.values(GAP_SQL).join(' OR ')})`;
