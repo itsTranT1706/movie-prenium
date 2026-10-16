@@ -6,9 +6,9 @@ interface ExistingMovie { description?: string | null; originalTitle?: string | 
 const has = (v?: string | null) => !!v && v.trim() !== '';
 
 /**
- * Data written by the KKPhim list/sync job. Fields that other sources enrich (description, titles, genres,
- * rating, release date, TMDB id, images) are written only when KKPhim sends a non-empty value AND the movie
- * does not already have one, so a cron run can never erase or downgrade enriched data.
+ * Data written by the KKPhim list/sync job. Fields that other sources enrich (description, rating, release date,
+ * TMDB id, images) are written only when KKPhim sends a non-empty value AND the movie does not already have one;
+ * title and genres follow KKPhim whenever it sends a non-empty value. A cron run can never erase enriched data.
  */
 export function buildUpsertData(item: UpsertItem, existing: ExistingMovie | null,
   ctx: { posterUrl: string | null; backdropUrl: string | null; mediaType: 'MOVIE' | 'TV'; isComplete: boolean }): Record<string, unknown> {
@@ -19,9 +19,11 @@ export function buildUpsertData(item: UpsertItem, existing: ExistingMovie | null
     updatedAt: modifiedTime, modifiedAt: modifiedTime,
   };
   if (has(item.content) && !has(existing?.description)) d.description = item.content!.trim();
-  if (has(item.origin_name) && !has(existing?.originalTitle)) d.originalTitle = item.origin_name;
+  // KKPhim stays authoritative for its own title and categories: a non-empty value always wins, an empty one never erases.
+  if (has(item.origin_name)) d.originalTitle = item.origin_name;
   const genres = (item.category ?? []).map((c) => c.name).filter(Boolean);
-  if (genres.length && !(existing?.genres?.length)) d.genres = genres;
+  if (genres.length) d.genres = genres;
+  else if (!existing) d.genres = [];
   const rating = item.tmdb?.vote_average;
   if (rating && rating > 0 && existing?.rating == null) d.rating = rating;
   if (item.year && item.year > 0 && existing?.releaseDate == null) d.releaseDate = new Date(item.year, 0, 1);

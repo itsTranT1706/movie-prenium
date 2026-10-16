@@ -28,6 +28,21 @@ describe('verifySameTitle', () => {
   });
 });
 
+describe('verifySameTitle strictness (review I5)', () => {
+  it('rejects a series that merely started earlier but shares neither season year nor title', () => {
+    expect(verifySameTitle(kk({ type: 'tv', originName: 'Some Show', year: 2020 }),
+      tm({ type: 'tv', titles: ['A Different Show'], year: 2005, seasonYears: [2005, 2006] }))).toBe(false);
+  });
+  it('accepts a series whose title matches even when the years are far apart', () => {
+    expect(verifySameTitle(kk({ type: 'tv', originName: 'Line of Duty', year: 2020 }),
+      tm({ type: 'tv', titles: ['Line of Duty'], year: 2012, seasonYears: [2012] }))).toBe(true);
+  });
+  it('without a KKPhim type, year alone is not enough: a title (or imdb) match is required', () => {
+    expect(verifySameTitle(kk({ type: null, originName: 'Zzz', year: 2026 }), tm({ titles: ['Other'], year: 2026 }))).toBe(false);
+    expect(verifySameTitle(kk({ type: null }), tm())).toBe(true);
+  });
+});
+
 describe('selectByName', () => {
   const hit = (id: number, name: string, y: string, k: 'release_date' | 'first_air_date' = 'release_date') => ({ id, title: name, original_title: name, [k]: `${y}-01-01` });
   it('returns unique when exactly one candidate matches name and year', () => {

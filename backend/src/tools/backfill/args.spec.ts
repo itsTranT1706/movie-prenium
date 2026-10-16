@@ -20,4 +20,8 @@ describe('parseArgs', () => {
     expect(() => parseArgs(['--apply', '--phase', '4'])).toThrow(/phase/);
     expect(() => parseArgs(['--apply', '--concurrency', '0'])).toThrow(/concurrency/);
   });
+  it('parses --retry-failed (off by default)', () => {
+    expect(parseArgs(['--apply']).retryFailed).toBe(false);
+    expect(parseArgs(['--apply', '--retry-failed']).retryFailed).toBe(true);
+  });
 });

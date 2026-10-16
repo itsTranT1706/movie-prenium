@@ -1,7 +1,8 @@
 import { randomUUID } from 'crypto';
 import { TmdbFull } from './clients';
-import { ANY_GAP_SQL, Gap, GAP_SQL, MovieRow } from './gaps';
+import { Gap, GAP_SQL, MovieRow } from './gaps';
 import { Patch } from './merge';
+import { isLogoPath } from '@/shared/infrastructure/cdn/cdn.util';
 
 export interface Queryable { query(sql: string, params?: unknown[]): Promise<{ rows: any[]; rowCount: number | null }> }
 
@@ -12,71 +13,122 @@ export const PATCH_GAP: Record<keyof Patch, Gap> = {
 };
 const ARRAY_COLS = new Set(['genres', 'backdrops', 'posters']);
 
-export async function selectCandidates(db: Queryable, afterId: string, limit: number): Promise<MovieRow[]> {
-  const { rows } = await db.query(
-    `SELECT id, slug, title, "originalTitle", "mediaType", description, "externalId", "imdbId", "originalLanguage", "trailerUrl",
-            "posterUrl", "backdropUrl", "logoUrl", backdrops, posters, genres, duration, rating, "releaseDate", "time"
-       FROM public.movies WHERE id > $1 AND ${ANY_GAP_SQL} ORDER BY id LIMIT $2`,
-    [afterId, limit],
-  );
+const ALL_GAPS = Object.keys(GAP_SQL) as Gap[];
+const NO_ACTOR_LINK = `NOT EXISTS (SELECT 1 FROM public."_ActorToMovie" l WHERE l."B" = public.movies.id)`;
+
+/**
+ * Next page of movies to process. By default only movies that still have one of the `gaps` this run can fill; with
+ * `withCredits` also movies without an actor link (phase 3). `ids` fetches exactly those rows (for --retry-failed).
+ */
+export async function selectCandidates(
+  db: Queryable, afterId: string, limit: number, gaps: Gap[] = ALL_GAPS, withCredits = false, ids?: string[],
+): Promise<MovieRow[]> {
+  const cols = `id, slug, title, "originalTitle", "mediaType", description, "externalId", "imdbId", "originalLanguage", "trailerUrl",
+            "posterUrl", "backdropUrl", "logoUrl", backdrops, posters, genres, duration, rating, "releaseDate", "time"` +
+    (withCredits ? `, ${NO_ACTOR_LINK} AS "needsCredits"` : '');
+  if (ids) {
+    const { rows } = await db.query(`SELECT ${cols} FROM public.movies WHERE id = ANY($1) ORDER BY id LIMIT $2`, [ids, limit]);
+    return rows as MovieRow[];
+  }
+  const where = [...gaps.map((g) => GAP_SQL[g]), ...(withCredits ? [NO_ACTOR_LINK] : [])].join(' OR ') || 'false';
+  const { rows } = await db.query(`SELECT ${cols} FROM public.movies WHERE id > $1 AND (${where}) ORDER BY id LIMIT $2`, [afterId, limit]);
   return rows as MovieRow[];
 }
 
-export async function applyPatch(db: Queryable, id: string, patch: Patch): Promise<{ applied: string[] }> {
+export interface ApplyResult { applied: string[]; old: Record<string, unknown> }
+
+export async function applyPatch(db: Queryable, id: string, patch: Patch): Promise<ApplyResult> {
   const cols = (Object.keys(patch) as (keyof Patch)[]).filter((c) => patch[c] !== undefined);
-  if (cols.length === 0) return { applied: [] };
+  if (cols.length === 0) return { applied: [], old: {} };
   const sets = cols.map((c, i) => `"${c}" = CASE WHEN ${GAP_SQL[PATCH_GAP[c]]} THEN $${i + 1}${ARRAY_COLS.has(c) ? '::text[]' : ''} ELSE "${c}" END`);
-  const before = cols.map((c) => `"${c}"`).join(', ');
-  // Old values come from a CTE snapshot so we can tell which columns were truly empty at write time.
+  // A FROM-subquery is evaluated before the update and locks the row, so it carries the pre-update values
+  // (a CTE read only from RETURNING would see the row after this very command changed it). Its columns are
+  // prefixed so they never shadow the target table's columns inside the gap predicates.
+  const snap = cols.map((c) => `"${c}" AS "o_${c}"`).join(', ');
+  const n = cols.length + 1;
   const sql =
-    `WITH old AS (SELECT ${before} FROM public.movies WHERE id = $${cols.length + 1} FOR UPDATE) ` +
-    `UPDATE public.movies SET ${sets.join(', ')} WHERE id = $${cols.length + 1} RETURNING (SELECT row_to_json(old) FROM old) AS old`;
-  const params = [...cols.map((c) => patch[c]), id];
-  const { rows } = await db.query(sql, params);
-  return { applied: cols.filter((c) => isEmptyOld((rows[0]?.old ?? rows[0] ?? {})[c], c)) };
+    `UPDATE public.movies SET ${sets.join(', ')} ` +
+    `FROM (SELECT id AS o_id, ${snap} FROM public.movies WHERE id = $${n} FOR UPDATE) old ` +
+    `WHERE public.movies.id = old.o_id RETURNING row_to_json(old) AS old`;
+  const { rows } = await db.query(sql, [...cols.map((c) => patch[c]), id]);
+  const snapshot = rows[0]?.old ?? rows[0] ?? null;
+  if (!snapshot) return { applied: [], old: {} };
+  const oldOf = (c: string) => (c in snapshot ? snapshot[c] : snapshot[`o_${c}`]);
+  const applied = cols.filter((c) => isEmptyOld(oldOf(c), c));
+  return { applied, old: Object.fromEntries(applied.map((c) => [c, oldOf(c) ?? null])) };
 }
 
 function isEmptyOld(v: unknown, col: string): boolean {
   if (v == null) return true;
   if (Array.isArray(v)) return v.length === 0;
-  if (typeof v === 'string') return v.trim() === '' || (col === 'logoUrl' && !/^(movies\/logo\/|https:\/\/image\.tmdb\.org\/)/.test(v));
+  if (typeof v === 'string') return v.trim() === '' || (col === 'logoUrl' && !isLogoPath(v));
   return false;
 }
 
 const TMDB_IMG = 'https://image.tmdb.org/t/p';
+// Same rule as GetMovieCastUseCase: only names written in Latin script are stored (the app also filters the rest).
+const LATIN_NAME = /^[\u0000-\u024F\u1E00-\u1EFF\s.\-']+$/;
+const latinName = (c: { name: string; original_name?: string }) => [c.name, c.original_name].find((n) => !!n && LATIN_NAME.test(n));
 
+export interface CreditLink { kind: 'actor' | 'company'; a: string; b: string }
+
+/**
+ * Links cast and production companies to a movie that has none yet. Each table is ONE statement (insert the people/companies,
+ * then the links), so a failure can never leave a half-linked movie, and a movie that already has links is left untouched.
+ */
 export async function linkCredits(
   db: Queryable, movieId: string, credits: TmdbFull['credits'], companies: TmdbFull['production_companies'], opts: { maxCast?: number } = {},
-): Promise<{ actors: number; companies: number }> {
-  const out = { actors: 0, companies: 0 };
+): Promise<{ actors: number; companies: number; links: CreditLink[] }> {
+  const links: CreditLink[] = [];
 
-  const hasActors = Number((await db.query(`SELECT count(*)::int AS n FROM public."_ActorToMovie" WHERE "B" = $1`, [movieId])).rows[0]?.n ?? 0) > 0;
-  if (!hasActors) {
-    const cast = [...(credits?.cast ?? [])].sort((a, b) => (a.order ?? 999) - (b.order ?? 999)).slice(0, opts.maxCast ?? 20);
-    for (const p of cast) {
-      const r = await db.query(
-        `INSERT INTO public.actors (id, "externalId", name, "profileUrl", "knownForDepartment", "alternativeNames", "createdAt")
-         VALUES ($1, $2, $3, $4, $5, '{}', now())
-         ON CONFLICT ("externalId") DO UPDATE SET name = public.actors.name RETURNING id`,
-        [randomUUID(), String(p.id), p.name, p.profile_path ? `${TMDB_IMG}/w185${p.profile_path}` : null, p.known_for_department ?? null],
-      );
-      await db.query(`INSERT INTO public."_ActorToMovie" ("A","B") VALUES ($1,$2) ON CONFLICT DO NOTHING`, [r.rows[0].id, movieId]);
-      out.actors++;
-    }
+  const seenActors = new Set<number>();
+  const people = [...(credits?.cast ?? [])]
+    .sort((a, b) => (a.order ?? 999) - (b.order ?? 999))
+    .slice(0, opts.maxCast ?? 20)
+    .filter((p) => (seenActors.has(p.id) ? false : (seenActors.add(p.id), true)))
+    .map((p) => ({ p, name: latinName(p) }))
+    .filter((x): x is { p: (typeof x)['p']; name: string } => !!x.name);
+  if (people.length) {
+    const r = await db.query(
+      `WITH data AS (
+         SELECT * FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::text[]) AS t(gid, ext, name, profile, dept)
+         WHERE NOT EXISTS (SELECT 1 FROM public."_ActorToMovie" l WHERE l."B" = $6)
+       ), ins AS (
+         INSERT INTO public.actors (id, "externalId", name, "profileUrl", "knownForDepartment", "alternativeNames", "createdAt")
+         SELECT gid, ext, name, profile, dept, '{}', now() FROM data
+         ON CONFLICT ("externalId") DO UPDATE SET name = public.actors.name RETURNING id
+       )
+       INSERT INTO public."_ActorToMovie" ("A", "B") SELECT id, $6 FROM ins ON CONFLICT DO NOTHING RETURNING "A", "B"`,
+      [
+        people.map(() => randomUUID()), people.map((x) => String(x.p.id)), people.map((x) => x.name),
+        people.map((x) => (x.p.profile_path ? `${TMDB_IMG}/w185${x.p.profile_path}` : null)),
+        people.map((x) => x.p.known_for_department ?? null), movieId,
+      ],
+    );
+    for (const row of r.rows) links.push({ kind: 'actor', a: row.A, b: row.B });
   }
 
-  const hasCompanies = Number((await db.query(`SELECT count(*)::int AS n FROM public."_MovieToProductionCompany" WHERE "A" = $1`, [movieId])).rows[0]?.n ?? 0) > 0;
-  if (!hasCompanies) {
-    for (const c of companies ?? []) {
-      const r = await db.query(
-        `INSERT INTO public.production_companies (id, "externalId", name, "logoUrl", "originCountry", "createdAt", "updatedAt")
-         VALUES ($1, $2, $3, $4, $5, now(), now())
-         ON CONFLICT ("externalId") DO UPDATE SET name = public.production_companies.name RETURNING id`,
-        [randomUUID(), String(c.id), c.name, c.logo_path ? `${TMDB_IMG}/w185${c.logo_path}` : null, c.origin_country ?? null],
-      );
-      await db.query(`INSERT INTO public."_MovieToProductionCompany" ("A","B") VALUES ($1,$2) ON CONFLICT DO NOTHING`, [movieId, r.rows[0].id]);
-      out.companies++;
-    }
+  const seenCompanies = new Set<number>();
+  const comps = (companies ?? []).filter((c) => (seenCompanies.has(c.id) ? false : (seenCompanies.add(c.id), true)));
+  if (comps.length) {
+    const r = await db.query(
+      `WITH data AS (
+         SELECT * FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::text[]) AS t(gid, ext, name, logo, country)
+         WHERE NOT EXISTS (SELECT 1 FROM public."_MovieToProductionCompany" l WHERE l."A" = $6)
+       ), ins AS (
+         INSERT INTO public.production_companies (id, "externalId", name, "logoUrl", "originCountry", "createdAt", "updatedAt")
+         SELECT gid, ext, name, logo, country, now(), now() FROM data
+         ON CONFLICT ("externalId") DO UPDATE SET name = public.production_companies.name RETURNING id
+       )
+       INSERT INTO public."_MovieToProductionCompany" ("A", "B") SELECT $6, id FROM ins ON CONFLICT DO NOTHING RETURNING "A", "B"`,
+      [
+        comps.map(() => randomUUID()), comps.map((c) => String(c.id)), comps.map((c) => c.name),
+        comps.map((c) => (c.logo_path ? `${TMDB_IMG}/w185${c.logo_path}` : null)),
+        comps.map((c) => c.origin_country ?? null), movieId,
+      ],
+    );
+    for (const row of r.rows) links.push({ kind: 'company', a: row.A, b: row.B });
   }
-  return out;
+
+  return { actors: links.filter((l) => l.kind === 'actor').length, companies: links.filter((l) => l.kind === 'company').length, links };
 }

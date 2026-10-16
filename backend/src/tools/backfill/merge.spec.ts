@@ -6,9 +6,17 @@ const empty: MovieRow = { id: '1', slug: 's', title: 't', originalTitle: null, m
   genres: [], duration: null, rating: null, releaseDate: null, time: null };
 
 describe('buildPatch', () => {
+  it('does not take KKPhim imdb id or rating unless the KKPhim<->TMDB link was verified', () => {
+    const kk = { tmdb: { vote_average: 6.4 }, imdb: { id: 'tt9' }, content: 'ok' };
+    const unverified = buildPatch(empty, { kk });
+    expect(unverified.imdbId).toBeUndefined(); expect(unverified.rating).toBeUndefined(); expect(unverified.description).toBe('ok');
+    const verified = buildPatch(empty, { kk, kkVerified: true });
+    expect(verified.imdbId).toBe('tt9'); expect(verified.rating).toBe(6.4);
+  });
+
   it('fills gaps from KKPhim', () => {
     const p = buildPatch(empty, { kk: { content: '<p>Hi&nbsp;there</p>', origin_name: 'Orig', time: '1 giờ 30 phút', year: 2020,
-      trailer_url: 'https://www.youtube.com/watch?v=abc', category: [{ name: 'Drama' }], tmdb: { vote_average: 6.4 }, imdb: { id: 'tt9' } } });
+      trailer_url: 'https://www.youtube.com/watch?v=abc', category: [{ name: 'Drama' }], tmdb: { vote_average: 6.4 }, imdb: { id: 'tt9' } }, kkVerified: true });
     expect(p).toMatchObject({ description: 'Hi there', originalTitle: 'Orig', time: '1 giờ 30 phút', duration: 90, genres: ['Drama'],
       trailerUrl: 'https://www.youtube.com/watch?v=abc', rating: 6.4, imdbId: 'tt9' });
     expect(p.releaseDate?.toISOString()).toBe('2020-01-01T00:00:00.000Z');

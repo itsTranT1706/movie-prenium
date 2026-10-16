@@ -24,6 +24,12 @@ export function readChangeLog(file: string): ChangeEntry[] {
 
 export function rollbackStatements(entries: ChangeEntry[]): { sql: string; params: unknown[] }[] {
   return [...entries].reverse().map((e) => {
+    // Credit links (phase 3): delete exactly the pair we inserted. The actor/company rows themselves are shared and stay.
+    if (e.column === 'link:actor' || e.column === 'link:company') {
+      const { a, b } = e.new as { a: string; b: string };
+      const table = e.column === 'link:actor' ? '_ActorToMovie' : '_MovieToProductionCompany';
+      return { sql: `DELETE FROM public."${table}" WHERE "A" = $1 AND "B" = $2`, params: [a, b] };
+    }
     if (!(ROLLBACK_COLUMNS as readonly string[]).includes(e.column)) throw new Error(`Refusing unknown column in change log: ${e.column}`);
     const c = `"${e.column}"`;
     return { sql: `UPDATE public.movies SET ${c} = $1 WHERE id = $2 AND ${c} IS NOT DISTINCT FROM $3`, params: [e.old, e.id, e.new] };

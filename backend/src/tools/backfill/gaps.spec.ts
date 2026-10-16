@@ -1,4 +1,4 @@
-import { computeGaps, GAP_SQL, ANY_GAP_SQL, MovieRow } from './gaps';
+import { computeGaps, GAP_SQL, ANY_GAP_SQL, MovieRow, activeGaps } from './gaps';
 
 const full: MovieRow = {
   id: '1', slug: 's', title: 't', originalTitle: 'o', mediaType: 'MOVIE', description: 'd', externalId: '1',
@@ -34,5 +34,27 @@ describe('GAP_SQL', () => {
     ]);
     expect(ANY_GAP_SQL).toContain('"imdbId" IS NULL');
     expect(ANY_GAP_SQL.startsWith('(')).toBe(true);
+  });
+});
+
+describe('activeGaps (only what this run can fill)', () => {
+  const p = (...n: (1 | 2 | 3)[]) => new Set(n);
+  it('phase 1 covers KKPhim-only fields, never TMDB-only ones', () => {
+    const g = activeGaps(p(1), { backdrops: 3, posters: 0 });
+    expect(g).toEqual(expect.arrayContaining(['description', 'originalTitle', 'genres', 'time', 'duration', 'releaseDate', 'trailerUrl']));
+    for (const t of ['externalId', 'imdbId', 'originalLanguage', 'rating', 'logoUrl', 'backdrops', 'posters', 'posterUrl', 'backdropUrl'] as const) expect(g).not.toContain(t);
+  });
+  it('phase 2 adds the TMDB fields; gallery gaps only when a gallery is requested', () => {
+    const g = activeGaps(p(2), { backdrops: 3, posters: 0 });
+    expect(g).toEqual(expect.arrayContaining(['externalId', 'imdbId', 'originalLanguage', 'rating', 'logoUrl', 'posterUrl', 'backdropUrl', 'backdrops']));
+    expect(g).not.toContain('posters');
+    expect(activeGaps(p(2), { backdrops: 0, posters: 2 })).toEqual(expect.arrayContaining(['posters']));
+    expect(activeGaps(p(2), { backdrops: 0, posters: 2 })).not.toContain('backdrops');
+  });
+  it('phase 3 alone has no field gaps; computeGaps honours the filter', () => {
+    expect(activeGaps(p(3), { backdrops: 3, posters: 0 })).toEqual([]);
+    const row = { ...full, imdbId: null, description: null } as MovieRow;
+    expect(computeGaps(row, ['description'])).toEqual(['description']);
+    expect(computeGaps(row, [])).toEqual([]);
   });
 });

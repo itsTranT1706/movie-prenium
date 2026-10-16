@@ -13,13 +13,12 @@ const titleMatches = (originName: string, titles: string[]) => {
 export function verifySameTitle(kk: KkRef, t: TmdbRef): boolean {
   if (kk.type && kk.type !== t.type) return false;
   if (kk.imdbId && t.imdbId) return kk.imdbId === t.imdbId;
+  const titleOk = titleMatches(kk.originName, t.titles);
+  // Type unknown: movie and tv ids collide numerically, so a year match alone proves nothing.
+  if (!kk.type) return titleOk;
   const years = [t.year, ...t.seasonYears].filter(Boolean);
-  const yearOk = kk.year
-    ? t.type === 'tv'
-      ? years.some((y) => Math.abs(y - kk.year) <= 1) || t.year <= kk.year + 1
-      : Math.abs(t.year - kk.year) <= 1
-    : false;
-  return yearOk || titleMatches(kk.originName, t.titles);
+  const yearOk = kk.year > 0 && years.some((y) => Math.abs(y - kk.year) <= 1);
+  return yearOk || titleOk;
 }
 
 const yearOf = (h: TmdbSearchHit) => +(h.release_date || h.first_air_date || '0').slice(0, 4);

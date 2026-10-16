@@ -1,35 +1,42 @@
 import { linkCredits, Queryable } from './db';
 
-const mkDb = (existing: { actors: number; companies: number }) => {
-  const calls: { sql: string; params: unknown[] }[] = [];
+const mkDb = (rowsFor: { actor?: any[]; company?: any[] } = {}) => {
+  const calls: { sql: string; params: any[] }[] = [];
   const db: Queryable = { query: async (sql, params = []) => {
-    calls.push({ sql, params });
-    if (/SELECT count\(\*\).*_ActorToMovie/s.test(sql)) return { rows: [{ n: existing.actors }], rowCount: 1 };
-    if (/SELECT count\(\*\).*_MovieToProductionCompany/s.test(sql)) return { rows: [{ n: existing.companies }], rowCount: 1 };
-    if (/INSERT INTO public\.(actors|production_companies)/.test(sql)) return { rows: [{ id: `id-${calls.length}` }], rowCount: 1 };
-    return { rows: [], rowCount: 1 };
+    calls.push({ sql, params: params as any[] });
+    if (/_ActorToMovie/.test(sql)) return { rows: rowsFor.actor ?? [], rowCount: (rowsFor.actor ?? []).length };
+    if (/_MovieToProductionCompany/.test(sql)) return { rows: rowsFor.company ?? [], rowCount: (rowsFor.company ?? []).length };
+    return { rows: [], rowCount: 0 };
   } };
   return { db, calls };
 };
-const credits = { cast: [{ id: 1, name: 'A', profile_path: '/a.jpg', known_for_department: 'Acting', order: 0 }, { id: 2, name: 'B', order: 1 }, { id: 3, name: 'C', order: 2 }] };
-const companies = [{ id: 9, name: 'Co', logo_path: '/c.png', origin_country: 'US' }];
+const cast = [
+  { id: 1, name: 'Tom Hanks', profile_path: '/a.jpg', known_for_department: 'Acting', order: 0 },
+  { id: 2, name: 'Nguyễn Văn A', order: 1 },
+  { id: 3, name: '張三', original_name: '張三', order: 2 },
+  { id: 4, name: '山田太郎', original_name: 'Taro Yamada', order: 3 },
+  { id: 1, name: 'Tom Hanks', order: 4 },
+  { id: 5, name: 'Late One', order: 99 },
+];
 
 describe('linkCredits', () => {
-  it('links cast (capped, ordered) and companies when none exist', async () => {
-    const { db, calls } = mkDb({ actors: 0, companies: 0 });
-    expect(await linkCredits(db, 'm1', credits, companies, { maxCast: 2 })).toEqual({ actors: 2, companies: 1 });
-    const actorInserts = calls.filter((c) => /INSERT INTO public\.actors/.test(c.sql));
-    expect(actorInserts).toHaveLength(2);
-    expect(actorInserts[0].params).toContain('1');
-    expect(calls.filter((c) => /_ActorToMovie/.test(c.sql) && /INSERT/.test(c.sql))).toHaveLength(2);
+  it('sends one atomic statement per table with only valid-Latin, de-duplicated, ordered cast', async () => {
+    const { db, calls } = mkDb({ actor: [{ A: 'a1', B: 'm1' }, { A: 'a2', B: 'm1' }], company: [{ A: 'm1', B: 'c1' }] });
+    const r = await linkCredits(db, 'm1', { cast }, [{ id: 9, name: 'Co', logo_path: '/c.png', origin_country: 'US' }], { maxCast: 4 });
+    const actorCalls = calls.filter((c) => /_ActorToMovie/.test(c.sql));
+    expect(actorCalls).toHaveLength(1);
+    expect(actorCalls[0].sql).toMatch(/NOT EXISTS/);
+    const [gids, ext, names] = actorCalls[0].params;
+    expect(ext).toEqual(['1', '2', '4']);                       // 3 has no Latin name; 1 is not repeated; cap applied before dedupe/filter order
+    expect(names).toEqual(['Tom Hanks', 'Nguyễn Văn A', 'Taro Yamada']);
+    expect(gids).toHaveLength(3);
+    expect(r.actors).toBe(2); expect(r.companies).toBe(1);
+    expect(r.links).toEqual([{ kind: 'actor', a: 'a1', b: 'm1' }, { kind: 'actor', a: 'a2', b: 'm1' }, { kind: 'company', a: 'm1', b: 'c1' }]);
   });
-  it('does nothing for a movie that already has links', async () => {
-    const { db, calls } = mkDb({ actors: 5, companies: 2 });
-    expect(await linkCredits(db, 'm1', credits, companies)).toEqual({ actors: 0, companies: 0 });
-    expect(calls.some((c) => /INSERT/.test(c.sql))).toBe(false);
-  });
-  it('tolerates missing credits/companies', async () => {
-    const { db } = mkDb({ actors: 0, companies: 0 });
-    expect(await linkCredits(db, 'm1', undefined, undefined)).toEqual({ actors: 0, companies: 0 });
+  it('skips the database entirely when there is nothing to link', async () => {
+    const { db, calls } = mkDb();
+    expect(await linkCredits(db, 'm1', undefined, undefined)).toEqual({ actors: 0, companies: 0, links: [] });
+    expect(await linkCredits(db, 'm1', { cast: [{ id: 3, name: '張三' }] }, [])).toEqual({ actors: 0, companies: 0, links: [] });
+    expect(calls).toHaveLength(0);
   });
 });

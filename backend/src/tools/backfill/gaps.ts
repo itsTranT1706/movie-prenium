@@ -6,6 +6,8 @@ export interface MovieRow {
   trailerUrl: string | null; posterUrl: string | null; backdropUrl: string | null; logoUrl: string | null;
   backdrops: string[]; posters: string[]; genres: string[]; duration: number | null; rating: number | null;
   releaseDate: Date | null; time: string | null;
+  /** Set by selectCandidates when credits are requested: the movie has no actor link yet. */
+  needsCredits?: boolean;
 }
 
 export type Gap =
@@ -15,7 +17,7 @@ export type Gap =
 const blank = (v: string | null | undefined) => v == null || v.trim() === '';
 const emptyArr = (v: string[] | null | undefined) => !v || v.length === 0;
 
-export function computeGaps(r: MovieRow): Gap[] {
+export function computeGaps(r: MovieRow, only?: Gap[]): Gap[] {
   const g: Gap[] = [];
   if (blank(r.description)) g.push('description');
   if (blank(r.originalTitle)) g.push('originalTitle');
@@ -33,19 +35,38 @@ export function computeGaps(r: MovieRow): Gap[] {
   if (emptyArr(r.posters)) g.push('posters');
   if (blank(r.posterUrl)) g.push('posterUrl');
   if (blank(r.backdropUrl)) g.push('backdropUrl');
-  return g;
+  return only ? g.filter((x) => only.includes(x)) : g;
 }
 
-const txt = (c: string) => `("${c}" IS NULL OR btrim("${c}") = '')`;
+const KKPHIM_GAPS: Gap[] = ['description', 'originalTitle', 'genres', 'time', 'duration', 'releaseDate', 'trailerUrl'];
+const TMDB_GAPS: Gap[] = ['description', 'originalTitle', 'genres', 'duration', 'releaseDate', 'trailerUrl', 'externalId', 'imdbId', 'originalLanguage', 'rating', 'logoUrl', 'posterUrl', 'backdropUrl'];
+
+/**
+ * The gaps a run can actually fill. A gap it cannot fill (e.g. `posters` with `--posters 0`, TMDB-only fields in phase 1) must not
+ * make a movie a candidate, otherwise every re-run would re-fetch the whole catalogue for nothing.
+ */
+export function activeGaps(phases: Set<1 | 2 | 3>, gallery: { backdrops: number; posters: number }): Gap[] {
+  const out = new Set<Gap>();
+  if (phases.has(1)) KKPHIM_GAPS.forEach((g) => out.add(g));
+  if (phases.has(2)) {
+    TMDB_GAPS.forEach((g) => out.add(g));
+    if (gallery.backdrops > 0) out.add('backdrops');
+    if (gallery.posters > 0) out.add('posters');
+  }
+  return [...out];
+}
+
+const txt = (c: string) => `("${c}" IS NULL OR "${c}" ~ '^\\s*$')`;
 const arr = (c: string) => `("${c}" IS NULL OR cardinality("${c}") = 0)`;
-export const LOGO_OK_REGEX = '^(movies/logo/|https://image\\.tmdb\\.org/)';
+// Same rule as isLogoPath: an owned file under movies/logo/ (stored path or CDN URL) or a TMDB image.
+export const LOGO_OK_REGEX = '^((https?://[^/]+)?/*movies/logo/|https://image\\.tmdb\\.org/)';
 
 export const GAP_SQL: Record<Gap, string> = {
   description: txt('description'), originalTitle: txt('originalTitle'), genres: arr('genres'), time: txt('time'),
   duration: '"duration" IS NULL', rating: '"rating" IS NULL', releaseDate: '"releaseDate" IS NULL',
   externalId: txt('externalId'), imdbId: txt('imdbId'), originalLanguage: txt('originalLanguage'),
   trailerUrl: txt('trailerUrl'),
-  logoUrl: `(${txt('logoUrl')} OR "logoUrl" !~ '${LOGO_OK_REGEX}')`,
+  logoUrl: `(${txt('logoUrl')} OR "logoUrl" !~* '${LOGO_OK_REGEX}')`,
   backdrops: arr('backdrops'), posters: arr('posters'), posterUrl: txt('posterUrl'), backdropUrl: txt('backdropUrl'),
 };
 

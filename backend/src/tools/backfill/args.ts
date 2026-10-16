@@ -1,4 +1,4 @@
-export interface Options { mode: 'audit' | 'dry-run' | 'apply'; limit: number; phases: Set<1 | 2 | 3>; concurrency: number; backdrops: number; posters: number; out: string; resume: boolean }
+export interface Options { mode: 'audit' | 'dry-run' | 'apply'; limit: number; phases: Set<1 | 2 | 3>; concurrency: number; backdrops: number; posters: number; out: string; resume: boolean; retryFailed: boolean }
 
 export function parseArgs(argv: string[]): Options {
   const has = (f: string) => argv.includes(f);
@@ -18,6 +18,6 @@ export function parseArgs(argv: string[]): Options {
   return {
     mode: modes[0].slice(2) as Options['mode'], limit: val('--limit') === undefined ? Infinity : int('limit', 0, 1),
     phases, concurrency: int('concurrency', 4, 1), backdrops: int('backdrops', 3, 0), posters: int('posters', 0, 0),
-    out: val('--out') ?? './backfill-out', resume: has('--resume'),
+    out: val('--out') ?? './backfill-out', resume: has('--resume'), retryFailed: has('--retry-failed'),
   };
 }

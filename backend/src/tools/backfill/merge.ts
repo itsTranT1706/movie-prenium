@@ -27,9 +27,13 @@ function utcDate(iso?: string): Date | undefined {
   return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])) : undefined;
 }
 
-export function buildPatch(row: MovieRow, src: { kk?: KkDetail; tmdb?: TmdbDetail; tmdbId?: string; stored?: Stored }): Patch {
+/**
+ * `kkVerified` says KKPhim's own TMDB link for this movie was confirmed against TMDB. KKPhim's imdb id and its copy of the
+ * TMDB rating describe that linked title, so they are only taken after that confirmation.
+ */
+export function buildPatch(row: MovieRow, src: { kk?: KkDetail; tmdb?: TmdbDetail; tmdbId?: string; stored?: Stored; kkVerified?: boolean; only?: Gap[] }): Patch {
   const { kk, tmdb, stored } = src;
-  const gaps = new Set<Gap>(computeGaps(row));
+  const gaps = new Set<Gap>(computeGaps(row, src.only));
   const out: Patch = {};
   const set = <K extends keyof Patch>(gap: Gap, key: K, value: Patch[K] | undefined | null) => {
     if (gaps.has(gap) && value !== undefined && value !== null && !(Array.isArray(value) && value.length === 0)) out[key] = value;
@@ -42,10 +46,10 @@ export function buildPatch(row: MovieRow, src: { kk?: KkDetail; tmdb?: TmdbDetai
   set('time', 'time', parseMinutes(kk?.time) != null ? nonEmpty(kk?.time) : undefined); // placeholders like "Đang cập nhật" are not data
   set('duration', 'duration', parseMinutes(kk?.time) ?? (tmdb?.runtime && tmdb.runtime > 0 ? tmdb.runtime : undefined) ?? tmdb?.episode_run_time?.find((m) => m > 0));
   const rate = (v?: number) => (v && v > 0 ? Math.round(v * 10) / 10 : undefined);
-  set('rating', 'rating', rate(tmdb?.vote_average) ?? rate(kk?.tmdb?.vote_average));
+  set('rating', 'rating', rate(tmdb?.vote_average) ?? (src.kkVerified ? rate(kk?.tmdb?.vote_average) : undefined));
   set('releaseDate', 'releaseDate', utcDate(tmdb?.release_date) ?? utcDate(tmdb?.first_air_date) ?? (kk?.year ? new Date(Date.UTC(kk.year, 0, 1)) : undefined));
   set('externalId', 'externalId', src.tmdbId);
-  set('imdbId', 'imdbId', nonEmpty(tmdb?.external_ids?.imdb_id) ?? nonEmpty(kk?.imdb?.id));
+  set('imdbId', 'imdbId', nonEmpty(tmdb?.external_ids?.imdb_id) ?? (src.kkVerified ? nonEmpty(kk?.imdb?.id) : undefined));
   set('originalLanguage', 'originalLanguage', nonEmpty(tmdb?.original_language));
   set('trailerUrl', 'trailerUrl', nonEmpty(kk?.trailer_url) ?? trailerFromTmdb(tmdb));
 

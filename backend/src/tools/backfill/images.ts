@@ -12,7 +12,8 @@ export class ImageStore {
   async upload(key: string, sourceUrl: string): Promise<string | null> {
     if (this.d.dryRun) return key;
     if (await this.d.store.exists(key)) return key;
-    const raw = await this.d.download(sourceUrl);
+    let raw: Buffer | null;
+    try { raw = await this.d.download(sourceUrl); } catch { return null; } // one bad image must not fail the whole movie
     if (!raw || raw.length === 0) return null;
     let webp: Buffer;
     try { webp = await this.d.toWebp(raw); } catch { return null; }

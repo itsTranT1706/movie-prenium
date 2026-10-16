@@ -6,7 +6,7 @@ import { TmdbLogo } from './logo';
 export interface TmdbFull extends TmdbDetail {
   id: number; title?: string; name?: string; seasons?: { air_date?: string }[]; poster_path?: string | null; backdrop_path?: string | null;
   images?: { logos?: TmdbLogo[]; backdrops?: { file_path: string; iso_639_1: string | null; vote_average?: number }[]; posters?: { file_path: string; iso_639_1: string | null; vote_average?: number }[] };
-  credits?: { cast?: { id: number; name: string; profile_path?: string | null; known_for_department?: string; order?: number }[] };
+  credits?: { cast?: { id: number; name: string; original_name?: string; profile_path?: string | null; known_for_department?: string; order?: number }[] };
   production_companies?: { id: number; name: string; logo_path?: string | null; origin_country?: string }[];
 }
 

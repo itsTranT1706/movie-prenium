@@ -16,6 +16,15 @@ describe('keys', () => {
   });
 });
 
+describe('ImageStore.upload resilience', () => {
+  it('a download that throws or times out only skips that image (returns null)', async () => {
+    const put = jest.fn(async (_k: string, _b: Buffer, _c: string) => {});
+    const s = new ImageStore({ store: { exists: async () => false, put }, download: async () => { throw new Error('ETIMEDOUT'); }, toWebp: async (b) => b, dryRun: false });
+    expect(await s.upload('k', 'u')).toBeNull();
+    expect(put).not.toHaveBeenCalled();
+  });
+});
+
 describe('ImageStore.upload', () => {
   it('downloads, converts and uploads, returning the key', async () => {
     const { s, put } = mk();

@@ -17,6 +17,28 @@ describe('selectCandidates', () => {
   });
 });
 
+describe('selectCandidates with active gaps', () => {
+  it('only filters on the gaps this run can fill', async () => {
+    const { db, calls } = fake([]);
+    await selectCandidates(db, '', 10, ['description']);
+    expect(calls[0].sql).toContain('"description" IS NULL');
+    expect(calls[0].sql).not.toContain('"imdbId" IS NULL');
+    expect(calls[0].sql).not.toContain('NOT EXISTS');
+  });
+  it('with credits it also selects movies that have no actor link and exposes needsCredits', async () => {
+    const { db, calls } = fake([]);
+    await selectCandidates(db, '', 10, [], true);
+    expect(calls[0].sql).toMatch(/NOT EXISTS \(SELECT 1 FROM public\."_ActorToMovie"/);
+    expect(calls[0].sql).toContain('"needsCredits"');
+  });
+  it('can fetch an explicit list of ids (for --retry-failed) ignoring the cursor', async () => {
+    const { db, calls } = fake([]);
+    await selectCandidates(db, '', 10, ['description'], false, ['a', 'b']);
+    expect(calls[0].sql).toMatch(/id = ANY\(\$1\)/);
+    expect(calls[0].params[0]).toEqual(['a', 'b']);
+  });
+});
+
 describe('applyPatch', () => {
   it('guards every column with its gap predicate and never touches updatedAt', async () => {
     const { db, calls } = fake([{ description: null, imdbId: null }]);
@@ -35,7 +57,7 @@ describe('applyPatch', () => {
   });
   it('is a no-op for an empty patch', async () => {
     const { db, calls } = fake();
-    expect(await applyPatch(db, 'm1', {})).toEqual({ applied: [] });
+    expect(await applyPatch(db, 'm1', {})).toEqual({ applied: [], old: {} });
     expect(calls).toHaveLength(0);
   });
 });

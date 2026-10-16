@@ -1,6 +1,6 @@
 import { ImageStore, galleryKeyFor, keyFor } from './images';
 import { KkphimClient, TmdbClient, TmdbFull } from './clients';
-import { computeGaps, MovieRow } from './gaps';
+import { activeGaps, computeGaps, MovieRow } from './gaps';
 import { castOverlap, KkRef, selectByName, TmdbRef, verifySameTitle } from './match';
 import { pickBestLogo } from './logo';
 import { buildPatch, Patch, Stored } from './merge';
@@ -29,21 +29,23 @@ const toRef = (t: TmdbFull, type: 'movie' | 'tv'): TmdbRef => ({
 });
 
 export async function processMovie(row: MovieRow, deps: Deps): Promise<Outcome> {
-  if (computeGaps(row).length === 0) return { patch: {}, skipped: 'no-gaps' };
   const { phases } = deps.opts;
+  const only = activeGaps(phases, deps.opts);
+  if (computeGaps(row, only).length === 0 && !(phases.has(3) && row.needsCredits)) return { patch: {}, skipped: 'no-gaps' };
 
   const kk = (await deps.kk.detail(row.slug))?.movie;
   if (!kk && !row.externalId && !phases.has(2)) return { patch: {}, skipped: 'kkphim-404' };
 
   // Phase 1: KKPhim-only fields.
-  const base = buildPatch(row, { kk });
+  const base = buildPatch(row, { kk, only });
   if (!phases.has(2) && !phases.has(3)) return { patch: base };
 
   // Phase 2/3: resolve + verify the TMDB id.
   const rowType: 'movie' | 'tv' = row.mediaType === 'TV' ? 'tv' : 'movie';
   const kkType: 'movie' | 'tv' = kk?.tmdb?.type ?? rowType;
   const kkRef: KkRef = { type: kk?.tmdb?.type ?? null, tmdbId: kk?.tmdb?.id ?? null, imdbId: kk?.imdb?.id ?? null,
-    originName: kk?.origin_name ?? row.originalTitle ?? row.title, year: kk?.year ?? (row.releaseDate ? row.releaseDate.getUTCFullYear() : 0), actors: kk?.actor ?? [] };
+    originName: kk?.origin_name || row.originalTitle || '',  // never the Vietnamese title: TMDB search is by original name only
+     year: kk?.year ?? (row.releaseDate ? row.releaseDate.getUTCFullYear() : 0), actors: kk?.actor ?? [] };
 
   // The stored externalId was saved against the row's media type; KKPhim's own id uses KKPhim's type.
   const candidates: { id: string; type: 'movie' | 'tv'; via: Via }[] = [];
@@ -78,14 +80,16 @@ export async function processMovie(row: MovieRow, deps: Deps): Promise<Outcome> 
       pickId = good[0].id;
     }
     const t = pickId == null ? null : await deps.tmdb.details(kkType, pickId);
-    if (!t || !verifySameTitle(kkRef, toRef(t, kkType))) return { patch: base, skipped: 'verify-failed' };
+    // The hit was already matched on its exact (English) name; the vi-VN details may carry other-language titles, so the
+    // type we searched with is known and the year decides.
+    if (!t || !verifySameTitle({ ...kkRef, type: kkType }, toRef(t, kkType))) return { patch: base, skipped: 'verify-failed' };
     chosen = { t, type: kkType, via: 'name-search' };
   }
   if (!chosen) return { patch: base, skipped: verifyFailed ? 'verify-failed' : 'no-match' };
 
   // Images (phase 2): upload only what is a gap, then let buildPatch decide.
   const t = chosen.t;
-  const gaps = new Set(computeGaps(row));
+  const gaps = new Set(computeGaps(row, only));
   const stored: Stored = {};
   if (phases.has(2)) {
     if (gaps.has('logoUrl')) {
@@ -106,7 +110,7 @@ export async function processMovie(row: MovieRow, deps: Deps): Promise<Outcome> 
     if (gaps.has('posters') && deps.opts.posters > 0) stored.posters = await gallery('poster', t.images?.posters, deps.opts.posters, 'w500');
   }
 
-  const patch = buildPatch(row, { kk, tmdb: t, tmdbId: String(t.id), stored });
+  const patch = buildPatch(row, { kk, tmdb: t, tmdbId: String(t.id), stored, kkVerified: true, only });
   return {
     patch, via: chosen.via, tmdbId: String(t.id),
     credits: phases.has(3) ? t.credits : undefined,

@@ -28,4 +28,13 @@ describe('buildUpsertData', () => {
     const d = buildUpsertData(item(), { posterUrl: 'movies/poster/s.webp', backdropUrl: 'movies/backdrop/s.webp' } as any, ctx);
     expect(d).not.toHaveProperty('posterUrl'); expect(d).not.toHaveProperty('backdropUrl');
   });
+
+  it('still lets a non-empty KKPhim title/genres correction reach an existing movie', () => {
+    const d = buildUpsertData(item({ origin_name: 'Corrected', category: [{ name: 'Action' }] }), { originalTitle: 'Old', genres: ['Drama'] } as any, ctx);
+    expect(d).toMatchObject({ originalTitle: 'Corrected', genres: ['Action'] });
+  });
+  it('gives a brand-new movie without categories an empty genres array, not NULL', () => {
+    const d = buildUpsertData(item({ category: [] }), null, ctx);
+    expect(d.genres).toEqual([]);
+  });
 });
