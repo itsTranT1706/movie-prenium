@@ -15,6 +15,7 @@ import { UPSTASH_REDIS_CLIENT } from '@/shared/infrastructure/redis/upstash-redi
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { MovieSavedEvent } from '@/shared/domain/events/movie.events';
 import { ImageService } from '@/modules/image/image.service';
+import { buildUpsertData } from './kkphim-upsert';
 
 interface KKPhimMovie {
   _id: string;
@@ -449,7 +450,6 @@ export class MovieCatalogJob implements OnApplicationBootstrap {
         mediaType = MediaType.TV;
       }
 
-      const externalId = item.tmdb?.id ? String(item.tmdb.id) : null;
       let existing: any = null;
 
       if (item.slug) {
@@ -461,39 +461,18 @@ export class MovieCatalogJob implements OnApplicationBootstrap {
       const rawPosterUrl = this.buildImageUrl(item.poster_url);
       const rawBackdropUrl = this.buildImageUrl(item.thumb_url);
 
-      // Avoid reverting B2 paths to KKPhim paths if they are already processed
-      const posterUrl = (existing && existing.posterUrl?.startsWith('movies/poster/')) ? existing.posterUrl : rawPosterUrl;
-      const backdropUrl = (existing && existing.backdropUrl?.startsWith('movies/backdrop/')) ? existing.backdropUrl : rawBackdropUrl;
-
-      const modifiedTime = new Date(item.modified?.time || Date.now());
-
       const isMovieComplete =
         item.status === 'completed' ||
         item.status === 'complete' ||
         /hoàn\s*tất|hoan\s*tat|full/i.test(item.episode_current || '');
 
-      const data: any = {
-        externalId,
-        slug: item.slug,
-        provider: 'kkphim',
-        title: item.name,
-        originalTitle: item.origin_name || null,
-        description: item.content || null,
+      // Enriched fields are only written when empty (see kkphim-upsert.ts), so this cron never erases them.
+      const data: any = buildUpsertData(item, existing, {
+        posterUrl: rawPosterUrl,
+        backdropUrl: rawBackdropUrl,
         mediaType,
-        genres: item.category?.map((c) => c.name) || [],
-        rating: item.tmdb?.vote_average || null,
-        releaseDate: item.year ? new Date(item.year, 0, 1) : null,
-        updatedAt: modifiedTime,
-        status: isMovieComplete ? 'complete' : 'ongoing',
-        episodeCurrent: item.episode_current || null,
-        time: item.time || null,
-        quality: item.quality || null,
-        lang: item.lang || null,
-        modifiedAt: modifiedTime,
-      };
-
-      data.posterUrl = posterUrl;
-      data.backdropUrl = backdropUrl;
+        isComplete: isMovieComplete,
+      });
 
       let savedMovie;
       if (existing) {
