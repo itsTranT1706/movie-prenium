@@ -35,6 +35,7 @@ import {
 const CONTROL_THROTTLE_MS = 200;
 const MAX_EPISODE = 5000;
 const MAX_SERVER_INDEX = 50;
+const ALLOWED_REACTIONS = new Set(['❤️', '😂', '😮', '👏', '🔥']);
 
 /**
  * Real-time channel for watch-together rooms.
@@ -78,6 +79,7 @@ export class WatchTogetherGateway
   private readonly lastSeekTimestamp = new Map<string, number>();
   private readonly controlLimiter = new SlidingWindowLimiter(20, 1000);
   private readonly chatLimiter = new SlidingWindowLimiter(5, 5000);
+  private readonly reactionLimiter = new SlidingWindowLimiter(10, 1000);
 
   constructor(
     private readonly joinRoomUseCase: JoinRoomUseCase,
@@ -145,6 +147,7 @@ export class WatchTogetherGateway
         this.clientRoomMap.delete(socketId);
         this.controlLimiter.delete(userId);
         this.chatLimiter.delete(userId);
+        this.reactionLimiter.delete(userId);
       }
     }, 15000);
 
@@ -272,6 +275,7 @@ export class WatchTogetherGateway
     this.userSocketMap.delete(userId);
     this.controlLimiter.delete(userId);
     this.chatLimiter.delete(userId);
+    this.reactionLimiter.delete(userId);
 
     // Stop heartbeat if no more clients in room, persist state if not closing room
     const roomSockets = await this.server.in(roomId).fetchSockets();
@@ -561,6 +565,24 @@ export class WatchTogetherGateway
       clearInterval(interval);
       this.heartbeatIntervals.delete(roomId);
     }
+  }
+
+  /**
+   * Floating reactions (hearts etc.). Relayed to the other members only and never persisted: the sender renders
+   * its own locally. Identity and room come from the verified socket, the emoji must be on the allow-list.
+   */
+  @SubscribeMessage('reaction')
+  handleReaction(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: { roomId: string; emoji: string },
+  ) {
+    const userId = this.userOf(client);
+    if (!userId) return;
+    const info = this.membership(client, payload?.roomId);
+    if (!info) return;
+    if (typeof payload.emoji !== 'string' || !ALLOWED_REACTIONS.has(payload.emoji)) return;
+    if (!this.reactionLimiter.allow(userId, Date.now())) return;
+    client.to(info.roomId).emit('reaction', { userId, emoji: payload.emoji });
   }
 
   @SubscribeMessage('typing')

@@ -203,6 +203,29 @@ describe('WatchTogetherGateway security', () => {
     expect(deps.repo.updateEpisode).not.toHaveBeenCalled();
   });
 
+  it('relays an allowed reaction to the others in the room, using the token user', async () => {
+    const { gw, deps } = makeGateway();
+    const { client, toEmit } = await connectAndJoin(gw, deps, 'VIEWER');
+    gw.handleReaction(client, { roomId: 'r1', emoji: '❤️' });
+    expect(client.to).toHaveBeenCalledWith('r1');
+    expect(toEmit).toHaveBeenCalledWith('reaction', { userId: 'u1', emoji: '❤️' });
+  });
+
+  it('ignores reactions outside the allow-list or from a socket not in that room', async () => {
+    const { gw, deps } = makeGateway();
+    const { client, toEmit } = await connectAndJoin(gw, deps, 'VIEWER');
+    gw.handleReaction(client, { roomId: 'r1', emoji: '💩' });
+    gw.handleReaction(client, { roomId: 'other-room', emoji: '🔥' });
+    expect(toEmit).not.toHaveBeenCalled();
+  });
+
+  it('rate-limits reaction floods to 10 per second per user', async () => {
+    const { gw, deps } = makeGateway();
+    const { client, toEmit } = await connectAndJoin(gw, deps, 'VIEWER');
+    for (let i = 0; i < 25; i++) gw.handleReaction(client, { roomId: 'r1', emoji: '👏' });
+    expect(toEmit).toHaveBeenCalledTimes(10);
+  });
+
   it('typing from outsiders is not relayed', () => {
     const { gw } = makeGateway();
     const { client, toEmit } = makeClient({ token: 'good' });
