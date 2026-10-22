@@ -7,6 +7,7 @@ import { LoadingProvider } from "@/shared/contexts";
 import { NavigationLoadingProvider, QueryProvider } from "@/shared/components/providers";
 import { Toaster } from "sonner";
 import MainLayoutWrapper from "@/shared/components/layout/main-layout-wrapper";
+import { SITE_URL } from '@/shared/config/site';
 
 // Cinematic font for movie titles
 const bebasNeue = Bebas_Neue({
@@ -32,7 +33,7 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  metadataBase: new URL('https://phephim-vn.vercel.app'),
+  metadataBase: new URL(SITE_URL),
   title: "PhePhim - Premium Movie Streaming",
   description: "Discover, stream, and enjoy your favorite movies and series in HD & 4K",
   manifest: "/manifest.json",
@@ -44,11 +45,11 @@ export const metadata: Metadata = {
   openGraph: {
     title: "PhePhim - Premium Movie Streaming",
     description: "Xem phim MIỄN PHÍ tốc độ cao, cập nhật liên tục bom tấn & phim bộ hay nhất",
-    url: "https://phephim-vn.vercel.app/",
+    url: "/",
     siteName: "PhePhim",
     images: [
       {
-        url: "https://phephim-vn.vercel.app/share-preview.webp?v=1",
+        url: "/share-preview.webp?v=1",
         width: 1200,
         height: 630,
         alt: "Giao diện trang chủ PhePhim",
@@ -61,7 +62,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "PhePhim - Premium Movie Streaming",
     description: "Xem phim MIỄN PHÍ tốc độ cao, cập nhật liên tục bom tấn & phim bộ hay nhất",
-    images: ["https://phephim-vn.vercel.app/share-preview.webp?v=1"],
+    images: ["/share-preview.webp?v=1"],
   },
 };
 

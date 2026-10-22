@@ -28,6 +28,7 @@ model User {
   movieReports   MovieReport[]
   userEvents     UserEvent[]
   searchHistories SearchHistory[]
+  deviceTokens   DeviceToken[]
   userEmbedding  Unsupported("vector(768)")?
   lastEventProcessedAt DateTime?
 
@@ -108,5 +109,21 @@ model PopularSearchKeyword {
   @@index([normalized])
   @@index([searchCount(sort: Desc)])
   @@map("popular_search_keywords")
+  @@schema("public")
+}
+
+/// FCM registration token of one app install. A user can have several devices; a token belongs to one user at a time.
+model DeviceToken {
+  id        String   @id @default(uuid())
+  userId    String
+  token     String   @unique
+  platform  String   @default("android")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("device_tokens")
   @@schema("public")
 }
