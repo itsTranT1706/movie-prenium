@@ -10,16 +10,48 @@ import {
   DefaultValuePipe,
   Sse,
   MessageEvent,
+  Post,
+  Body,
+  BadRequestException,
 } from '@nestjs/common';
 import { Request } from 'express';
 import { NotificationService } from '../../application/services/notification.service';
+import { PushService } from '../../application/services/push.service';
 import { TokenPayload } from '@/modules/auth/domain';
 import { Observable } from 'rxjs';
 import { filter, map } from 'rxjs/operators';
 
 @Controller('sync')
 export class NotificationController {
-  constructor(private readonly notificationService: NotificationService) {}
+  constructor(
+    private readonly notificationService: NotificationService,
+    private readonly pushService: PushService,
+  ) {}
+
+  /** The app sends its FCM token after login and whenever Firebase rotates it. */
+  @Post('devices')
+  async registerDevice(
+    @Req() req: Request & { user: TokenPayload },
+    @Body() body: { token?: string; platform?: string },
+  ) {
+    const token = body?.token?.trim();
+    if (!token || token.length > 4096) throw new BadRequestException('token is required');
+    const platform = body.platform === 'ios' ? 'ios' : 'android';
+    await this.pushService.registerToken(req.user.userId, token, platform);
+    return { success: true };
+  }
+
+  /** Called on logout so the device stops receiving this user's notifications. */
+  @Delete('devices')
+  async removeDevice(
+    @Req() req: Request & { user: TokenPayload },
+    @Body() body: { token?: string },
+  ) {
+    const token = body?.token?.trim();
+    if (!token) throw new BadRequestException('token is required');
+    await this.pushService.removeToken(req.user.userId, token);
+    return { success: true };
+  }
 
   @Sse('live')
   sse(@Req() req: Request & { user: TokenPayload }): Observable<MessageEvent> {
