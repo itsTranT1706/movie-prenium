@@ -89,7 +89,13 @@ export class B2Service {
   extractKeyFromUrl(url: string): string | null {
     try {
       const urlObj = new URL(url);
-      return urlObj.pathname.replace(/^\//, '');
+      // pathname is percent-encoded ("Colony%202026.srt"), but object keys are stored raw ("Colony 2026.srt").
+      const path = urlObj.pathname.replace(/^\//, '');
+      try {
+        return decodeURIComponent(path);
+      } catch {
+        return path;
+      }
     } catch {
       const match = url.match(/\/file\/([^/]+\/.+)/);
       return match ? match[1] : null;
