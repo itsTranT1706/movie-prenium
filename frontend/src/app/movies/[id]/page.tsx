@@ -5,11 +5,63 @@ import { EpisodeSelector } from '@/features/watch';
 import { CommentSection } from '@/features/comments';
 import { serverApi } from '@/shared/lib/api/server';
 import { notFound } from 'next/navigation';
+import type { Metadata } from 'next';
 import { isNumericId } from '@/shared/lib/utils/movie-url';
 
 // Sử dụng ISR (Incremental Static Regeneration)
 // Cache trang trong 1 giờ (3600 giây), sau đó tự động revalidate ở background khi có request mới
 export const revalidate = 3600;
+
+/** Plain text for link previews: the API description is HTML and can be long. */
+function previewText(html: unknown, max = 160): string {
+    const text = String(html ?? '')
+        .replace(/<[^>]*>/g, ' ')
+        .replace(/&nbsp;/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
+}
+
+/**
+ * Per-movie title, description and image so a shared link (Zalo, Messenger, Facebook) previews this movie
+ * instead of the generic site card. The movie request is the same one the page makes, so Next dedupes it.
+ */
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+    const { id } = await params;
+    if (isNumericId(id)) return {};
+    const movie: any = await serverApi.getMovieDetails(id).catch(() => null);
+    if (!movie) return {};
+
+    const year = movie.year || (movie.releaseDate ? String(movie.releaseDate).slice(0, 4) : '');
+    const title = `${movie.title}${year ? ` (${year})` : ''} - PhePhim`;
+    const description =
+        previewText(movie.description) ||
+        `Xem ${movie.title}${movie.originalTitle ? ` (${movie.originalTitle})` : ''} miễn phí trên PhePhim.`;
+    // Landscape art fits the 1.91:1 preview card; fall back to the poster.
+    const image = movie.backdropUrl || movie.posterUrl;
+    const path = `/movies/${movie.slug || id}`;
+
+    return {
+        title,
+        description,
+        alternates: { canonical: path },
+        openGraph: {
+            title,
+            description,
+            url: path,
+            siteName: 'PhePhim',
+            type: 'video.movie',
+            locale: 'vi_VN',
+            ...(image ? { images: [{ url: image, alt: movie.title }] } : {}),
+        },
+        twitter: {
+            card: 'summary_large_image',
+            title,
+            description,
+            ...(image ? { images: [image] } : {}),
+        },
+    };
+}
 
 export default async function MovieDetailPage({ params }: { params: Promise<{ id: string }> }) {
     const { id } = await params;
