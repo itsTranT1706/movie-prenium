@@ -12,6 +12,7 @@ import { LeaveRoomUseCase } from './application/use-cases/leave-room.use-case';
 import { PrismaRoomRepository } from './infrastructure/adapters/prisma-room.repository';
 import { AgoraTokenService } from './infrastructure/adapters/agora-token.service';
 import { SocketRoomSyncService } from './infrastructure/adapters/socket-room-sync.service';
+import { RoomJanitorService } from './infrastructure/services/room-janitor.service';
 import { RoomCacheService } from './infrastructure/services/room-cache.service';
 import { WatchTogetherGateway } from './infrastructure/gateways/watch-together.gateway';
 import { ROOM_REPOSITORY } from './domain/ports/room.repository.port';
@@ -27,6 +28,7 @@ import { AuthModule } from '../auth/infrastructure/auth.module';
   providers: [
     WatchTogetherGateway,
     RoomCacheService,
+    RoomJanitorService,
     CreateRoomUseCase,
     GetRoomUseCase,
     GetRoomByCodeUseCase,

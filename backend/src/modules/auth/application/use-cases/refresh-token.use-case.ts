@@ -3,7 +3,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { Redis } from '@upstash/redis';
 import { UPSTASH_REDIS_CLIENT } from '@/shared/infrastructure/redis/upstash-redis.module';
 import { Result } from '@/shared/domain';
-import { TOKEN_SERVICE, TokenServicePort } from '../../domain';
+import { SESSION_TTL_SECONDS, TOKEN_SERVICE, TokenServicePort } from '../../domain';
 import { PrismaService } from '@/shared/infrastructure/prisma/prisma.service';
 
 export interface RefreshTokenResult {
@@ -87,7 +87,7 @@ export class RefreshTokenUseCase {
         role: user.role,
         tier: user.tier,
       }),
-      { ex: 900 },
+      { ex: SESSION_TTL_SECONDS },
     );
 
     const tokenPayload = {

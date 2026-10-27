@@ -2,19 +2,25 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '@/shared/infrastructure/prisma';
 import { Subject, Observable } from 'rxjs';
 import * as crypto from 'crypto';
+import { PushService } from './push.service';
 
 @Injectable()
 export class NotificationService {
   private readonly notification$ = new Subject<any>();
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly push: PushService,
+  ) {}
 
   getStream(): Observable<any> {
     return this.notification$.asObservable();
   }
 
+  /** Every notification goes through here: SSE for open apps, FCM so closed apps get it too. */
   emitLive(notification: any) {
     this.notification$.next(notification);
+    this.push.send(notification);
   }
 
   async create(data: {

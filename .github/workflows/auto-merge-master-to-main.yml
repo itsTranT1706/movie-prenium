@@ -12,6 +12,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           path: source
+          # Full history: the merge into phep-vn needs every commit since the last sync.
+          # A shallow clone breaks `git fetch source master` once more than one commit is new.
+          fetch-depth: 0
 
       - name: Checkout phep-vn
         uses: actions/checkout@v4

@@ -1,4 +1,13 @@
-import { IsString, IsEnum, IsOptional, IsInt, Min } from 'class-validator';
+import {
+  IsString,
+  IsEnum,
+  IsOptional,
+  IsInt,
+  Min,
+  Max,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
 import { RoomVisibility } from '@prisma/client';
 
 export class CreateRoomDto {
@@ -7,17 +16,25 @@ export class CreateRoomDto {
   ownerId: string;
 
   @IsString()
+  @MinLength(1)
+  @MaxLength(200)
   movieId: string;
 
   @IsOptional()
   @IsInt()
+  @Min(1)
+  @Max(5000)
   currentEpisode?: number;
 
   @IsOptional()
   @IsInt()
+  @Min(0)
+  @Max(50)
   serverIndex?: number;
 
   @IsString()
+  @MinLength(1)
+  @MaxLength(120)
   title: string;
 
   @IsOptional()
@@ -38,5 +55,6 @@ export class CreateRoomDto {
   @IsOptional()
   @IsInt()
   @Min(1)
+  @Max(50)
   maxParticipants?: number;
 }

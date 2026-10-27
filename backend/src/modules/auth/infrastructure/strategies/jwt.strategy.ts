@@ -4,7 +4,7 @@ import { ExtractJwt, Strategy } from 'passport-jwt';
 import { ConfigService } from '@nestjs/config';
 import { Redis } from '@upstash/redis';
 import { UPSTASH_REDIS_CLIENT } from '@/shared/infrastructure/redis/upstash-redis.module';
-import { TokenPayload } from '../../domain';
+import { SESSION_TTL_SECONDS, TokenPayload } from '../../domain';
 import { resolveJwtSecret } from '@/shared/infrastructure/auth/jwt-secrets';
 
 @Injectable()
@@ -48,7 +48,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     }
 
     // Auto-extend session TTL to keep active user sessions alive
-    await this.redis.expire(`session:${payload.sessionId}`, 900);
+    await this.redis.expire(`session:${payload.sessionId}`, SESSION_TTL_SECONDS);
 
     return {
       userId: userSession.userId,

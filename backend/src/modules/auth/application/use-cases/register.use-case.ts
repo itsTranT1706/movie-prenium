@@ -4,6 +4,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { Redis } from '@upstash/redis';
 import { UPSTASH_REDIS_CLIENT } from '@/shared/infrastructure/redis/upstash-redis.module';
 import { Result } from '@/shared/domain';
+import { SESSION_TTL_SECONDS } from '../../domain';
 import {
   User,
   UserRole,
@@ -81,7 +82,7 @@ export class RegisterUseCase {
       rememberMe: false,
     };
 
-    // Save session in Upstash Redis (TTL 15 minutes = 900 seconds)
+    // Save session in Upstash Redis (TTL = SESSION_TTL_SECONDS, 1 hour, same as the access token)
     await this.redis.set(
       `session:${sessionId}`,
       JSON.stringify({
@@ -90,7 +91,7 @@ export class RegisterUseCase {
         role: user.role,
         tier: 'FREE',
       }),
-      { ex: 900 },
+      { ex: SESSION_TTL_SECONDS },
     );
 
     // Generate tokens

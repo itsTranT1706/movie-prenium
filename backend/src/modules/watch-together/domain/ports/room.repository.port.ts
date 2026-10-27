@@ -23,6 +23,8 @@ export interface IRoomRepository {
   ): Promise<Room[]>;
   update(id: string, data: Partial<Room>): Promise<Room>;
   delete(id: string): Promise<void>;
+  /** Deletes rooms with no participants created before `olderThan`; returns how many. */
+  deleteStaleEmptyRooms(olderThan: Date): Promise<number>;
   updateSyncState(roomId: string, syncState: SyncState): Promise<void>;
   updateEpisode(
     roomId: string,

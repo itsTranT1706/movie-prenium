@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback, Dispatch, SetStateAction } from 'react';
 import { Socket, io } from 'socket.io-client';
+import { apiClient } from '@/shared/lib/api';
 import type { Participant, Message, TimelineState } from './types';
 
 interface UseSocketRoomOptions {
@@ -53,6 +54,8 @@ export function useSocketRoom(options: UseSocketRoomOptions): UseSocketRoomRetur
   useEffect(() => {
     const newSocket = io(`${process.env.NEXT_PUBLIC_API_URL}/watch-together`, {
       autoConnect: false,
+      // The server identifies the user from this JWT (read on every (re)connect so a refreshed token is used).
+      auth: (cb) => cb({ token: apiClient.getAccessToken() }),
     });
 
     setSocket(newSocket);
