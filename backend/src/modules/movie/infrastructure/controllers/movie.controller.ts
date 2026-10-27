@@ -7,6 +7,7 @@ import {
   HttpStatus,
   UseGuards,
   Logger,
+  Inject,
 } from '@nestjs/common';
 import { Public } from '@/shared/infrastructure/auth/decorators/public.decorator';
 import { TierGuard } from '@/shared/infrastructure/auth/guards';
@@ -24,6 +25,7 @@ import {
   TopTimeframe,
   MOVIE_NOT_FOUND,
 } from '../../application';
+import { MOVIE_CATALOG_READER, MovieCatalogReaderPort } from '../../domain';
 import { TMDBMovieProvider } from '../adapters';
 import { ActorSyncService } from '../services/actor-sync.service';
 import { MovieSyncCronService } from '../services/movie-sync.cron';
@@ -69,6 +71,8 @@ export class MovieController {
     private readonly actorSyncService: ActorSyncService,
     private readonly movieSyncCronService: MovieSyncCronService,
     private readonly prisma: PrismaService,
+    @Inject(MOVIE_CATALOG_READER)
+    private readonly catalogReader: MovieCatalogReaderPort,
     private readonly bilingualCacheService: BilingualCacheService,
     private readonly movieCache: MovieCacheService,
     private readonly geminiEmbedding: GeminiEmbeddingService,
@@ -153,21 +157,8 @@ export class MovieController {
 
     const limitNum = clampInt(limit, 10, 50);
 
-    // Use pg_trgm similarity for fuzzy matching (requires GIN index on title)
-    const movies = await this.prisma.$queryRaw<any[]>`
-      SELECT id, title, "originalTitle", slug, "posterUrl", "backdropUrl",
-             rating, "mediaType", genres, "releaseDate", status
-      FROM public.movies
-      WHERE title ILIKE ${'%' + query + '%'}
-         OR "originalTitle" ILIKE ${'%' + query + '%'}
-         OR slug ILIKE ${'%' + query + '%'}
-      ORDER BY
-        CASE WHEN title ILIKE ${query + '%'} THEN 0
-             WHEN "originalTitle" ILIKE ${query + '%'} THEN 1
-             ELSE 2 END,
-        "createdAt" DESC
-      LIMIT ${limitNum}
-    `;
+    const page = await this.catalogReader.list({ text: query, page: 1, limit: limitNum });
+    const movies = page.items;
 
     const result = {
       success: true,

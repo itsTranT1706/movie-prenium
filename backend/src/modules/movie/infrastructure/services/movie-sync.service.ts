@@ -1,18 +1,13 @@
-import { Injectable } from '@nestjs/common';
-import { PrismaService } from '@/shared/infrastructure/prisma';
-import { MovieSyncPort } from '../../domain';
+import { Inject, Injectable } from '@nestjs/common';
+import { MOVIE_CATALOG_READER, MovieCatalogReaderPort, MovieSyncPort } from '../../domain';
 
-/** Database-only slug lookup. Never writes to `movies`; only the sync cron does. */
+/** Slug lookup delegated to the catalog reader. Never writes; only the sync pipeline does. */
 @Injectable()
 export class MovieSyncService implements MovieSyncPort {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(@Inject(MOVIE_CATALOG_READER) private readonly reader: MovieCatalogReaderPort) {}
 
   async findIdBySlug(slug: string): Promise<string | null> {
     if (!slug) return null;
-    const existing = await this.prisma.movie.findFirst({
-      where: { slug },
-      select: { id: true },
-    });
-    return existing?.id ?? null;
+    return this.reader.findIdBySlug(slug);
   }
 }

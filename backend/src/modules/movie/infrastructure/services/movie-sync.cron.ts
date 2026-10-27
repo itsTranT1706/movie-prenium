@@ -1,24 +1,14 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
-import { HttpService } from '@nestjs/axios';
 import { ConfigService } from '@nestjs/config';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { v4 as uuidv4 } from 'uuid';
-import { MediaType } from '@prisma/client';
 import { PrismaService } from '@/shared/infrastructure/prisma';
 import { Redis } from '@upstash/redis';
 import { UPSTASH_REDIS_CLIENT } from '@/shared/infrastructure/redis/upstash-redis.module';
 import { MovieIngestService } from './movie-ingest.service';
-import { buildUpsertData } from './kkphim-upsert';
-
-/** Item of KKPhim's `phim-moi-cap-nhat-v3` list. */
-interface ListItem {
-  name: string; slug: string; origin_name?: string; type?: string; poster_url?: string; thumb_url?: string; year?: number;
-  quality?: string; lang?: string; time?: string; episode_current?: string; content?: string; status?: string;
-  category?: { name: string; slug?: string }[]; country?: { name: string; slug?: string }[];
-  tmdb?: { type?: 'tv' | 'movie' | null; id?: string | null; vote_average?: number };
-  modified?: { time?: string };
-}
+import {
+  MOVIE_CATALOG_WRITER, MOVIE_SOURCE, MovieCatalogWriterPort, MovieSourcePort, SourceListItem, mergeMovieRecord,
+} from '../../domain/catalog';
 
 const MAX_PAGES = 10;
 /** A run that was down for longer than this catches up only this far back. */
@@ -37,21 +27,18 @@ const TV_TYPES = ['series', 'hoathinh', 'tvshows'];
 @Injectable()
 export class MovieSyncCronService {
   private readonly logger = new Logger(MovieSyncCronService.name);
-  private readonly baseUrl: string;
-  private readonly cdnImageUrl: string;
 
   constructor(
-    private readonly httpService: HttpService,
     private readonly configService: ConfigService,
+    /** Only for non-catalog state: sync watermark, cron audit log, favourites. Movies go through the ports. */
     private readonly prisma: PrismaService,
     private readonly eventEmitter: EventEmitter2,
     private readonly ingest: MovieIngestService,
     @Inject(UPSTASH_REDIS_CLIENT)
     private readonly redis: Redis,
-  ) {
-    this.baseUrl = this.configService.get<string>('kkphim.baseUrl') || 'https://phimapi.com';
-    this.cdnImageUrl = this.configService.get<string>('kkphim.cdnImageUrl') || 'https://phimimg.com';
-  }
+    @Inject(MOVIE_SOURCE) private readonly source: MovieSourcePort,
+    @Inject(MOVIE_CATALOG_WRITER) private readonly writer: MovieCatalogWriterPort,
+  ) {}
 
   // Schedule comes from .env (default: every 15 minutes)
   @Cron(process.env.MOVIE_SYNC_CRON || '*/15 * * * *')
@@ -105,12 +92,11 @@ export class MovieSyncCronService {
     let processed = 0;
     let alerts = 0;
     for (let page = 1; page <= MAX_PAGES; page++) {
-      const response = await this.httpService.axiosRef.get(`${this.baseUrl}/danh-sach/phim-moi-cap-nhat-v3?page=${page}`, { timeout: 15000 });
-      const items: ListItem[] = response.data?.status ? response.data.items ?? [] : [];
+      const items = await this.source.recentlyUpdated(page);
       if (items.length === 0) break;
 
       for (const item of items) {
-        const modifiedTime = new Date(item.modified?.time || Date.now());
+        const modifiedTime = item.modifiedAt;
         // The list is newest first: the first item at or before the watermark ends the walk.
         if (modifiedTime.getTime() <= lastSyncTime.getTime()) return { processed, alerts };
         processed++;
@@ -122,18 +108,18 @@ export class MovieSyncCronService {
   }
 
   /** Ingests one changed movie, records the watermark and emits the notifications. True when an episode alert was sent. */
-  private async processItem(item: ListItem, modifiedTime: Date, pendingTmdbIds: Map<string, string>): Promise<boolean> {
+  private async processItem(item: SourceListItem, modifiedTime: Date, pendingTmdbIds: Map<string, string>): Promise<boolean> {
     const slug = item.slug;
     const existingState = await this.prisma.movieSyncState.findUnique({ where: { movieSlug: slug } });
-    const latestEpisode = item.episode_current || '';
-    const kkTmdbId = item.tmdb?.id ? String(item.tmdb.id) : null;
+    const latestEpisode = item.episodeCurrent || '';
+    const kkTmdbId = item.tmdbId ?? null;
 
     // A movie somebody is waiting for just appeared on KKPhim: its placeholder row takes the real slug first, so the
     // ingest below fills that row in instead of creating a second one.
     const placeholderId = kkTmdbId ? pendingTmdbIds.get(kkTmdbId) : undefined;
-    if (placeholderId) await this.prisma.movie.update({ where: { id: placeholderId }, data: { slug, updatedAt: new Date() } });
+    if (placeholderId) await this.writer.assignSlug(placeholderId, slug);
 
-    const before = await this.prisma.movie.findFirst({ where: { slug }, select: { id: true } });
+    const before = await this.writer.findBySlug(slug);
     const ingested = await this.ingestOrStub(item);
 
     await this.prisma.movieSyncState.upsert({
@@ -149,11 +135,11 @@ export class MovieSyncCronService {
     }
 
     const isNewEpisode = !existingState || existingState.latestEpisode !== latestEpisode;
-    if (before && isNewEpisode && TV_TYPES.includes(item.type ?? '')) {
+    if (before && isNewEpisode && TV_TYPES.includes(item.kind ?? '')) {
       const isCompleted = item.status === 'completed' || item.status === 'complete' || /hoàn\s*tất|hoan\s*tat|full/i.test(latestEpisode);
       this.logger.log(`📢 [CronJob] New episode detected for ${item.name}: ${latestEpisode} (completed: ${isCompleted})`);
       this.eventEmitter.emit('episode.released', {
-        movieId: before.id, movieTitle: item.name, episodeNumber: this.parseEpisodeNumber(latestEpisode), movieSlug: slug,
+        movieId: before.id!, movieTitle: item.name, episodeNumber: this.parseEpisodeNumber(latestEpisode), movieSlug: slug,
         lang: item.lang || 'Vietsub', isCompleted,
       });
       return true;
@@ -165,21 +151,16 @@ export class MovieSyncCronService {
    * Full ingest; when KKPhim's detail is unavailable right now the list data is stored as a stub (syncedAt stays null) so
    * the backfill pass completes it later and the movie is never lost behind the watermark.
    */
-  private async ingestOrStub(item: ListItem): Promise<boolean> {
+  private async ingestOrStub(item: SourceListItem): Promise<boolean> {
     try {
       if (await this.ingest.ingest(item.slug)) return true;
     } catch (e) {
       this.logger.warn(`[CronJob] Full ingest failed for ${item.slug}: ${e.message}`);
     }
     try {
-      const existing = await this.prisma.movie.findFirst({ where: { slug: item.slug } });
-      const mediaType = item.tmdb?.type ? (item.tmdb.type === 'tv' ? MediaType.TV : MediaType.MOVIE) : TV_TYPES.includes(item.type ?? '') ? MediaType.TV : MediaType.MOVIE;
-      const isComplete = item.status === 'completed' || item.status === 'complete' || /hoàn\s*tất|hoan\s*tat|full/i.test(item.episode_current || '');
-      const data = buildUpsertData(item, existing, {
-        posterUrl: this.cdnUrl(item.poster_url), backdropUrl: this.cdnUrl(item.thumb_url), mediaType, isComplete,
-      }) as any;
-      if (existing) await this.prisma.movie.update({ where: { id: existing.id }, data });
-      else await this.prisma.movie.create({ data: { id: uuidv4(), ...data } });
+      const existing = await this.writer.findBySlug(item.slug);
+      // syncedAt stays untouched (null for a new movie) so the backfill completes it later.
+      await this.writer.upsert(mergeMovieRecord(existing, item.stub.record));
       return true;
     } catch (e) {
       this.logger.error(`❌ [CronJob] Could not store ${item.slug}: ${e.message}`);
@@ -190,20 +171,15 @@ export class MovieSyncCronService {
   /** Phase 2: complete the metadata of stored movies that were saved before the full ingest existed (newest first). */
   private async backfillMissingMetadata(startTime: number): Promise<number> {
     const perRun = Number(this.configService.get<string>('MOVIE_BACKFILL_PER_RUN')) || DEFAULT_BACKFILL_PER_RUN;
-    const rows = await this.prisma.movie.findMany({
-      where: { provider: 'kkphim', slug: { not: null }, syncedAt: null },
-      orderBy: { modifiedAt: { sort: 'desc', nulls: 'last' } },
-      take: perRun,
-      select: { id: true, slug: true },
-    });
+    const rows = await this.writer.findUnsynced(perRun);
 
     let done = 0;
     for (const row of rows) {
       if (Date.now() - startTime > BACKFILL_BUDGET_MS) break;
       try {
-        const result = await this.ingest.ingest(row.slug!);
+        const result = await this.ingest.ingest(row.slug);
         // gone from KKPhim: keep what is stored and stop retrying it every run
-        if (!result) await this.prisma.movie.update({ where: { id: row.id }, data: { syncedAt: new Date() } });
+        if (!result) await this.writer.markSynced(row.id);
         done++;
       } catch (e) {
         this.logger.warn(`[CronJob] Backfill failed for ${row.slug}: ${e.message}`);
@@ -248,12 +224,6 @@ export class MovieSyncCronService {
   /** Lấy lịch sử log của CronJob gần nhất để phục vụ trang Dashboard Admin */
   async getLogs() {
     return this.prisma.cronJobLog.findMany({ orderBy: { startedAt: 'desc' }, take: 50 });
-  }
-
-  private cdnUrl(path?: string): string | null {
-    if (!path) return null;
-    if (path.startsWith('http://') || path.startsWith('https://')) return path;
-    return `${this.cdnImageUrl}/${path.startsWith('/') ? path.substring(1) : path}`;
   }
 
   /** "Tập 12" or "12" -> 12 */

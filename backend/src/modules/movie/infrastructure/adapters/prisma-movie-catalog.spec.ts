@@ -1,0 +1,178 @@
+jest.mock('@/shared/infrastructure/prisma', () => ({ PrismaService: class {} }));
+jest.mock('uuid', () => ({ v4: () => 'new-uuid' }));
+
+import { PrismaMovieCatalog } from './prisma-movie-catalog';
+import { MovieRecord } from '../../domain';
+
+const row = {
+  id: 'm1', externalId: '99', slug: 's', title: 'T', mediaType: 'TV', genres: ['Hành Động', 'Hình Sự'], genreSlugs: ['hanh-dong', 'hinh-su'],
+  countries: ['Hàn Quốc'], countrySlugs: ['han-quoc'], castNames: ['An'], directors: ['Bo'], kkType: 'series', year: 2024, status: 'ongoing',
+  castDetails: [{ id: 5, name: 'An', originalName: 'An N', character: 'X', profileUrl: 'actors/5.webp', order: 2 }], provider: 'kkphim',
+  syncedAt: null, createdAt: new Date(), updatedAt: new Date(), backdrops: [], posters: [], imdbId: null, description: null,
+};
+
+const mk = () => {
+  const calls: any[] = [];
+  const prisma: any = {
+    $queryRaw: jest.fn(async (sql: any) => { calls.push(sql); return calls.length === 1 ? [row] : [{ count: BigInt(45) }]; }),
+    movie: { findFirst: jest.fn(), create: jest.fn(async () => ({})), update: jest.fn(async () => ({})), findMany: jest.fn(async () => []) },
+    actor: { upsert: jest.fn((a: any) => ({ upsertArgs: a })) },
+    $transaction: jest.fn(async (ops: any[]) => ops.map((_, i) => ({ id: `a${i}` }))),
+  };
+  return { cat: new PrismaMovieCatalog(prisma), prisma, calls };
+};
+
+const record = (over: Partial<MovieRecord> = {}): MovieRecord => ({
+  slug: 's', title: 'T', mediaType: 'tv', provider: 'kkphim', backdrops: [], posters: [], genres: [{ name: 'Hành Động', slug: 'hanh-dong' }],
+  countries: [{ name: 'Hàn Quốc', slug: 'han-quoc' }], castNames: ['An'], directors: [], cast: [], ...over,
+});
+
+describe('PrismaMovieCatalog reader', () => {
+  it('list maps rows and counts pages from the total', async () => {
+    const { cat } = mk();
+    const r = await cat.list({ limit: 18, page: 2 });
+    expect(r).toMatchObject({ total: 45, page: 2, totalPages: 3 });
+    expect(r.items[0]).toMatchObject({ id: 'm1', mediaType: 'tv', cast: ['An'], country: ['Hàn Quốc'] });
+  });
+
+  it('list turns every filter into a SQL condition with bound values', async () => {
+    const { cat, calls } = mk();
+    await cat.list({ text: 'tham tu', genres: ['hanh-dong', 'hinh-su'], countries: ['han-quoc'], type: 'phim-bo', yearFrom: 2020, yearTo: 2024, languages: ['Thuyết Minh'], page: 3, limit: 10 });
+    const sql = calls[0].sql as string;
+    expect(sql).toContain('"genreSlugs" @>');
+    expect(sql).toContain('"countrySlugs" &&');
+    expect(sql).toContain(`"kkType" = 'series'`);
+    expect(sql).toContain('year >=');
+    expect(sql).toContain('year <=');
+    expect(sql).toContain("unaccent(lang) ILIKE '%thuyet minh%'");
+    expect(calls[0].values).toEqual(expect.arrayContaining([['hanh-dong', 'hinh-su'], ['han-quoc'], 2020, 2024, '%tham tu%', 10, 20]));
+  });
+
+  it('list matches text literally and ignores an unknown type', async () => {
+    const { cat, calls } = mk();
+    await cat.list({ text: '100%_x', type: 'phim-sap-chieu', page: 1, limit: 5 });
+    expect(calls[0].values).toContain('%100\\%\\_x%');
+    expect(calls[0].sql).not.toContain('kkType');
+  });
+
+  it('find uses externalId for digits and slug otherwise', async () => {
+    const { cat, prisma } = mk();
+    prisma.movie.findFirst.mockResolvedValue(row);
+    expect(await cat.find('99')).toMatchObject({ id: 'm1' });
+    expect(prisma.movie.findFirst).toHaveBeenLastCalledWith({ where: { externalId: '99', slug: { not: null } } });
+    await cat.find('s');
+    expect(prisma.movie.findFirst).toHaveBeenLastCalledWith({ where: { slug: 's' } });
+    prisma.movie.findFirst.mockResolvedValue(null);
+    expect(await cat.find('zzz')).toBeNull();
+  });
+
+  it('findIdBySlug returns the id or null', async () => {
+    const { cat, prisma } = mk();
+    prisma.movie.findFirst.mockResolvedValueOnce({ id: 'm1' });
+    expect(await cat.findIdBySlug('s')).toBe('m1');
+    prisma.movie.findFirst.mockResolvedValueOnce(null);
+    expect(await cat.findIdBySlug('x')).toBeNull();
+  });
+
+  it('getCast returns stored details, falls back to names, [] when unknown', async () => {
+    const { cat, prisma } = mk();
+    prisma.movie.findFirst.mockResolvedValueOnce(row);
+    expect(await cat.getCast('s')).toEqual([{ id: 5, name: 'An', originalName: 'An N', character: 'X', profileUrl: 'actors/5.webp', order: 2 }]);
+    prisma.movie.findFirst.mockResolvedValueOnce({ castDetails: null, castNames: ['An', 'Bo'] });
+    expect(await cat.getCast('s')).toEqual([
+      { id: 0, name: 'An', originalName: 'An', character: 'Actor', profileUrl: null, order: 0 },
+      { id: 1, name: 'Bo', originalName: 'Bo', character: 'Actor', profileUrl: null, order: 1 },
+    ]);
+    prisma.movie.findFirst.mockResolvedValueOnce(null);
+    expect(await cat.getCast('x')).toEqual([]);
+  });
+});
+
+describe('PrismaMovieCatalog writer', () => {
+  it('findBySlug maps a row to a record', async () => {
+    const { cat, prisma } = mk();
+    prisma.movie.findFirst.mockResolvedValue(row);
+    const r = await cat.findBySlug('s');
+    expect(r).toMatchObject({
+      id: 'm1', slug: 's', tmdbId: '99', kind: 'series', mediaType: 'tv', year: 2024, status: 'ongoing', syncedAt: null,
+      genres: [{ name: 'Hành Động', slug: 'hanh-dong' }, { name: 'Hình Sự', slug: 'hinh-su' }],
+      countries: [{ name: 'Hàn Quốc', slug: 'han-quoc' }],
+      cast: [{ id: 5, name: 'An', order: 2 }],
+    });
+    expect(r!.imdbId).toBeUndefined();
+    expect(r!.description).toBeUndefined();
+    prisma.movie.findFirst.mockResolvedValue(null);
+    expect(await cat.findBySlug('x')).toBeNull();
+  });
+
+  it('upsert creates with a new uuid and maps columns', async () => {
+    const { cat, prisma } = mk();
+    prisma.movie.findFirst.mockResolvedValue(null);
+    const at = new Date();
+    const res = await cat.upsert(record({ tmdbId: '7', kind: 'series', year: 2024, mediaType: 'tv', syncedAt: at, cast: [{ id: 1, name: 'A', originalName: 'A', character: 'c', profileUrl: null, order: 0, actorName: null }] }));
+    expect(res).toEqual({ id: 'new-uuid', created: true });
+    const data = prisma.movie.create.mock.calls[0][0].data;
+    expect(data).toMatchObject({
+      id: 'new-uuid', slug: 's', mediaType: 'TV', externalId: '7', kkType: 'series', year: 2024, syncedAt: at,
+      genres: ['Hành Động'], genreSlugs: ['hanh-dong'], countries: ['Hàn Quốc'], countrySlugs: ['han-quoc'], castNames: ['An'],
+      castDetails: [{ id: 1, name: 'A', originalName: 'A', character: 'c', profileUrl: null, order: 0 }],
+    });
+  });
+
+  it('upsert updates by slug and leaves undefined fields out', async () => {
+    const { cat, prisma } = mk();
+    prisma.movie.findFirst.mockResolvedValue({ id: 'm1' });
+    const res = await cat.upsert(record());
+    expect(res).toEqual({ id: 'm1', created: false });
+    expect(prisma.movie.create).not.toHaveBeenCalled();
+    const call = prisma.movie.update.mock.calls[0][0];
+    expect(call.where).toEqual({ id: 'm1' });
+    for (const k of ['description', 'rating', 'imdbId', 'externalId', 'syncedAt', 'kkType', 'year', 'castDetails', 'posterUrl']) {
+      expect(call.data).not.toHaveProperty(k);
+    }
+    expect(call.data.genres).toEqual(['Hành Động']);
+    expect(call.data.directors).toEqual([]);
+  });
+
+  it('upsert links actors that have an actorName', async () => {
+    const { cat, prisma } = mk();
+    prisma.movie.findFirst.mockResolvedValue({ id: 'm1' });
+    await cat.upsert(record({ cast: [
+      { id: 1, name: 'A', originalName: 'A', character: '', profileUrl: 'actors/1.webp', order: 0, actorName: 'Alice' },
+      { id: 2, name: 'B', originalName: 'B', character: '', profileUrl: null, order: 1, actorName: 'Bob' },
+      { id: 3, name: 'C', originalName: 'C', character: '', profileUrl: null, order: 2, actorName: null },
+    ] }));
+    const [a1, a2] = prisma.actor.upsert.mock.calls.map((c: any) => c[0]);
+    expect(prisma.actor.upsert).toHaveBeenCalledTimes(2);
+    expect(a1).toMatchObject({ where: { externalId: '1' }, update: { name: 'Alice', profileUrl: 'actors/1.webp' }, create: { externalId: '1', name: 'Alice', profileUrl: 'actors/1.webp', alternativeNames: [] } });
+    expect(a2.update).toEqual({ name: 'Bob' });
+    expect(prisma.movie.update).toHaveBeenLastCalledWith({ where: { id: 'm1' }, data: { actors: { set: [{ id: 'a0' }, { id: 'a1' }] } } });
+    // actorName never reaches the stored JSON
+    expect(JSON.stringify(prisma.movie.update.mock.calls[0][0].data.castDetails)).not.toContain('actorName');
+  });
+
+  it('a failing actor link does not fail the upsert', async () => {
+    const { cat, prisma } = mk();
+    prisma.movie.findFirst.mockResolvedValue({ id: 'm1' });
+    prisma.$transaction.mockRejectedValue(new Error('boom'));
+    const res = await cat.upsert(record({ cast: [{ id: 1, name: 'A', originalName: 'A', character: '', profileUrl: null, order: 0, actorName: 'Alice' }] }));
+    expect(res).toEqual({ id: 'm1', created: false });
+  });
+
+  it('findUnsynced, markSynced, assignSlug', async () => {
+    const { cat, prisma } = mk();
+    prisma.movie.findMany.mockResolvedValue([{ id: 'a', slug: 'sa' }]);
+    expect(await cat.findUnsynced(5)).toEqual([{ id: 'a', slug: 'sa' }]);
+    expect(prisma.movie.findMany).toHaveBeenCalledWith({
+      where: { provider: 'kkphim', slug: { not: null }, syncedAt: null },
+      orderBy: { modifiedAt: { sort: 'desc', nulls: 'last' } }, take: 5, select: { id: true, slug: true },
+    });
+    const at = new Date();
+    await cat.markSynced('a', at);
+    expect(prisma.movie.update).toHaveBeenLastCalledWith({ where: { id: 'a' }, data: { syncedAt: at } });
+    await cat.markSynced('b');
+    expect(prisma.movie.update.mock.calls.at(-1)[0].data.syncedAt).toBeInstanceOf(Date);
+    await cat.assignSlug('a', 'new-slug');
+    expect(prisma.movie.update.mock.calls.at(-1)[0]).toMatchObject({ where: { id: 'a' }, data: { slug: 'new-slug' } });
+  });
+});

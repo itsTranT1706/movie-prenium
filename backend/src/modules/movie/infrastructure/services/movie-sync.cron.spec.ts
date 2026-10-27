@@ -1,4 +1,3 @@
-jest.mock('uuid', () => ({ v4: () => 'stub-uuid' }));
 jest.mock('@/shared/infrastructure/prisma', () => ({ PrismaService: class {} }));
 jest.mock('@/shared/infrastructure/redis/upstash-redis.module', () => ({ UPSTASH_REDIS_CLIENT: 'UPSTASH_REDIS_CLIENT' }));
 jest.mock('./movie-ingest.service', () => ({ MovieIngestService: class {} }));
@@ -6,32 +5,32 @@ jest.mock('./movie-ingest.service', () => ({ MovieIngestService: class {} }));
 import { MovieSyncCronService } from './movie-sync.cron';
 
 const NOW = Date.now();
-const iso = (minsAgo: number) => new Date(NOW - minsAgo * 60_000).toISOString();
+const iso = (minsAgo: number) => new Date(NOW - minsAgo * 60_000);
 const item = (slug: string, minsAgo: number, o: any = {}) => ({
-  name: `N-${slug}`, slug, type: 'single', episode_current: 'Full', lang: 'Vietsub', poster_url: 'p.jpg', thumb_url: 't.jpg',
-  modified: { time: iso(minsAgo) }, ...o,
+  slug, name: `N-${slug}`, kind: 'single', episodeCurrent: 'Full', lang: 'Vietsub', modifiedAt: iso(minsAgo),
+  stub: { record: { slug, title: `N-${slug}`, mediaType: 'movie', provider: 'kkphim', description: o.content, genres: [], countries: [], castNames: [], directors: [], cast: [], backdrops: [], posters: [] }, images: { posters: [], backdrops: [] } },
+  ...o,
 });
 
 function mk(opts: { pages?: any[][]; watermarkMinsAgo?: number | null; enabled?: string; lock?: any; existingSlugs?: string[];
   ingest?: (slug: string) => any; pending?: any[]; backfill?: any[]; states?: Record<string, any>; backfillPerRun?: string } = {}) {
   const pages = opts.pages ?? [[]];
   const existingSlugs = new Set(opts.existingSlugs ?? []);
-  const get = jest.fn(async (url: string) => {
-    const page = Number(/page=(\d+)/.exec(url)![1]);
-    const items = pages[page - 1] ?? [];
-    return { data: { status: true, items } };
-  });
+  const recentlyUpdated = jest.fn(async (page: number) => pages[page - 1] ?? []);
+  const get = recentlyUpdated;
+  const source: any = { recentlyUpdated };
+  const writer: any = {
+    findBySlug: jest.fn(async (slug: string) => (existingSlugs.has(slug) ? { id: `row-${slug}`, slug } : null)),
+    upsert: jest.fn(async () => ({ id: 'x', created: true })),
+    findUnsynced: jest.fn(async () => opts.backfill ?? []),
+    assignSlug: jest.fn(async () => undefined),
+    markSynced: jest.fn(async () => undefined),
+  };
   const prisma: any = {
     movieSyncState: {
       findFirst: jest.fn(async () => (opts.watermarkMinsAgo == null ? null : { modifiedTime: new Date(NOW - opts.watermarkMinsAgo * 60_000) })),
       findUnique: jest.fn(async ({ where }: any) => opts.states?.[where.movieSlug] ?? null),
       upsert: jest.fn(async () => ({})),
-    },
-    movie: {
-      findFirst: jest.fn(async ({ where }: any) => (existingSlugs.has(where.slug) ? { id: `row-${where.slug}` } : null)),
-      findMany: jest.fn(async () => opts.backfill ?? []),
-      create: jest.fn(async () => ({})),
-      update: jest.fn(async () => ({})),
     },
     favorite: { findMany: jest.fn(async () => opts.pending ?? []) },
     cronJobLog: { create: jest.fn(async () => ({ id: 'log1' })), update: jest.fn(async () => ({})), findMany: jest.fn() },
@@ -42,9 +41,8 @@ function mk(opts: { pages?: any[][]; watermarkMinsAgo?: number | null; enabled?:
   const config: any = { get: jest.fn((k: string) => cfg[k]) };
   const events: any = { emit: jest.fn() };
   const ingest: any = { ingest: jest.fn(async (slug: string) => (opts.ingest ? opts.ingest(slug) : { id: `row-${slug}`, created: true })) };
-  const http: any = { axiosRef: { get } };
-  const svc = new MovieSyncCronService(http, config, prisma, events, ingest, redis);
-  return { svc, prisma, redis, events, ingest, get };
+  const svc = new MovieSyncCronService(config, prisma, events, ingest, redis, source, writer);
+  return { svc, prisma, redis, events, ingest, get, writer };
 }
 const emitted = (events: any, name: string) => events.emit.mock.calls.filter((c: any[]) => c[0] === name);
 
@@ -88,23 +86,23 @@ describe('MovieSyncCronService.syncLatestMovies', () => {
   ])('stores a stub from list data (syncedAt untouched) and advances the watermark when ingest gives %s', async (_n, ing) => {
     const m = mk({ watermarkMinsAgo: 30, pages: [[item('a', 1, { content: 'list text', origin_name: 'A orig' })]], ingest: ing as any });
     await m.svc.syncLatestMovies();
-    const data = m.prisma.movie.create.mock.calls[0][0].data;
-    expect(data).toMatchObject({ id: 'stub-uuid', slug: 'a', provider: 'kkphim', title: 'N-a', description: 'list text' });
-    expect(data).not.toHaveProperty('syncedAt');
+    const rec = m.writer.upsert.mock.calls[0][0];
+    expect(rec).toMatchObject({ slug: 'a', provider: 'kkphim', title: 'N-a', description: 'list text' });
+    expect(rec.syncedAt).toBeUndefined();
     expect(m.prisma.movieSyncState.upsert).toHaveBeenCalledWith(expect.objectContaining({ where: { movieSlug: 'a' } }));
   });
 
   it('updates the existing row with the stub instead of creating a second one', async () => {
     const m = mk({ watermarkMinsAgo: 30, pages: [[item('a', 1)]], existingSlugs: ['a'], ingest: () => null });
     await m.svc.syncLatestMovies();
-    expect(m.prisma.movie.create).not.toHaveBeenCalled();
-    const call = m.prisma.movie.update.mock.calls.find((c: any[]) => c[0].where.id === 'row-a');
-    expect(call).toBeDefined();
-    expect(call[0].data).not.toHaveProperty('syncedAt');
+    expect(m.writer.upsert).toHaveBeenCalledTimes(1);
+    const rec = m.writer.upsert.mock.calls[0][0];
+    expect(rec.id).toBe('row-a');
+    expect(rec.syncedAt).toBeUndefined();
   });
 
   describe('episode.released', () => {
-    const series = (slug: string, ep: string, extra: any = {}) => item(slug, 1, { type: 'series', episode_current: ep, ...extra });
+    const series = (slug: string, ep: string, extra: any = {}) => item(slug, 1, { kind: 'series', episodeCurrent: ep, ...extra });
 
     it('is emitted for a series whose latest episode changed and whose row existed before', async () => {
       const m = mk({ watermarkMinsAgo: 30, pages: [[series('s', 'Tập 5')]], existingSlugs: ['s'], states: { s: { latestEpisode: 'Tập 4' } } });
@@ -124,12 +122,12 @@ describe('MovieSyncCronService.syncLatestMovies', () => {
       expect(emitted(m.events, 'episode.released')).toHaveLength(0);
     });
     it('is not emitted for a single movie', async () => {
-      const m = mk({ watermarkMinsAgo: 30, pages: [[item('f', 1, { type: 'single', episode_current: 'Full' })]], existingSlugs: ['f'], states: { f: { latestEpisode: 'HD' } } });
+      const m = mk({ watermarkMinsAgo: 30, pages: [[item('f', 1, { kind: 'single', episodeCurrent: 'Full' })]], existingSlugs: ['f'], states: { f: { latestEpisode: 'HD' } } });
       await m.svc.syncLatestMovies();
       expect(emitted(m.events, 'episode.released')).toHaveLength(0);
     });
     it.each(['hoathinh', 'tvshows'])('is emitted for type %s', async (type) => {
-      const m = mk({ watermarkMinsAgo: 30, pages: [[item('x', 1, { type, episode_current: 'Tập 2' })]], existingSlugs: ['x'], states: { x: { latestEpisode: 'Tập 1' } } });
+      const m = mk({ watermarkMinsAgo: 30, pages: [[item('x', 1, { kind: type, episodeCurrent: 'Tập 2' })]], existingSlugs: ['x'], states: { x: { latestEpisode: 'Tập 1' } } });
       await m.svc.syncLatestMovies();
       expect(emitted(m.events, 'episode.released')).toHaveLength(1);
     });
@@ -138,26 +136,26 @@ describe('MovieSyncCronService.syncLatestMovies', () => {
   it('gives a pending favorite placeholder the slug before ingest, then emits movie.available without a second row', async () => {
     const order: string[] = [];
     const m = mk({
-      watermarkMinsAgo: 30, pages: [[item('real-slug', 1, { tmdb: { id: 777, type: 'movie' } })]],
+      watermarkMinsAgo: 30, pages: [[item('real-slug', 1, { tmdbId: '777' })]],
       pending: [{ movieId: 'ph1', movie: { slug: null, externalId: '777', title: 'Pending' } }],
       ingest: () => { order.push('ingest'); return { id: 'ph1', created: false }; },
     });
-    m.prisma.movie.update.mockImplementation(async ({ where, data }: any) => { if (data.slug) order.push(`slug:${where.id}`); return {}; });
+    m.writer.assignSlug.mockImplementation(async (id: string) => { order.push(`slug:${id}`); });
     await m.svc.syncLatestMovies();
     expect(order).toEqual(['slug:ph1', 'ingest']);
-    expect(m.prisma.movie.update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'ph1' }, data: expect.objectContaining({ slug: 'real-slug' }) }));
+    expect(m.writer.assignSlug).toHaveBeenCalledWith('ph1', 'real-slug');
     const avail = emitted(m.events, 'movie.available');
     expect(avail).toHaveLength(1);
     expect(avail[0][1]).toMatchObject({ movieId: 'ph1', tmdbId: '777', kkSlug: 'real-slug' });
-    expect(m.prisma.movie.create).not.toHaveBeenCalled();
+    expect(m.writer.upsert).not.toHaveBeenCalled();
   });
 
   it('does not emit movie.available for a favorite whose TMDB id is not in the list', async () => {
-    const m = mk({ watermarkMinsAgo: 30, pages: [[item('other', 1, { tmdb: { id: 1, type: 'movie' } })]],
+    const m = mk({ watermarkMinsAgo: 30, pages: [[item('other', 1, { tmdbId: '1' })]],
       pending: [{ movieId: 'ph1', movie: { slug: null, externalId: '777', title: 'Pending' } }] });
     await m.svc.syncLatestMovies();
     expect(emitted(m.events, 'movie.available')).toHaveLength(0);
-    expect(m.prisma.movie.update).not.toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'ph1' } }));
+    expect(m.writer.assignSlug).not.toHaveBeenCalled();
   });
 
   describe('backfill', () => {
@@ -165,26 +163,25 @@ describe('MovieSyncCronService.syncLatestMovies', () => {
       const rows = [{ id: 'r1', slug: 'b1' }, { id: 'r2', slug: 'b2' }];
       const m = mk({ backfill: rows, backfillPerRun: '2' });
       const res = await m.svc.syncLatestMovies();
-      expect(m.prisma.movie.findMany).toHaveBeenCalledWith(expect.objectContaining({ take: 2, where: expect.objectContaining({ syncedAt: null }) }));
+      expect(m.writer.findUnsynced).toHaveBeenCalledWith(2);
       expect(m.ingest.ingest.mock.calls.map((c: any[]) => c[0])).toEqual(['b1', 'b2']);
       expect(res).toMatchObject({ backfilled: 2 });
     });
     it('defaults to 40 rows per run', async () => {
       const m = mk();
       await m.svc.syncLatestMovies();
-      expect(m.prisma.movie.findMany).toHaveBeenCalledWith(expect.objectContaining({ take: 40 }));
+      expect(m.writer.findUnsynced).toHaveBeenCalledWith(40);
     });
     it('marks a movie gone from KKPhim as synced so it is not retried forever', async () => {
       const m = mk({ backfill: [{ id: 'r1', slug: 'gone' }], ingest: () => null });
       await m.svc.syncLatestMovies();
-      const call = m.prisma.movie.update.mock.calls.find((c: any[]) => c[0].where.id === 'r1');
-      expect(call[0].data.syncedAt).toBeInstanceOf(Date);
+      expect(m.writer.markSynced).toHaveBeenCalledWith('r1');
     });
     it('leaves a row whose ingest threw for the next run and continues with the others', async () => {
       const m = mk({ backfill: [{ id: 'r1', slug: 'bad' }, { id: 'r2', slug: 'ok' }],
         ingest: (slug) => { if (slug === 'bad') throw new Error('db'); return { id: 'r2', created: false }; } });
       const res = await m.svc.syncLatestMovies();
-      expect(m.prisma.movie.update).not.toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'r1' } }));
+      expect(m.writer.markSynced).not.toHaveBeenCalled();
       expect(m.ingest.ingest).toHaveBeenCalledTimes(2);
       expect(res).toMatchObject({ backfilled: 1 });
     });

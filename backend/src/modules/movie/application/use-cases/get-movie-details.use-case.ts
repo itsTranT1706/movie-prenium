@@ -2,8 +2,8 @@ import { Injectable, Inject, Logger } from '@nestjs/common';
 import { Result } from '@/shared/domain';
 import {
   MovieDetailResult,
-  MOVIE_REPOSITORY,
-  MovieRepositoryPort,
+  MOVIE_CATALOG_READER,
+  MovieCatalogReaderPort,
   StreamSource,
 } from '../../domain';
 import { StreamingProviderRegistry } from '../../infrastructure/adapters';
@@ -23,8 +23,8 @@ export class GetMovieDetailsUseCase {
   private readonly logger = new Logger(GetMovieDetailsUseCase.name);
 
   constructor(
-    @Inject(MOVIE_REPOSITORY)
-    private readonly movieRepository: MovieRepositoryPort,
+    @Inject(MOVIE_CATALOG_READER)
+    private readonly reader: MovieCatalogReaderPort,
     private readonly streamingRegistry: StreamingProviderRegistry,
   ) {}
 
@@ -34,9 +34,7 @@ export class GetMovieDetailsUseCase {
     options: { preview?: boolean } = {},
   ): Promise<Result<MovieDetailResult | null>> {
     try {
-      const movie = /^\d+$/.test(identifier)
-        ? await this.movieRepository.findByExternalId(identifier)
-        : await this.movieRepository.findBySlug(identifier);
+      const movie = await this.reader.find(identifier);
       if (!movie?.slug) return Result.fail(new Error(MOVIE_NOT_FOUND));
 
       let sources: StreamSource[] = [];

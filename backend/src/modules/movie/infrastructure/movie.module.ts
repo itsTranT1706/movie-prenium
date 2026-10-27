@@ -9,6 +9,10 @@ import {
   ACTOR_REPOSITORY,
   PRODUCTION_COMPANY_REPOSITORY,
   MOVIE_SYNC_PORT,
+  MOVIE_CATALOG_READER,
+  MOVIE_CATALOG_WRITER,
+  MOVIE_SOURCE,
+  MOVIE_ENRICHER,
 } from '../domain';
 import {
   SearchMoviesUseCase,
@@ -37,7 +41,9 @@ import { PrismaProductionCompanyRepository } from './repositories/prisma-product
 import { MovieSyncService } from './services/movie-sync.service';
 import { MovieSyncCronService } from './services/movie-sync.cron';
 import { MovieIngestService } from './services/movie-ingest.service';
-import { MovieCastIngestService } from './services/movie-cast-ingest.service';
+import { PrismaMovieCatalog } from './adapters/prisma-movie-catalog';
+import { KkphimMovieSource } from './adapters/kkphim-movie-source';
+import { TmdbMovieEnricher } from './adapters/tmdb-movie-enricher';
 import { MovieViewJob } from './services/movie-view.job';
 import { ActorSyncService } from './services/actor-sync.service';
 import { BilingualCacheService } from './services/bilingual-cache.service';
@@ -111,9 +117,17 @@ import { MovieController, MovieReactionController } from './controllers';
     // Actor Sync Service
     ActorSyncService,
 
-    // The only writer of movie rows (used by the sync cron)
+    // Movie catalog behind ports: swap the `useExisting` targets to move the store (e.g. to Directus) or a source.
+    PrismaMovieCatalog,
+    { provide: MOVIE_CATALOG_READER, useExisting: PrismaMovieCatalog },
+    { provide: MOVIE_CATALOG_WRITER, useExisting: PrismaMovieCatalog },
+    KkphimMovieSource,
+    { provide: MOVIE_SOURCE, useExisting: KkphimMovieSource },
+    TmdbMovieEnricher,
+    { provide: MOVIE_ENRICHER, useExisting: TmdbMovieEnricher },
+
+    // The only writer of movies (used by the sync cron)
     MovieIngestService,
-    MovieCastIngestService,
 
     // Background View Sync Job
     MovieViewJob,
@@ -146,6 +160,7 @@ import { MovieController, MovieReactionController } from './controllers';
     BilingualCacheService,
     MovieSyncService,
     MOVIE_SYNC_PORT,
+    MOVIE_CATALOG_READER,
     QdrantService,
   ],
 })

@@ -7,24 +7,20 @@ import { Movie } from '../../domain';
 const stored = Movie.create('id-1', { title: 'T', slug: 'oak', mediaType: 'tv', provider: 'kkphim', genres: [], createdAt: new Date(), updatedAt: new Date() } as any);
 
 const build = (found: Movie | null = stored, sources: any[] = [{ provider: 'kkphim' }]) => {
-  const repo: any = {
-    findBySlug: jest.fn(async () => found),
-    findByExternalId: jest.fn(async () => found),
-    save: jest.fn(),
-  };
+  const repo: any = { find: jest.fn(async () => found), list: jest.fn(), getCast: jest.fn(), findIdBySlug: jest.fn() };
   const registry: any = { getMovieStreams: jest.fn(async () => sources) };
   return { uc: new GetMovieDetailsUseCase(repo, registry), repo, registry };
 };
 
 describe('GetMovieDetailsUseCase reads the catalog only', () => {
-  it('returns the stored movie with live stream sources and never writes', async () => {
+  it('returns the stored movie with live stream sources and only reads', async () => {
     const { uc, repo, registry } = build();
     const r = await uc.execute('oak');
     expect(r.isSuccess).toBe(true);
     expect(r.value!.movie.id).toBe('id-1');
     expect(r.value!.sources).toEqual([{ provider: 'kkphim' }]);
     expect(registry.getMovieStreams).toHaveBeenCalledWith('oak', 'tv');
-    expect(repo.save).not.toHaveBeenCalled();
+    expect(repo.find).toHaveBeenCalledWith('oak');
   });
 
   it('skips the stream sources for a preview', async () => {
@@ -34,11 +30,10 @@ describe('GetMovieDetailsUseCase reads the catalog only', () => {
     expect(registry.getMovieStreams).not.toHaveBeenCalled();
   });
 
-  it('looks a numeric identifier up by TMDB id', async () => {
+  it('hands a numeric identifier to the reader as is (it resolves TMDB ids)', async () => {
     const { uc, repo } = build();
     await uc.execute('603');
-    expect(repo.findByExternalId).toHaveBeenCalledWith('603');
-    expect(repo.findBySlug).not.toHaveBeenCalled();
+    expect(repo.find).toHaveBeenCalledWith('603');
   });
 
   it('fails with "not found" for a movie the cron has not stored, without asking KKPhim', async () => {
