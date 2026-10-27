@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '@/shared/infrastructure/prisma';
 import { TMDBApiClient } from '@/shared/infrastructure/tmdb';
+import { ImageService } from '@/modules/image/image.service';
 
 @Injectable()
 export class ActorSyncService {
@@ -9,6 +10,7 @@ export class ActorSyncService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly tmdbClient: TMDBApiClient,
+    private readonly imageService: ImageService,
   ) {}
 
   /**
@@ -138,8 +140,9 @@ export class ActorSyncService {
           const externalId = String(actorData.id);
           let name = actorData.original_name || actorData.name;
           const profilePath = actorData.profile_path;
+          // The database stores our own photo path only: re-host the TMDB picture (null when that fails).
           const profileUrl = profilePath
-            ? `https://image.tmdb.org/t/p/w500${profilePath}`
+            ? await this.imageService.rehostActorPhoto(externalId, `https://image.tmdb.org/t/p/w500${profilePath}`)
             : null;
           const knownForDepartment = actorData.known_for_department || null;
 
@@ -196,7 +199,7 @@ export class ActorSyncService {
             where: { externalId },
             update: {
               name,
-              profileUrl,
+              ...(profileUrl ? { profileUrl } : {}), // a failed re-host must not wipe an existing photo
               knownForDepartment,
             },
             create: {

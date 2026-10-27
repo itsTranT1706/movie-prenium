@@ -40,7 +40,7 @@ export class GetActorProfileUseCase {
       let profile: ActorProfileDTO | null = null;
       if (tmdbResult) {
         tmdbResult.profileUrl =
-          (await this.imageService.processExternalImageUrl(tmdbResult.profileUrl)) ??
+          (await this.imageService.normalizeStoredUrl(tmdbResult.profileUrl)) ??
           null;
         profile = tmdbResult;
       }
@@ -58,7 +58,7 @@ export class GetActorProfileUseCase {
           deathday: null,
           placeOfBirth: null,
           profileUrl:
-            (await this.imageService.processExternalImageUrl(actor.profileUrl)) ?? null,
+            (await this.imageService.normalizeStoredUrl(actor.profileUrl)) ?? null,
           knownForDepartment: actor.knownForDepartment || 'Acting',
           movies: [],
         });

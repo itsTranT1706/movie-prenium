@@ -15,7 +15,7 @@ import { ImageService } from '@/modules/image/image.service';
 /**
  * KKPhim response interfaces
  */
-interface KKPhimMovie {
+export interface KKPhimMovie {
   _id: string;
   name: string;
   slug: string;
@@ -50,7 +50,7 @@ interface KKPhimListResponse {
   };
 }
 
-interface KKPhimDetailResponse {
+export interface KKPhimDetailResponse {
   status: boolean;
   movie: KKPhimMovie & {
     trailer_url?: string;
@@ -186,6 +186,31 @@ export class KKPhimMovieProvider implements MovieProviderPort {
       );
     } catch (error) {
       this.logger.error(`Get details failed: ${error.message}`);
+      return null;
+    }
+  }
+
+  /**
+   * Raw KKPhim detail record for the sync cron: keeps the category/country slugs, the type, the actors and the directors
+   * that the domain Movie entity drops. Image paths are made absolute here.
+   */
+  async getRawMovieDetail(
+    slug: string,
+  ): Promise<(KKPhimDetailResponse['movie'] & { poster_url: string; thumb_url: string }) | null> {
+    try {
+      const response = await this.httpService.axiosRef.get<KKPhimDetailResponse>(
+        `${this.baseUrl}/phim/${slug}`,
+        { timeout: 15000 },
+      );
+      const movie = response.data?.movie;
+      if (!response.data?.status || !movie) return null;
+      return {
+        ...movie,
+        poster_url: this.buildImageUrl(movie.poster_url, this.cdnImageUrl) ?? '',
+        thumb_url: this.buildImageUrl(movie.thumb_url, this.cdnImageUrl) ?? '',
+      };
+    } catch (error) {
+      this.logger.warn(`Get raw details failed for "${slug}": ${error.message}`);
       return null;
     }
   }
@@ -778,10 +803,10 @@ export class KKPhimMovieProvider implements MovieProviderPort {
     // Extract countries
     const country = kkphimMovie.country?.map((c) => c.name) || [];
 
-    const posterUrl = (await this.imageService.processExternalImageUrl(
+    const posterUrl = (await this.imageService.normalizeStoredUrl(
       this.buildImageUrl(kkphimMovie.poster_url, imageCdn)
     )) || undefined;
-    const backdropUrl = (await this.imageService.processExternalImageUrl(
+    const backdropUrl = (await this.imageService.normalizeStoredUrl(
       this.buildImageUrl(kkphimMovie.thumb_url, imageCdn)
     )) || undefined;
 

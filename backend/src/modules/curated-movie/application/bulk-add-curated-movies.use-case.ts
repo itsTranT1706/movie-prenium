@@ -54,7 +54,7 @@ export class BulkAddCuratedMoviesUseCase {
           let movieId: string | null = null;
           if (movieData.slug) {
             try {
-              movieId = await this.movieSyncService.syncBySlug(movieData.slug);
+              movieId = await this.movieSyncService.findIdBySlug(movieData.slug);
             } catch (e: any) {
               this.logger.warn(
                 `Failed to sync movie ${movieData.slug}: ${e.message}`,

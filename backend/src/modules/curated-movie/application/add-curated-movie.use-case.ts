@@ -66,10 +66,10 @@ export class AddCuratedMovieUseCase {
         }
       }
 
-      // Sync movie from KKPhim if slug provided
+      // Link to an existing movies row (written by the sync cron) if slug provided
       let movieId: string | null = null;
       if (input.slug) {
-        movieId = await this.movieSyncService.syncBySlug(input.slug);
+        movieId = await this.movieSyncService.findIdBySlug(input.slug);
         if (movieId) {
           this.logger.log(
             `Linked curated movie to movies table: ${input.slug} → ${movieId}`,

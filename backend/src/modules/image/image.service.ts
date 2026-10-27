@@ -2,7 +2,12 @@ import { Injectable, Logger } from '@nestjs/common';
 import { v4 as uuidv4 } from 'uuid';
 import * as sharp from 'sharp';
 import { B2Service } from '../../shared/infrastructure/b2/b2.service';
-import { toStoredImagePath } from '../../shared/infrastructure/cdn/cdn.util';
+import {
+  ImageKind,
+  MANAGED_IMAGE_FOLDERS,
+  isExternalTmdbImage,
+  toStoredImagePath,
+} from '../../shared/infrastructure/cdn/cdn.util';
 import { PrismaService } from '../../shared/infrastructure/prisma/prisma.service';
 import { OnEvent } from '@nestjs/event-emitter';
 
@@ -43,16 +48,55 @@ export class ImageService {
     }
   }
 
+  /**
+   * Stored form of an image URL we do not re-host (actor photos, provider posters): our own CDN URLs
+   * become stored paths, anything else passes through untouched.
+   */
+  normalizeStoredUrl(url?: string | null): string | null | undefined {
+    if (!url) return url;
+    return url.startsWith(this.b2PublicUrl) ? toStoredImagePath(url) : url;
+  }
+
+  /**
+   * Re-hosts an external image of [kind] for [slug]. [kind] is required on purpose: the storage folder
+   * is derived from it, so a caller can never silently land an image in another kind's namespace.
+   */
+  /**
+   * Stores the picture at [sourceUrl] on our storage under the fixed [key] (WebP) and returns [key]. A file that already
+   * exists is reused. Returns null when the download fails or is not an image: callers then store NULL, never the link.
+   */
+  async rehostToKey(sourceUrl: string, key: string): Promise<string | null> {
+    try {
+      if (await this.b2.headExists(key)) return key;
+      const res = await fetch(sourceUrl, { signal: AbortSignal.timeout(30000) });
+      if (!res.ok || !(res.headers.get('content-type') ?? '').startsWith('image/')) return null;
+      const webp = await sharp(Buffer.from(await res.arrayBuffer())).webp({ quality: 80, effort: 4 }).toBuffer();
+      await this.b2.uploadFile(key, webp, 'image/webp');
+      return key;
+    } catch (error) {
+      this.logger.warn(`Could not re-host ${sourceUrl} as ${key}: ${error.message}`);
+      return null;
+    }
+  }
+
+  /**
+   * The value to store for an actor's photo: our own path (`actors/{tmdbPersonId}.webp`) for a TMDB picture, our own path
+   * unchanged, or null when there is no usable photo. A TMDB link is never returned.
+   */
+  async rehostActorPhoto(tmdbPersonId: string | number, url?: string | null): Promise<string | null> {
+    if (!url) return null;
+    if (!isExternalTmdbImage(url)) return this.normalizeStoredUrl(url) ?? null;
+    return this.rehostToKey(url, `actors/${tmdbPersonId}.webp`);
+  }
+
   async processExternalImageUrl(
-    url?: string | null,
-    slug?: string | null,
-    folder?: 'movies/poster' | 'movies/backdrop' | 'movies/logo',
+    url: string | null | undefined,
+    slug: string | null | undefined,
+    kind: ImageKind,
   ): Promise<string | null | undefined> {
     if (!url) return url;
     if (url.startsWith(this.b2PublicUrl)) return toStoredImagePath(url);
-    if (slug) {
-      return this.processMovieImageForStorage(url, slug, folder || 'movies/poster');
-    }
+    if (slug) return this.processMovieImageForStorage(url, slug, kind);
     return url;
   }
 
@@ -64,10 +108,11 @@ export class ImageService {
    * such as the periodic movie sync cron job.
    */
   async processMovieImageForStorage(
-    url?: string | null,
-    slug?: string | null,
-    folder: 'movies/poster' | 'movies/backdrop' | 'movies/logo' = 'movies/poster',
+    url: string | null | undefined,
+    slug: string | null | undefined,
+    kind: ImageKind,
   ): Promise<string | null | undefined> {
+    const folder = MANAGED_IMAGE_FOLDERS[kind];
     if (!url) return url;
     if (url.startsWith(this.b2PublicUrl)) return toStoredImagePath(url);
     if (url.endsWith('.webp') && !url.startsWith('http')) return url;
@@ -104,14 +149,14 @@ export class ImageService {
     try {
       const updates: any = {};
       if (payload.posterUrl && !payload.posterUrl.startsWith('movies/poster/')) {
-        const key = await this.processMovieImageForStorage(payload.posterUrl, payload.slug, 'movies/poster');
+        const key = await this.processMovieImageForStorage(payload.posterUrl, payload.slug, 'poster');
         if (key && key !== payload.posterUrl) {
           updates.posterUrl = key;
         }
       }
       
       if (payload.backdropUrl && !payload.backdropUrl.startsWith('movies/backdrop/')) {
-         const key = await this.processMovieImageForStorage(payload.backdropUrl, payload.slug, 'movies/backdrop');
+         const key = await this.processMovieImageForStorage(payload.backdropUrl, payload.slug, 'backdrop');
          if (key && key !== payload.backdropUrl) {
            updates.backdropUrl = key;
          }

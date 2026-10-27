@@ -5,7 +5,7 @@ import {
   TopBanner,
 } from '../domain';
 import { MOVIE_SYNC_PORT, MovieSyncPort } from '@/modules/movie/domain';
-import { toStoredImagePath } from '@/shared/infrastructure/cdn/cdn.util';
+import { imageForStorage, isExternalTmdbImage, isLogoPath, toStoredImagePath } from '@/shared/infrastructure/cdn/cdn.util';
 
 export interface CreateTopBannerInput {
   externalId?: string;
@@ -45,6 +45,13 @@ export class CreateTopBannerUseCase {
     value?: TopBanner;
     error?: { message: string };
   }> {
+    // The database stores our own image paths only: a link to TMDB's image CDN is never accepted.
+    if ([input.posterUrl, input.backdropUrl, input.logoUrl].some(isExternalTmdbImage)) {
+      return { isFailure: true, error: { message: 'Images must be hosted on our storage; TMDB image links are not accepted' } };
+    }
+    if (input.logoUrl && !isLogoPath(input.logoUrl)) {
+      return { isFailure: true, error: { message: 'logoUrl must be a logo (movies/logo/... or a TMDB logo), not a poster/backdrop/other image' } };
+    }
     try {
       // Check if externalId already exists
       if (input.externalId) {
@@ -62,7 +69,7 @@ export class CreateTopBannerUseCase {
       // Sync movie from KKPhim if slug provided
       let movieId: string | null = null;
       if (input.slug) {
-        movieId = await this.movieSyncService.syncBySlug(input.slug);
+        movieId = await this.movieSyncService.findIdBySlug(input.slug);
         if (movieId) {
           this.logger.log(`Linked banner to movie: ${input.slug} → ${movieId}`);
         }
@@ -78,7 +85,7 @@ export class CreateTopBannerUseCase {
         description: input.description || null,
         posterUrl: toStoredImagePath(input.posterUrl) || null,
         backdropUrl: toStoredImagePath(input.backdropUrl) || null,
-        logoUrl: toStoredImagePath(input.logoUrl) || null,
+        logoUrl: imageForStorage('logo', input.logoUrl, input) ?? null,
         trailerUrl: input.trailerUrl || null,
         releaseDate: input.releaseDate || null,
         duration: input.duration || null,

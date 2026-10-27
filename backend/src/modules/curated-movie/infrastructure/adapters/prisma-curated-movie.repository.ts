@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '@/shared/infrastructure/prisma';
+import { imageForStorage, dropTmdbImageFields } from '@/shared/infrastructure/cdn/cdn.util';
 import {
   ICuratedMovieRepository,
   CuratedMovie,
@@ -178,7 +179,7 @@ export class PrismaCuratedMovieRepository implements ICuratedMovieRepository {
       if (data.description !== undefined) movieUpdateData.description = data.description;
       if (data.posterUrl !== undefined) movieUpdateData.posterUrl = data.posterUrl;
       if (data.backdropUrl !== undefined) movieUpdateData.backdropUrl = data.backdropUrl;
-      if (data.logoUrl !== undefined) movieUpdateData.logoUrl = data.logoUrl;
+      if (data.logoUrl !== undefined) movieUpdateData.logoUrl = imageForStorage('logo', data.logoUrl, data);
       if (data.trailerUrl !== undefined) movieUpdateData.trailerUrl = data.trailerUrl;
       if (data.slug !== undefined) movieUpdateData.slug = data.slug;
       if (data.releaseDate !== undefined) {
@@ -196,7 +197,7 @@ export class PrismaCuratedMovieRepository implements ICuratedMovieRepository {
       if (Object.keys(movieUpdateData).length > 0) {
         await this.prisma.movie.update({
           where: { id: existing.movieId },
-          data: movieUpdateData,
+          data: dropTmdbImageFields(movieUpdateData, ['posterUrl', 'backdropUrl', 'logoUrl', 'backdrops', 'posters']),
         });
       }
     }

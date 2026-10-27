@@ -41,10 +41,28 @@ model Movie {
   movieReports        MovieReport[]
   userEvents          UserEvent[]
   viewCount           Int                 @default(0)
+  // Full metadata written by the sync cron (the only ingestion path); readers never fetch from KKPhim.
+  castNames           String[]            @default([])
+  directors           String[]            @default([])
+  countries           String[]            @default([])
+  genreSlugs          String[]            @default([])
+  countrySlugs        String[]            @default([])
+  // Cast as shown on the detail page (name, character, own photo path), re-hosted by the cron.
+  castDetails         Json?
+  kkType              String?
+  year                Int?
+  // null until the cron has ingested the full detail (the cron fills these rows in oldest-first).
+  syncedAt            DateTime?
   embedding           Unsupported("vector(3072)")?
   embedding_768       Unsupported("vector(768)")?
 
   @@index([slug])
+  @@index([kkType])
+  @@index([year])
+  @@index([modifiedAt])
+  @@index([syncedAt])
+  @@index([genreSlugs], type: Gin)
+  @@index([countrySlugs], type: Gin)
   @@map("movies")
   @@schema("public")
 }

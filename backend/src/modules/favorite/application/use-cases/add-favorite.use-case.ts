@@ -9,9 +9,9 @@ import {
 import {
   MOVIE_REPOSITORY,
   MovieRepositoryPort,
-  Movie,
+  MOVIE_SYNC_PORT,
+  MovieSyncPort,
 } from '@/modules/movie/domain';
-import { toStoredImagePath } from '@/shared/infrastructure/cdn/cdn.util';
 
 export interface AddFavoriteInput {
   userId: string;
@@ -30,6 +30,8 @@ export class AddFavoriteUseCase {
     private readonly favoriteRepository: FavoriteRepositoryPort,
     @Inject(MOVIE_REPOSITORY)
     private readonly movieRepository: MovieRepositoryPort,
+    @Inject(MOVIE_SYNC_PORT)
+    private readonly movieSync: MovieSyncPort,
   ) {}
 
   async execute(input: AddFavoriteInput): Promise<Result<Favorite>> {
@@ -84,65 +86,20 @@ export class AddFavoriteUseCase {
       }
     }
 
-    // If still not found and movieData provided, create new movie
-    if (!movie && input.movieData) {
-      const rawExternalId =
-        input.movieData.externalId || input.externalId || input.movieId;
-      const isInputSlug = this.isSlug(rawExternalId);
-
-      // If the incoming ID is a slug, we use it as the slug.
-      const resolvedSlug =
-        input.movieData.slug || (isInputSlug ? rawExternalId : undefined);
-
-      // Strictly validate externalId: must be numeric (TMDB ID)
-      let resolvedExternalId = input.movieData.externalId || input.externalId;
-      if (resolvedExternalId && !/^\d+$/.test(resolvedExternalId)) {
-        resolvedExternalId = undefined;
+    // Still not in the database: the sync cron has not ingested it yet. Client-supplied movieData is never stored,
+    // so a request can not add or enrich movie rows with data of its own.
+    if (!movie) {
+      const slug = this.slugCandidate(input);
+      const syncedId = slug ? await this.movieSync.findIdBySlug(slug) : null;
+      if (syncedId) {
+        movie = await this.movieRepository.findById(syncedId);
       }
-
-      // If still no externalId and the movieId is numeric, use it
-      if (!resolvedExternalId && /^\d+$/.test(input.movieId)) {
-        resolvedExternalId = input.movieId;
-      }
-
-      this.logger.log(
-        `Creating new movie - resolvedExternalId: ${resolvedExternalId}, resolvedSlug: ${resolvedSlug}`,
-      );
-
-      const newMovie = Movie.create(uuidv4(), {
-        externalId: resolvedExternalId,
-        slug: resolvedSlug,
-        title: input.movieData.title,
-        originalTitle: input.movieData.originalTitle,
-        mediaType: input.movieData.mediaType || 'movie',
-        description: input.movieData.description,
-        posterUrl: toStoredImagePath(input.movieData.posterUrl),
-        backdropUrl: toStoredImagePath(input.movieData.backdropUrl),
-        trailerUrl: input.movieData.trailerUrl,
-        releaseDate: input.movieData.releaseDate
-          ? new Date(input.movieData.releaseDate)
-          : undefined,
-        duration: input.movieData.duration,
-        rating: input.movieData.rating,
-        genres: input.movieData.genres || [],
-        imdbId: input.movieData.imdbId,
-        originalLanguage: input.movieData.originalLanguage,
-        provider: input.movieData.provider || 'tmdb',
-        streamUrl: input.movieData.streamUrl,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
-
-      movie = await this.movieRepository.save(newMovie);
-      this.logger.log(`Created new movie: ${movie.id} - ${movie.title}`);
     }
 
     // If still no movie found, return error
     if (!movie) {
       this.logger.warn(`Movie not found and no movieData provided`);
-      return Result.fail(
-        new Error('Movie not found. Please provide movie data.'),
-      );
+      return Result.fail(new Error('Movie not found.'));
     }
 
     // IMPORTANT: Check if already favorited using the internal movie.id
@@ -176,6 +133,13 @@ export class AddFavoriteUseCase {
       `Successfully added favorite: ${favorite.id} for movie ${movie.id}`,
     );
     return Result.ok(favorite);
+  }
+
+  /** The slug to look the movie up by in the database: an explicit slug from the client, else an id that looks like a slug. */
+  private slugCandidate(input: AddFavoriteInput): string | undefined {
+    const explicit = input.movieData?.slug;
+    if (typeof explicit === 'string' && this.isSlug(explicit)) return explicit;
+    return [input.movieId, input.externalId].find((v): v is string => !!v && this.isSlug(v));
   }
 
   private isSlug(id: string): boolean {

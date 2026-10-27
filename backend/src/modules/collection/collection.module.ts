@@ -4,9 +4,10 @@ import { PrismaCollectionRepository } from './infrastructure/adapters/prisma-col
 import { ProcessMovieForCollectionUseCase } from './application/use-cases/process-movie-for-collection.use-case';
 import { TMDBModule } from '../../shared/infrastructure/tmdb/tmdb.module';
 import { CollectionListener } from './infrastructure/listeners/collection.listener';
+import { ImageModule } from '../image/image.module';
 
 @Module({
-  imports: [TMDBModule],
+  imports: [TMDBModule, ImageModule],
   controllers: [CollectionController],
   providers: [
     PrismaCollectionRepository,

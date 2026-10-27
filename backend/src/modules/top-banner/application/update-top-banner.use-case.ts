@@ -5,7 +5,7 @@ import {
   TopBanner,
 } from '../domain';
 import { MOVIE_SYNC_PORT, MovieSyncPort } from '@/modules/movie/domain';
-import { toStoredImagePath } from '@/shared/infrastructure/cdn/cdn.util';
+import { imageForStorage, isExternalTmdbImage, isLogoPath, toStoredImagePath } from '@/shared/infrastructure/cdn/cdn.util';
 
 export interface UpdateTopBannerInput {
   id: string;
@@ -45,6 +45,13 @@ export class UpdateTopBannerUseCase {
     value?: TopBanner;
     error?: { message: string };
   }> {
+    // The database stores our own image paths only: a link to TMDB's image CDN is never accepted.
+    if ([input.posterUrl, input.backdropUrl, input.logoUrl].some(isExternalTmdbImage)) {
+      return { isFailure: true, error: { message: 'Images must be hosted on our storage; TMDB image links are not accepted' } };
+    }
+    if (input.logoUrl && !isLogoPath(input.logoUrl)) {
+      return { isFailure: true, error: { message: 'logoUrl must be a logo (movies/logo/... or a TMDB logo), not a poster/backdrop/other image' } };
+    }
     try {
       const existing = await this.topBannerRepository.findById(input.id);
       if (!existing) {
@@ -55,7 +62,7 @@ export class UpdateTopBannerUseCase {
       const slug = input.slug || existing.slug;
       let movieId: string | null | undefined = undefined;
       if (slug && (input.slug || !existing.movieId)) {
-        movieId = await this.movieSyncService.syncBySlug(slug);
+        movieId = await this.movieSyncService.findIdBySlug(slug);
         if (movieId) {
           this.logger.log(`Linked banner to movie: ${slug} → ${movieId}`);
         }
@@ -76,7 +83,7 @@ export class UpdateTopBannerUseCase {
       if (input.backdropUrl !== undefined)
         updateData.backdropUrl = toStoredImagePath(input.backdropUrl);
       if (input.logoUrl !== undefined)
-        updateData.logoUrl = toStoredImagePath(input.logoUrl);
+        updateData.logoUrl = imageForStorage('logo', input.logoUrl, input);
       if (input.trailerUrl !== undefined)
         updateData.trailerUrl = input.trailerUrl;
       if (input.releaseDate !== undefined)

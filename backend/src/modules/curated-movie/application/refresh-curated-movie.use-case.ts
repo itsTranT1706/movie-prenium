@@ -2,6 +2,7 @@ import { Injectable, Inject, Logger } from '@nestjs/common';
 import { CURATED_MOVIE_REPOSITORY, ICuratedMovieRepository } from '../domain';
 import { MOVIE_PROVIDER, MovieProviderPort } from '@/modules/movie/domain';
 import { PrismaService } from '@/shared/infrastructure/prisma';
+import { dropTmdbImageFields } from '@/shared/infrastructure/cdn/cdn.util';
 
 @Injectable()
 export class RefreshCuratedMovieUseCase {
@@ -68,7 +69,7 @@ export class RefreshCuratedMovieUseCase {
           if (Object.keys(movieData).length > 0) {
             await this.prisma.movie.update({
               where: { id: movie.movieId },
-              data: movieData,
+              data: dropTmdbImageFields(movieData, ['posterUrl', 'backdropUrl']),
             });
             this.logger.log(
               `Updated movies table for curated movie: ${movie.movieId}`,
