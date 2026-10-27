@@ -30,9 +30,6 @@ import { resolveImageFieldsInTree } from '@/shared/infrastructure/cdn/cdn.util';
 // For simplicity, we'll skip AuthGuard implementation details here and assume we can get userId from handshake or payload.
 // In a real app we'd use @UseGuards(WsJwtGuard) and @CurrentUser() decorator.
 
-const ALLOWED_REACTIONS = new Set(['❤️', '😂', '😮', '👏', '🔥']);
-const REACTION_LIMIT_PER_SECOND = 10;
-
 @WebSocketGateway({
   namespace: '/watch-together',
   cors: { origin: '*' },
@@ -53,10 +50,6 @@ export class WatchTogetherGateway
   // Throttle maps to prevent event flooding (RoomId -> LastUpdateTimestamp)
   private readonly lastControlTimestamp = new Map<string, number>();
   private readonly lastSeekTimestamp = new Map<string, number>();
-  private readonly reactionBuckets = new Map<
-    string,
-    { windowStart: number; count: number }
-  >();
 
   constructor(
     private readonly joinRoomUseCase: JoinRoomUseCase,
@@ -76,7 +69,6 @@ export class WatchTogetherGateway
 
   async handleDisconnect(client: Socket) {
     const socketId = client.id;
-    this.reactionBuckets.delete(socketId);
     const info = this.clientRoomMap.get(socketId);
 
     if (!info) {
@@ -594,31 +586,6 @@ export class WatchTogetherGateway
       this.heartbeatIntervals.delete(roomId);
       console.log(`Stopped heartbeat sync for room ${roomId}`);
     }
-  }
-
-  /**
-   * Cảm xúc bay (thả tim...) trong phòng. Chỉ phát lại cho những người còn lại, KHÔNG lưu database: người gửi tự
-   * hiện ngay trên máy mình. Phòng và người gửi lấy từ `clientRoomMap` (đã xác thực lúc joinRoom), không tin payload.
-   */
-  @SubscribeMessage('reaction')
-  handleReaction(
-    @ConnectedSocket() client: Socket,
-    @MessageBody() payload: { emoji?: string },
-  ) {
-    const info = this.clientRoomMap.get(client.id);
-    const emoji = payload?.emoji;
-    if (!info || !emoji || !ALLOWED_REACTIONS.has(emoji)) return;
-
-    // Chống spam: mỗi socket tối đa REACTION_LIMIT_PER_SECOND cảm xúc trong một giây.
-    const now = Date.now();
-    const bucket = this.reactionBuckets.get(client.id);
-    if (!bucket || now - bucket.windowStart >= 1000) {
-      this.reactionBuckets.set(client.id, { windowStart: now, count: 1 });
-    } else if (++bucket.count > REACTION_LIMIT_PER_SECOND) {
-      return;
-    }
-
-    client.to(info.roomId).emit('reaction', { userId: info.userId, emoji });
   }
 
   @SubscribeMessage('typing')
