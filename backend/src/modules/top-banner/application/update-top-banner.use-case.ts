@@ -62,7 +62,7 @@ export class UpdateTopBannerUseCase {
       const slug = input.slug || existing.slug;
       let movieId: string | null | undefined = undefined;
       if (slug && (input.slug || !existing.movieId)) {
-        movieId = await this.movieSyncService.syncBySlug(slug);
+        movieId = await this.movieSyncService.findIdBySlug(slug);
         if (movieId) {
           this.logger.log(`Linked banner to movie: ${slug} → ${movieId}`);
         }

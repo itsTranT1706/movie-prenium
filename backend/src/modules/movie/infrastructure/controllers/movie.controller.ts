@@ -22,8 +22,9 @@ import {
   UnifiedSearchUseCase,
   GetTopMoviesUseCase,
   TopTimeframe,
+  MOVIE_NOT_FOUND,
 } from '../../application';
-import { KKPhimMovieProvider, TMDBMovieProvider } from '../adapters';
+import { TMDBMovieProvider } from '../adapters';
 import { ActorSyncService } from '../services/actor-sync.service';
 import { MovieSyncCronService } from '../services/movie-sync.cron';
 import { BilingualCacheService } from '../services/bilingual-cache.service';
@@ -64,7 +65,6 @@ export class MovieController {
     private readonly getMoviesByActorUseCase: GetMoviesByActorUseCase,
     private readonly unifiedSearchUseCase: UnifiedSearchUseCase,
     private readonly getTopMoviesUseCase: GetTopMoviesUseCase,
-    private readonly kkphimProvider: KKPhimMovieProvider,
     private readonly tmdbProvider: TMDBMovieProvider,
     private readonly actorSyncService: ActorSyncService,
     private readonly movieSyncCronService: MovieSyncCronService,
@@ -525,8 +525,7 @@ export class MovieController {
       };
 
     try {
-      const { movies, totalPages, currentPage } =
-        await this.kkphimProvider.getMoviesByType(type, Number(page));
+      const { movies, totalPages, page: currentPage } = await this.listFromDatabase({ type }, Number(page));
 
       const response = movies.map((movie) => this.toMovieCardResponse(movie));
       await this.movieCache.set(cacheKey, response);
@@ -564,8 +563,7 @@ export class MovieController {
       };
 
     try {
-      const { movies, totalPages, currentPage } =
-        await this.kkphimProvider.getMoviesByGenre(genre, Number(page));
+      const { movies, totalPages, page: currentPage } = await this.listFromDatabase({ genres: [genre] }, Number(page));
 
       const response = movies.map((movie) => this.toMovieCardResponse(movie));
       await this.movieCache.set(cacheKey, response);
@@ -603,8 +601,7 @@ export class MovieController {
       };
 
     try {
-      const { movies, totalPages, currentPage } =
-        await this.kkphimProvider.getMoviesByCountry(country, Number(page));
+      const { movies, totalPages, page: currentPage } = await this.listFromDatabase({ countries: [country] }, Number(page));
 
       const response = movies.map((movie) => this.toMovieCardResponse(movie));
       await this.movieCache.set(cacheKey, response);
@@ -625,6 +622,21 @@ export class MovieController {
         HttpStatus.INTERNAL_SERVER_ERROR,
       );
     }
+  }
+
+  /** 404 for a movie the sync cron has not stored yet; `code` lets the clients show "not released yet". */
+  private notReleased() {
+    return new HttpException(
+      { success: false, code: 'MOVIE_NOT_RELEASED', message: 'Movie not found: not released or not synced yet' },
+      HttpStatus.NOT_FOUND,
+    );
+  }
+
+  /** One page of the stored catalog, 24 per page, newest update first. */
+  private async listFromDatabase(filters: { type?: string; genres?: string[]; countries?: string[] }, page: number) {
+    const result = await this.filterMoviesUseCase.execute({ ...filters, page, limit: 24 });
+    if (result.isFailure) throw result.error;
+    return result.value;
   }
 
   private parseIdentifier(identifier: string): {
@@ -672,18 +684,15 @@ export class MovieController {
     @Query('preview') preview?: string,
   ) {
     const isPreview = preview === 'true';
-    const { slug, tmdbId } = this.parseIdentifier(id);
+    const { slug } = this.parseIdentifier(id);
 
-    const cacheKey = this.movieCache.buildKey('detail', slug, isPreview ? 'preview' : 'full', tmdbId || 'no-tmdb');
+    const cacheKey = this.movieCache.buildKey('detail', slug, isPreview ? 'preview' : 'full');
     const cachedResult = await this.movieCache.get<any>(cacheKey);
     if (cachedResult) {
       return cachedResult;
     }
 
-    const result = await this.getMovieDetailsUseCase.execute(slug, {
-      preview: isPreview,
-      tmdbIdEnrichment: tmdbId,
-    });
+    const result = await this.getMovieDetailsUseCase.execute(slug, { preview: isPreview });
 
     if (result.isFailure) {
       const errorMessage = result.error.message || 'Movie not found';
@@ -693,15 +702,11 @@ export class MovieController {
           HttpStatus.TOO_MANY_REQUESTS,
         );
       }
-      if (errorMessage.includes('not found')) {
-        throw new HttpException('Movie not found', HttpStatus.NOT_FOUND);
-      }
+      if (errorMessage === MOVIE_NOT_FOUND) throw this.notReleased();
       throw new HttpException(errorMessage, HttpStatus.INTERNAL_SERVER_ERROR);
     }
 
-    if (!result.value) {
-      throw new HttpException('Movie not found', HttpStatus.NOT_FOUND);
-    }
+    if (!result.value) throw this.notReleased();
 
     const { movie, sources } = result.value;
 

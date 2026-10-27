@@ -36,23 +36,21 @@ import { PrismaActorRepository } from './repositories/prisma-actor.repository';
 import { PrismaProductionCompanyRepository } from './repositories/prisma-production-company.repository';
 import { MovieSyncService } from './services/movie-sync.service';
 import { MovieSyncCronService } from './services/movie-sync.cron';
-import { MovieCatalogJob } from './services/movie-catalog.job';
+import { MovieIngestService } from './services/movie-ingest.service';
+import { MovieCastIngestService } from './services/movie-cast-ingest.service';
 import { MovieViewJob } from './services/movie-view.job';
 import { ActorSyncService } from './services/actor-sync.service';
 import { BilingualCacheService } from './services/bilingual-cache.service';
 import { MovieCacheService } from './services/movie-cache.service';
-import { MovieSaveQueue } from './services/movie-save-queue.service';
 import { GeminiEmbeddingService } from './services/gemini-embedding.service';
 import { QdrantService } from './services/qdrant.service';
 import { MovieController, MovieReactionController } from './controllers';
-import { MovieCatalogJobController } from './controllers/movie-catalog-job.controller';
 
 @Module({
   imports: [HttpModule, ImageModule],
   controllers: [
     MovieController,
     MovieReactionController,
-    MovieCatalogJobController,
   ],
 
   providers: [
@@ -113,8 +111,9 @@ import { MovieCatalogJobController } from './controllers/movie-catalog-job.contr
     // Actor Sync Service
     ActorSyncService,
 
-    // Background Catalog Sync Job
-    MovieCatalogJob,
+    // The only writer of movie rows (used by the sync cron)
+    MovieIngestService,
+    MovieCastIngestService,
 
     // Background View Sync Job
     MovieViewJob,
@@ -124,9 +123,6 @@ import { MovieCatalogJobController } from './controllers/movie-catalog-job.contr
 
     // Movie Cache Service
     MovieCacheService,
-
-    // Movie Save Queue
-    MovieSaveQueue,
 
     // Movie Sync Service
     MovieSyncService,
@@ -147,7 +143,6 @@ import { MovieCatalogJobController } from './controllers/movie-catalog-job.contr
     REACTION_REPOSITORY,
     MovieSyncCronService,
     ActorSyncService,
-    MovieCatalogJob,
     BilingualCacheService,
     MovieSyncService,
     MOVIE_SYNC_PORT,

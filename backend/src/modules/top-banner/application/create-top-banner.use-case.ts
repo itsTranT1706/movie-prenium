@@ -69,7 +69,7 @@ export class CreateTopBannerUseCase {
       // Sync movie from KKPhim if slug provided
       let movieId: string | null = null;
       if (input.slug) {
-        movieId = await this.movieSyncService.syncBySlug(input.slug);
+        movieId = await this.movieSyncService.findIdBySlug(input.slug);
         if (movieId) {
           this.logger.log(`Linked banner to movie: ${input.slug} → ${movieId}`);
         }

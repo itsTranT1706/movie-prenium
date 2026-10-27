@@ -10,7 +10,7 @@ const repo = () => ({
   create: jest.fn(async (d: any) => ({ id: 'b1', ...d })),
   update: jest.fn(async (_id: string, d: any) => ({ id: 'b1', ...d })),
 });
-const sync: any = { syncBySlug: jest.fn(async () => null) };
+const sync: any = { findIdBySlug: jest.fn(async () => null) };
 
 describe.each([['posterUrl'], ['backdropUrl'], ['logoUrl']])('banner admin APIs reject a TMDB link in %s', (field) => {
   it('create fails with a clear message and writes nothing', async () => {

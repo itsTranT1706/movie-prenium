@@ -5,9 +5,9 @@ import { WATCHLIST_REPOSITORY, WatchlistRepositoryPort } from '../../domain';
 import {
   MOVIE_REPOSITORY,
   MovieRepositoryPort,
-  Movie,
+  MOVIE_SYNC_PORT,
+  MovieSyncPort,
 } from '@/modules/movie/domain';
-import { toStoredImagePath, withoutTmdbLink } from '@/shared/infrastructure/cdn/cdn.util';
 
 export interface AddMovieToWatchlistInput {
   watchlistId: string;
@@ -27,6 +27,8 @@ export class AddMovieToWatchlistUseCase {
     private readonly watchlistRepository: WatchlistRepositoryPort,
     @Inject(MOVIE_REPOSITORY)
     private readonly movieRepository: MovieRepositoryPort,
+    @Inject(MOVIE_SYNC_PORT)
+    private readonly movieSync: MovieSyncPort,
   ) {}
 
   async execute(input: AddMovieToWatchlistInput): Promise<Result<{ movieId: string }>> {
@@ -65,55 +67,18 @@ export class AddMovieToWatchlistUseCase {
       movie = await this.movieRepository.findBySlug(input.externalId);
     }
 
-    // If movieData is provided, create new movie
-    if (!movie && input.movieData) {
-      const rawExternalId =
-        input.movieData.externalId || input.externalId || input.movieId;
-      const isInputSlug = this.isSlug(rawExternalId);
-      const resolvedSlug =
-        input.movieData.slug || (isInputSlug ? rawExternalId : undefined);
-
-      // Strictly validate externalId: must be numeric (TMDB ID)
-      let resolvedExternalId = input.movieData.externalId || input.externalId;
-      if (resolvedExternalId && !/^\d+$/.test(resolvedExternalId)) {
-        resolvedExternalId = undefined;
+    // Still not in the database: the sync cron has not ingested it yet. Client-supplied movieData is never stored.
+    if (!movie) {
+      const slug = this.slugCandidate(input);
+      const syncedId = slug ? await this.movieSync.findIdBySlug(slug) : null;
+      if (syncedId) {
+        movie = await this.movieRepository.findById(syncedId);
       }
-
-      // If still no externalId and the movieId is numeric, use it
-      if (!resolvedExternalId && /^\d+$/.test(input.movieId)) {
-        resolvedExternalId = input.movieId;
-      }
-
-      const newMovie = Movie.create(uuidv4(), {
-        externalId: resolvedExternalId,
-        slug: resolvedSlug,
-        title: input.movieData.title,
-        originalTitle: input.movieData.originalTitle,
-        mediaType: input.movieData.mediaType || 'movie',
-        description: input.movieData.description,
-        posterUrl: toStoredImagePath(withoutTmdbLink(input.movieData.posterUrl)),
-        backdropUrl: toStoredImagePath(withoutTmdbLink(input.movieData.backdropUrl)),
-        trailerUrl: input.movieData.trailerUrl,
-        releaseDate: input.movieData.releaseDate
-          ? new Date(input.movieData.releaseDate)
-          : undefined,
-        duration: input.movieData.duration,
-        rating: input.movieData.rating,
-        genres: input.movieData.genres || [],
-        imdbId: input.movieData.imdbId,
-        originalLanguage: input.movieData.originalLanguage,
-        provider: input.movieData.provider || 'tmdb',
-        streamUrl: input.movieData.streamUrl,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
-
-      movie = await this.movieRepository.save(newMovie);
     }
 
     if (!movie) {
       return Result.fail(
-        new Error('Không tìm thấy phim để thêm và không có dữ liệu để tạo.'),
+        new Error('Không tìm thấy phim để thêm.'),
       );
     }
 
@@ -132,6 +97,13 @@ export class AddMovieToWatchlistUseCase {
       input.note,
     );
     return Result.ok({ movieId: movie.id });
+  }
+
+  /** The slug to look the movie up by in the database: an explicit slug from the client, else an id that looks like a slug. */
+  private slugCandidate(input: AddMovieToWatchlistInput): string | undefined {
+    const explicit = input.movieData?.slug;
+    if (typeof explicit === 'string' && this.isSlug(explicit)) return explicit;
+    return [input.movieId, input.externalId].find((v): v is string => !!v && this.isSlug(v));
   }
 
   private isSlug(id: string): boolean {

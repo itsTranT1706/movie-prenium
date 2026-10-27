@@ -1,4 +1,4 @@
-import { buildUpsertData } from './kkphim-upsert';
+import { buildUpsertData, buildEnrichmentData, parseDurationMinutes } from './kkphim-upsert';
 
 const item = (o: any = {}) => ({ name: 'N', slug: 's', origin_name: 'O', content: 'KK text', category: [{ name: 'Drama' }], tmdb: { id: '5', type: 'movie', vote_average: 0 },
   year: 2020, episode_current: 'Full', time: '100 phút', quality: 'FHD', lang: 'Vietsub', status: 'completed', modified: { time: '2026-01-02T03:04:05Z' }, ...o });
@@ -38,3 +38,42 @@ describe('buildUpsertData', () => {
     expect(d.genres).toEqual([]);
   });
 });
+
+describe('buildUpsertData full metadata', () => {
+  const full = item({
+    type: 'series', year: 2021, time: '45 phút/tập', trailer_url: 'https://yt/x', actor: ['An', 'Bình', 'đang cập nhật'], director: ['Chi'],
+    category: [{ name: 'Hành Động', slug: 'hanh-dong' }], country: [{ name: 'Hàn Quốc', slug: 'han-quoc' }],
+  });
+  it('writes type, year, countries, slugs, cast, directors, trailer and duration', () => {
+    const d = buildUpsertData(full, null, ctx);
+    expect(d).toMatchObject({
+      kkType: 'series', year: 2021, genres: ['Hành Động'], genreSlugs: ['hanh-dong'], countries: ['Hàn Quốc'], countrySlugs: ['han-quoc'],
+      castNames: ['An', 'Bình'], directors: ['Chi'], trailerUrl: 'https://yt/x', duration: 45,
+    });
+  });
+  it('does not erase cast, countries or type when KKPhim sends them empty for an existing movie', () => {
+    const d = buildUpsertData(item({ country: [], actor: [], director: [], type: '', trailer_url: '' }),
+      { castNames: ['An'], countries: ['Hàn Quốc'], directors: ['Chi'] } as any, ctx);
+    for (const k of ['countries', 'countrySlugs', 'castNames', 'directors', 'kkType', 'trailerUrl']) expect(d).not.toHaveProperty(k);
+  });
+  it('keeps the stored duration', () => {
+    expect(buildUpsertData(full, { duration: 100 } as any, ctx)).not.toHaveProperty('duration');
+  });
+});
+
+describe('parseDurationMinutes', () => {
+  it.each([['120 phút', 120], ['45 phút/tập', 45], ['1 giờ 30 phút', 90], ['90', 90]])('%s -> %d', (t, n) => expect(parseDurationMinutes(t)).toBe(n));
+  it('is undefined without a number', () => expect(parseDurationMinutes('Đang cập nhật')).toBeUndefined());
+});
+
+describe('buildEnrichmentData', () => {
+  it('TMDB rating replaces KKPhim rating, other fields fill only empty columns', () => {
+    const d = buildEnrichmentData({ originalTitle: 'Keep', imdbId: null, trailerUrl: 'old' } as any,
+      { rating: 8.1, originalTitle: 'New', imdbId: 'tt1', trailerUrl: 'new', logoUrl: 'movies/logo/s.webp' });
+    expect(d).toEqual({ rating: 8.1, imdbId: 'tt1', logoUrl: 'movies/logo/s.webp' });
+  });
+  it('ignores empty enrichment', () => {
+    expect(buildEnrichmentData(null, { rating: 0, castDetails: [] })).toEqual({});
+  });
+});
+

@@ -1,41 +1,71 @@
-jest.mock('../../infrastructure/adapters/tmdb-movie.provider', () => ({ TMDBMovieProvider: class {} }));
-jest.mock('../../infrastructure/adapters', () => ({ KKPhimMovieProvider: class {}, TMDBMovieProvider: class {} }));
 jest.mock('@/shared/infrastructure/prisma', () => ({ PrismaService: class {} }));
-jest.mock('@/shared/infrastructure/tmdb', () => ({ TMDBApiClient: class {} }));
-jest.mock('@/modules/image/image.service', () => ({ ImageService: class {} }));
 
 import { GetMovieCastUseCase } from './get-movie-cast.use-case';
 
-const TMDB = (p: string) => `https://image.tmdb.org/t/p/w185/${p}.jpg`;
-const cast = [{ id: 1, name: 'Tom Hanks', profileUrl: TMDB('a') }, { id: 2, name: 'Meg Ryan', profileUrl: null }] as any;
+const stored = [
+  { id: 1, name: 'Tom Hanks', originalName: 'Tom Hanks', character: 'Woody', profileUrl: 'actors/1.webp', order: 0 },
+  { id: 2, name: 'Meg Ryan', originalName: 'Meg Ryan', character: 'Annie', profileUrl: null, order: 1 },
+];
 
-const mk = (rehost: (id: number, url?: string | null) => Promise<string | null>) => {
-  const upserts: any[] = [];
+const mk = (movie: any, row: any) => {
   const prisma: any = {
-    movie: { findUnique: jest.fn(async () => ({ _count: { actors: 0 } })), update: jest.fn(async () => ({})) },
-    actor: { upsert: jest.fn((args: any) => { upserts.push(args); return { id: `a${upserts.length}` }; }) },
-    $transaction: jest.fn(async (ops: any[]) => ops),
+    movie: {
+      findUnique: jest.fn(async () => row),
+      update: jest.fn(),
+      create: jest.fn(),
+      upsert: jest.fn(),
+      delete: jest.fn(),
+    },
+    actor: { upsert: jest.fn(), create: jest.fn(), update: jest.fn() },
+    $transaction: jest.fn(),
   };
-  const repo: any = { findBySlug: jest.fn(async () => ({ id: 'm1', title: 'T' })) };
-  const images: any = { rehostActorPhoto: jest.fn(rehost) };
-  const uc = new GetMovieCastUseCase({} as any, {} as any, repo, prisma, {} as any, images);
-  return { uc, upserts, images };
+  const repo: any = {
+    findBySlug: jest.fn(async () => movie),
+    findByExternalId: jest.fn(async () => movie),
+  };
+  return { uc: new GetMovieCastUseCase(repo, prisma), prisma, repo };
 };
 
-describe('GetMovieCastUseCase.syncActorsToDatabase never stores a TMDB photo link', () => {
-  it('stores the re-hosted path for create and update', async () => {
-    const { uc, upserts, images } = mk(async (id) => `actors/${id}.webp`);
-    await (uc as any).syncActorsToDatabase('slug', cast);
-    expect(images.rehostActorPhoto).toHaveBeenCalledWith(1, TMDB('a'));
-    expect(upserts[0].create.profileUrl).toBe('actors/1.webp');
-    expect(upserts[0].update.profileUrl).toBe('actors/1.webp');
-    expect(JSON.stringify(upserts)).not.toContain('tmdb.org');
+describe('GetMovieCastUseCase (database only)', () => {
+  it('returns stored castDetails', async () => {
+    const { uc, repo } = mk({ id: 'm1' }, { castDetails: stored, castNames: ['x'] });
+    const res = await uc.execute('some-slug');
+    expect(res.isSuccess).toBe(true);
+    expect(res.value).toEqual(stored);
+    expect(repo.findBySlug).toHaveBeenCalledWith('some-slug');
   });
-  it('on a failed re-host stores NULL for a new actor and leaves an existing photo untouched on update', async () => {
-    const { uc, upserts } = mk(async () => null);
-    await (uc as any).syncActorsToDatabase('slug', cast);
-    expect(upserts[0].create.profileUrl).toBeNull();
-    expect('profileUrl' in upserts[0].update).toBe(false);
-    expect(JSON.stringify(upserts)).not.toContain('tmdb.org');
+
+  it('resolves numeric ids via external id', async () => {
+    const { uc, repo } = mk({ id: 'm1' }, { castDetails: stored, castNames: [] });
+    await uc.execute('123');
+    expect(repo.findByExternalId).toHaveBeenCalledWith('123');
+    expect(repo.findBySlug).not.toHaveBeenCalled();
+  });
+
+  it('falls back to castNames when castDetails is empty', async () => {
+    const { uc } = mk({ id: 'm1' }, { castDetails: null, castNames: ['A', 'B'] });
+    const res = await uc.execute('s');
+    expect(res.value!.map((c) => c.name)).toEqual(['A', 'B']);
+    expect(res.value![0]).toMatchObject({ character: 'Actor', profileUrl: null, order: 0 });
+  });
+
+  it('returns an empty list for an unknown movie', async () => {
+    const { uc, prisma } = mk(null, null);
+    const res = await uc.execute('nope');
+    expect(res.isSuccess).toBe(true);
+    expect(res.value).toEqual([]);
+    expect(prisma.movie.findUnique).not.toHaveBeenCalled();
+  });
+
+  it('never writes', async () => {
+    const { uc, prisma } = mk({ id: 'm1' }, { castDetails: stored, castNames: [] });
+    await uc.execute('s');
+    await mk({ id: 'm1' }, { castDetails: null, castNames: ['A'] }).uc.execute('s');
+    for (const fn of [
+      prisma.movie.update, prisma.movie.create, prisma.movie.upsert, prisma.movie.delete,
+      prisma.actor.upsert, prisma.actor.create, prisma.actor.update, prisma.$transaction,
+    ]) {
+      expect(fn).not.toHaveBeenCalled();
+    }
   });
 });

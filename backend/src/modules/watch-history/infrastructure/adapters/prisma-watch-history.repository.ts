@@ -5,7 +5,6 @@ import { Redis } from '@upstash/redis';
 import { UPSTASH_REDIS_CLIENT } from '@/shared/infrastructure/redis/upstash-redis.module';
 import * as dayjs from 'dayjs';
 import * as isoWeek from 'dayjs/plugin/isoWeek';
-import { withoutTmdbLink } from '@/shared/infrastructure/cdn/cdn.util';
 
 dayjs.extend(isoWeek);
 
@@ -44,7 +43,7 @@ export class PrismaWatchHistoryRepository implements WatchHistoryRepository {
       }
 
       // Check if movie exists (resilient lookup to prevent duplicates)
-      let movieExists = await this.prisma.movie.findFirst({
+      const movieExists = await this.prisma.movie.findFirst({
         where: {
           OR: [
             { id: movieId },
@@ -56,108 +55,6 @@ export class PrismaWatchHistoryRepository implements WatchHistoryRepository {
         },
       });
 
-      let actualMovieId = movieExists ? movieExists.id : movieId; // Track the actual movie ID to use
-
-      // If movie doesn't exist and we have movieData, create it
-      if (!movieExists && movieData) {
-        console.log(
-          '⚠️ [Repository] Movie not found, creating from movieData...',
-          {
-            movieId,
-            externalId: movieData.externalId,
-            title: movieData.title,
-          },
-        );
-        try {
-          // Strictly validate externalId: must be numeric (TMDB ID)
-          const rawExternalId = movieData.externalId || movieId;
-          const isNumeric = /^\d+$/.test(String(rawExternalId));
-          const validatedExternalId = isNumeric ? String(rawExternalId) : null;
-
-          movieExists = await this.prisma.movie.create({
-            data: {
-              id: movieId,
-              externalId: validatedExternalId,
-              title: movieData.title || 'Unknown Movie',
-              originalTitle: movieData.originalTitle,
-              mediaType:
-                movieData.mediaType?.toUpperCase() === 'TV' ? 'TV' : 'MOVIE',
-              description: movieData.description,
-              posterUrl: withoutTmdbLink(movieData.posterUrl),
-              backdropUrl: withoutTmdbLink(movieData.backdropUrl),
-              releaseDate: movieData.releaseDate
-                ? new Date(movieData.releaseDate)
-                : null,
-              rating: movieData.rating,
-              genres: movieData.genres || [],
-              provider: movieData.provider || 'kkphim',
-              status: movieData.status
-                ? movieData.status === 'completed' ||
-                  movieData.status === 'complete'
-                  ? 'complete'
-                  : 'ongoing'
-                : /hoàn\s*tất|hoan\s*tat|full/i.test(
-                      movieData.episodeCurrent ||
-                        movieData.episode_current ||
-                        '',
-                    )
-                  ? 'complete'
-                  : 'ongoing',
-            },
-          });
-          console.log(
-            '✅ [Repository] Movie created successfully:',
-            movieExists.id,
-          );
-          actualMovieId = movieExists.id;
-        } catch (createError: any) {
-          console.log('❌ [Repository] Create error:', {
-            code: createError.code,
-            message: createError.message,
-          });
-
-          // If duplicate key, fetch the existing movie
-          if (createError.code === 'P2002') {
-            console.log(
-              'ℹ️ [Repository] Duplicate detected, fetching existing movie...',
-            );
-
-            // Try by externalId first (most likely duplicate)
-            if (movieData.externalId) {
-              console.log(
-                '🔍 [Repository] Trying to fetch by externalId:',
-                movieData.externalId,
-              );
-              const existingByExtId = await this.prisma.movie.findFirst({
-                where: { externalId: movieData.externalId },
-              });
-              if (existingByExtId) {
-                movieExists = existingByExtId;
-                console.log(
-                  '✅ [Repository] Found by externalId, using movie id:',
-                  movieExists.id,
-                );
-                actualMovieId = movieExists.id; // Use the existing movie's ID
-              }
-            }
-
-            // If still not found, try by id
-            if (!movieExists) {
-              console.log('🔍 [Repository] Trying to fetch by id:', movieId);
-              movieExists = await this.prisma.movie.findUnique({
-                where: { id: movieId },
-              });
-              if (movieExists) {
-                console.log('✅ [Repository] Found by id');
-                actualMovieId = movieExists.id;
-              }
-            }
-          } else {
-            throw createError;
-          }
-        }
-      }
-
       if (!movieExists) {
         console.error(
           '❌ [Repository] Movie still not found after all attempts:',
@@ -167,9 +64,11 @@ export class PrismaWatchHistoryRepository implements WatchHistoryRepository {
             externalId: movieData?.externalId,
           },
         );
-        throw new Error(`Movie ${movieId} not found and no movieData provided`);
+        throw new Error(`Movie ${movieId} not found`);
       }
 
+      // Movie rows are written by the sync cron only; never create one from client-supplied movieData.
+      const actualMovieId = movieExists.id;
       console.log('✅ [Repository] Using movie id:', actualMovieId);
 
       // Check if this is the first time the user watches this movie
