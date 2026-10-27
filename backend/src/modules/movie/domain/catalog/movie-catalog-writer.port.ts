@@ -1,0 +1,19 @@
+import { MovieRecord } from './movie-record';
+
+/**
+ * Write side of the movie catalog: the ONLY way movies enter the store. Used by the sync pipeline only.
+ * `upsert` persists the record exactly as given (the caller merges with the stored record first), creating or updating
+ * by slug, and links the actor profiles of `record.cast`.
+ */
+export interface MovieCatalogWriterPort {
+  findBySlug(slug: string): Promise<MovieRecord | null>;
+  upsert(record: MovieRecord): Promise<{ id: string; created: boolean }>;
+  /** Stored movies that still need the full ingest (syncedAt empty), newest KKPhim update first. */
+  findUnsynced(limit: number): Promise<{ id: string; slug: string }[]>;
+  /** A "notify me" placeholder (a movie somebody favourited before its release) takes its real slug, so the next upsert fills that row. */
+  assignSlug(id: string, slug: string): Promise<void>;
+  /** Marks a movie as fully ingested (also used for movies that no longer exist at the source). */
+  markSynced(id: string, at?: Date): Promise<void>;
+}
+
+export const MOVIE_CATALOG_WRITER = Symbol('MOVIE_CATALOG_WRITER');

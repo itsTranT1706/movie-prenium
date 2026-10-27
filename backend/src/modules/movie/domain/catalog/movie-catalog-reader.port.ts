@@ -1,0 +1,19 @@
+import { Movie } from '../entities';
+import { CastMember } from './movie-record';
+import { CatalogPage, CatalogQuery } from './catalog-query';
+
+/**
+ * Read side of the movie catalog. Use cases depend on this and nothing else for movie data; the adapter decides where
+ * the data lives (PostgreSQL, Directus...). Never fetches from KKPhim/TMDB and never writes.
+ */
+export interface MovieCatalogReaderPort {
+  /** Slug, or a TMDB id when [identifier] is all digits. Null when the catalog does not have the movie. */
+  find(identifier: string): Promise<Movie | null>;
+  /** Id of the movie with this slug, or null. */
+  findIdBySlug(slug: string): Promise<string | null>;
+  list(query: CatalogQuery): Promise<CatalogPage<Movie>>;
+  /** The stored cast of a movie (slug or TMDB id); empty when unknown. Falls back to plain names when no detailed cast is stored. */
+  getCast(identifier: string): Promise<CastMember[]>;
+}
+
+export const MOVIE_CATALOG_READER = Symbol('MOVIE_CATALOG_READER');
