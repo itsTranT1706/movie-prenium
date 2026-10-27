@@ -90,6 +90,21 @@ export class PrismaMovieCatalog implements MovieCatalogReaderPort, MovieCatalogW
     return { items: rows.map(rowToMovie), total, page, totalPages: Math.max(1, Math.ceil(total / limit)) };
   }
 
+  async listTop(limit: number): Promise<Movie[]> {
+    const rows = await this.prisma.$queryRaw<any[]>(Prisma.sql`
+      SELECT ${COLUMNS} FROM public.movies
+      ORDER BY "viewCount" DESC, "createdAt" DESC LIMIT ${limit}`);
+    return rows.map(rowToMovie);
+  }
+
+  async findByIds(ids: string[]): Promise<Movie[]> {
+    if (!ids?.length) return [];
+    const rows = await this.prisma.$queryRaw<any[]>(Prisma.sql`
+      SELECT ${COLUMNS} FROM public.movies WHERE id IN (${Prisma.join(ids)})`);
+    const byId = new Map(rows.map((r) => [r.id as string, rowToMovie(r)]));
+    return ids.map((id) => byId.get(id)).filter((m): m is Movie => !!m);
+  }
+
   async getCast(identifier: string): Promise<CastMember[]> {
     const id = identifier?.trim();
     if (!id) return [];

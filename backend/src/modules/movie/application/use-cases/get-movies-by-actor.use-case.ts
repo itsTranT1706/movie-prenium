@@ -1,24 +1,21 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { Result } from '@/shared/domain';
-import { Movie } from '../../domain';
-import { PrismaService } from '@/shared/infrastructure/prisma';
+import { ACTOR_REPOSITORY, IActorRepository, Movie } from '../../domain';
 import { v4 as uuidv4 } from 'uuid';
 
 @Injectable()
 export class GetMoviesByActorUseCase {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    @Inject(ACTOR_REPOSITORY)
+    private readonly actorRepository: IActorRepository,
+  ) {}
 
   async execute(actorId: string): Promise<Result<Movie[]>> {
     try {
-      const actor = await this.prisma.actor.findUnique({
-        where: { externalId: actorId },
-        include: {
-          movies: {
-            where: { provider: 'kkphim' },
-            orderBy: { releaseDate: 'desc' },
-          },
-        },
-      });
+      const actor = await this.actorRepository.findByExternalIdWithMovies(
+        actorId,
+        { provider: 'kkphim', newestFirst: true },
+      );
 
       if (!actor) {
         return Result.ok([]);

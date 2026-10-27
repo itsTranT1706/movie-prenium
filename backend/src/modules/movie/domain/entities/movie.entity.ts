@@ -28,6 +28,9 @@ export interface MovieProps {
   provider: string;
   streamUrl?: string;
   status?: string;
+  /** Total views counted so far. */
+  viewCount?: number;
+  isBilingual?: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -157,6 +160,14 @@ export class Movie extends BaseEntity<string> {
 
   get status(): string | undefined {
     return this.props.status;
+  }
+
+  get viewCount(): number {
+    return this.props.viewCount ?? 0;
+  }
+
+  get isBilingual(): boolean {
+    return this.props.isBilingual ?? false;
   }
 
   public getProps(): MovieProps {

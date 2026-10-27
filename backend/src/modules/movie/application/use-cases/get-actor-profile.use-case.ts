@@ -1,16 +1,16 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { Result } from '@/shared/domain';
 import { TMDBMovieProvider } from '../../infrastructure/adapters';
 import { ActorProfileDTO } from '../dtos/actor-profile.dto';
-import { PrismaService } from '@/shared/infrastructure/prisma';
-import { Movie } from '../../domain';
+import { ACTOR_REPOSITORY, IActorRepository, Movie } from '../../domain';
 import { ImageService } from '@/modules/image/image.service';
 
 @Injectable()
 export class GetActorProfileUseCase {
   constructor(
     private readonly tmdbProvider: TMDBMovieProvider,
-    private readonly prisma: PrismaService,
+    @Inject(ACTOR_REPOSITORY)
+    private readonly actorRepository: IActorRepository,
     private readonly imageService: ImageService,
   ) {}
 
@@ -26,14 +26,9 @@ export class GetActorProfileUseCase {
       //    TMDB already has a 5-second AbortController timeout inside TMDBApiClient.get()
       const [tmdbResult, actor] = await Promise.all([
         this.tmdbProvider.getActorProfile(actorId, 'vi-VN').catch(() => null),
-        this.prisma.actor.findUnique({
-          where: { externalId: actorId },
-          include: {
-            movies: {
-              where: { provider: 'kkphim' },
-              orderBy: { releaseDate: 'desc' },
-            },
-          },
+        this.actorRepository.findByExternalIdWithMovies(actorId, {
+          provider: 'kkphim',
+          newestFirst: true,
         }),
       ]);
 

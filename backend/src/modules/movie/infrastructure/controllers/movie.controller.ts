@@ -26,13 +26,18 @@ import {
   MOVIE_NOT_FOUND,
 } from '../../application';
 import { MOVIE_CATALOG_READER, MovieCatalogReaderPort } from '../../domain';
+import {
+  ACTOR_REPOSITORY,
+  IActorRepository,
+  PRODUCTION_COMPANY_REPOSITORY,
+  IProductionCompanyRepository,
+} from '../../domain';
 import { TMDBMovieProvider } from '../adapters';
 import { ActorSyncService } from '../services/actor-sync.service';
 import { MovieSyncCronService } from '../services/movie-sync.cron';
 import { BilingualCacheService } from '../services/bilingual-cache.service';
 import { MovieCacheService } from '../services/movie-cache.service';
 import { GeminiEmbeddingService } from '../services/gemini-embedding.service';
-import { PrismaService } from '@/shared/infrastructure/prisma/prisma.service';
 import { QdrantService } from '../services/qdrant.service';
 import { sanitizeLogoPath } from '@/shared/infrastructure/cdn/cdn.util';
 import { Throttle } from '@nestjs/throttler';
@@ -70,7 +75,10 @@ export class MovieController {
     private readonly tmdbProvider: TMDBMovieProvider,
     private readonly actorSyncService: ActorSyncService,
     private readonly movieSyncCronService: MovieSyncCronService,
-    private readonly prisma: PrismaService,
+    @Inject(ACTOR_REPOSITORY)
+    private readonly actorRepository: IActorRepository,
+    @Inject(PRODUCTION_COMPANY_REPOSITORY)
+    private readonly companyRepository: IProductionCompanyRepository,
     @Inject(MOVIE_CATALOG_READER)
     private readonly catalogReader: MovieCatalogReaderPort,
     private readonly bilingualCacheService: BilingualCacheService,
@@ -240,33 +248,13 @@ export class MovieController {
 
       if (query) {
         [actors, total] = await Promise.all([
-          this.prisma.$queryRaw<any[]>`
-            SELECT * FROM public.actors
-            WHERE unaccent(name) % unaccent(${query})
-               OR EXISTS (SELECT 1 FROM unnest("alternativeNames") AS alt WHERE unaccent(alt) % unaccent(${query}))
-            ORDER BY
-              CASE WHEN unaccent(name) % unaccent(${query}) THEN 0 ELSE 1 END,
-              similarity(unaccent(name), unaccent(${query})) DESC,
-              name ASC
-            LIMIT ${limitNum} OFFSET ${offset}
-          `,
-          (async () => {
-            const [r] = await this.prisma.$queryRaw<{ count: bigint }[]>`
-              SELECT COUNT(*)::bigint AS count FROM public.actors
-              WHERE unaccent(name) % unaccent(${query})
-                 OR EXISTS (SELECT 1 FROM unnest("alternativeNames") AS alt WHERE unaccent(alt) % unaccent(${query}))
-            `;
-            return Number(r?.count ?? 0);
-          })(),
+          this.actorRepository.search(query, limitNum, offset),
+          this.actorRepository.count(query),
         ]);
       } else {
         [actors, total] = await Promise.all([
-          this.prisma.actor.findMany({
-            orderBy: { name: 'asc' },
-            skip: offset,
-            take: limitNum,
-          }),
-          this.prisma.actor.count(),
+          this.actorRepository.list(limitNum, offset),
+          this.actorRepository.countAll(),
         ]);
       }
 
@@ -295,18 +283,9 @@ export class MovieController {
       const pageNum = clampInt(page, 1, 100000);
       const limitNum = clampInt(limit, 20, 100);
       const offset = (pageNum - 1) * limitNum;
-      const where = query
-        ? { name: { contains: query, mode: 'insensitive' as const } }
-        : {};
-
       const [companies, total] = await Promise.all([
-        this.prisma.productionCompany.findMany({
-          where,
-          orderBy: { name: 'asc' },
-          skip: offset,
-          take: limitNum,
-        }),
-        this.prisma.productionCompany.count({ where }),
+        this.companyRepository.list(query || '', limitNum, offset),
+        this.companyRepository.countMatching(query || ''),
       ]);
 
       return {
@@ -437,9 +416,7 @@ export class MovieController {
       }
 
       const ids = results.map((r) => r.id);
-      const movies = await this.prisma.movie.findMany({
-        where: { id: { in: ids } },
-      });
+      const movies = await this.catalogReader.findByIds(ids);
 
       const movieMap = new Map(movies.map((m) => [m.id, m]));
       const items = results
@@ -481,9 +458,7 @@ export class MovieController {
       }
 
       const ids = filtered.map((r) => r.id);
-      const movies = await this.prisma.movie.findMany({
-        where: { id: { in: ids } },
-      });
+      const movies = await this.catalogReader.findByIds(ids);
 
       const movieMap = new Map(movies.map((m) => [m.id, m]));
       const items = filtered
@@ -789,33 +764,14 @@ export class MovieController {
       let total: number;
 
       if (search) {
-        const [rawActors, rawTotal] = await Promise.all([
-          this.prisma.$queryRaw<any[]>`
-            SELECT * FROM public.actors
-            WHERE unaccent(name) % unaccent(${search})
-               OR EXISTS (SELECT 1 FROM unnest("alternativeNames") AS alt WHERE unaccent(alt) % unaccent(${search}))
-            ORDER BY
-              CASE WHEN unaccent(name) % unaccent(${search}) THEN 0 ELSE 1 END,
-              similarity(unaccent(name), unaccent(${search})) DESC,
-              name ASC
-            LIMIT ${limitNum} OFFSET ${offset}
-          `,
-          this.prisma.$queryRaw<{ count: bigint }[]>`
-            SELECT COUNT(*)::bigint AS count FROM public.actors
-            WHERE unaccent(name) % unaccent(${search})
-               OR EXISTS (SELECT 1 FROM unnest("alternativeNames") AS alt WHERE unaccent(alt) % unaccent(${search}))
-          `,
+        [actors, total] = await Promise.all([
+          this.actorRepository.search(search, limitNum, offset),
+          this.actorRepository.count(search),
         ]);
-        actors = rawActors;
-        total = Number(rawTotal[0]?.count ?? 0);
       } else {
         const [rawActors, rawTotal] = await Promise.all([
-          this.prisma.actor.findMany({
-            orderBy: { name: 'asc' },
-            skip: offset,
-            take: limitNum,
-          }),
-          this.prisma.actor.count(),
+          this.actorRepository.list(limitNum, offset),
+          this.actorRepository.countAll(),
         ]);
         actors = rawActors;
         total = rawTotal;
@@ -889,10 +845,7 @@ export class MovieController {
     try {
       const [tmdbCredits, dbActor] = await Promise.all([
         this.tmdbProvider.getMoviesByActor(actorId),
-        this.prisma.actor.findUnique({
-          where: { externalId: actorId },
-          include: { movies: true },
-        }),
+        this.actorRepository.findByExternalIdWithMovies(actorId),
       ]);
 
       return {
@@ -980,18 +933,9 @@ export class MovieController {
       const limitNum = clampInt(limit, 20, 100);
       const offset = (pageNum - 1) * limitNum;
 
-      const where = search
-        ? { name: { contains: search, mode: 'insensitive' as const } }
-        : {};
-
       const [companies, total] = await Promise.all([
-        this.prisma.productionCompany.findMany({
-          where,
-          orderBy: { name: 'asc' },
-          skip: offset,
-          take: limitNum,
-        }),
-        this.prisma.productionCompany.count({ where }),
+        this.companyRepository.list(search || '', limitNum, offset),
+        this.companyRepository.countMatching(search || ''),
       ]);
 
       return {
@@ -1017,16 +961,8 @@ export class MovieController {
   @Get('production-company/:companyId')
   async getMoviesByProductionCompany(@Param('companyId') companyId: string) {
     try {
-      const company = await this.prisma.productionCompany.findFirst({
-        where: {
-          OR: [{ id: companyId }, { externalId: companyId }],
-        },
-        include: {
-          movies: {
-            orderBy: { releaseDate: 'desc' },
-          },
-        },
-      });
+      const company =
+        await this.companyRepository.findByIdOrExternalIdWithMovies(companyId);
 
       if (!company) {
         throw new HttpException(

@@ -55,6 +55,22 @@ describe('PrismaMovieCatalog reader', () => {
     expect(calls[0].sql).not.toContain('kkType');
   });
 
+  it('listTop orders by views and maps rows', async () => {
+    const { cat, calls } = mk();
+    const r = await cat.listTop(7);
+    expect(calls[0].sql).toContain('"viewCount" DESC');
+    expect(calls[0].values).toContain(7);
+    expect(r[0]).toMatchObject({ id: 'm1', viewCount: 0, isBilingual: false });
+  });
+
+  it('findByIds keeps the order of the ids and skips unknown ones', async () => {
+    const { cat, prisma } = mk();
+    prisma.$queryRaw.mockResolvedValueOnce([{ ...row, id: 'a' }, { ...row, id: 'b' }]);
+    const r = await cat.findByIds(['b', 'zz', 'a']);
+    expect(r.map((m) => m.id)).toEqual(['b', 'a']);
+    expect(await cat.findByIds([])).toEqual([]);
+  });
+
   it('find uses externalId for digits and slug otherwise', async () => {
     const { cat, prisma } = mk();
     prisma.movie.findFirst.mockResolvedValue(row);

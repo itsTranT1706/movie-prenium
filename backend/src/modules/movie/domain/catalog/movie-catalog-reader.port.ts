@@ -12,6 +12,10 @@ export interface MovieCatalogReaderPort {
   /** Id of the movie with this slug, or null. */
   findIdBySlug(slug: string): Promise<string | null>;
   list(query: CatalogQuery): Promise<CatalogPage<Movie>>;
+  /** The most viewed movies of all time, most viewed first. */
+  listTop(limit: number): Promise<Movie[]>;
+  /** The movies with these ids, in the SAME order as [ids]; unknown ids are skipped. */
+  findByIds(ids: string[]): Promise<Movie[]>;
   /** The stored cast of a movie (slug or TMDB id); empty when unknown. Falls back to plain names when no detailed cast is stored. */
   getCast(identifier: string): Promise<CastMember[]>;
 }

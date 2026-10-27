@@ -5,7 +5,7 @@ import { Movie } from '../../domain';
 export const MOVIE_READ_COLUMNS = [
   'id', 'externalId', 'slug', 'title', 'originalTitle', 'mediaType', 'description', 'posterUrl', 'backdropUrl', 'logoUrl',
   'backdrops', 'posters', 'trailerUrl', 'releaseDate', 'duration', 'rating', 'genres', 'castNames', 'directors', 'countries',
-  'quality', 'lang', 'episodeCurrent', 'imdbId', 'originalLanguage', 'provider', 'streamUrl', 'status', 'createdAt', 'updatedAt',
+  'quality', 'lang', 'episodeCurrent', 'imdbId', 'originalLanguage', 'provider', 'streamUrl', 'status', 'viewCount', 'isBilingual', 'createdAt', 'updatedAt',
 ] as const;
 
 /** A `movies` row (Prisma model or raw query result) as the domain entity; the cron stored every field, so nothing is fetched live. */
@@ -38,6 +38,8 @@ export function rowToMovie(raw: any): Movie {
     provider: raw.provider,
     streamUrl: raw.streamUrl ?? undefined,
     status: raw.status || undefined,
+    viewCount: raw.viewCount ?? 0,
+    isBilingual: raw.isBilingual ?? false,
     createdAt: raw.createdAt,
     updatedAt: raw.updatedAt,
   });

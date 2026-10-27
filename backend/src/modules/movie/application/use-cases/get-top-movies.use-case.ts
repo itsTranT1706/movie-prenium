@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { Redis } from '@upstash/redis';
 import { UPSTASH_REDIS_CLIENT } from '@/shared/infrastructure/redis/upstash-redis.module';
-import { PrismaService } from '@/shared/infrastructure/prisma/prisma.service';
+import { Movie, MOVIE_CATALOG_READER, MovieCatalogReaderPort } from '../../domain';
 import * as dayjs from 'dayjs';
 import * as isoWeek from 'dayjs/plugin/isoWeek';
 
@@ -35,10 +35,31 @@ export interface MovieCardDto {
   isBilingual?: boolean;
 }
 
+const toCard = (m: Movie): MovieCardDto => ({
+  id: m.id,
+  externalId: m.externalId ?? null,
+  title: m.title,
+  originalTitle: m.originalTitle ?? null,
+  slug: m.slug ?? null,
+  mediaType: m.mediaType === 'tv' ? 'TV' : 'MOVIE',
+  posterUrl: m.posterUrl ?? null,
+  backdropUrl: m.backdropUrl ?? null,
+  logoUrl: m.logoUrl ?? null,
+  rating: m.rating ?? null,
+  releaseDate: m.releaseDate ?? null,
+  quality: m.quality ?? null,
+  lang: m.lang ?? null,
+  episodeCurrent: m.episodeCurrent ?? null,
+  duration: m.duration ?? null,
+  genres: m.genres,
+  viewCount: m.viewCount,
+  isBilingual: m.isBilingual,
+});
+
 @Injectable()
 export class GetTopMoviesUseCase {
   constructor(
-    private readonly prisma: PrismaService,
+    @Inject(MOVIE_CATALOG_READER) private readonly movies: MovieCatalogReaderPort,
     @Optional() @Inject(UPSTASH_REDIS_CLIENT) private readonly redis?: Redis,
   ) {}
 
@@ -48,31 +69,7 @@ export class GetTopMoviesUseCase {
   ): Promise<MovieCardDto[]> {
     if (!this.redis) {
       // Fallback: If Redis is missing, return top movies by all-time views
-      const movies = await this.prisma.movie.findMany({
-        orderBy: { viewCount: 'desc' },
-        take: limit,
-        select: {
-          id: true,
-          externalId: true,
-          title: true,
-          originalTitle: true,
-          slug: true,
-          mediaType: true,
-          posterUrl: true,
-          backdropUrl: true,
-          logoUrl: true,
-          rating: true,
-          releaseDate: true,
-          quality: true,
-          lang: true,
-          episodeCurrent: true,
-          duration: true,
-          genres: true,
-          viewCount: true,
-          isBilingual: true,
-        },
-      });
-      return movies as MovieCardDto[];
+      return (await this.movies.listTop(limit)).map(toCard);
     }
 
     const now = dayjs();
@@ -104,39 +101,8 @@ export class GetTopMoviesUseCase {
     }
 
     // Fetch movie details from DB
-    const movies = await this.prisma.movie.findMany({
-      where: {
-        id: {
-          in: topIds as string[],
-        },
-      },
-      select: {
-        id: true,
-        externalId: true,
-        title: true,
-        originalTitle: true,
-        slug: true,
-        mediaType: true,
-        posterUrl: true,
-        backdropUrl: true,
-        logoUrl: true,
-        rating: true,
-        releaseDate: true,
-        quality: true,
-        lang: true,
-        episodeCurrent: true,
-        duration: true,
-        genres: true,
-        viewCount: true,
-        isBilingual: true,
-      },
-    });
-
-    // Reorder movies to match the Redis ZSET ranking order
-    // findMany doesn't guarantee the order of 'IN' array
-    const orderedMovies = (topIds as string[])
-      .map((id) => movies.find((m) => m.id === id))
-      .filter(Boolean) as MovieCardDto[];
+    // Reader returns the movies in the ranking order of the ZSET
+    const orderedMovies = (await this.movies.findByIds(topIds as string[])).map(toCard);
 
     return orderedMovies;
   }
