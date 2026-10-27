@@ -49,7 +49,8 @@ describe('MovieIngestService.ingest', () => {
     });
     expect(saved(m).syncedAt).toBeInstanceOf(Date);
     expect(saved(m).cast.map((c: any) => c.profileUrl)).toEqual(['actors/1.webp', 'actors/2.webp']);
-    expect(m.enricher.enrich).toHaveBeenCalledWith('55', 'movie');
+    expect(m.enricher.enrich).toHaveBeenCalledWith('55', 'movie', { withCast: true });
+    expect(m.source.fetch).toHaveBeenCalledWith('phim-a', { withImages: true });
     expect(m.events.emit).toHaveBeenCalledWith('movie.saved', expect.objectContaining({ movieId: 'new-id', mediaType: 'MOVIE' }));
   });
 
@@ -97,10 +98,20 @@ describe('MovieIngestService.ingest', () => {
     expect(saved(m)).toMatchObject({ id: 'm1', posterUrl: 'movies/poster/phim-a.webp', episodeCurrent: 'Full', cast, rating: 7 });
   });
 
+  it('skips the images API and the cast when both are already stored', async () => {
+    const cast = [{ id: 1, name: 'An', originalName: 'An', character: '', profileUrl: 'actors/1.webp', order: 0 }];
+    const existing = rec({ id: 'm1', posterUrl: 'movies/poster/phim-a.webp', backdropUrl: 'movies/backdrop/phim-a.webp',
+      cast, rating: 7, syncedAt: new Date() }); // no logo yet: enrichment runs, cast does not
+    const m = mk(existing);
+    await m.svc.ingest('phim-a');
+    expect(m.source.fetch).toHaveBeenCalledWith('phim-a', { withImages: false });
+    expect(m.enricher.enrich).toHaveBeenCalledWith('55', 'movie', { withCast: false });
+    expect(m.images.rehostActorPhoto).not.toHaveBeenCalled();
+  });
+
   it('returns null and writes nothing when the source no longer has the movie', async () => {
     const m = mk(null, null);
     expect(await m.svc.ingest('gone')).toBeNull();
-    expect(m.writer.findBySlug).not.toHaveBeenCalled();
     expect(m.writer.upsert).not.toHaveBeenCalled();
     expect(m.enricher.enrich).not.toHaveBeenCalled();
     expect(m.events.emit).not.toHaveBeenCalled();
@@ -109,14 +120,14 @@ describe('MovieIngestService.ingest', () => {
   it('enriches with the media type of the record', async () => {
     const m = mk(null, source({ record: { mediaType: 'tv' } }));
     await m.svc.ingest('phim-a');
-    expect(m.enricher.enrich).toHaveBeenCalledWith('55', 'tv');
+    expect(m.enricher.enrich).toHaveBeenCalledWith('55', 'tv', { withCast: true });
     expect(m.events.emit).toHaveBeenCalledWith('movie.saved', expect.objectContaining({ mediaType: 'TV' }));
   });
 
   it('uses the stored numeric TMDB id when the source has none', async () => {
     const m = mk(rec({ id: 'm1', tmdbId: '77' }), source({ record: { tmdbId: undefined } }));
     await m.svc.ingest('phim-a');
-    expect(m.enricher.enrich).toHaveBeenCalledWith('77', 'movie');
+    expect(m.enricher.enrich).toHaveBeenCalledWith('77', 'movie', { withCast: true });
   });
 
   it('skips enrichment without a TMDB id', async () => {

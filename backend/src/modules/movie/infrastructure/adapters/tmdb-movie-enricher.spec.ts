@@ -26,6 +26,14 @@ describe('TmdbMovieEnricher.enrich', () => {
     expect(r.cast[0]).toMatchObject({ id: 1, name: 'Tom', profileUrl: 'https://image.tmdb.org/t/p/w185/0.jpg', actorName: 'Tom', order: 0 });
     expect(tmdb.getMovieCast).toHaveBeenCalledWith('55', 'movie');
   });
+  it('skips the cast fetch and person lookups when withCast is false', async () => {
+    const { enr, tmdb, client } = mk({ cast: [{ id: 3, name: '王', originalName: '王', character: '', profileUrl: null, order: 0 }] });
+    const r = (await enr.enrich('55', 'movie', { withCast: false }))!;
+    expect(r.rating).toBe(7.8);
+    expect(r.cast).toEqual([]);
+    expect(tmdb.getMovieCast).not.toHaveBeenCalled();
+    expect(client.getPersonDetails).not.toHaveBeenCalled();
+  });
   it('uses the tv endpoint for tv', async () => {
     const { enr, tmdb } = mk();
     await enr.enrich('55', 'tv');

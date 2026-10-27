@@ -1,7 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { Movie } from '@/modules/movie/domain';
 import { Result } from '@/shared/domain';
 import { WATCHLIST_REPOSITORY, WatchlistRepositoryPort } from '../../domain';
-import { MOVIE_REPOSITORY, MovieRepositoryPort } from '@/modules/movie/domain';
+import { MOVIE_CATALOG_READER, MovieCatalogReaderPort } from '@/modules/movie/domain';
 
 export interface RemoveMovieFromWatchlistInput {
   watchlistId: string;
@@ -14,9 +15,15 @@ export class RemoveMovieFromWatchlistUseCase {
   constructor(
     @Inject(WATCHLIST_REPOSITORY)
     private readonly watchlistRepository: WatchlistRepositoryPort,
-    @Inject(MOVIE_REPOSITORY)
-    private readonly movieRepository: MovieRepositoryPort,
+    @Inject(MOVIE_CATALOG_READER)
+    private readonly catalog: MovieCatalogReaderPort,
   ) {}
+
+  /** A movie by exact slug (never read as a TMDB id, unlike catalog.find). */
+  private async findBySlug(slug: string): Promise<Movie | null> {
+    const id = await this.catalog.findIdBySlug(slug);
+    return id ? this.catalog.findById(id) : null;
+  }
 
   async execute(input: RemoveMovieFromWatchlistInput): Promise<Result<string>> {
     const watchlist = await this.watchlistRepository.findByIdAndUser(
@@ -30,12 +37,12 @@ export class RemoveMovieFromWatchlistUseCase {
     }
 
     let resolvedMovieId = input.movieId;
-    let movie = await this.movieRepository.findById(input.movieId);
+    let movie = await this.catalog.findById(input.movieId);
     if (!movie) {
-      movie = await this.movieRepository.findByExternalId(input.movieId);
+      movie = await this.catalog.findByExternalId(input.movieId);
     }
     if (!movie) {
-      movie = await this.movieRepository.findBySlug(input.movieId);
+      movie = await this.findBySlug(input.movieId);
     }
     if (movie) {
       resolvedMovieId = movie.id;

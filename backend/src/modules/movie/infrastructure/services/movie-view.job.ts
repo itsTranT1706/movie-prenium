@@ -1,6 +1,6 @@
 import { Injectable, Logger, Inject, Optional } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import { PrismaService } from '@/shared/infrastructure/prisma/prisma.service';
+import { VIEW_COUNTER, ViewCounterPort, ViewIncrement } from '../../domain/ports/view-counter.port';
 import { Redis } from '@upstash/redis';
 import { UPSTASH_REDIS_CLIENT } from '@/shared/infrastructure/redis/upstash-redis.module';
 
@@ -9,7 +9,7 @@ export class MovieViewJob {
   private readonly logger = new Logger(MovieViewJob.name);
 
   constructor(
-    private readonly prisma: PrismaService,
+    @Inject(VIEW_COUNTER) private readonly viewCounter: ViewCounterPort,
     @Optional() @Inject(UPSTASH_REDIS_CLIENT) private readonly redis?: Redis,
   ) {}
 
@@ -47,31 +47,18 @@ export class MovieViewJob {
       // Get values for all keys
       const values = await this.redis.mget<string[]>(...keys);
 
+      const entries: ViewIncrement[] = [];
       let totalSynced = 0;
 
-      // Start transaction for DB updates
-      await this.prisma.$transaction(async (tx) => {
-        for (let i = 0; i < keys.length; i++) {
-          const key = keys[i];
-          const viewCount = parseInt(values[i] || '0', 10);
-
-          if (viewCount > 0) {
-            const movieId = key.replace('movie:views:', '');
-
-            // Increment view count in Database
-            await tx.movie.updateMany({
-              where: { id: movieId },
-              data: {
-                viewCount: {
-                  increment: viewCount,
-                },
-              },
-            });
-
-            totalSynced += viewCount;
-          }
+      for (let i = 0; i < keys.length; i++) {
+        const count = parseInt(values[i] || '0', 10);
+        if (count > 0) {
+          entries.push({ movieId: keys[i].replace('movie:views:', ''), count });
+          totalSynced += count;
         }
-      });
+      }
+
+      await this.viewCounter.addViews(entries);
 
       // Clear the synced keys from Redis
       await this.redis.del(...keys);

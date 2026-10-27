@@ -39,6 +39,20 @@ export interface IActorRepository {
     externalId: string,
     options?: ActorMoviesOptions,
   ): Promise<ActorWithMovies | null>;
+  /** Actor by external (TMDB) id, without movies. */
+  findByExternalId(externalId: string): Promise<ActorRecord | null>;
+  /** Creates the actor or updates name/department (and the photo only when a non-null one is given). */
+  upsertByExternalId(input: ActorUpsertInput): Promise<ActorRecord>;
+  /** Replaces the actor's linked movies with exactly these movie ids. */
+  setMovies(actorId: string, movieIds: string[]): Promise<void>;
+}
+
+export interface ActorUpsertInput {
+  externalId: string;
+  name: string;
+  /** Omitted/null on update keeps the stored photo. */
+  profileUrl?: string | null;
+  knownForDepartment?: string | null;
 }
 
 export const ACTOR_REPOSITORY = Symbol('ACTOR_REPOSITORY');

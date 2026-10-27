@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { TMDBApiClient } from '@/shared/infrastructure/tmdb';
 import { mapWithConcurrency } from '@/shared/utils/map-with-concurrency';
 import { MovieCastDTO } from '../../application/dtos/movie-cast.dto';
-import { CastMember, Enrichment, MovieEnricherPort } from '../../domain/catalog';
+import { CastMember, EnrichOptions, Enrichment, MovieEnricherPort } from '../../domain/catalog';
 import { TMDBMovieProvider } from './tmdb-movie.provider';
 
 const TOP_CAST = 20;
@@ -21,11 +21,12 @@ export class TmdbMovieEnricher implements MovieEnricherPort {
     private readonly tmdbClient: TMDBApiClient,
   ) {}
 
-  async enrich(tmdbId: string, mediaType: 'movie' | 'tv'): Promise<Enrichment | null> {
+  async enrich(tmdbId: string, mediaType: 'movie' | 'tv', options: EnrichOptions = {}): Promise<Enrichment | null> {
+    const withCast = options.withCast ?? true;
     try {
       const [details, cast] = await Promise.all([
         (mediaType === 'tv' ? this.tmdb.getTVShowDetails(tmdbId) : this.tmdb.getMovieDetails(tmdbId)).catch(() => null),
-        this.tmdb.getMovieCast(tmdbId, mediaType).catch(() => [] as MovieCastDTO[]),
+        withCast ? this.tmdb.getMovieCast(tmdbId, mediaType).catch(() => [] as MovieCastDTO[]) : Promise.resolve([] as MovieCastDTO[]),
       ]);
       if (!details && !cast.length) return null;
       return {
@@ -35,7 +36,7 @@ export class TmdbMovieEnricher implements MovieEnricherPort {
         originalLanguage: details?.originalLanguage,
         trailerUrl: details?.trailerUrl,
         logo: details?.logoUrl,
-        cast: await this.buildCast(cast.slice(0, TOP_CAST)),
+        cast: withCast ? await this.buildCast(cast.slice(0, TOP_CAST)) : [],
       };
     } catch (e: any) {
       this.logger.warn(`TMDB enrichment failed for ${tmdbId}: ${e.message}`);

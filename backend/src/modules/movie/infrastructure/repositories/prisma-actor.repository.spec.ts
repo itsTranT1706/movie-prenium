@@ -6,7 +6,7 @@ import { PrismaActorRepository } from './prisma-actor.repository';
 function make() {
   const prisma: any = {
     $queryRaw: jest.fn(),
-    actor: { findMany: jest.fn(), count: jest.fn(), findUnique: jest.fn() },
+    actor: { findMany: jest.fn(), count: jest.fn(), findUnique: jest.fn(), upsert: jest.fn(), update: jest.fn() },
   };
   return { prisma, repo: new PrismaActorRepository(prisma) };
 }
@@ -54,5 +54,29 @@ describe('PrismaActorRepository', () => {
       where: { externalId: '1' },
       include: { movies: {} },
     });
+  });
+
+  it('findByExternalId looks the actor up by external id', async () => {
+    const { prisma, repo } = make();
+    prisma.actor.findUnique.mockResolvedValue({ id: 'a' });
+    expect(await repo.findByExternalId('7')).toEqual({ id: 'a' });
+    expect(prisma.actor.findUnique).toHaveBeenCalledWith({ where: { externalId: '7' } });
+  });
+
+  it('upsertByExternalId only overwrites the photo when one is given', async () => {
+    const { prisma, repo } = make();
+    prisma.actor.upsert.mockResolvedValue({ id: 'a' });
+    await repo.upsertByExternalId({ externalId: '7', name: 'X', profileUrl: null, knownForDepartment: 'Acting' });
+    const arg = prisma.actor.upsert.mock.calls[0][0];
+    expect('profileUrl' in arg.update).toBe(false);
+    expect(arg.create).toEqual({ externalId: '7', name: 'X', profileUrl: null, knownForDepartment: 'Acting', alternativeNames: [] });
+    await repo.upsertByExternalId({ externalId: '7', name: 'X', profileUrl: 'actors/7.webp' });
+    expect(prisma.actor.upsert.mock.calls[1][0].update.profileUrl).toBe('actors/7.webp');
+  });
+
+  it('setMovies replaces the linked movies', async () => {
+    const { prisma, repo } = make();
+    await repo.setMovies('a', ['m1', 'm2']);
+    expect(prisma.actor.update).toHaveBeenCalledWith({ where: { id: 'a' }, data: { movies: { set: [{ id: 'm1' }, { id: 'm2' }] } } });
   });
 });

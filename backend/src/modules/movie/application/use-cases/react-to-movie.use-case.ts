@@ -1,5 +1,4 @@
 import { Injectable, Inject } from '@nestjs/common';
-import { MOVIE_REPOSITORY } from '../../domain/ports/movie.repository.port';
 import { REACTION_REPOSITORY } from '../../domain/ports/reaction.repository.port';
 import { ReactionType } from '../../domain/entities/reaction.entity';
 

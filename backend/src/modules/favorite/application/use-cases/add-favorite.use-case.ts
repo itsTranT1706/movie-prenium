@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { v4 as uuidv4 } from 'uuid';
+import { Movie } from '@/modules/movie/domain';
 import { Result } from '@/shared/domain';
 import {
   Favorite,
@@ -7,8 +8,8 @@ import {
   FavoriteRepositoryPort,
 } from '../../domain';
 import {
-  MOVIE_REPOSITORY,
-  MovieRepositoryPort,
+  MOVIE_CATALOG_READER,
+  MovieCatalogReaderPort,
   MOVIE_SYNC_PORT,
   MovieSyncPort,
 } from '@/modules/movie/domain';
@@ -28,11 +29,17 @@ export class AddFavoriteUseCase {
   constructor(
     @Inject(FAVORITE_REPOSITORY)
     private readonly favoriteRepository: FavoriteRepositoryPort,
-    @Inject(MOVIE_REPOSITORY)
-    private readonly movieRepository: MovieRepositoryPort,
+    @Inject(MOVIE_CATALOG_READER)
+    private readonly catalog: MovieCatalogReaderPort,
     @Inject(MOVIE_SYNC_PORT)
     private readonly movieSync: MovieSyncPort,
   ) {}
+
+  /** A movie by exact slug (never read as a TMDB id, unlike catalog.find). */
+  private async findBySlug(slug: string): Promise<Movie | null> {
+    const id = await this.catalog.findIdBySlug(slug);
+    return id ? this.catalog.findById(id) : null;
+  }
 
   async execute(input: AddFavoriteInput): Promise<Result<Favorite>> {
     this.logger.log(
@@ -40,7 +47,7 @@ export class AddFavoriteUseCase {
     );
 
     // Try to find movie by internal UUID first
-    let movie = await this.movieRepository.findById(input.movieId);
+    let movie = await this.catalog.findById(input.movieId);
     if (movie) {
       this.logger.log(
         `Found movie by internal UUID: ${movie.id} - ${movie.title}`,
@@ -49,7 +56,7 @@ export class AddFavoriteUseCase {
 
     // If not found by UUID, try externalId
     if (!movie && input.externalId) {
-      movie = await this.movieRepository.findByExternalId(input.externalId);
+      movie = await this.catalog.findByExternalId(input.externalId);
       if (movie) {
         this.logger.log(
           `Found movie by externalId (from input): ${movie.id} - ${movie.title}`,
@@ -58,7 +65,7 @@ export class AddFavoriteUseCase {
     }
     // If not found by externalId, try using movieId as externalId
     if (!movie) {
-      movie = await this.movieRepository.findByExternalId(input.movieId);
+      movie = await this.catalog.findByExternalId(input.movieId);
       if (movie) {
         this.logger.log(
           `Found movie by externalId (from movieId): ${movie.id} - ${movie.title}`,
@@ -68,7 +75,7 @@ export class AddFavoriteUseCase {
 
     // If still not found, try using movieId as slug
     if (!movie) {
-      movie = await this.movieRepository.findBySlug(input.movieId);
+      movie = await this.findBySlug(input.movieId);
       if (movie) {
         this.logger.log(
           `Found movie by slug (from movieId): ${movie.id} - ${movie.title}`,
@@ -78,7 +85,7 @@ export class AddFavoriteUseCase {
 
     // If still not found, try using externalId as slug
     if (!movie && input.externalId) {
-      movie = await this.movieRepository.findBySlug(input.externalId);
+      movie = await this.findBySlug(input.externalId);
       if (movie) {
         this.logger.log(
           `Found movie by slug (from externalId): ${movie.id} - ${movie.title}`,
@@ -92,7 +99,7 @@ export class AddFavoriteUseCase {
       const slug = this.slugCandidate(input);
       const syncedId = slug ? await this.movieSync.findIdBySlug(slug) : null;
       if (syncedId) {
-        movie = await this.movieRepository.findById(syncedId);
+        movie = await this.catalog.findById(syncedId);
       }
     }
 

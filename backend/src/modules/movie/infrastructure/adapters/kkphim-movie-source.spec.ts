@@ -36,6 +36,12 @@ describe('KkphimMovieSource.fetch', () => {
     expect(r.record.modifiedAt).toEqual(new Date('2026-01-02T03:04:05Z'));
     expect(r.images).toEqual({ poster: 'https://phimimg.com/p.jpg', backdrop: 'https://phimimg.com/t.jpg', posters: ['tp'], backdrops: ['tb'] });
   });
+  it('does not call the images API when withImages is false', async () => {
+    const { src, kk } = mk(raw());
+    const r = (await src.fetch('phim-a', { withImages: false }))!;
+    expect(kk.getMovieImages).not.toHaveBeenCalled();
+    expect(r.images).toEqual({ poster: 'https://phimimg.com/p.jpg', backdrop: 'https://phimimg.com/t.jpg', posters: [], backdrops: [] });
+  });
   it('returns null when the source has no such movie', async () => {
     expect(await mk(null).src.fetch('x')).toBeNull();
   });

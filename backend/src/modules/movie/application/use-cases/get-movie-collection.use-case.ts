@@ -4,8 +4,8 @@ import {
   Movie,
   MOVIE_PROVIDER,
   MovieProviderPort,
-  MOVIE_REPOSITORY,
-  MovieRepositoryPort,
+  MOVIE_CATALOG_READER,
+  MovieCatalogReaderPort,
 } from '../../domain';
 import { MovieCollectionDTO } from '../dtos/movie-collection.dto';
 import {
@@ -25,8 +25,8 @@ export class GetMovieCollectionUseCase {
 
   constructor(
     @Inject(MOVIE_PROVIDER) private readonly movieProvider: MovieProviderPort,
-    @Inject(MOVIE_REPOSITORY)
-    private readonly movieRepository: MovieRepositoryPort,
+    @Inject(MOVIE_CATALOG_READER)
+    private readonly catalog: MovieCatalogReaderPort,
     private readonly tmdbProvider: TMDBMovieProvider,
     private readonly streamingRegistry: StreamingProviderRegistry,
   ) {}
@@ -72,7 +72,7 @@ export class GetMovieCollectionUseCase {
           if (!partTmdbId) return part;
 
           // Strategy A: Check local database first
-          const inDb = await this.movieRepository.findByExternalId(partTmdbId);
+          const inDb = await this.catalog.findByExternalId(partTmdbId);
           if (inDb && inDb.slug) {
             this.logger.debug(
               `Found collection part ${partTmdbId} in DB: ${inDb.slug}`,

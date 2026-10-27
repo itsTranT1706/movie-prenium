@@ -8,6 +8,15 @@ export const MOVIE_READ_COLUMNS = [
   'quality', 'lang', 'episodeCurrent', 'imdbId', 'originalLanguage', 'provider', 'streamUrl', 'status', 'viewCount', 'isBilingual', 'createdAt', 'updatedAt',
 ] as const;
 
+/**
+ * Columns a card (list, top, by-ids) needs: exactly what toMovieCardResponse / get-top-movies' toCard read, plus
+ * provider and the timestamps the entity requires. No description, backdrops, posters, cast, directors, trailer, imdbId, stream.
+ */
+export const MOVIE_CARD_COLUMNS = [
+  'id', 'externalId', 'slug', 'title', 'originalTitle', 'mediaType', 'posterUrl', 'backdropUrl', 'logoUrl', 'releaseDate',
+  'duration', 'rating', 'genres', 'quality', 'lang', 'episodeCurrent', 'provider', 'viewCount', 'isBilingual', 'createdAt', 'updatedAt',
+] as const;
+
 /** A `movies` row (Prisma model or raw query result) as the domain entity; the cron stored every field, so nothing is fetched live. */
 export function rowToMovie(raw: any): Movie {
   return Movie.create(raw.id, {

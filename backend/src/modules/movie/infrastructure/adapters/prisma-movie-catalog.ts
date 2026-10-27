@@ -12,7 +12,7 @@ import {
   MovieRecord,
   Taxon,
 } from '../../domain';
-import { MOVIE_READ_COLUMNS, rowToMovie } from './movie-row.mapper';
+import { MOVIE_CARD_COLUMNS, MOVIE_READ_COLUMNS, rowToMovie } from './movie-row.mapper';
 
 /** List types of the site (`/danh-sach/{type}` on KKPhim) as a condition on the stored columns. */
 const TYPE_CONDITIONS: Record<string, Prisma.Sql> = {
@@ -20,18 +20,29 @@ const TYPE_CONDITIONS: Record<string, Prisma.Sql> = {
   'phim-le': Prisma.sql`"kkType" = 'single'`,
   'hoat-hinh': Prisma.sql`"kkType" = 'hoathinh'`,
   'tv-shows': Prisma.sql`"kkType" = 'tvshows'`,
-  'phim-vietsub': Prisma.sql`unaccent(lang) ILIKE '%vietsub%'`,
-  'phim-thuyet-minh': Prisma.sql`unaccent(lang) ILIKE '%thuyet minh%'`,
-  'phim-long-tieng': Prisma.sql`unaccent(lang) ILIKE '%long tieng%'`,
+  'phim-vietsub': Prisma.sql`public.f_unaccent(lang) ILIKE '%vietsub%'`,
+  'phim-thuyet-minh': Prisma.sql`public.f_unaccent(lang) ILIKE '%thuyet minh%'`,
+  'phim-long-tieng': Prisma.sql`public.f_unaccent(lang) ILIKE '%long tieng%'`,
 };
 
 const LANGUAGE_CONDITIONS: Record<string, Prisma.Sql> = {
-  vietsub: Prisma.sql`unaccent(lang) ILIKE '%vietsub%'`,
-  'thuyet-minh': Prisma.sql`unaccent(lang) ILIKE '%thuyet minh%'`,
-  'long-tieng': Prisma.sql`unaccent(lang) ILIKE '%long tieng%'`,
+  vietsub: Prisma.sql`public.f_unaccent(lang) ILIKE '%vietsub%'`,
+  'thuyet-minh': Prisma.sql`public.f_unaccent(lang) ILIKE '%thuyet minh%'`,
+  'long-tieng': Prisma.sql`public.f_unaccent(lang) ILIKE '%long tieng%'`,
 };
 
-const COLUMNS = Prisma.raw(MOVIE_READ_COLUMNS.map((c) => `"${c}"`).join(', '));
+const COLUMNS = Prisma.raw(MOVIE_CARD_COLUMNS.map((c) => `"${c}"`).join(', '));
+
+/** Prisma `select` for the columns of a list; the embedding vectors of the table are never loaded. */
+const selectOf = (cols: readonly string[]) => Object.fromEntries(cols.map((c) => [c, true]));
+const DETAIL_SELECT = selectOf(MOVIE_READ_COLUMNS);
+/** Everything rowToRecord reads. */
+const RECORD_SELECT = selectOf([
+  'id', 'slug', 'externalId', 'imdbId', 'title', 'originalTitle', 'mediaType', 'kkType', 'description', 'year', 'releaseDate',
+  'duration', 'rating', 'posterUrl', 'backdropUrl', 'logoUrl', 'trailerUrl', 'backdrops', 'posters', 'genres', 'genreSlugs',
+  'countries', 'countrySlugs', 'castNames', 'directors', 'castDetails', 'quality', 'lang', 'episodeCurrent', 'status',
+  'originalLanguage', 'provider', 'modifiedAt', 'syncedAt',
+]);
 
 /** Escapes the LIKE wildcards of a user's text so it is matched literally. */
 const likeLiteral = (text: string) => text.replace(/[\\%_]/g, (c) => `\\${c}`);
@@ -40,6 +51,9 @@ const likeLiteral = (text: string) => text.replace(/[\\%_]/g, (c) => `\\${c}`);
 function languageKey(lang: string): string {
   return lang.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/gi, 'd').toLowerCase().trim().replace(/\s+/g, '-');
 }
+
+/** Empty, whitespace, or the literal 'undefined' / 'null' a client sends for a missing id. */
+const isBlank = (s: string | null | undefined) => !s || s.trim() === '' || s === 'undefined' || s === 'null';
 
 const isDigits = (s: string) => /^\d+$/.test(s);
 
@@ -61,8 +75,26 @@ export class PrismaMovieCatalog implements MovieCatalogReaderPort, MovieCatalogW
     if (!id) return null;
     const row = await this.prisma.movie.findFirst({
       where: isDigits(id) ? { externalId: id, slug: { not: null } } : { slug: id },
+      select: DETAIL_SELECT,
     });
     return row ? rowToMovie(row) : null;
+  }
+
+  async findById(id: string): Promise<Movie | null> {
+    if (isBlank(id)) return null;
+    const row = await this.prisma.movie.findUnique({ where: { id }, select: DETAIL_SELECT });
+    return row ? rowToMovie(row) : null;
+  }
+
+  async findByExternalId(externalId: string): Promise<Movie | null> {
+    if (isBlank(externalId)) return null;
+    const row = await this.prisma.movie.findFirst({ where: { externalId }, select: DETAIL_SELECT });
+    return row ? rowToMovie(row) : null;
+  }
+
+  async listBilingualSlugs(): Promise<string[]> {
+    const rows = await this.prisma.movie.findMany({ where: { isBilingual: true }, select: { slug: true } });
+    return rows.map((r) => r.slug).filter((s): s is string => !!s);
   }
 
   async findIdBySlug(slug: string): Promise<string | null> {
@@ -77,15 +109,26 @@ export class PrismaMovieCatalog implements MovieCatalogReaderPort, MovieCatalogW
     const where = this.conditions(query);
     const text = query.text?.trim();
 
+    // One round trip: count(*) OVER () is computed before LIMIT/OFFSET, so every row carries the full total.
+    const offset = (page - 1) * limit;
     const rows = await this.prisma.$queryRaw<any[]>(Prisma.sql`
-      SELECT ${COLUMNS} FROM public.movies WHERE ${where}
-      ORDER BY ${text ? Prisma.sql`CASE WHEN unaccent(title) ILIKE unaccent(${likeLiteral(text) + '%'}) THEN 0 ELSE 1 END,` : Prisma.empty}
+      SELECT ${COLUMNS}, count(*) OVER () AS "total" FROM public.movies WHERE ${where}
+      ORDER BY ${text ? Prisma.sql`CASE WHEN public.f_unaccent(title) ILIKE public.f_unaccent(${likeLiteral(text) + '%'}) THEN 0 ELSE 1 END,` : Prisma.empty}
                "modifiedAt" DESC NULLS LAST, "createdAt" DESC
-      LIMIT ${limit} OFFSET ${(page - 1) * limit}`);
-    const [{ count }] = await this.prisma.$queryRaw<{ count: bigint }[]>(
-      Prisma.sql`SELECT count(*) AS count FROM public.movies WHERE ${where}`,
-    );
-    const total = Number(count);
+      LIMIT ${limit} OFFSET ${offset}`);
+
+    let total: number;
+    if (rows.length) {
+      total = Number(rows[0].total);
+    } else if (offset === 0) {
+      total = 0;
+    } else {
+      // page beyond the end: no row to read the total from
+      const [{ count }] = await this.prisma.$queryRaw<{ count: bigint }[]>(
+        Prisma.sql`SELECT count(*) AS count FROM public.movies WHERE ${where}`,
+      );
+      total = Number(count);
+    }
 
     return { items: rows.map(rowToMovie), total, page, totalPages: Math.max(1, Math.ceil(total / limit)) };
   }
@@ -140,7 +183,7 @@ export class PrismaMovieCatalog implements MovieCatalogReaderPort, MovieCatalogW
     const text = q.text?.trim();
     if (text) {
       const like = `%${likeLiteral(text)}%`;
-      parts.push(Prisma.sql`(unaccent(title) ILIKE unaccent(${like}) OR unaccent("originalTitle") ILIKE unaccent(${like}) OR slug ILIKE ${like})`);
+      parts.push(Prisma.sql`(public.f_unaccent(title) ILIKE public.f_unaccent(${like}) OR public.f_unaccent("originalTitle") ILIKE public.f_unaccent(${like}) OR slug ILIKE ${like})`);
     }
     if (q.genres?.length) parts.push(Prisma.sql`"genreSlugs" @> ${q.genres}::text[]`);
     if (q.countries?.length) parts.push(Prisma.sql`"countrySlugs" && ${q.countries}::text[]`);
@@ -158,7 +201,7 @@ export class PrismaMovieCatalog implements MovieCatalogReaderPort, MovieCatalogW
 
   async findBySlug(slug: string): Promise<MovieRecord | null> {
     if (!slug?.trim()) return null;
-    const row: any = await this.prisma.movie.findFirst({ where: { slug } });
+    const row: any = await this.prisma.movie.findFirst({ where: { slug }, select: RECORD_SELECT });
     return row ? this.rowToRecord(row) : null;
   }
 

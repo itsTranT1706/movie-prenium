@@ -13,9 +13,14 @@ export interface Enrichment {
   cast: CastMember[];
 }
 
+export interface EnrichOptions {
+  /** Fetch the cast (and the person lookups behind it). Default true; false skips it, `cast` is then empty. */
+  withCast?: boolean;
+}
+
 export interface MovieEnricherPort {
   /** Null when the provider has nothing or fails. */
-  enrich(tmdbId: string, mediaType: 'movie' | 'tv'): Promise<Enrichment | null>;
+  enrich(tmdbId: string, mediaType: 'movie' | 'tv', options?: EnrichOptions): Promise<Enrichment | null>;
 }
 
 export const MOVIE_ENRICHER = Symbol('MOVIE_ENRICHER');

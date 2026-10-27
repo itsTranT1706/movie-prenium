@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Result } from '@/shared/domain';
 import { FAVORITE_REPOSITORY, FavoriteRepositoryPort } from '../../domain';
-import { MOVIE_REPOSITORY, MovieRepositoryPort } from '@/modules/movie/domain';
+import { MOVIE_CATALOG_READER, MovieCatalogReaderPort } from '@/modules/movie/domain';
 
 export interface RemoveFavoriteInput {
   userId: string;
@@ -15,8 +15,8 @@ export class RemoveFavoriteUseCase {
   constructor(
     @Inject(FAVORITE_REPOSITORY)
     private readonly favoriteRepository: FavoriteRepositoryPort,
-    @Inject(MOVIE_REPOSITORY)
-    private readonly movieRepository: MovieRepositoryPort,
+    @Inject(MOVIE_CATALOG_READER)
+    private readonly catalog: MovieCatalogReaderPort,
   ) {}
 
   async execute(input: RemoveFavoriteInput): Promise<Result<string>> {
@@ -37,7 +37,7 @@ export class RemoveFavoriteUseCase {
         `MovieId ${input.movieId} is not a UUID, trying to find by externalId`,
       );
       // This is likely an externalId (TMDB ID), try to find the movie
-      const movie = await this.movieRepository.findByExternalId(input.movieId);
+      const movie = await this.catalog.findByExternalId(input.movieId);
       if (movie) {
         internalMovieId = movie.id;
         this.logger.log(

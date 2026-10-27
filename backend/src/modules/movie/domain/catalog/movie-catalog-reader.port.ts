@@ -9,6 +9,12 @@ import { CatalogPage, CatalogQuery } from './catalog-query';
 export interface MovieCatalogReaderPort {
   /** Slug, or a TMDB id when [identifier] is all digits. Null when the catalog does not have the movie. */
   find(identifier: string): Promise<Movie | null>;
+  /** The movie with this internal id (any provider, full columns); null for an unknown id or an empty / 'undefined' / 'null' input. */
+  findById(id: string): Promise<Movie | null>;
+  /** The movie with this TMDB id from ANY provider, slug or not; null for an unknown id or an empty / 'undefined' / 'null' input. */
+  findByExternalId(externalId: string): Promise<Movie | null>;
+  /** Slugs of every bilingual movie. */
+  listBilingualSlugs(): Promise<string[]>;
   /** Id of the movie with this slug, or null. */
   findIdBySlug(slug: string): Promise<string | null>;
   list(query: CatalogQuery): Promise<CatalogPage<Movie>>;

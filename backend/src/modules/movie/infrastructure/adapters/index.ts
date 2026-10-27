@@ -1,4 +1,3 @@
-export * from './prisma-movie.repository';
 export * from './tmdb-movie.provider';
 export * from './kkphim-movie.provider';
 export * from './kkphim-streaming.adapter';

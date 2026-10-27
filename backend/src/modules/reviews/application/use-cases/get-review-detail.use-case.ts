@@ -7,9 +7,10 @@ import {
 import { ReviewPost } from '../../domain/entities/review-post.entity';
 import { TMDBMovieProvider } from '@/modules/movie/infrastructure/adapters';
 import {
-  MOVIE_REPOSITORY,
-  MovieRepositoryPort,
-} from '@/modules/movie/domain/ports/movie.repository.port';
+  Movie,
+  MOVIE_CATALOG_READER,
+  MovieCatalogReaderPort,
+} from '@/modules/movie/domain';
 
 @Injectable()
 export class GetReviewDetailUseCase {
@@ -18,10 +19,16 @@ export class GetReviewDetailUseCase {
   constructor(
     @Inject(REVIEW_REPOSITORY)
     private readonly reviewRepository: ReviewRepositoryPort,
-    @Inject(MOVIE_REPOSITORY)
-    private readonly movieRepository: MovieRepositoryPort,
+    @Inject(MOVIE_CATALOG_READER)
+    private readonly catalog: MovieCatalogReaderPort,
     private readonly tmdbProvider: TMDBMovieProvider,
   ) {}
+
+  /** A movie by exact slug (never read as a TMDB id, unlike catalog.find). */
+  private async findBySlug(slug: string): Promise<Movie | null> {
+    const id = await this.catalog.findIdBySlug(slug);
+    return id ? this.catalog.findById(id) : null;
+  }
 
   async execute(
     slug: string,
@@ -37,7 +44,7 @@ export class GetReviewDetailUseCase {
 
       // Enrich with local movie data if slug exists
       if (post.movieSlug) {
-        const localMovie = await this.movieRepository.findBySlug(
+        const localMovie = await this.findBySlug(
           post.movieSlug,
         );
         if (localMovie) {

@@ -29,7 +29,8 @@ export interface SourceListItem {
 
 /** Where movies come from (KKPhim). Returns null/empty when the source has nothing or fails. */
 export interface MovieSourcePort {
-  fetch(slug: string): Promise<SourceMovie | null>;
+  /** [options.withImages] (default true): false skips the images API; the posters/backdrops lists are then empty. */
+  fetch(slug: string, options?: { withImages?: boolean }): Promise<SourceMovie | null>;
   /** One page (1-based) of recently updated movies, newest first; empty array at the end. */
   recentlyUpdated(page: number): Promise<SourceListItem[]>;
 }

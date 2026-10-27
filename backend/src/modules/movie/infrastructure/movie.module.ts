@@ -3,7 +3,6 @@ import { HttpModule } from '@nestjs/axios';
 import { ImageModule } from '@/modules/image/image.module';
 import { PrismaService } from '@/shared/infrastructure/prisma';
 import {
-  MOVIE_REPOSITORY,
   MOVIE_PROVIDER,
   REACTION_REPOSITORY,
   ACTOR_REPOSITORY,
@@ -13,6 +12,8 @@ import {
   MOVIE_CATALOG_WRITER,
   MOVIE_SOURCE,
   MOVIE_ENRICHER,
+  VIEW_COUNTER,
+  ACTOR_MOVIE_MATCHER,
 } from '../domain';
 import {
   SearchMoviesUseCase,
@@ -29,7 +30,6 @@ import {
   GetTopMoviesUseCase,
 } from '../application';
 import {
-  PrismaMovieRepository,
   KKPhimMovieProvider,
   TMDBMovieProvider,
   KKPhimStreamingAdapter,
@@ -42,6 +42,8 @@ import { MovieSyncService } from './services/movie-sync.service';
 import { MovieSyncCronService } from './services/movie-sync.cron';
 import { MovieIngestService } from './services/movie-ingest.service';
 import { PrismaMovieCatalog } from './adapters/prisma-movie-catalog';
+import { PrismaViewCounter } from './adapters/prisma-view-counter';
+import { PrismaActorMovieMatcher } from './repositories/prisma-actor-movie-matcher';
 import { KkphimMovieSource } from './adapters/kkphim-movie-source';
 import { TmdbMovieEnricher } from './adapters/tmdb-movie-enricher';
 import { MovieViewJob } from './services/movie-view.job';
@@ -74,10 +76,6 @@ import { MovieController, MovieReactionController } from './controllers';
     GetTopMoviesUseCase,
 
     // Repository binding (Port -> Adapter)
-    {
-      provide: MOVIE_REPOSITORY,
-      useClass: PrismaMovieRepository,
-    },
     {
       provide: ACTOR_REPOSITORY,
       useClass: PrismaActorRepository,
@@ -121,6 +119,8 @@ import { MovieController, MovieReactionController } from './controllers';
     PrismaMovieCatalog,
     { provide: MOVIE_CATALOG_READER, useExisting: PrismaMovieCatalog },
     { provide: MOVIE_CATALOG_WRITER, useExisting: PrismaMovieCatalog },
+    { provide: VIEW_COUNTER, useClass: PrismaViewCounter },
+    { provide: ACTOR_MOVIE_MATCHER, useClass: PrismaActorMovieMatcher },
     KkphimMovieSource,
     { provide: MOVIE_SOURCE, useExisting: KkphimMovieSource },
     TmdbMovieEnricher,
@@ -149,7 +149,6 @@ import { MovieController, MovieReactionController } from './controllers';
     QdrantService,
   ],
   exports: [
-    MOVIE_REPOSITORY,
     MOVIE_PROVIDER,
     KKPhimMovieProvider,
     TMDBMovieProvider,

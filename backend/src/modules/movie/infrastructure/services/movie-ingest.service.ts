@@ -34,19 +34,19 @@ export class MovieIngestService {
 
   /** Returns null when the source no longer has the movie. Throws on a store failure so the caller can retry later. */
   async ingest(slug: string): Promise<IngestResult | null> {
-    const fetched = await this.source.fetch(slug);
+    const existing = await this.writer.findBySlug(slug);
+    const needImages = managedKindOf(existing?.posterUrl ?? '') !== 'poster' || managedKindOf(existing?.backdropUrl ?? '') !== 'backdrop';
+    const fetched = await this.source.fetch(slug, { withImages: needImages });
     if (!fetched) return null;
 
-    const existing = await this.writer.findBySlug(slug);
     const incoming = { ...fetched.record };
     const tmdbId = incoming.tmdbId ?? (existing?.tmdbId && /^\d+$/.test(existing.tmdbId) ? existing.tmdbId : undefined);
     if (tmdbId) incoming.tmdbId = tmdbId;
 
-    const needImages = managedKindOf(existing?.posterUrl ?? '') !== 'poster' || managedKindOf(existing?.backdropUrl ?? '') !== 'backdrop';
     const needTmdb = !!tmdbId && (!existing?.syncedAt || !existing.logoUrl || !existing.cast?.length || existing.rating == null);
     const needCast = needTmdb && !existing?.cast?.length;
 
-    const enrichment = needTmdb ? await this.enricher.enrich(tmdbId!, incoming.mediaType).catch(() => null) : null;
+    const enrichment = needTmdb ? await this.enricher.enrich(tmdbId!, incoming.mediaType, { withCast: needCast }).catch(() => null) : null;
 
     if (needImages) {
       const imgs = fetched.images;

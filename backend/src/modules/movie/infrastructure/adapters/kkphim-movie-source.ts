@@ -87,10 +87,10 @@ export class KkphimMovieSource implements MovieSourcePort {
     this.cdnImageUrl = this.configService.get<string>('kkphim.cdnImageUrl') || 'https://phimimg.com';
   }
 
-  async fetch(slug: string): Promise<SourceMovie | null> {
+  async fetch(slug: string, options: { withImages?: boolean } = {}): Promise<SourceMovie | null> {
     const raw = await this.kkphim.getRawMovieDetail(slug);
     if (!raw) return null;
-    const images = await this.kkphim.getMovieImages(slug).catch(() => null);
+    const images = options.withImages === false ? null : await this.kkphim.getMovieImages(slug).catch(() => null);
     return {
       record: toRecord(raw as unknown as KkItem),
       images: {

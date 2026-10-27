@@ -14,8 +14,9 @@ const row = {
 const mk = () => {
   const calls: any[] = [];
   const prisma: any = {
-    $queryRaw: jest.fn(async (sql: any) => { calls.push(sql); return calls.length === 1 ? [row] : [{ count: BigInt(45) }]; }),
-    movie: { findFirst: jest.fn(), create: jest.fn(async () => ({})), update: jest.fn(async () => ({})), findMany: jest.fn(async () => []) },
+    // the page query returns the row with the window total; a plain count query returns { count }
+    $queryRaw: jest.fn(async (sql: any) => { calls.push(sql); const t = sql.sql as string; return t.includes('OVER ()') ? [{ ...row, total: BigInt(45) }] : t.includes('AS count') ? [{ count: BigInt(45) }] : [row]; }),
+    movie: { findFirst: jest.fn(), findUnique: jest.fn(), create: jest.fn(async () => ({})), update: jest.fn(async () => ({})), findMany: jest.fn(async () => []) },
     actor: { upsert: jest.fn((a: any) => ({ upsertArgs: a })) },
     $transaction: jest.fn(async (ops: any[]) => ops.map((_, i) => ({ id: `a${i}` }))),
   };
@@ -35,6 +36,41 @@ describe('PrismaMovieCatalog reader', () => {
     expect(r.items[0]).toMatchObject({ id: 'm1', mediaType: 'tv', cast: ['An'], country: ['Hàn Quốc'] });
   });
 
+  it('list is ONE query: window total, card columns only', async () => {
+    const { cat, calls } = mk();
+    await cat.list({ limit: 18, page: 2 });
+    expect(calls).toHaveLength(1);
+    const sql = calls[0].sql as string;
+    expect(sql).toContain('count(*) OVER () AS "total"');
+    expect(sql).toContain('"posterUrl"');
+    for (const c of ['"description"', '"backdrops"', '"posters"', '"castNames"', '"directors"', '"trailerUrl"', '"imdbId"', '"streamUrl"']) {
+      expect(sql).not.toContain(c);
+    }
+    expect(sql.replace(/\s+/g, ' ')).toContain('ORDER BY "modifiedAt" DESC NULLS LAST, "createdAt" DESC');
+  });
+
+  it('list falls back to a count query only for an empty page beyond the end', async () => {
+    const { cat, prisma } = mk();
+    prisma.$queryRaw.mockReset();
+    prisma.$queryRaw.mockResolvedValueOnce([]).mockResolvedValueOnce([{ count: BigInt(45) }]);
+    expect(await cat.list({ limit: 18, page: 9 })).toMatchObject({ items: [], total: 45, page: 9, totalPages: 3 });
+    expect(prisma.$queryRaw).toHaveBeenCalledTimes(2);
+    // empty first page: total is 0 without a second query
+    prisma.$queryRaw.mockReset();
+    prisma.$queryRaw.mockResolvedValueOnce([]);
+    expect(await cat.list({ limit: 18, page: 1 })).toMatchObject({ items: [], total: 0, totalPages: 1 });
+    expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
+  });
+
+  it('search uses the indexed public.f_unaccent wrapper', async () => {
+    const { cat, calls } = mk();
+    await cat.list({ text: 'abc', page: 1, limit: 5 });
+    const sql = calls[0].sql as string;
+    expect(sql).toContain('public.f_unaccent(title) ILIKE public.f_unaccent(');
+    expect(sql).toContain('public.f_unaccent("originalTitle")');
+    expect(sql).not.toMatch(/(?<!f_)unaccent\(/);
+  });
+
   it('list turns every filter into a SQL condition with bound values', async () => {
     const { cat, calls } = mk();
     await cat.list({ text: 'tham tu', genres: ['hanh-dong', 'hinh-su'], countries: ['han-quoc'], type: 'phim-bo', yearFrom: 2020, yearTo: 2024, languages: ['Thuyết Minh'], page: 3, limit: 10 });
@@ -44,7 +80,7 @@ describe('PrismaMovieCatalog reader', () => {
     expect(sql).toContain(`"kkType" = 'series'`);
     expect(sql).toContain('year >=');
     expect(sql).toContain('year <=');
-    expect(sql).toContain("unaccent(lang) ILIKE '%thuyet minh%'");
+    expect(sql).toContain("public.f_unaccent(lang) ILIKE '%thuyet minh%'");
     expect(calls[0].values).toEqual(expect.arrayContaining([['hanh-dong', 'hinh-su'], ['han-quoc'], 2020, 2024, '%tham tu%', 10, 20]));
   });
 
@@ -75,11 +111,48 @@ describe('PrismaMovieCatalog reader', () => {
     const { cat, prisma } = mk();
     prisma.movie.findFirst.mockResolvedValue(row);
     expect(await cat.find('99')).toMatchObject({ id: 'm1' });
-    expect(prisma.movie.findFirst).toHaveBeenLastCalledWith({ where: { externalId: '99', slug: { not: null } } });
+    expect(prisma.movie.findFirst).toHaveBeenLastCalledWith({ where: { externalId: '99', slug: { not: null } }, select: expect.any(Object) });
     await cat.find('s');
-    expect(prisma.movie.findFirst).toHaveBeenLastCalledWith({ where: { slug: 's' } });
+    const call = prisma.movie.findFirst.mock.calls.at(-1)[0];
+    expect(call.where).toEqual({ slug: 's' });
+    // never loads the embedding vectors
+    expect(call.select).toMatchObject({ id: true, description: true, streamUrl: true });
+    expect(Object.keys(call.select).some((k) => /embedding/i.test(k))).toBe(false);
     prisma.movie.findFirst.mockResolvedValue(null);
     expect(await cat.find('zzz')).toBeNull();
+  });
+
+  it('findById loads full columns of any provider and ignores blank input', async () => {
+    const { cat, prisma } = mk();
+    prisma.movie.findUnique.mockResolvedValueOnce(row);
+    expect(await cat.findById('m1')).toMatchObject({ id: 'm1' });
+    const call = prisma.movie.findUnique.mock.calls[0][0];
+    expect(call.where).toEqual({ id: 'm1' });
+    expect(call.select).toMatchObject({ id: true, description: true, streamUrl: true });
+    prisma.movie.findUnique.mockResolvedValueOnce(null);
+    expect(await cat.findById('zz')).toBeNull();
+    prisma.movie.findUnique.mockClear();
+    for (const v of ['', '  ', 'undefined', 'null']) expect(await cat.findById(v)).toBeNull();
+    expect(prisma.movie.findUnique).not.toHaveBeenCalled();
+  });
+
+  it('findByExternalId matches any provider, slug or not, and ignores blank input', async () => {
+    const { cat, prisma } = mk();
+    prisma.movie.findFirst.mockResolvedValueOnce(row);
+    expect(await cat.findByExternalId('99')).toMatchObject({ id: 'm1' });
+    expect(prisma.movie.findFirst.mock.calls[0][0].where).toEqual({ externalId: '99' });
+    prisma.movie.findFirst.mockResolvedValueOnce(null);
+    expect(await cat.findByExternalId('1')).toBeNull();
+    prisma.movie.findFirst.mockClear();
+    for (const v of ['', ' ', 'undefined', 'null']) expect(await cat.findByExternalId(v)).toBeNull();
+    expect(prisma.movie.findFirst).not.toHaveBeenCalled();
+  });
+
+  it('listBilingualSlugs returns the slugs of bilingual movies, skipping null slugs', async () => {
+    const { cat, prisma } = mk();
+    prisma.movie.findMany.mockResolvedValueOnce([{ slug: 'a' }, { slug: null }, { slug: 'b' }]);
+    expect(await cat.listBilingualSlugs()).toEqual(['a', 'b']);
+    expect(prisma.movie.findMany).toHaveBeenCalledWith({ where: { isBilingual: true }, select: { slug: true } });
   });
 
   it('findIdBySlug returns the id or null', async () => {

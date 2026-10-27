@@ -5,6 +5,7 @@ import {
   ActorRecord,
   ActorWithMovies,
   ActorMoviesOptions,
+  ActorUpsertInput,
 } from '../../domain/ports';
 
 @Injectable()
@@ -65,6 +66,36 @@ export class PrismaActorRepository implements IActorRepository {
             : {}),
         },
       },
+    });
+  }
+
+  async findByExternalId(externalId: string): Promise<ActorRecord | null> {
+    return this.prisma.actor.findUnique({ where: { externalId } });
+  }
+
+  async upsertByExternalId(input: ActorUpsertInput): Promise<ActorRecord> {
+    const { externalId, name, profileUrl, knownForDepartment } = input;
+    return this.prisma.actor.upsert({
+      where: { externalId },
+      update: {
+        name,
+        ...(profileUrl ? { profileUrl } : {}), // a failed re-host must not wipe an existing photo
+        knownForDepartment,
+      },
+      create: {
+        externalId,
+        name,
+        profileUrl,
+        knownForDepartment,
+        alternativeNames: [],
+      },
+    });
+  }
+
+  async setMovies(actorId: string, movieIds: string[]): Promise<void> {
+    await this.prisma.actor.update({
+      where: { id: actorId },
+      data: { movies: { set: movieIds.map((id) => ({ id })) } },
     });
   }
 }

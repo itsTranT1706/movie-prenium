@@ -1,5 +1,6 @@
-import { Injectable, Logger } from '@nestjs/common';
-import { PrismaService } from '@/shared/infrastructure/prisma';
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { ACTOR_REPOSITORY, IActorRepository } from '../../domain/ports/actor.repository.port';
+import { ACTOR_MOVIE_MATCHER, ActorMovieMatcherPort } from '../../domain/ports/actor-movie-matcher.port';
 import { TMDBApiClient } from '@/shared/infrastructure/tmdb';
 import { ImageService } from '@/modules/image/image.service';
 
@@ -8,7 +9,8 @@ export class ActorSyncService {
   private readonly logger = new Logger(ActorSyncService.name);
 
   constructor(
-    private readonly prisma: PrismaService,
+    @Inject(ACTOR_REPOSITORY) private readonly actors: IActorRepository,
+    @Inject(ACTOR_MOVIE_MATCHER) private readonly matcher: ActorMovieMatcherPort,
     private readonly tmdbClient: TMDBApiClient,
     private readonly imageService: ImageService,
   ) {}
@@ -18,9 +20,7 @@ export class ActorSyncService {
    * Dùng cả matching bằng externalId AND originalTitle
    */
   async syncActorMovies(actorExternalId: string): Promise<{ linkedCount: number; byExternalId: number; byTitle: number }> {
-    const actor = await this.prisma.actor.findUnique({
-      where: { externalId: actorExternalId },
-    });
+    const actor = await this.actors.findByExternalId(actorExternalId);
     if (!actor) {
       this.logger.warn(`Actor ${actorExternalId} not found in DB`);
       return { linkedCount: 0, byExternalId: 0, byTitle: 0 };
@@ -32,10 +32,26 @@ export class ActorSyncService {
       return { linkedCount: 0, byExternalId: 0, byTitle: 0 };
     }
 
-    const tmdbIds: string[] = [];
-    const movieMap = new Map<string, number>();
+    const { matchedByExternalId, matchedByTitle, movieIds } = await this.matchMovies(credits.cast);
 
-    credits.cast.forEach((c: any) => {
+    if (movieIds.length > 0) {
+      await this.actors.setMovies(actor.id, movieIds);
+      this.logger.log(`Synced actor ${actorExternalId}: ${movieIds.length} movies (${matchedByExternalId.length} by externalId, ${matchedByTitle.length} by title)`);
+    }
+
+    return { linkedCount: movieIds.length, byExternalId: matchedByExternalId.length, byTitle: matchedByTitle.length };
+  }
+
+  /** Matches TMDB filmography entries to catalog movies: by TMDB id, then by original title within one year. */
+  private async matchMovies(cast: any[]): Promise<{
+    matchedByExternalId: { id: string }[];
+    matchedByTitle: { id: string }[];
+    movieIds: string[];
+  }> {
+    const tmdbIds: string[] = [];
+    const movieMap = new Map<string, number>(); // original title -> release year
+
+    cast.forEach((c: any) => {
       if (c.id) tmdbIds.push(String(c.id));
       const title = c.original_title || c.original_name;
       const dateStr = c.release_date || c.first_air_date;
@@ -48,44 +64,29 @@ export class ActorSyncService {
     });
 
     const [matchedByExternalId, matchedByTitle] = await Promise.all([
-      tmdbIds.length > 0
-        ? this.prisma.movie.findMany({
-            where: { externalId: { in: tmdbIds }, provider: 'kkphim' },
-            select: { id: true },
-          })
-        : Promise.resolve([]),
-      movieMap.size > 0
-        ? (async () => {
-            const candidates = await this.prisma.movie.findMany({
-              where: {
-                originalTitle: { in: Array.from(movieMap.keys()), mode: 'insensitive' },
-              },
-              select: { id: true, originalTitle: true, releaseDate: true },
-            });
-            return candidates.filter((movie) => {
-              if (!movie.originalTitle || !movie.releaseDate) return false;
-              const dbYear = new Date(movie.releaseDate).getFullYear();
-              const tmdbYear = movieMap.get(movie.originalTitle.toLowerCase());
-              return dbYear && tmdbYear ? Math.abs(dbYear - tmdbYear) <= 1 : false;
-            });
-          })()
-        : Promise.resolve([]),
+      this.matcher.findIdsByTmdbIds(tmdbIds),
+      this.matcher
+        .findByOriginalTitles(Array.from(movieMap.keys()))
+        .then((candidates) =>
+          candidates.filter((movie) => {
+            if (!movie.originalTitle || !movie.releaseDate) return false;
+            const dbYear = new Date(movie.releaseDate).getFullYear();
+            const tmdbYear = movieMap.get(movie.originalTitle.toLowerCase());
+            return dbYear && tmdbYear ? Math.abs(dbYear - tmdbYear) <= 1 : false;
+          }),
+        ),
     ]);
 
     const seen = new Set<string>();
-    const movieConnects = [...matchedByExternalId, ...matchedByTitle]
-      .filter((m) => { if (seen.has(m.id)) return false; seen.add(m.id); return true; })
-      .map((m) => ({ id: m.id }));
+    const movieIds = [...matchedByExternalId, ...matchedByTitle]
+      .filter((m) => {
+        if (seen.has(m.id)) return false;
+        seen.add(m.id);
+        return true;
+      })
+      .map((m) => m.id);
 
-    if (movieConnects.length > 0) {
-      await this.prisma.actor.update({
-        where: { id: actor.id },
-        data: { movies: { set: movieConnects } },
-      });
-      this.logger.log(`Synced actor ${actorExternalId}: ${movieConnects.length} movies (${matchedByExternalId.length} by externalId, ${matchedByTitle.length} by title)`);
-    }
-
-    return { linkedCount: movieConnects.length, byExternalId: matchedByExternalId.length, byTitle: matchedByTitle.length };
+    return { matchedByExternalId, matchedByTitle, movieIds };
   }
 
   /**
@@ -195,20 +196,11 @@ export class ActorSyncService {
           }
 
           // 1. Upsert Actor in Database
-          const actor = await this.prisma.actor.upsert({
-            where: { externalId },
-            update: {
-              name,
-              ...(profileUrl ? { profileUrl } : {}), // a failed re-host must not wipe an existing photo
-              knownForDepartment,
-            },
-            create: {
-              externalId,
-              name,
-              profileUrl,
-              knownForDepartment,
-              alternativeNames: [],
-            },
+          const actor = await this.actors.upsertByExternalId({
+            externalId,
+            name,
+            profileUrl,
+            knownForDepartment,
           });
 
           processedActors++;
@@ -221,86 +213,15 @@ export class ActorSyncService {
             await this.tmdbClient.getPersonMovieCredits(externalId);
 
           if (credits && credits.cast && credits.cast.length > 0) {
-            const tmdbIds: string[] = [];
-            const movieMap = new Map<string, number>(); // Map original title -> release year
+            const { matchedByExternalId, matchedByTitle, movieIds } =
+              await this.matchMovies(credits.cast);
 
-            credits.cast.forEach((c: any) => {
-              if (c.id) tmdbIds.push(String(c.id));
-              const title = c.original_title || c.original_name;
-              const dateStr = c.release_date || c.first_air_date;
-              if (title && dateStr) {
-                const year = new Date(dateStr).getFullYear();
-                if (!isNaN(year)) {
-                  movieMap.set(title.toLowerCase(), year);
-                }
-              }
-            });
+            if (movieIds.length > 0) {
+              await this.actors.setMovies(actor.id, movieIds);
 
-            const [matchedByExternalId, matchedByTitle] = await Promise.all([
-              // 3a. Match by externalId (TMDB ID) — chính xác nhất
-              tmdbIds.length > 0
-                ? this.prisma.movie.findMany({
-                    where: {
-                      externalId: { in: tmdbIds },
-                      provider: 'kkphim',
-                    },
-                    select: { id: true },
-                  })
-                : Promise.resolve([]),
-
-              // 3b. Match by originalTitle + release year (fallback)
-              movieMap.size > 0
-                ? (async () => {
-                    const candidates = await this.prisma.movie.findMany({
-                      where: {
-                        originalTitle: {
-                          in: Array.from(movieMap.keys()),
-                          mode: 'insensitive',
-                        },
-                      },
-                      select: {
-                        id: true,
-                        originalTitle: true,
-                        releaseDate: true,
-                      },
-                    });
-                    return candidates.filter((movie) => {
-                      if (!movie.originalTitle || !movie.releaseDate)
-                        return false;
-                      const dbYear = new Date(movie.releaseDate).getFullYear();
-                      const tmdbYear = movieMap.get(
-                        movie.originalTitle.toLowerCase(),
-                      );
-                      return dbYear && tmdbYear
-                        ? Math.abs(dbYear - tmdbYear) <= 1
-                        : false;
-                    });
-                  })()
-                : Promise.resolve([]),
-            ]);
-
-            const seen = new Set<string>();
-            const movieConnects = [...matchedByExternalId, ...matchedByTitle]
-              .filter((m) => {
-                if (seen.has(m.id)) return false;
-                seen.add(m.id);
-                return true;
-              })
-              .map((m) => ({ id: m.id }));
-
-            if (movieConnects.length > 0) {
-              await this.prisma.actor.update({
-                where: { id: actor.id },
-                data: {
-                  movies: {
-                    set: movieConnects,
-                  },
-                },
-              });
-
-              linkedMoviesCount += movieConnects.length;
+              linkedMoviesCount += movieIds.length;
               this.logger.debug(
-                `Linked actor ${name} to ${movieConnects.length} movies in database (${matchedByExternalId.length} by externalId, ${matchedByTitle.length} by title)`,
+                `Linked actor ${name} to ${movieIds.length} movies in database (${matchedByExternalId.length} by externalId, ${matchedByTitle.length} by title)`,
               );
             }
           }

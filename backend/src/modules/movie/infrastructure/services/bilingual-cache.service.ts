@@ -1,11 +1,11 @@
-import { Injectable, OnModuleInit } from '@nestjs/common';
-import { PrismaService } from '@/shared/infrastructure/prisma/prisma.service';
+import { Inject, Injectable, OnModuleInit } from '@nestjs/common';
+import { MOVIE_CATALOG_READER, MovieCatalogReaderPort } from '../../domain';
 
 @Injectable()
 export class BilingualCacheService implements OnModuleInit {
   private bilingualSlugs = new Set<string>();
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(@Inject(MOVIE_CATALOG_READER) private readonly catalog: MovieCatalogReaderPort) {}
 
   async onModuleInit() {
     await this.loadCache();
@@ -13,16 +13,11 @@ export class BilingualCacheService implements OnModuleInit {
 
   async loadCache() {
     try {
-      const movies = await this.prisma.movie.findMany({
-        where: { isBilingual: true },
-        select: { slug: true },
-      });
+      const slugs = await this.catalog.listBilingualSlugs();
 
       this.bilingualSlugs.clear();
-      for (const movie of movies) {
-        if (movie.slug) {
-          this.bilingualSlugs.add(movie.slug);
-        }
+      for (const slug of slugs) {
+        this.bilingualSlugs.add(slug);
       }
     } catch (error) {
       console.error('Failed to load bilingual slugs cache:', error);

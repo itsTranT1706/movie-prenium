@@ -1,8 +1,8 @@
 import { Injectable, Inject, Logger } from '@nestjs/common';
 import {
   StreamSource,
-  MOVIE_REPOSITORY,
-  MovieRepositoryPort,
+  MOVIE_CATALOG_READER,
+  MovieCatalogReaderPort,
 } from '../../domain';
 import {
   StreamingProviderRegistry,
@@ -26,8 +26,8 @@ export class GetMovieStreamsUseCase {
   constructor(
     private readonly streamingRegistry: StreamingProviderRegistry,
     private readonly tmdbProvider: TMDBMovieProvider,
-    @Inject(MOVIE_REPOSITORY)
-    private readonly movieRepository: MovieRepositoryPort,
+    @Inject(MOVIE_CATALOG_READER)
+    private readonly catalog: MovieCatalogReaderPort,
   ) {}
 
   /**
@@ -40,7 +40,7 @@ export class GetMovieStreamsUseCase {
       this.logger.debug(`Executing GetMovieStreams for TMDB ID: ${tmdbId}`);
 
       // 1. Get movie details (from DB or TMDB) to get title and mediaType
-      let movie = await this.movieRepository.findByExternalId(tmdbId);
+      let movie = await this.catalog.findByExternalId(tmdbId);
 
       // Fallback to TMDB if not in DB (e.g. from actor's movie list)
       if (!movie) {
