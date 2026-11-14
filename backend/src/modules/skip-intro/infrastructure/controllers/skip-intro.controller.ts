@@ -10,9 +10,10 @@ import {
   Req,
   Query,
   Inject,
+  UseGuards,
 } from '@nestjs/common';
-import { Public } from '@/shared/infrastructure/auth/decorators';
 import { Roles } from '@/shared/infrastructure/auth/guards/roles.guard';
+import { TierGuard } from '@/shared/infrastructure/auth/guards/tier.guard';
 import { PrismaService } from '@/shared/infrastructure/prisma';
 import {
   SubmitSkipIntroUseCase,
@@ -25,6 +26,7 @@ import {
 } from '../../application';
 import { SKIP_INTRO_REPOSITORY, SkipIntroRepositoryPort } from '../../domain';
 
+@UseGuards(TierGuard)
 @Controller()
 export class SkipIntroController {
   constructor(
@@ -40,7 +42,6 @@ export class SkipIntroController {
     private readonly prisma: PrismaService,
   ) {}
 
-  @Public()
   @Get('movies/:movieId/skip-intro')
   async getSkipIntro(
     @Param('movieId') movieId: string,

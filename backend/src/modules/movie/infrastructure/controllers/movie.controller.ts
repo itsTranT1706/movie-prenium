@@ -8,7 +8,6 @@ import {
   UseGuards,
   Logger,
 } from '@nestjs/common';
-import { Public } from '@/shared/infrastructure/auth/decorators/public.decorator';
 import { TierGuard } from '@/shared/infrastructure/auth/guards';
 import {
   SearchMoviesUseCase,
@@ -51,7 +50,7 @@ function clampInt(value: unknown, fallback: number, max: number, min = 1): numbe
  * Refactored to use KKPhim as the sole provider for lists and metadata.
  * Removed OPhim and multi-source aggregation dependencies.
  */
-@Public()
+@UseGuards(TierGuard)
 @Controller('movies')
 export class MovieController {
   constructor(

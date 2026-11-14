@@ -10,6 +10,7 @@ import {
   RefreshTokenUseCase,
   LogoutUseCase,
   GetMeUseCase,
+  GetSessionUseCase,
 } from '../application';
 import { JwtTokenService } from './adapters';
 import { JwtStrategy, JwtRefreshStrategy } from './strategies';
@@ -44,6 +45,7 @@ import { resolveJwtSecret } from '@/shared/infrastructure/auth/jwt-secrets';
     RefreshTokenUseCase,
     LogoutUseCase,
     GetMeUseCase,
+    GetSessionUseCase,
     // Strategies
     JwtStrategy,
     JwtRefreshStrategy,
