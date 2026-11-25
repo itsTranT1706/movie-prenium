@@ -3,6 +3,7 @@ import { OnEvent } from '@nestjs/event-emitter';
 import { PrismaService } from '@/shared/infrastructure/prisma';
 import { UserEmbeddingService } from '../../application';
 import { UserEventType } from '../../constants/event-weights';
+import { USER_EVENT_CREATED } from '../../constants/user-event-payload';
 
 @Injectable()
 export class UserEventListener {
@@ -13,7 +14,7 @@ export class UserEventListener {
     private readonly embeddingService: UserEmbeddingService,
   ) {}
 
-  @OnEvent('user.event.created', { async: true })
+  @OnEvent(USER_EVENT_CREATED, { async: true })
   async handleUserEvent(payload: {
     userId: string;
     movieId: string;

@@ -24,7 +24,7 @@ import {
   GetWatchlistsContainingMovieUseCase,
 } from '../../application';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { UserEventType, EVENT_WEIGHTS } from '@/modules/user-event/constants/event-weights';
+import { UserEventType, USER_EVENT_CREATED, userEventPayload } from '@/modules/user-event/constants';
 import { toMovieSummary } from '@/shared/mappers/movie-summary.mapper';
 
 @Controller('watchlists')
@@ -324,12 +324,10 @@ export class WatchlistController {
       return { success: false, error: result.error.message };
     }
 
-    this.eventEmitter.emit('user.event.created', {
-      userId: req.user.userId,
-      movieId: result.value.movieId,
-      eventType: UserEventType.WATCHLIST_ADD,
-      weight: EVENT_WEIGHTS[UserEventType.WATCHLIST_ADD],
-    });
+    this.eventEmitter.emit(
+      USER_EVENT_CREATED,
+      userEventPayload(req.user.userId, result.value.movieId, UserEventType.WATCHLIST_ADD),
+    );
 
     return {
       success: true,
@@ -353,12 +351,10 @@ export class WatchlistController {
       return { success: false, error: result.error.message };
     }
 
-    this.eventEmitter.emit('user.event.created', {
-      userId: req.user.userId,
-      movieId: result.value,
-      eventType: UserEventType.WATCHLIST_REMOVE,
-      weight: EVENT_WEIGHTS[UserEventType.WATCHLIST_REMOVE],
-    });
+    this.eventEmitter.emit(
+      USER_EVENT_CREATED,
+      userEventPayload(req.user.userId, result.value, UserEventType.WATCHLIST_REMOVE),
+    );
 
     return {
       success: true,

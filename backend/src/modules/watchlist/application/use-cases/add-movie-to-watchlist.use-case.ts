@@ -9,6 +9,7 @@ import {
   MOVIE_SYNC_PORT,
   MovieSyncPort,
 } from '@/modules/movie/domain';
+import { isMovieSlug } from '@/shared/utils/movie-id';
 
 export interface AddMovieToWatchlistInput {
   watchlistId: string;
@@ -114,10 +115,6 @@ export class AddMovieToWatchlistUseCase {
   }
 
   private isSlug(id: string): boolean {
-    const uuidRegex =
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-    if (uuidRegex.test(id)) return false;
-    if (/^\d+$/.test(id)) return false;
-    return true;
+    return isMovieSlug(id);
   }
 }
