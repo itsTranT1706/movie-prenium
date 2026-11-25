@@ -1,6 +1,7 @@
 import { Body, Controller, Post, Req } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { EVENT_WEIGHTS, UserEventType } from '../../constants/event-weights';
+import { USER_EVENT_CREATED } from '../../constants/user-event-payload';
 
 @Controller('user-events')
 export class UserEventController {
@@ -26,7 +27,7 @@ export class UserEventController {
     };
 
     // Emit event asynchronously (Fire and Forget)
-    this.eventEmitter.emit('user.event.created', {
+    this.eventEmitter.emit(USER_EVENT_CREATED, {
       userId: req.user.userId,
       movieId: body.movieId,
       eventType: body.eventType,

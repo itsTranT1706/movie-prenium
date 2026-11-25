@@ -13,6 +13,7 @@ import {
   MOVIE_SYNC_PORT,
   MovieSyncPort,
 } from '@/modules/movie/domain';
+import { isMovieSlug } from '@/shared/utils/movie-id';
 
 export interface AddFavoriteInput {
   userId: string;
@@ -150,15 +151,6 @@ export class AddFavoriteUseCase {
   }
 
   private isSlug(id: string): boolean {
-    // If it's a UUID, it's not a slug
-    const uuidRegex =
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-    if (uuidRegex.test(id)) return false;
-
-    // If it is numeric (TMDB ID), it's not a slug
-    if (/^\d+$/.test(id)) return false;
-
-    // Otherwise, if it has letters/dashes/digits, it's a slug
-    return true;
+    return isMovieSlug(id);
   }
 }

@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Result } from '@/shared/domain';
 import { FAVORITE_REPOSITORY, FavoriteRepositoryPort } from '../../domain';
 import { MOVIE_CATALOG_READER, MovieCatalogReaderPort } from '@/modules/movie/domain';
+import { isUuid } from '@/shared/utils/movie-id';
 
 export interface RemoveFavoriteInput {
   userId: string;
@@ -27,10 +28,7 @@ export class RemoveFavoriteUseCase {
     let internalMovieId = input.movieId;
 
     // Try to find movie by externalId first if movieId doesn't look like a UUID
-    const isUUID =
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-        input.movieId,
-      );
+    const isUUID = isUuid(input.movieId);
 
     if (!isUUID) {
       this.logger.log(

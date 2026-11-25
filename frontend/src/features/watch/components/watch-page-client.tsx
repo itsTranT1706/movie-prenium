@@ -8,6 +8,7 @@ import { WatchTogetherIcon } from '@/shared/components/icons';
 import { toast } from 'sonner';
 import { RoomCreationModal } from '@/features/watch-together/components/room-creation-modal';
 import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
+import { getServerShortLabel } from '@/shared/lib/utils/watch-labels';
 import { CommentSection } from '@/features/comments';
 import { EpisodeSelector } from './episode-selector';
 import { CurvedVideoPlayer } from './curved-video-player';
@@ -42,23 +43,6 @@ export function WatchPageClient({
     collectionPromise
 }: WatchPageClientProps) {
 
-    // Helper to format server name for display
-    const formatServerName = (name?: string): string | undefined => {
-        if (!name) return undefined;
-        const lowerName = name.toLowerCase();
-
-        if (lowerName.includes('vietsub') || lowerName.includes('viet sub')) return 'Vietsub';
-        if (lowerName.includes('thuyết minh') || lowerName.includes('thuyet minh')) return 'Thuyết minh';
-        if (lowerName.includes('lồng tiếng') || lowerName.includes('long tieng')) return 'Lồng tiếng';
-        if (lowerName.includes('engsub') || lowerName.includes('eng sub')) return 'Engsub';
-        if (lowerName.includes('raw')) return 'Raw';
-
-        // Try to extract text in parentheses
-        const parenMatch = name.match(/\(([^)]+)\)/);
-        if (parenMatch) return parenMatch[1];
-
-        return name;
-    };
     const router = useRouter();
     const { user, isAuthenticated } = useAuth();
     const requireAuth = useRequireAuth();
@@ -232,7 +216,7 @@ export function WatchPageClient({
                         episodeNumber,
                         movieData,
                         currentServerId, // Technical ID for serverName
-                        formatServerName(currentServer?.name) // Friendly name for serverDisplayName
+                        getServerShortLabel(currentServer?.name) // Friendly name for serverDisplayName
                     );
                 } catch (err) {
                     console.error('❌ Failed to track watch history:', err);
@@ -312,7 +296,7 @@ export function WatchPageClient({
                                 originalTitle={movie.originalTitle}
                                 description={movie.description}
                                 serverName={activeServerId}
-                                serverDisplayName={formatServerName(currentServer?.name)}
+                                serverDisplayName={getServerShortLabel(currentServer?.name)}
                                 servers={seasons.map((s: any) => ({ id: s.id, name: s.name }))}
                                 onFullscreenChange={setIsFullscreen}
                                 mediaType={movie.mediaType}
@@ -338,7 +322,7 @@ export function WatchPageClient({
                                         activeEpisodeIdRef.current = targetEpId;
                                         // Save watch history for the new server
                                         const srvName = newSeason?.name || '';
-                                        watchHistoryService.addWatchHistory(movie.id, currentEpNum, movie, srvId, formatServerName(srvName))
+                                        watchHistoryService.addWatchHistory(movie.id, currentEpNum, movie, srvId, getServerShortLabel(srvName))
                                             .catch(err => console.warn('[WatchPageClient] Failed to save watch history:', err));
                                     } else {
                                         console.warn('[WatchPageClient] No episodes found for server:', sId);

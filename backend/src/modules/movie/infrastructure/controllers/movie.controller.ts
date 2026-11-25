@@ -481,37 +481,7 @@ export class MovieController {
 
   @Get('type/:type')
   async getMoviesByType(@Param('type') type: string, @Query('page') page = 1) {
-    const cacheKey = this.movieCache.buildKey('type', type, page);
-    const cached = await this.movieCache.get<any[]>(cacheKey);
-    if (cached)
-      return {
-        success: true,
-        data: cached,
-        pagination: { total: cached.length, page, totalPages: 1, limit: 24 },
-      };
-
-    try {
-      const { movies, totalPages, page: currentPage } = await this.listFromDatabase({ type }, Number(page));
-
-      const response = movies.map((movie) => this.toMovieCardResponse(movie));
-      await this.movieCache.set(cacheKey, response);
-
-      return {
-        success: true,
-        data: response,
-        pagination: {
-          total: movies.length,
-          page: currentPage,
-          totalPages,
-          limit: 24,
-        },
-      };
-    } catch (error) {
-      throw new HttpException(
-        'Failed to fetch movies by type',
-        HttpStatus.INTERNAL_SERVER_ERROR,
-      );
-    }
+    return this.listPage('type', type, { type }, page);
   }
 
   @Get('genre/:genre')
@@ -519,37 +489,7 @@ export class MovieController {
     @Param('genre') genre: string,
     @Query('page') page = 1,
   ) {
-    const cacheKey = this.movieCache.buildKey('genre', genre, page);
-    const cached = await this.movieCache.get<any[]>(cacheKey);
-    if (cached)
-      return {
-        success: true,
-        data: cached,
-        pagination: { total: cached.length, page, totalPages: 1, limit: 24 },
-      };
-
-    try {
-      const { movies, totalPages, page: currentPage } = await this.listFromDatabase({ genres: [genre] }, Number(page));
-
-      const response = movies.map((movie) => this.toMovieCardResponse(movie));
-      await this.movieCache.set(cacheKey, response);
-
-      return {
-        success: true,
-        data: response,
-        pagination: {
-          total: movies.length,
-          page: currentPage,
-          totalPages,
-          limit: 24,
-        },
-      };
-    } catch (error) {
-      throw new HttpException(
-        'Failed to fetch movies by genre',
-        HttpStatus.INTERNAL_SERVER_ERROR,
-      );
-    }
+    return this.listPage('genre', genre, { genres: [genre] }, page);
   }
 
   @Get('country/:country')
@@ -557,37 +497,7 @@ export class MovieController {
     @Param('country') country: string,
     @Query('page') page = 1,
   ) {
-    const cacheKey = this.movieCache.buildKey('country', country, page);
-    const cached = await this.movieCache.get<any[]>(cacheKey);
-    if (cached)
-      return {
-        success: true,
-        data: cached,
-        pagination: { total: cached.length, page, totalPages: 1, limit: 24 },
-      };
-
-    try {
-      const { movies, totalPages, page: currentPage } = await this.listFromDatabase({ countries: [country] }, Number(page));
-
-      const response = movies.map((movie) => this.toMovieCardResponse(movie));
-      await this.movieCache.set(cacheKey, response);
-
-      return {
-        success: true,
-        data: response,
-        pagination: {
-          total: movies.length,
-          page: currentPage,
-          totalPages,
-          limit: 24,
-        },
-      };
-    } catch (error) {
-      throw new HttpException(
-        'Failed to fetch movies by country',
-        HttpStatus.INTERNAL_SERVER_ERROR,
-      );
-    }
+    return this.listPage('country', country, { countries: [country] }, page);
   }
 
   /** 404 for a movie the sync cron has not stored yet; `code` lets the clients show "not released yet". */
@@ -596,6 +506,49 @@ export class MovieController {
       { success: false, code: 'MOVIE_NOT_RELEASED', message: 'Movie not found: not released or not synced yet' },
       HttpStatus.NOT_FOUND,
     );
+  }
+
+  /**
+   * Cached page of card responses for a type/genre/country listing. A cache hit
+   * echoes the raw `page` query value with totalPages 1.
+   */
+  private async listPage(
+    kind: 'type' | 'genre' | 'country',
+    value: string,
+    filters: { type?: string; genres?: string[]; countries?: string[] },
+    page: number,
+  ) {
+    const cacheKey = this.movieCache.buildKey(kind, value, page);
+    const cached = await this.movieCache.get<any[]>(cacheKey);
+    if (cached)
+      return {
+        success: true,
+        data: cached,
+        pagination: { total: cached.length, page, totalPages: 1, limit: 24 },
+      };
+
+    try {
+      const { movies, totalPages, page: currentPage } = await this.listFromDatabase(filters, Number(page));
+
+      const response = movies.map((movie) => this.toMovieCardResponse(movie));
+      await this.movieCache.set(cacheKey, response);
+
+      return {
+        success: true,
+        data: response,
+        pagination: {
+          total: movies.length,
+          page: currentPage,
+          totalPages,
+          limit: 24,
+        },
+      };
+    } catch (error) {
+      throw new HttpException(
+        `Failed to fetch movies by ${kind}`,
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
   }
 
   /** One page of the stored catalog, 24 per page, newest update first. */
@@ -1002,12 +955,7 @@ export class MovieController {
   }
 
   private toMovieCardResponse(movie: any) {
-    const releaseDateObj =
-      movie.releaseDate instanceof Date
-        ? movie.releaseDate
-        : movie.releaseDate
-          ? new Date(movie.releaseDate)
-          : null;
+    const releaseDateObj = toReleaseDate(movie.releaseDate);
 
     return {
       id: movie.id,
@@ -1037,12 +985,7 @@ export class MovieController {
   }
 
   private toResponse(movie: any) {
-    const releaseDateObj =
-      movie.releaseDate instanceof Date
-        ? movie.releaseDate
-        : movie.releaseDate
-          ? new Date(movie.releaseDate)
-          : null;
+    const releaseDateObj = toReleaseDate(movie.releaseDate);
 
     return {
       id: movie.id,
@@ -1078,4 +1021,9 @@ export class MovieController {
         : false,
     };
   }
+}
+
+/** Normalizes a stored release date (Date, string or empty) to a Date or null. */
+function toReleaseDate(value: Date | string | null | undefined): Date | null {
+  return value instanceof Date ? value : value ? new Date(value) : null;
 }

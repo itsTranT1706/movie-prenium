@@ -17,8 +17,9 @@ import {
   RemoveFavoriteUseCase,
 } from '../../application';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { UserEventType, EVENT_WEIGHTS } from '@/modules/user-event/constants/event-weights';
+import { UserEventType, USER_EVENT_CREATED, userEventPayload } from '@/modules/user-event/constants';
 import { toMovieSummary } from '@/shared/mappers/movie-summary.mapper';
+import { isUuid } from '@/shared/utils/movie-id';
 
 @Controller('favorites')
 export class FavoriteController {
@@ -80,12 +81,10 @@ export class FavoriteController {
 
     const favorite = result.value;
 
-    this.eventEmitter.emit('user.event.created', {
-      userId: req.user.userId,
-      movieId: favorite.movieId,
-      eventType: UserEventType.FAVORITE_ADD,
-      weight: EVENT_WEIGHTS[UserEventType.FAVORITE_ADD],
-    });
+    this.eventEmitter.emit(
+      USER_EVENT_CREATED,
+      userEventPayload(req.user.userId, favorite.movieId, UserEventType.FAVORITE_ADD),
+    );
 
     return {
       success: true,
@@ -106,31 +105,7 @@ export class FavoriteController {
   ) {
     const userId = req.user.userId;
 
-    // Resolve movieId which can be internal UUID, externalId, or slug
-    const isUuid =
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-        movieId,
-      );
-    const movie = await this.prisma.movie.findFirst({
-      where: {
-        OR: [
-          ...(isUuid ? [{ id: movieId }] : []),
-          { externalId: movieId },
-          { slug: movieId },
-        ],
-      },
-    });
-
-    let favorite: any = null;
-
-    if (movie) {
-      // Check if favorite exists using the resolved internal movie.id
-      favorite = await this.prisma.favorite.findUnique({
-        where: {
-          userId_movieId: { userId, movieId: movie.id },
-        },
-      });
-    }
+    const favorite = await this.findUserFavorite(userId, movieId);
 
     if (!favorite) {
       if (body?.movieData) {
@@ -214,30 +189,7 @@ export class FavoriteController {
   ) {
     const userId = req.user.userId;
 
-    // Resolve movieId which can be internal UUID, externalId, or slug
-    const isUuid =
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-        movieId,
-      );
-    const movie = await this.prisma.movie.findFirst({
-      where: {
-        OR: [
-          ...(isUuid ? [{ id: movieId }] : []),
-          { externalId: movieId },
-          { slug: movieId },
-        ],
-      },
-    });
-
-    let favorite: any = null;
-
-    if (movie) {
-      favorite = await this.prisma.favorite.findUnique({
-        where: {
-          userId_movieId: { userId, movieId: movie.id },
-        },
-      });
-    }
+    const favorite = await this.findUserFavorite(userId, movieId);
 
     if (!favorite) {
       if (body?.movieData) {
@@ -319,16 +271,42 @@ export class FavoriteController {
 
     const internalMovieId = result.value;
 
-    this.eventEmitter.emit('user.event.created', {
-      userId: req.user.userId,
-      movieId: internalMovieId,
-      eventType: UserEventType.FAVORITE_REMOVE,
-      weight: EVENT_WEIGHTS[UserEventType.FAVORITE_REMOVE],
-    });
+    this.eventEmitter.emit(
+      USER_EVENT_CREATED,
+      userEventPayload(req.user.userId, internalMovieId, UserEventType.FAVORITE_REMOVE),
+    );
 
     return {
       success: true,
       message: 'Movie removed from favorites',
     };
+  }
+
+  /**
+   * Finds the user's favorite for a movie given as internal UUID, externalId
+   * or slug. Returns null when the movie or the favorite does not exist.
+   */
+  private async findUserFavorite(userId: string, movieId: string): Promise<any> {
+    const movie = await this.findMovieByAnyId(movieId);
+    if (!movie) return null;
+    // Check if favorite exists using the resolved internal movie.id
+    return this.prisma.favorite.findUnique({
+      where: {
+        userId_movieId: { userId, movieId: movie.id },
+      },
+    });
+  }
+
+  /** Finds a movie by internal UUID, externalId or slug. */
+  private findMovieByAnyId(movieId: string) {
+    return this.prisma.movie.findFirst({
+      where: {
+        OR: [
+          ...(isUuid(movieId) ? [{ id: movieId }] : []),
+          { externalId: movieId },
+          { slug: movieId },
+        ],
+      },
+    });
   }
 }

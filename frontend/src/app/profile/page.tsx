@@ -24,28 +24,13 @@ import {
 } from '@/features/profile';
 import { Movie } from '@/types';
 import { apiClient } from '@/shared/lib/api/client';
+import { getServerShortLabel } from '@/shared/lib/utils/watch-labels';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 
 /**
  * Profile Page - Netflix-style Profile with Full API Integration
  */
 
-// Helper to format server name for display
-const formatServerName = (name?: string): string | undefined => {
-  if (!name) return undefined;
-  const lowerName = name.toLowerCase();
-
-  if (lowerName.includes('vietsub') || lowerName.includes('viet sub')) return 'Vietsub';
-  if (lowerName.includes('thuyết minh') || lowerName.includes('thuyet minh')) return 'Thuyết minh';
-  if (lowerName.includes('lồng tiếng') || lowerName.includes('long tieng')) return 'Lồng tiếng';
-  if (lowerName.includes('engsub') || lowerName.includes('eng sub')) return 'Engsub';
-  if (lowerName.includes('raw')) return 'Raw';
-
-  const parenMatch = name.match(/\(([^)]+)\)/);
-  if (parenMatch) return parenMatch[1];
-
-  return name;
-};
 
 export default function ProfilePage() {
   const router = useRouter();
@@ -111,7 +96,7 @@ export default function ProfilePage() {
         currentEpisode: item.episodeNumber ? `Tập ${item.episodeNumber}` : undefined,
         serverName: item.serverName,
         serverId: item.serverName,
-        serverDisplayName: item.serverDisplayName || formatServerName(item.serverName),
+        serverDisplayName: item.serverDisplayName || getServerShortLabel(item.serverName),
         remainingTime: undefined,
         watchedTime: item.watchedTime,
         duration: item.duration,

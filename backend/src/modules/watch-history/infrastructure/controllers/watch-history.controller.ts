@@ -24,7 +24,7 @@ import { UPSTASH_REDIS_CLIENT } from '@/shared/infrastructure/redis/upstash-redi
 import { Redis } from '@upstash/redis';
 import { PrismaService } from '@/shared/infrastructure/prisma/prisma.service';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { UserEventType, EVENT_WEIGHTS } from '@/modules/user-event/constants/event-weights';
+import { UserEventType, USER_EVENT_CREATED, userEventPayload } from '@/modules/user-event/constants';
 @Controller('watch-history')
 export class WatchHistoryController {
   constructor(
@@ -177,12 +177,6 @@ export class WatchHistoryController {
     }
 
     // Resolve the actual database movie ID (resilient to slug/id mismatches)
-    // Check if it's already a valid UUID first
-    const isUuid =
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-        movieId,
-      );
-
     let cleanSlug = movieId;
     if (movieId.includes('.tmdb.')) {
       cleanSlug = movieId.split('.tmdb.')[0];
@@ -318,19 +312,15 @@ export class WatchHistoryController {
     // Only emit WATCH_PARTIAL if watchedTime > 300s (5 minutes) to avoid noise,
     // or if the movie is very short. But for simplicity, we emit if watchedTime > 120s
     if (isCompleted) {
-      this.eventEmitter.emit('user.event.created', {
-        userId,
-        movieId: resolvedMovieId,
-        eventType: UserEventType.WATCH_COMPLETED,
-        weight: EVENT_WEIGHTS[UserEventType.WATCH_COMPLETED],
-      });
+      this.eventEmitter.emit(
+        USER_EVENT_CREATED,
+        userEventPayload(userId, resolvedMovieId, UserEventType.WATCH_COMPLETED),
+      );
     } else if (watchedTime > 120) {
-      this.eventEmitter.emit('user.event.created', {
-        userId,
-        movieId: resolvedMovieId,
-        eventType: UserEventType.WATCH_PARTIAL,
-        weight: EVENT_WEIGHTS[UserEventType.WATCH_PARTIAL],
-      });
+      this.eventEmitter.emit(
+        USER_EVENT_CREATED,
+        userEventPayload(userId, resolvedMovieId, UserEventType.WATCH_PARTIAL),
+      );
     }
 
     return { success: true };

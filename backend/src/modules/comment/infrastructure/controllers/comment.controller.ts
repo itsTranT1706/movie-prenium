@@ -30,7 +30,7 @@ import {
   VoteCommentDto,
 } from '../../application/dto';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { UserEventType, EVENT_WEIGHTS } from '@/modules/user-event/constants/event-weights';
+import { UserEventType, USER_EVENT_CREATED, userEventPayload } from '@/modules/user-event/constants';
 
 @Controller('comments')
 export class CommentController {
@@ -63,12 +63,10 @@ export class CommentController {
         isSpoiler: dto.isSpoiler,
       });
 
-      this.eventEmitter.emit('user.event.created', {
-        userId: req.user.userId,
-        movieId: dto.movieId,
-        eventType: UserEventType.COMMENT_POST,
-        weight: EVENT_WEIGHTS[UserEventType.COMMENT_POST],
-      });
+      this.eventEmitter.emit(
+        USER_EVENT_CREATED,
+        userEventPayload(req.user.userId, dto.movieId, UserEventType.COMMENT_POST),
+      );
 
       return {
         success: true,

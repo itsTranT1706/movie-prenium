@@ -9,6 +9,7 @@ import { NavigationLink, ViewAllLink, CinematicFallback } from '@/shared/compone
 import { useAuth } from '@/features/auth';
 import { apiClient } from '@/shared/lib/api';
 import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
+import { formatWatchDuration, getServerCardLabel } from '@/shared/lib/utils/watch-labels';
 
 interface ContinueWatchingImageProps {
     src?: string;
@@ -45,54 +46,6 @@ function ContinueWatchingImage({ src, alt }: ContinueWatchingImageProps) {
 }
 
 /**
- * Format server name to friendly Vietnamese label
- * Example: "#Hà Nội (Vietsub)" -> "Vietsub"
- */
-function formatServerName(serverName?: string): string | undefined {
-    if (!serverName) return undefined;
-
-    const name = serverName.toLowerCase();
-
-    // Check for subtitle types in the server name
-    if (name.includes('vietsub') || name.includes('viet sub')) return 'Vietsub';
-    if (name.includes('thuyết minh') || name.includes('thuyet minh')) return 'Thuyết minh';
-    if (name.includes('lồng tiếng') || name.includes('long tieng')) return 'Lồng tiếng';
-    if (name.includes('engsub') || name.includes('eng sub')) return 'Engsub';
-    if (name.includes('raw')) return 'Raw';
-
-    // If contains server + number only (like "server1"), hide it
-    if (/^server\s*\d+$/i.test(name.trim())) {
-        return undefined;
-    }
-
-    // Try to extract text in parentheses like "(Vietsub)" or "(Thuyết minh)"
-    const parenMatch = serverName.match(/\(([^)]+)\)/);
-    if (parenMatch) {
-        return parenMatch[1]; // Return content inside parentheses
-    }
-
-    // Return original with first letter capitalized
-    return serverName.charAt(0).toUpperCase() + serverName.slice(1);
-}
-
-/**
- * Format seconds into friendly hours/minutes string
- * Example: 3960s -> 66m -> "1h 06m"
- * Example: 1150s -> 19m -> "19m"
- */
-function formatTime(seconds?: number): string {
-    if (seconds === undefined || seconds === null) return '0m';
-    const totalMinutes = Math.round(seconds / 60);
-    const hours = Math.floor(totalMinutes / 60);
-    const minutes = totalMinutes % 60;
-
-    if (hours > 0) {
-        return `${hours}h ${minutes.toString().padStart(2, '0')}m`;
-    }
-    return `${minutes}m`;
-}
-
-/**
  * ContinueWatchingWrapper - Client Component
  * Fetches continue watching data and renders the section
  */
@@ -110,7 +63,7 @@ export function ContinueWatchingWrapper() {
                 console.log(`Item: ${item.movie?.title}`, {
                     serverName: item.serverName,
                     serverDisplayName: item.serverDisplayName,
-                    formatted: formatServerName(item.serverName)
+                    formatted: getServerCardLabel(item.serverName)
                 });
             });
             return data || [];
@@ -204,7 +157,7 @@ export function ContinueWatchingWrapper() {
 
                             const movieLink = watchId;
                             const episodeInfo = item.episodeNumber ? `Tập ${item.episodeNumber}` : undefined;
-                            const friendlyServerName = item.serverDisplayName || formatServerName(item.serverName);
+                            const friendlyServerName = item.serverDisplayName || getServerCardLabel(item.serverName);
 
                             // Debug log for this specific item
                             // console.log(`render item ${movie.title}:`, { friendlyServerName, serverDisplayName: item.serverDisplayName, serverName: item.serverName });
@@ -254,7 +207,7 @@ export function ContinueWatchingWrapper() {
                                             {(item.duration ?? 0) > 0 && (
                                                 <>
                                                     {episodeInfo && <span>•</span>}
-                                                    <span>{formatTime(item.watchedTime || 0)} / {formatTime(item.duration)}</span>
+                                                    <span>{formatWatchDuration(item.watchedTime || 0)} / {formatWatchDuration(item.duration)}</span>
                                                 </>
                                             )}
                                             {showServerName && (

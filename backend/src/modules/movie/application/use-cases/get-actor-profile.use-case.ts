@@ -2,8 +2,9 @@ import { Inject, Injectable } from '@nestjs/common';
 import { Result } from '@/shared/domain';
 import { TMDBMovieProvider } from '../../infrastructure/adapters';
 import { ActorProfileDTO } from '../dtos/actor-profile.dto';
-import { ACTOR_REPOSITORY, IActorRepository, Movie } from '../../domain';
+import { ACTOR_REPOSITORY, IActorRepository } from '../../domain';
 import { ImageService } from '@/modules/image/image.service';
+import { actorMovieToDomain } from './actor-movie.mapper';
 
 @Injectable()
 export class GetActorProfileUseCase {
@@ -62,33 +63,7 @@ export class GetActorProfileUseCase {
       // 3. Always set movies list to local DB data (source of truth for playable links) and use local name
       if (actor) {
         profile.name = actor.name;
-        profile.movies = actor.movies.map((m) =>
-          Movie.create(m.id, {
-            externalId: m.externalId || undefined,
-            slug: m.slug || undefined,
-            title: m.title,
-            originalTitle: m.originalTitle || undefined,
-            mediaType: m.mediaType as any,
-            description: m.description || undefined,
-            posterUrl: m.posterUrl || undefined,
-            backdropUrl: m.backdropUrl || undefined,
-            logoUrl: m.logoUrl || undefined,
-            backdrops: m.backdrops,
-            posters: m.posters,
-            trailerUrl: m.trailerUrl || undefined,
-            releaseDate: m.releaseDate || undefined,
-            duration: m.duration || undefined,
-            rating: m.rating || undefined,
-            genres: m.genres,
-            quality: m.quality || undefined,
-            lang: m.lang || undefined,
-            episodeCurrent: m.episodeCurrent || undefined,
-            provider: m.provider,
-            streamUrl: m.streamUrl || undefined,
-            createdAt: m.createdAt,
-            updatedAt: m.updatedAt,
-          }),
-        );
+        profile.movies = actor.movies.map(actorMovieToDomain);
       } else {
         profile.movies = [];
       }

@@ -92,6 +92,17 @@ interface KKPhimApiResponse {
  * Implements MovieProviderPort using KKPhim API (phimapi.com)
  * This is the MASTER LIST provider - all movies have streaming available.
  */
+/** Optional KKPhim list filters shared by the genre/country/type endpoints. */
+type KKPhimListFilters = {
+  sortField?: 'modified.time' | '_id' | 'year';
+  sortType?: 'desc' | 'asc';
+  sortLang?: string;
+  category?: string;
+  country?: string;
+  year?: number;
+  limit?: number;
+};
+
 @Injectable()
 export class KKPhimMovieProvider implements MovieProviderPort {
   private readonly logger = new Logger(KKPhimMovieProvider.name);
@@ -411,50 +422,12 @@ export class KKPhimMovieProvider implements MovieProviderPort {
   async getMoviesByGenre(
     genre: string,
     page = 1,
-    filters?: {
-      sortField?: 'modified.time' | '_id' | 'year';
-      sortType?: 'desc' | 'asc';
-      sortLang?: string;
-      category?: string;
-      country?: string;
-      year?: number;
-      limit?: number;
-    },
+    filters?: KKPhimListFilters,
   ): Promise<{ movies: Movie[]; totalPages: number; currentPage: number }> {
-    try {
-      const params = new URLSearchParams();
-      params.append('page', page.toString());
-      params.append('limit', (filters?.limit || 24).toString());
-
-      if (filters?.sortField) params.append('sort_field', filters.sortField);
-      if (filters?.sortType) params.append('sort_type', filters.sortType);
-      if (filters?.sortLang) params.append('sort_lang', filters.sortLang);
-      if (filters?.category) params.append('category', filters.category);
-      if (filters?.country) params.append('country', filters.country);
-      if (filters?.year) params.append('year', filters.year.toString());
-
-      const queryString = params.toString().replace(/%2C/gi, ',');
-      const url = `${this.baseUrl}/v1/api/the-loai/${encodeURIComponent(genre)}?${queryString}`;
-      this.logger.debug(`Getting by genre: ${url}`);
-
-      const response =
-        await this.httpService.axiosRef.get<KKPhimApiResponse>(url);
-
-      if (!response.data?.status || !response.data?.data?.items) {
-        return { movies: [], totalPages: 1, currentPage: 1 };
-      }
-
-      const cdnUrl =
-        response.data.data.APP_DOMAIN_CDN_IMAGE || this.cdnImageUrl;
-      const movies = await Promise.all(response.data.data.items.map(async (movie: KKPhimMovie) => this.mapToMovie(movie, undefined, cdnUrl)));
-      const totalPages = response.data.data.params?.pagination?.totalPages || 1;
-      const currentPage =
-        response.data.data.params?.pagination?.currentPage || 1;
-      return { movies, totalPages, currentPage };
-    } catch (error) {
-      this.logger.error(`Get by genre failed: ${error.message}`);
-      return { movies: [], totalPages: 1, currentPage: 1 };
-    }
+    return this.fetchMoviePage('genre', () => {
+      const queryString = this.buildListQuery(page, filters);
+      return `${this.baseUrl}/v1/api/the-loai/${encodeURIComponent(genre)}?${queryString}`;
+    });
   }
 
   /**
@@ -464,50 +437,12 @@ export class KKPhimMovieProvider implements MovieProviderPort {
   async getMoviesByCountry(
     country: string,
     page = 1,
-    filters?: {
-      sortField?: 'modified.time' | '_id' | 'year';
-      sortType?: 'desc' | 'asc';
-      sortLang?: string;
-      category?: string;
-      country?: string;
-      year?: number;
-      limit?: number;
-    },
+    filters?: KKPhimListFilters,
   ): Promise<{ movies: Movie[]; totalPages: number; currentPage: number }> {
-    try {
-      const params = new URLSearchParams();
-      params.append('page', page.toString());
-      params.append('limit', (filters?.limit || 24).toString());
-
-      if (filters?.sortField) params.append('sort_field', filters.sortField);
-      if (filters?.sortType) params.append('sort_type', filters.sortType);
-      if (filters?.sortLang) params.append('sort_lang', filters.sortLang);
-      if (filters?.category) params.append('category', filters.category);
-      if (filters?.country) params.append('country', filters.country);
-      if (filters?.year) params.append('year', filters.year.toString());
-
-      const queryString = params.toString().replace(/%2C/gi, ',');
-      const url = `${this.baseUrl}/v1/api/quoc-gia/${encodeURIComponent(country)}?${queryString}`;
-      this.logger.debug(`Getting by country: ${url}`);
-
-      const response =
-        await this.httpService.axiosRef.get<KKPhimApiResponse>(url);
-
-      if (!response.data?.status || !response.data?.data?.items) {
-        return { movies: [], totalPages: 1, currentPage: 1 };
-      }
-
-      const cdnUrl =
-        response.data.data.APP_DOMAIN_CDN_IMAGE || this.cdnImageUrl;
-      const movies = await Promise.all(response.data.data.items.map(async (movie: KKPhimMovie) => this.mapToMovie(movie, undefined, cdnUrl)));
-      const totalPages = response.data.data.params?.pagination?.totalPages || 1;
-      const currentPage =
-        response.data.data.params?.pagination?.currentPage || 1;
-      return { movies, totalPages, currentPage };
-    } catch (error) {
-      this.logger.error(`Get by country failed: ${error.message}`);
-      return { movies: [], totalPages: 1, currentPage: 1 };
-    }
+    return this.fetchMoviePage('country', () => {
+      const queryString = this.buildListQuery(page, filters);
+      return `${this.baseUrl}/v1/api/quoc-gia/${encodeURIComponent(country)}?${queryString}`;
+    });
   }
 
   /**
@@ -626,50 +561,12 @@ export class KKPhimMovieProvider implements MovieProviderPort {
   async getMoviesByTypeAdvanced(
     type: string,
     page = 1,
-    filters?: {
-      sortField?: 'modified.time' | '_id' | 'year';
-      sortType?: 'desc' | 'asc';
-      sortLang?: string;
-      category?: string;
-      country?: string;
-      year?: number;
-      limit?: number;
-    },
+    filters?: KKPhimListFilters,
   ): Promise<{ movies: Movie[]; totalPages: number; currentPage: number }> {
-    try {
-      const params = new URLSearchParams();
-      params.append('page', page.toString());
-      params.append('limit', (filters?.limit || 24).toString());
-
-      if (filters?.sortField) params.append('sort_field', filters.sortField);
-      if (filters?.sortType) params.append('sort_type', filters.sortType);
-      if (filters?.sortLang) params.append('sort_lang', filters.sortLang);
-      if (filters?.category) params.append('category', filters.category);
-      if (filters?.country) params.append('country', filters.country);
-      if (filters?.year) params.append('year', filters.year.toString());
-
-      const queryString = params.toString().replace(/%2C/gi, ',');
-      const url = `${this.baseUrl}/v1/api/danh-sach/${type}?${queryString}`;
-      this.logger.debug(`Getting by type (advanced): ${url}`);
-
-      const response =
-        await this.httpService.axiosRef.get<KKPhimApiResponse>(url);
-
-      if (!response.data?.status || !response.data?.data?.items) {
-        return { movies: [], totalPages: 1, currentPage: 1 };
-      }
-
-      const cdnUrl =
-        response.data.data.APP_DOMAIN_CDN_IMAGE || this.cdnImageUrl;
-      const movies = await Promise.all(response.data.data.items.map(async (movie: KKPhimMovie) => this.mapToMovie(movie, undefined, cdnUrl)));
-      const totalPages = response.data.data.params?.pagination?.totalPages || 1;
-      const currentPage =
-        response.data.data.params?.pagination?.currentPage || 1;
-      return { movies, totalPages, currentPage };
-    } catch (error) {
-      this.logger.error(`Get by type (advanced) failed: ${error.message}`);
-      return { movies: [], totalPages: 1, currentPage: 1 };
-    }
+    return this.fetchMoviePage('type (advanced)', () => {
+      const queryString = this.buildListQuery(page, filters);
+      return `${this.baseUrl}/v1/api/danh-sach/${type}?${queryString}`;
+    });
   }
 
   /**
@@ -698,29 +595,7 @@ export class KKPhimMovieProvider implements MovieProviderPort {
     type: string,
     page = 1,
   ): Promise<{ movies: Movie[]; totalPages: number; currentPage: number }> {
-    try {
-      const url = `${this.baseUrl}/v1/api/danh-sach/${type}?page=${page}&limit=24`;
-      this.logger.debug(`Getting by type: ${url}`);
-
-      const response =
-        await this.httpService.axiosRef.get<KKPhimApiResponse>(url);
-
-      if (!response.data?.status || !response.data?.data?.items) {
-        return { movies: [], totalPages: 1, currentPage: 1 };
-      }
-
-      const cdnUrl =
-        response.data.data.APP_DOMAIN_CDN_IMAGE || this.cdnImageUrl;
-      const movies = await Promise.all(response.data.data.items.map(async (movie: KKPhimMovie) => this.mapToMovie(movie, undefined, cdnUrl)));
-      const totalPages = response.data.data.params?.pagination?.totalPages || 1;
-      const currentPage =
-        response.data.data.params?.pagination?.currentPage || 1;
-
-      return { movies, totalPages, currentPage };
-    } catch (error) {
-      this.logger.error(`Get by type failed: ${error.message}`);
-      return { movies: [], totalPages: 1, currentPage: 1 };
-    }
+    return this.fetchMoviePage('type', () => `${this.baseUrl}/v1/api/danh-sach/${type}?page=${page}&limit=24`);
   }
 
   /**
@@ -781,6 +656,54 @@ export class KKPhimMovieProvider implements MovieProviderPort {
   /**
    * Map KKPhim movie to domain Movie entity
    */
+  /** Query string for a KKPhim list endpoint; commas stay unescaped. */
+  private buildListQuery(page: number, filters?: KKPhimListFilters): string {
+    const params = new URLSearchParams();
+    params.append('page', page.toString());
+    params.append('limit', (filters?.limit || 24).toString());
+
+    if (filters?.sortField) params.append('sort_field', filters.sortField);
+    if (filters?.sortType) params.append('sort_type', filters.sortType);
+    if (filters?.sortLang) params.append('sort_lang', filters.sortLang);
+    if (filters?.category) params.append('category', filters.category);
+    if (filters?.country) params.append('country', filters.country);
+    if (filters?.year) params.append('year', filters.year.toString());
+
+    return params.toString().replace(/%2C/gi, ',');
+  }
+
+  /**
+   * GETs one KKPhim list page and maps its items. The URL is built inside the
+   * try so any failure, including a bad URL, returns an empty page.
+   */
+  private async fetchMoviePage(
+    label: string,
+    buildUrl: () => string,
+  ): Promise<{ movies: Movie[]; totalPages: number; currentPage: number }> {
+    try {
+      const url = buildUrl();
+      this.logger.debug(`Getting by ${label}: ${url}`);
+
+      const response =
+        await this.httpService.axiosRef.get<KKPhimApiResponse>(url);
+
+      if (!response.data?.status || !response.data?.data?.items) {
+        return { movies: [], totalPages: 1, currentPage: 1 };
+      }
+
+      const cdnUrl =
+        response.data.data.APP_DOMAIN_CDN_IMAGE || this.cdnImageUrl;
+      const movies = await Promise.all(response.data.data.items.map(async (movie: KKPhimMovie) => this.mapToMovie(movie, undefined, cdnUrl)));
+      const totalPages = response.data.data.params?.pagination?.totalPages || 1;
+      const currentPage =
+        response.data.data.params?.pagination?.currentPage || 1;
+      return { movies, totalPages, currentPage };
+    } catch (error) {
+      this.logger.error(`Get by ${label} failed: ${error.message}`);
+      return { movies: [], totalPages: 1, currentPage: 1 };
+    }
+  }
+
   private async mapToMovie(
     kkphimMovie: KKPhimMovie & { actor?: string[]; director?: string[] },
     trailerUrl?: string,
