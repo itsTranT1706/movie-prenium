@@ -4,6 +4,24 @@ import type { CollectionEntity } from '../../domain/entities/collection.entity';
 import type { CollectionRepositoryPort } from '../../domain/ports/collection.repository.port';
 import { dropTmdbImageFields } from '@/shared/infrastructure/cdn/cdn.util';
 
+/** Movie fields shown for each title inside a collection. */
+const COLLECTION_MOVIE_SELECT = {
+  id: true,
+  title: true,
+  originalTitle: true,
+  posterUrl: true,
+  backdropUrl: true,
+  backdrops: true,
+  slug: true,
+  releaseDate: true,
+  quality: true,
+  provider: true,
+  rating: true,
+  lang: true,
+  episodeCurrent: true,
+  externalId: true,
+} as const;
+
 @Injectable()
 export class PrismaCollectionRepository implements CollectionRepositoryPort {
   constructor(private readonly prisma: PrismaService) {}
@@ -28,24 +46,7 @@ export class PrismaCollectionRepository implements CollectionRepositoryPort {
       include: {
         collectionMovies: {
           include: {
-            movie: {
-              select: {
-                id: true,
-                title: true,
-                originalTitle: true,
-                posterUrl: true,
-                backdropUrl: true,
-                backdrops: true,
-                slug: true,
-                releaseDate: true,
-                quality: true,
-                provider: true,
-                rating: true,
-                lang: true,
-                episodeCurrent: true,
-                externalId: true,
-              },
-            },
+            movie: { select: COLLECTION_MOVIE_SELECT },
           },
           orderBy: { order: 'asc' },
         },
@@ -191,24 +192,7 @@ export class PrismaCollectionRepository implements CollectionRepositoryPort {
             id: true,
             movieId: true,
             order: true,
-            movie: {
-              select: {
-                id: true,
-                title: true,
-                originalTitle: true,
-                posterUrl: true,
-                backdropUrl: true,
-                backdrops: true,
-                slug: true,
-                releaseDate: true,
-                quality: true,
-                provider: true,
-                rating: true,
-                lang: true,
-                episodeCurrent: true,
-                externalId: true,
-              },
-            },
+            movie: { select: COLLECTION_MOVIE_SELECT },
           },
           orderBy: {
             order: 'asc',
