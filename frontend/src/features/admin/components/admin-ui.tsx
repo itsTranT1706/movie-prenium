@@ -115,6 +115,13 @@ const toneDot: Record<AdminTone, string> = {
     neutral: 'bg-ad-muted-foreground',
 };
 
+const toneText: Record<AdminTone, string> = {
+    positive: 'text-emerald-500',
+    negative: 'text-ad-destructive',
+    running: 'text-ad-primary',
+    neutral: 'text-ad-muted-foreground',
+};
+
 const toneBadge: Record<AdminTone, string> = {
     positive: 'bg-emerald-500/10 text-emerald-400',
     negative: 'bg-ad-destructive/15 text-ad-destructive',
@@ -151,7 +158,10 @@ export function AdminNotice({
 }) {
     return (
         <Alert variant={tone === 'negative' ? 'destructive' : 'default'} className="relative pr-10">
-            <StatusDot tone={tone} className="mt-1.5" />
+            {/* Alert lays out a leading <svg> as its icon column, so the dot is drawn as svg. */}
+            <svg viewBox="0 0 8 8" aria-hidden className={cn('size-2! translate-y-1.5', toneText[tone])}>
+                <circle cx="4" cy="4" r="4" fill="currentColor" />
+            </svg>
             {title && <AlertTitle>{title}</AlertTitle>}
             {children && <AlertDescription>{children}</AlertDescription>}
             {onClose && (
