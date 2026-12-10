@@ -4,8 +4,24 @@ import React, { useState, useEffect } from 'react';
 import { Save, Loader2 } from 'lucide-react';
 import { apiClient } from '@/shared/lib/api';
 import { toast } from 'sonner';
-import { cn } from '@/shared/lib/utils';
-import { AdminModal, adminButton, adminField } from '@/features/admin/components/admin-ui';
+import { AdminModal } from '@/features/admin/components/admin-ui';
+import { Button } from '@/features/admin/ui/button';
+import { Field, FieldContent, FieldDescription, FieldGroup, FieldLabel } from '@/features/admin/ui/field';
+import { Input } from '@/features/admin/ui/input';
+import { Textarea } from '@/features/admin/ui/textarea';
+import { Switch } from '@/features/admin/ui/switch';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/features/admin/ui/select';
+
+const LAYOUT_OPTIONS = [
+  { value: 'POSTER_ROW', label: 'Hàng poster dọc' },
+  { value: 'BACKDROP_ROW', label: 'Hàng backdrop ngang' },
+  { value: 'TOP_10', label: 'Top 10 xếp hạng' },
+  { value: 'UPCOMING', label: 'Phim sắp chiếu' },
+  { value: 'ANIME', label: 'Anime nổi bật' },
+  { value: 'COUNTRY_ROW', label: 'Phim theo quốc gia (tự động)' },
+  { value: 'WIDE_CARD', label: 'Series và hoạt hình (thẻ rộng)' },
+  { value: 'HERO_BANNER', label: 'Banner lớn' },
+];
 
 interface CuratedListFormModalProps {
   isOpen: boolean;
@@ -99,83 +115,90 @@ export function CuratedListFormModal({ isOpen, onClose, list, onSuccess }: Curat
       open={isOpen}
       onClose={onClose}
       title={isEditing ? 'Sửa mục' : 'Thêm mục trang chủ'}
+      description="Mỗi mục là một hàng phim trên trang chủ."
       footer={
         <>
-          <button type="button" onClick={onClose} className={adminButton.ghost}>
+          <Button type="button" variant="outline" onClick={onClose}>
             Hủy
-          </button>
-          <button type="submit" form="curated-list-form" disabled={isSubmitting} className={adminButton.primary}>
-            {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" strokeWidth={1.5} /> : <Save className="w-4 h-4" strokeWidth={1.5} />}
-            <span>{isEditing ? 'Lưu thay đổi' : 'Tạo mục'}</span>
-          </button>
+          </Button>
+          <Button type="submit" form="curated-list-form" disabled={isSubmitting}>
+            {isSubmitting ? <Loader2 className="animate-spin" /> : <Save />}
+            {isEditing ? 'Lưu thay đổi' : 'Tạo mục'}
+          </Button>
         </>
       }
     >
-      <form id="curated-list-form" onSubmit={handleSubmit} className="space-y-5">
-        <div>
-          <label className={adminField.label}>Mã mục (key)</label>
-          <input
-            name="key"
-            value={formData.key}
-            onChange={handleChange}
-            disabled={isEditing}
-            className={cn(adminField.input, 'font-admin-mono')}
-            placeholder="ACTION_MOVIES"
-          />
-          {isEditing && <p className={adminField.hint}>Không đổi được mã sau khi tạo.</p>}
-        </div>
+      <form id="curated-list-form" onSubmit={handleSubmit}>
+        <FieldGroup className="gap-5">
+          <Field>
+            <FieldLabel htmlFor="curated-list-key">Mã mục (key)</FieldLabel>
+            <Input
+              id="curated-list-key"
+              name="key"
+              value={formData.key}
+              onChange={handleChange}
+              disabled={isEditing}
+              className="font-admin-mono"
+              placeholder="ACTION_MOVIES"
+            />
+            {isEditing && <FieldDescription>Không đổi được mã sau khi tạo.</FieldDescription>}
+          </Field>
 
-        <div>
-          <label className={adminField.label}>Tiêu đề hiển thị</label>
-          <input
-            name="title"
-            value={formData.title}
-            onChange={handleChange}
-            className={adminField.input}
-            placeholder="Phim hành động đặc sắc"
-          />
-        </div>
+          <Field>
+            <FieldLabel htmlFor="curated-list-title">Tiêu đề hiển thị</FieldLabel>
+            <Input
+              id="curated-list-title"
+              name="title"
+              value={formData.title}
+              onChange={handleChange}
+              placeholder="Phim hành động đặc sắc"
+            />
+          </Field>
 
-        <div>
-          <label className={adminField.label}>Kiểu hiển thị</label>
-          <select
-            name="layoutType"
-            value={formData.layoutType}
-            onChange={handleChange}
-            className={adminField.select}
-          >
-            <option value="POSTER_ROW">Hàng poster dọc</option>
-            <option value="BACKDROP_ROW">Hàng backdrop ngang</option>
-            <option value="TOP_10">Top 10 xếp hạng</option>
-            <option value="UPCOMING">Phim sắp chiếu</option>
-            <option value="ANIME">Anime nổi bật</option>
-            <option value="COUNTRY_ROW">Phim theo quốc gia (tự động)</option>
-            <option value="WIDE_CARD">Series và hoạt hình (thẻ rộng)</option>
-            <option value="HERO_BANNER">Banner lớn</option>
-          </select>
-        </div>
+          <Field>
+            <FieldLabel>Kiểu hiển thị</FieldLabel>
+            <Select
+              items={LAYOUT_OPTIONS}
+              value={formData.layoutType}
+              onValueChange={(value) => value && setFormData(prev => ({ ...prev, layoutType: value as string }))}
+            >
+              <SelectTrigger className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {LAYOUT_OPTIONS.map(option => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
 
-        <div>
-          <label className={adminField.label}>Mô tả</label>
-          <textarea
-            name="description"
-            value={formData.description}
-            onChange={handleChange}
-            className={cn(adminField.textarea, 'min-h-[96px]')}
-            placeholder="Ghi chú nội bộ cho mục này"
-          />
-        </div>
+          <Field>
+            <FieldLabel htmlFor="curated-list-description">Mô tả</FieldLabel>
+            <Textarea
+              id="curated-list-description"
+              name="description"
+              value={formData.description}
+              onChange={handleChange}
+              className="min-h-24"
+              placeholder="Ghi chú nội bộ cho mục này"
+            />
+          </Field>
 
-        <label className="flex items-center gap-3 cursor-pointer text-sm text-admin-secondary hover:text-admin-text transition-colors duration-150 ease-admin">
-          <input
-            type="checkbox"
-            name="isActive"
-            checked={formData.isActive}
-            onChange={handleChange}
-            className={adminField.checkbox}
-          />
-          <span>Hiện trên trang chủ</span>
-        </label>
+          <Field orientation="horizontal" className="rounded-lg border p-4">
+            <FieldContent>
+              <FieldLabel htmlFor="curated-list-active">Hiện trên trang chủ</FieldLabel>
+              <FieldDescription>Tắt để ẩn mục mà không xóa.</FieldDescription>
+            </FieldContent>
+            <Switch
+              id="curated-list-active"
+              checked={formData.isActive}
+              onCheckedChange={(checked) => setFormData(prev => ({ ...prev, isActive: checked }))}
+            />
+          </Field>
+        </FieldGroup>
       </form>
     </AdminModal>
   );

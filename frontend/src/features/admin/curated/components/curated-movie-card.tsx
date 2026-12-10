@@ -12,7 +12,45 @@ import {
     RefreshCw,
 } from 'lucide-react';
 import { cn } from '@/shared/lib/utils';
-import { adminButton, adminField, StatusLabel } from '@/features/admin/components/admin-ui';
+import { Badge } from '@/features/admin/ui/badge';
+import { Button } from '@/features/admin/ui/button';
+import { Checkbox } from '@/features/admin/ui/checkbox';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/features/admin/ui/tooltip';
+
+/** Icon button with a tooltip label. */
+function ActionButton({
+    label,
+    onClick,
+    disabled,
+    destructive,
+    children,
+}: {
+    label: string;
+    onClick: () => void;
+    disabled?: boolean;
+    destructive?: boolean;
+    children: React.ReactNode;
+}) {
+    return (
+        <Tooltip>
+            <TooltipTrigger
+                render={
+                    <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        onClick={onClick}
+                        disabled={disabled}
+                        aria-label={label}
+                        className={cn('text-ad-muted-foreground', destructive && 'hover:bg-ad-destructive/10 hover:text-ad-destructive')}
+                    />
+                }
+            >
+                {children}
+            </TooltipTrigger>
+            <TooltipContent>{label}</TooltipContent>
+        </Tooltip>
+    );
+}
 
 export interface AdminCuratedMovie {
     id: string;
@@ -60,7 +98,6 @@ const CATEGORY_MAP: Record<string, { label: string }> = {
     'USUK': { label: 'Âu Mỹ' },
 };
 
-const metaChip = 'inline-flex items-center h-5 px-1.5 rounded-md bg-admin-raised border border-admin-line text-xs text-admin-secondary';
 
 export function CuratedMovieCard({ 
     movie, 
@@ -98,36 +135,34 @@ export function CuratedMovieCard({
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
             className={cn(
-                "relative group flex flex-col md:flex-row items-center gap-4 p-3 bg-admin-card border rounded-xl transition-colors duration-150 ease-admin",
-                isSelected ? "border-admin-secondary/40" : "border-admin-line hover:border-admin-secondary/20"
+                "relative group flex flex-col md:flex-row items-center gap-4 p-3 bg-ad-card border rounded-xl transition-colors",
+                isSelected ? "border-ad-primary/40 bg-ad-primary/5" : "hover:bg-ad-muted/40"
             )}
         >
             {/* Selection Checkbox */}
             <div className="absolute md:relative top-4 left-4 md:top-auto md:left-auto z-10 flex items-center justify-center flex-shrink-0 p-1.5 -m-1.5">
-                <input
-                    type="checkbox"
+                <Checkbox
                     checked={isSelected}
-                    onChange={(e) => onSelectChange?.(e.target.checked)}
-                    className={cn(adminField.checkbox, 'cursor-pointer')}
+                    onCheckedChange={(checked) => onSelectChange?.(checked)}
                     aria-label="Chọn phim"
                 />
             </div>
 
             {/* Drag Handle & Index */}
-            <div className="hidden md:flex flex-col items-center gap-1 w-6 text-admin-muted">
+            <div className="hidden md:flex flex-col items-center gap-1 w-6 text-ad-muted-foreground">
                 <div
                     onPointerDown={(e) => controls.start(e)}
-                    className="cursor-grab active:cursor-grabbing p-1 hover:text-admin-text transition-colors duration-150 ease-admin"
+                    className="cursor-grab active:cursor-grabbing p-1 hover:text-ad-foreground transition-colors"
                     aria-label="Kéo để sắp xếp"
                 >
-                    <GripVertical className="w-4 h-4" strokeWidth={1.5} />
+                    <GripVertical className="size-4" />
                 </div>
                 <span className="font-admin-mono text-xs tabular-nums">{index + 1}</span>
             </div>
 
             {/* Poster Preview */}
             <div className={cn(
-                "relative w-24 md:w-16 aspect-[2/3] rounded-lg overflow-hidden bg-admin-raised border border-admin-line flex-shrink-0",
+                "relative w-24 md:w-16 aspect-[2/3] rounded-lg overflow-hidden bg-ad-muted border flex-shrink-0",
                 !movie.isActive && "opacity-50"
             )}>
                 {displayMovie.posterUrl ? (
@@ -138,7 +173,7 @@ export function CuratedMovieCard({
                     />
                 ) : (
                     <div className="w-full h-full flex items-center justify-center">
-                        <Film className="w-4 h-4 text-admin-muted" strokeWidth={1.5} />
+                        <Film className="w-4 h-4 text-ad-muted-foreground" strokeWidth={1.5} />
                     </div>
                 )}
             </div>
@@ -146,24 +181,24 @@ export function CuratedMovieCard({
             {/* Info Section */}
             <div className="flex-1 min-w-0 space-y-2">
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <h3 className={cn("text-sm font-medium truncate max-w-[320px]", movie.isActive ? "text-admin-text" : "text-admin-secondary")}>
+                    <h3 className={cn("text-sm font-medium truncate max-w-[320px]", movie.isActive ? "text-ad-foreground" : "text-ad-muted-foreground")}>
                         {displayMovie.title}
                     </h3>
-                    {!movie.isActive && <StatusLabel tone="neutral">Đã ẩn</StatusLabel>}
+                    {!movie.isActive && <Badge variant="secondary">Đã ẩn</Badge>}
                 </div>
 
                 <div className="flex flex-wrap items-center gap-1.5">
-                    <span className={metaChip}>{displayMovie.mediaType === 'TV' ? 'Phim bộ' : 'Phim lẻ'}</span>
-                    {categoryInfo && <span className={metaChip}>{categoryInfo.label}</span>}
-                    {displayMovie.ageRating && <span className={metaChip}>{displayMovie.ageRating}</span>}
-                    {displayMovie.episodeCurrent && <span className={metaChip}>{displayMovie.episodeCurrent}</span>}
+                    <Badge variant="outline" className="font-normal text-ad-muted-foreground">{displayMovie.mediaType === 'TV' ? 'Phim bộ' : 'Phim lẻ'}</Badge>
+                    {categoryInfo && <Badge variant="outline" className="font-normal text-ad-muted-foreground">{categoryInfo.label}</Badge>}
+                    {displayMovie.ageRating && <Badge variant="outline" className="font-normal text-ad-muted-foreground">{displayMovie.ageRating}</Badge>}
+                    {displayMovie.episodeCurrent && <Badge variant="outline" className="font-normal text-ad-muted-foreground">{displayMovie.episodeCurrent}</Badge>}
                     {displayMovie.rating && (
-                        <span className={cn(metaChip, 'font-admin-mono tabular-nums')}>{displayMovie.rating.toFixed(1)}</span>
+                        <Badge variant="outline" className="font-admin-mono font-normal tabular-nums text-ad-muted-foreground">{displayMovie.rating.toFixed(1)}</Badge>
                     )}
-                    {displayMovie.trailerUrl && <span className={metaChip}>Có trailer</span>}
+                    {displayMovie.trailerUrl && <Badge variant="outline" className="font-normal text-ad-muted-foreground">Có trailer</Badge>}
                 </div>
 
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-admin-mono text-xs text-admin-muted">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-admin-mono text-xs text-ad-muted-foreground">
                     {displayMovie.slug && <span className="truncate max-w-[280px]">{displayMovie.slug}</span>}
                     {displayMovie.externalId && <span>TMDB {displayMovie.externalId}</span>}
                     {displayMovie.genres && displayMovie.genres.length > 0 && (
@@ -174,41 +209,29 @@ export function CuratedMovieCard({
                     )}
                 </div>
 
-                <p className="text-xs text-admin-muted line-clamp-1 max-w-xl">
+                <p className="text-xs text-ad-muted-foreground line-clamp-1 max-w-xl">
                     {displayMovie.description || "Chưa có mô tả"}
                 </p>
             </div>
 
             {/* Actions */}
-            <div className="flex items-center gap-1 mt-2 md:mt-0 shrink-0">
-                <button
+            <div className="flex items-center gap-0.5 mt-2 md:mt-0 shrink-0">
+                <ActionButton
+                    label={displayMovie.slug ? 'Đồng bộ từ KKPhim' : 'Không có slug để đồng bộ'}
                     onClick={handleRefresh}
                     disabled={isRefreshing || !displayMovie.slug}
-                    title={displayMovie.slug ? 'Đồng bộ từ KKPhim' : 'Không có slug để đồng bộ'}
-                    aria-label="Đồng bộ từ KKPhim"
-                    className={adminButton.icon}
                 >
-                    <RefreshCw className={cn("w-4 h-4", isRefreshing && "animate-spin")} strokeWidth={1.5} />
-                </button>
-                <button
-                    onClick={onToggleActive}
-                    title={movie.isActive ? "Ẩn phim" : "Hiện phim"}
-                    aria-label={movie.isActive ? "Ẩn phim" : "Hiện phim"}
-                    className={adminButton.icon}
-                >
-                    {movie.isActive ? <Eye className="w-4 h-4" strokeWidth={1.5} /> : <EyeOff className="w-4 h-4" strokeWidth={1.5} />}
-                </button>
-                <button onClick={onEdit} title="Chỉnh sửa" aria-label="Chỉnh sửa" className={adminButton.icon}>
-                    <Edit2 className="w-4 h-4" strokeWidth={1.5} />
-                </button>
-                <button
-                    onClick={onDelete}
-                    title="Xóa khỏi danh sách"
-                    aria-label="Xóa khỏi danh sách"
-                    className={cn(adminButton.icon, 'hover:text-admin-negative')}
-                >
-                    <Trash2 className="w-4 h-4" strokeWidth={1.5} />
-                </button>
+                    <RefreshCw className={cn(isRefreshing && "animate-spin")} />
+                </ActionButton>
+                <ActionButton label={movie.isActive ? "Ẩn phim" : "Hiện phim"} onClick={onToggleActive}>
+                    {movie.isActive ? <Eye /> : <EyeOff />}
+                </ActionButton>
+                <ActionButton label="Chỉnh sửa" onClick={onEdit}>
+                    <Edit2 />
+                </ActionButton>
+                <ActionButton label="Xóa khỏi danh sách" onClick={onDelete} destructive>
+                    <Trash2 />
+                </ActionButton>
             </div>
         </Reorder.Item>
     );

@@ -3,16 +3,14 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { Plus, Settings2, Loader2 } from 'lucide-react';
-import { cn } from '@/shared/lib/utils';
-import {
-    AdminEmpty,
-    AdminModal,
-    AdminPageHeader,
-    AdminPanel,
-    adminButton,
-    adminField,
-    adminSurface,
-} from '@/features/admin/components/admin-ui';
+import { AdminEmpty, AdminModal, AdminPageHeader } from '@/features/admin/components/admin-ui';
+import { Badge } from '@/features/admin/ui/badge';
+import { Button } from '@/features/admin/ui/button';
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/features/admin/ui/card';
+import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/features/admin/ui/field';
+import { Input } from '@/features/admin/ui/input';
+import { Tabs, TabsList, TabsTrigger } from '@/features/admin/ui/tabs';
+import { ToggleGroup, ToggleGroupItem } from '@/features/admin/ui/toggle-group';
 import { toast } from 'sonner';
 import { reviewService } from '@/features/reviews/api/review.service';
 import { reviewSectionService, ReviewSection } from '@/features/reviews/api/review-section.service';
@@ -119,51 +117,51 @@ export default function AdminReviewsListPage() {
     };
 
     return (
-        <div className="space-y-8">
+        <div className="space-y-6">
             {/* Edit Section Modal */}
             {editingSection && (
                 <AdminModal
                     open
                     onClose={() => setEditingSection(null)}
                     title="Sửa section"
+                    description="Đổi tên, màu nền và kiểu layout của khối."
                     size="sm"
                     footer={
                         <>
-                            <button onClick={() => setEditingSection(null)} className={adminButton.ghost}>
+                            <Button variant="outline" onClick={() => setEditingSection(null)}>
                                 Hủy
-                            </button>
-                            <button onClick={handleUpdateSection} className={adminButton.primary}>
-                                Lưu thay đổi
-                            </button>
+                            </Button>
+                            <Button onClick={handleUpdateSection}>Lưu thay đổi</Button>
                         </>
                     }
                 >
-                    <div className="space-y-5">
-                        <div>
-                            <label className={adminField.label}>Tên hiển thị</label>
-                            <input
+                    <FieldGroup>
+                        <Field>
+                            <FieldLabel htmlFor="edit-section-name">Tên hiển thị</FieldLabel>
+                            <Input
+                                id="edit-section-name"
                                 type="text"
                                 value={editingSection.name}
                                 onChange={(e) => setEditingSection({ ...editingSection, name: e.target.value })}
-                                className={adminField.input}
                             />
-                        </div>
-                        <div>
-                            <label className={adminField.label}>Màu nền</label>
+                        </Field>
+                        <Field>
+                            <FieldLabel htmlFor="edit-section-color">Màu nền</FieldLabel>
                             <ColorField
+                                id="edit-section-color"
                                 value={editingSection.backgroundColor || ''}
                                 onChange={(value) => setEditingSection({ ...editingSection, backgroundColor: value })}
                             />
-                            <p className={adminField.hint}>Mã hex, ví dụ #a78bfa, #ff6b6b, #ffffff</p>
-                        </div>
-                        <div>
-                            <label className={adminField.label}>Kiểu layout</label>
+                            <FieldDescription>Mã hex, ví dụ #a78bfa, #ff6b6b, #ffffff</FieldDescription>
+                        </Field>
+                        <Field>
+                            <FieldLabel>Kiểu layout</FieldLabel>
                             <LayoutPicker
                                 value={editingSection.layoutType}
                                 onChange={(type) => setEditingSection({ ...editingSection, layoutType: type })}
                             />
-                        </div>
-                    </div>
+                        </Field>
+                    </FieldGroup>
                 </AdminModal>
             )}
 
@@ -172,57 +170,50 @@ export default function AdminReviewsListPage() {
                 description="Sắp xếp các khối layout và bài viết trên trang chủ PheREVIEWS."
                 actions={
                     <>
-                        <button className={adminButton.icon} aria-label="Cài đặt">
-                            <Settings2 className="w-[18px] h-[18px]" strokeWidth={1.5} />
-                        </button>
-                        <Link href="/admin/reviews/new" className={adminButton.primary}>
-                            <Plus className="w-4 h-4" strokeWidth={1.5} />
+                        <Button variant="outline" size="icon" aria-label="Cài đặt">
+                            <Settings2 />
+                        </Button>
+                        <Button nativeButton={false} render={<Link href="/admin/reviews/new" />}>
+                            <Plus />
                             Viết bài mới
-                        </Link>
+                        </Button>
                     </>
                 }
             />
 
             {/* Main Category Tabs */}
-            <div className="flex gap-1 border-b border-admin-line overflow-x-auto no-scrollbar" role="tablist">
-                {categories.map((cat) => {
-                    const isActive = activeTab === cat.slug;
-                    return (
-                        <button
-                            key={cat.id}
-                            role="tab"
-                            aria-selected={isActive}
-                            onClick={() => setActiveTab(cat.slug)}
-                            className={cn(
-                                'relative h-10 px-4 text-sm shrink-0 transition-colors duration-150 ease-admin',
-                                isActive ? 'text-admin-text' : 'text-admin-muted hover:text-admin-secondary'
-                            )}
-                        >
-                            {cat.name}
-                            {isActive && <span className="absolute bottom-0 left-4 right-4 h-0.5 rounded-full bg-admin-accent" />}
-                        </button>
-                    );
-                })}
-            </div>
+            <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as string)}>
+                <div className="no-scrollbar overflow-x-auto border-b">
+                    <TabsList variant="line" className="h-10">
+                        {categories.map((cat) => (
+                            <TabsTrigger key={cat.id} value={cat.slug} className="flex-none px-3">
+                                {cat.name}
+                            </TabsTrigger>
+                        ))}
+                    </TabsList>
+                </div>
+            </Tabs>
 
             {loading ? (
-                <div className="py-20 flex items-center justify-center gap-2 text-sm text-admin-muted">
-                    <Loader2 className="w-4 h-4 animate-spin" strokeWidth={1.5} />
+                <div className="flex items-center justify-center gap-2 py-20 text-sm text-ad-muted-foreground">
+                    <Loader2 className="size-4 animate-spin" />
                     Đang tải
                 </div>
             ) : (
-                <div className="grid grid-cols-1 lg:grid-cols-3 lg:items-start gap-6">
+                <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:items-start">
                     {/* Sections List (2/3 width) */}
-                    <div className="lg:col-span-2 space-y-4">
+                    <div className="space-y-4 lg:col-span-2">
                         <div className="flex items-center justify-between">
-                            <h2 className="flex items-center gap-2 text-base font-medium text-admin-text">
+                            <h2 className="flex items-center gap-2 text-base font-semibold text-ad-foreground">
                                 Cấu trúc layout
-                                <span className={cn(adminSurface.mono, 'text-sm font-normal text-admin-muted')}>{sections.length}</span>
+                                <Badge variant="secondary" className="font-admin-mono tabular-nums">
+                                    {sections.length}
+                                </Badge>
                             </h2>
-                            <button onClick={() => setIsCreatingSection(true)} className={cn(adminButton.ghost, adminButton.sm)}>
-                                <Plus className="w-4 h-4" strokeWidth={1.5} />
+                            <Button variant="outline" size="sm" onClick={() => setIsCreatingSection(true)}>
+                                <Plus />
                                 Thêm section
-                            </button>
+                            </Button>
                         </div>
 
                         <SectionList
@@ -234,72 +225,84 @@ export default function AdminReviewsListPage() {
                         />
 
                         {isCreatingSection && (
-                            <AdminPanel title="Section mới">
-                                <div className="space-y-5">
-                                    <div>
-                                        <label className={adminField.label}>Tên hiển thị</label>
-                                        <input
-                                            type="text"
-                                            value={newSectionName}
-                                            onChange={(e) => setNewSectionName(e.target.value)}
-                                            placeholder="Ví dụ: Phim mới cập nhật"
-                                            className={adminField.input}
-                                        />
-                                    </div>
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                                        <div>
-                                            <label className={adminField.label}>Kiểu layout</label>
-                                            <LayoutPicker value={newSectionLayout} onChange={setNewSectionLayout} />
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle>Section mới</CardTitle>
+                                    <CardDescription>Khối mới được thêm vào cuối chuyên mục đang chọn.</CardDescription>
+                                </CardHeader>
+                                <CardContent>
+                                    <FieldGroup>
+                                        <Field>
+                                            <FieldLabel htmlFor="new-section-name">Tên hiển thị</FieldLabel>
+                                            <Input
+                                                id="new-section-name"
+                                                type="text"
+                                                value={newSectionName}
+                                                onChange={(e) => setNewSectionName(e.target.value)}
+                                                placeholder="Ví dụ: Phim mới cập nhật"
+                                            />
+                                        </Field>
+                                        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+                                            <Field>
+                                                <FieldLabel>Kiểu layout</FieldLabel>
+                                                <LayoutPicker value={newSectionLayout} onChange={setNewSectionLayout} />
+                                            </Field>
+                                            <Field>
+                                                <FieldLabel htmlFor="new-section-color">Màu nền</FieldLabel>
+                                                <ColorField id="new-section-color" value={newSectionColor} onChange={setNewSectionColor} />
+                                            </Field>
                                         </div>
-                                        <div>
-                                            <label className={adminField.label}>Màu nền</label>
-                                            <ColorField value={newSectionColor} onChange={setNewSectionColor} />
-                                        </div>
-                                    </div>
-                                    <div className="flex items-center justify-end gap-2 pt-1">
-                                        <button onClick={() => setIsCreatingSection(false)} className={adminButton.ghost}>
-                                            Hủy
-                                        </button>
-                                        <button onClick={handleCreateSection} className={adminButton.primary}>
-                                            Tạo section
-                                        </button>
-                                    </div>
-                                </div>
-                            </AdminPanel>
+                                    </FieldGroup>
+                                </CardContent>
+                                <CardFooter className="justify-end gap-2 border-t">
+                                    <Button variant="outline" onClick={() => setIsCreatingSection(false)}>
+                                        Hủy
+                                    </Button>
+                                    <Button onClick={handleCreateSection}>Tạo section</Button>
+                                </CardFooter>
+                            </Card>
                         )}
 
                         {sections.length === 0 && !isCreatingSection && (
                             <AdminEmpty
                                 title="Chuyên mục này chưa có khối layout nào"
                                 action={
-                                    <button onClick={() => setIsCreatingSection(true)} className={adminButton.secondary}>
-                                        <Plus className="w-4 h-4" strokeWidth={1.5} />
+                                    <Button variant="outline" onClick={() => setIsCreatingSection(true)}>
+                                        <Plus />
                                         Thêm layout đầu tiên
-                                    </button>
+                                    </Button>
                                 }
                             />
                         )}
                     </div>
 
                     {/* Quick View / Help (1/3 width) */}
-                    <AdminPanel title="Hướng dẫn">
-                        <ol className="space-y-3 text-sm text-admin-secondary leading-6">
-                            {[
-                                'Chọn tab chuyên mục cần quản lý (Review, Top, What to Watch).',
-                                'Kéo thả các section để đổi thứ tự hiển thị trên web.',
-                                'Mỗi section có kiểu layout riêng (Spotlight, Grid…).',
-                                'Bấm “Thêm bài” trong từng section để viết nội dung cho khối đó.',
-                            ].map((step, i) => (
-                                <li key={i} className="flex gap-3">
-                                    <span className={cn(adminSurface.mono, 'text-admin-muted')}>{i + 1}</span>
-                                    <span>{step}</span>
-                                </li>
-                            ))}
-                        </ol>
-                        <p className="mt-5 pt-4 border-t border-admin-line text-sm text-admin-muted leading-6">
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>Hướng dẫn</CardTitle>
+                            <CardDescription>Cách sắp xếp trang PheREVIEWS.</CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                            <ol className="space-y-3 text-sm leading-6 text-ad-foreground/85">
+                                {[
+                                    'Chọn tab chuyên mục cần quản lý (Review, Top, What to Watch).',
+                                    'Kéo thả các section để đổi thứ tự hiển thị trên web.',
+                                    'Mỗi section có kiểu layout riêng (Spotlight, Grid…).',
+                                    'Bấm “Thêm bài” trong từng section để viết nội dung cho khối đó.',
+                                ].map((step, i) => (
+                                    <li key={i} className="flex gap-3">
+                                        <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-ad-primary/10 font-admin-mono text-xs tabular-nums text-ad-primary">
+                                            {i + 1}
+                                        </span>
+                                        <span>{step}</span>
+                                    </li>
+                                ))}
+                            </ol>
+                        </CardContent>
+                        <CardFooter className="border-t text-sm leading-6 text-ad-muted-foreground">
                             Spotlight hợp với bài nổi bật. Grid hợp với danh sách phim mới cập nhật.
-                        </p>
-                    </AdminPanel>
+                        </CardFooter>
+                    </Card>
                 </div>
             )}
         </div>
@@ -315,45 +318,43 @@ const LAYOUT_TYPES: { value: string; label: string }[] = [
 
 function LayoutPicker({ value, onChange }: { value: string; onChange: (type: string) => void }) {
     return (
-        <div className="grid grid-cols-2 gap-2">
-            {LAYOUT_TYPES.map((type) => {
-                const isActive = value === type.value;
-                return (
-                    <button
-                        key={type.value}
-                        type="button"
-                        aria-pressed={isActive}
-                        onClick={() => onChange(type.value)}
-                        className={cn(
-                            'h-9 rounded-lg border text-sm transition-colors duration-150 ease-admin',
-                            isActive
-                                ? 'bg-admin-raised border-admin-secondary/40 text-admin-text'
-                                : 'bg-admin-card border-admin-line text-admin-muted hover:text-admin-secondary'
-                        )}
-                    >
-                        {type.label}
-                    </button>
-                );
-            })}
-        </div>
+        <ToggleGroup
+            variant="outline"
+            value={[value]}
+            onValueChange={(next) => {
+                if (next.length > 0) onChange(next[next.length - 1] as string);
+            }}
+            className="grid w-full grid-cols-2"
+        >
+            {LAYOUT_TYPES.map((type) => (
+                <ToggleGroupItem
+                    key={type.value}
+                    value={type.value}
+                    className="w-full data-pressed:border-ad-primary/40 data-pressed:bg-ad-primary/10 data-pressed:text-ad-foreground"
+                >
+                    {type.label}
+                </ToggleGroupItem>
+            ))}
+        </ToggleGroup>
     );
 }
 
-function ColorField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+function ColorField({ id, value, onChange }: { id?: string; value: string; onChange: (value: string) => void }) {
     return (
         <div className="flex gap-2">
-            <input
+            <Input
+                id={id}
                 type="text"
                 value={value}
                 onChange={(e) => onChange(e.target.value)}
                 placeholder="#ffffff"
-                className={cn(adminField.input, 'flex-1 font-admin-mono')}
+                className="flex-1 font-admin-mono"
             />
             <input
                 type="color"
                 value={value || '#ffffff'}
                 onChange={(e) => onChange(e.target.value)}
-                className="w-9 h-9 shrink-0 rounded-lg bg-admin-card border border-admin-line cursor-pointer p-1"
+                className="size-9 shrink-0 cursor-pointer rounded-md border border-ad-input bg-ad-input/30 p-1"
                 aria-label="Chọn màu"
             />
         </div>

@@ -1,23 +1,22 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { Search, Loader2, RefreshCw } from 'lucide-react';
+import { Search, Loader2, RefreshCw, Users, Crown, UserRound, ShieldCheck } from 'lucide-react';
 import { apiClient } from '@/shared/lib/api';
 import { toast } from 'sonner';
 import { cn } from '@/shared/lib/utils';
 import { User, UserTier } from '@/types';
-import {
-    AdminEmpty,
-    AdminPageHeader,
-    AdminStat,
-    StatusDot,
-    adminButton,
-    adminField,
-    adminSurface,
-} from './admin-ui';
+import { AdminEmpty, AdminPageHeader, StatusLabel } from './admin-ui';
+import { AdminDataTable, SortableHeader, type ColumnDef } from './admin-data-table';
+import { Avatar, AvatarFallback, AvatarImage } from '@/features/admin/ui/avatar';
+import { Badge } from '@/features/admin/ui/badge';
+import { Button } from '@/features/admin/ui/button';
+import { Card, CardContent, CardHeader } from '@/features/admin/ui/card';
+import { Input } from '@/features/admin/ui/input';
+import { ToggleGroup, ToggleGroupItem } from '@/features/admin/ui/toggle-group';
 
-/** Segmented filter control (one selected option, raised surface). */
-function Segmented<T extends string>({
+/** Single-choice filter on AdminCN ToggleGroup. */
+function FilterToggle<T extends string>({
     options,
     value,
     onChange,
@@ -29,76 +28,45 @@ function Segmented<T extends string>({
     label: string;
 }) {
     return (
-        <div role="group" aria-label={label} className="flex items-center gap-0.5 p-0.5 bg-admin-card border border-admin-line rounded-lg">
+        <ToggleGroup
+            aria-label={label}
+            variant="outline"
+            spacing={0}
+            value={[value]}
+            onValueChange={(next) => {
+                const picked = next[next.length - 1] as T | undefined;
+                if (picked) onChange(picked);
+            }}
+        >
             {options.map((o) => (
-                <button
-                    key={o.id}
-                    onClick={() => onChange(o.id)}
-                    aria-pressed={value === o.id}
-                    className={cn(
-                        'h-8 px-3 text-sm rounded-md transition-colors duration-150 ease-admin',
-                        value === o.id
-                            ? 'bg-admin-raised text-admin-text shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]'
-                            : 'text-admin-muted hover:text-admin-secondary'
-                    )}
-                >
+                <ToggleGroupItem key={o.id} value={o.id} className="px-3 aria-pressed:text-ad-foreground text-ad-muted-foreground">
                     {o.label}
-                </button>
+                </ToggleGroupItem>
             ))}
-        </div>
+        </ToggleGroup>
     );
 }
 
 function UserAvatar({ user }: { user: User }) {
     return (
-        <div className="w-8 h-8 rounded-full bg-admin-raised border border-admin-line flex items-center justify-center overflow-hidden shrink-0">
-            {user.avatar ? (
-                <img
-                    src={user.avatar}
-                    alt={user.name || user.email}
-                    className="w-full h-full object-cover"
-                    onError={(e) => {
-                        (e.target as HTMLImageElement).src = `https://api.dicebear.com/7.x/initials/svg?seed=${user.name || user.email}&backgroundColor=e50914&textColor=white`;
-                    }}
-                />
-            ) : (
-                <span className="text-xs text-admin-secondary uppercase">
-                    {(user.name || user.email).substring(0, 2)}
-                </span>
-            )}
-        </div>
+        <Avatar>
+            {user.avatar && <AvatarImage src={user.avatar} alt={user.name || user.email} />}
+            <AvatarFallback className="text-xs uppercase">{(user.name || user.email).substring(0, 2)}</AvatarFallback>
+        </Avatar>
     );
 }
 
-function TierLabel({ isPro }: { isPro: boolean }) {
+function StatCard({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
     return (
-        <span className="inline-flex items-center gap-2 text-sm text-admin-secondary">
-            <StatusDot tone={isPro ? 'positive' : 'neutral'} />
-            {isPro ? 'PRO' : 'Miễn phí'}
-        </span>
-    );
-}
-
-function TierButton({
-    isPro,
-    isUpdating,
-    onClick,
-    className,
-}: {
-    isPro: boolean;
-    isUpdating: boolean;
-    onClick: () => void;
-    className?: string;
-}) {
-    return (
-        <button
-            onClick={onClick}
-            disabled={isUpdating}
-            className={cn(adminButton.secondary, adminButton.sm, isPro && 'text-admin-secondary', className)}
-        >
-            {isUpdating && <Loader2 className="w-4 h-4 animate-spin text-admin-muted" strokeWidth={1.5} />}
-            <span>{isPro ? 'Hạ xuống miễn phí' : 'Nâng lên PRO'}</span>
-        </button>
+        <Card>
+            <CardHeader className="flex items-center gap-2">
+                <div className="flex size-8 shrink-0 items-center justify-center rounded-sm bg-ad-primary/10 text-ad-primary">{icon}</div>
+                <span className="font-admin-mono text-2xl font-semibold tabular-nums">{value}</span>
+            </CardHeader>
+            <CardContent>
+                <span className="text-sm text-ad-muted-foreground">{label}</span>
+            </CardContent>
+        </Card>
     );
 }
 
@@ -185,179 +153,157 @@ export function UsersManagementClient() {
     const freeUsers = users.filter(u => !u.tier || u.tier === 'FREE').length;
     const adminUsers = users.filter(u => u.role === 'ADMIN').length;
 
+    const columns: ColumnDef<User>[] = [
+        {
+            id: 'member',
+            accessorFn: (u) => u.name || '',
+            header: ({ column }) => <SortableHeader column={column} title="Thành viên" />,
+            cell: ({ row }) => (
+                <div className="flex items-center gap-3">
+                    <UserAvatar user={row.original} />
+                    <div className="min-w-0">
+                        <p className="truncate text-sm font-medium text-ad-foreground">{row.original.name || 'Chưa đặt tên'}</p>
+                        <p className="max-w-[220px] truncate font-admin-mono text-xs text-ad-muted-foreground">{row.original.id}</p>
+                    </div>
+                </div>
+            ),
+        },
+        {
+            accessorKey: 'email',
+            header: ({ column }) => <SortableHeader column={column} title="Email" />,
+            cell: ({ row }) => <span className="text-ad-muted-foreground">{row.original.email}</span>,
+        },
+        {
+            accessorKey: 'role',
+            header: 'Vai trò',
+            cell: ({ row }) =>
+                row.original.role === 'ADMIN' ? <Badge>Quản trị</Badge> : <Badge variant="outline">Người dùng</Badge>,
+        },
+        {
+            id: 'tier',
+            accessorFn: (u) => u.tier || 'FREE',
+            header: ({ column }) => <SortableHeader column={column} title="Gói" />,
+            cell: ({ row }) =>
+                row.original.tier === 'PRO' ? (
+                    <StatusLabel tone="positive">PRO</StatusLabel>
+                ) : (
+                    <StatusLabel tone="neutral">Miễn phí</StatusLabel>
+                ),
+        },
+        {
+            id: 'actions',
+            header: () => <span className="block text-right">Thao tác</span>,
+            cell: ({ row }) => {
+                const user = row.original;
+                const isPro = user.tier === 'PRO';
+                if (user.role === 'ADMIN') {
+                    return <span className="block text-right text-xs text-ad-muted-foreground">Không đổi gói quản trị</span>;
+                }
+                const isUpdating = updatingUserId === user.id;
+                return (
+                    <div className="flex justify-end">
+                        <Button
+                            variant={isPro ? 'outline' : 'default'}
+                            size="sm"
+                            disabled={isUpdating}
+                            onClick={() => handleUpdateTier(user.id, user.tier as UserTier | undefined)}
+                        >
+                            {isUpdating && <Loader2 className="animate-spin" />}
+                            {isPro ? 'Hạ xuống miễn phí' : 'Nâng lên PRO'}
+                        </Button>
+                    </div>
+                );
+            },
+        },
+    ];
+
+    const statValue = (n: number) => (isLoading && users.length === 0 ? '—' : n.toLocaleString('vi-VN'));
 
     return (
-        <div className="space-y-8">
+        <div className="space-y-6">
             <AdminPageHeader
                 title="Người dùng"
                 description="Xem thành viên, đổi gói PRO và kiểm tra quyền tài khoản."
                 actions={
-                    <button onClick={fetchUsers} disabled={isLoading} className={adminButton.secondary}>
-                        <RefreshCw className={cn('w-4 h-4 text-admin-muted', isLoading && 'animate-spin')} strokeWidth={1.5} />
-                        <span>Làm mới</span>
-                    </button>
+                    <Button variant="outline" onClick={fetchUsers} disabled={isLoading}>
+                        <RefreshCw className={cn(isLoading && 'animate-spin')} />
+                        Làm mới
+                    </Button>
                 }
             />
 
-            <section className={cn(adminSurface.panel, 'grid grid-cols-2 lg:grid-cols-4 divide-admin-line lg:divide-x')}>
-                {[
-                    { name: 'Tổng thành viên', value: totalUsers },
-                    { name: 'Gói PRO', value: proUsers },
-                    { name: 'Gói miễn phí', value: freeUsers },
-                    { name: 'Quản trị viên', value: adminUsers },
-                ].map((stat) => (
-                    <div key={stat.name} className="px-6 py-5">
-                        <AdminStat label={stat.name} value={isLoading && users.length === 0 ? '—' : stat.value.toLocaleString('vi-VN')} />
-                    </div>
-                ))}
-            </section>
-
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-                <label className="relative flex-1 max-w-md">
-                    <span className="sr-only">Tìm thành viên</span>
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-admin-muted pointer-events-none" strokeWidth={1.5} />
-                    <input
-                        type="text"
-                        placeholder="Tìm theo tên, email hoặc ID"
-                        value={searchTerm}
-                        onChange={(e) => setSearchTerm(e.target.value)}
-                        className={cn(adminField.input, 'pl-9')}
-                    />
-                </label>
-
-                <div className="flex flex-wrap items-center gap-2">
-                    <Segmented
-                        label="Lọc theo gói"
-                        value={selectedTier}
-                        onChange={setSelectedTier}
-                        options={[
-                            { id: 'ALL', label: 'Mọi gói' },
-                            { id: 'FREE', label: 'Miễn phí' },
-                            { id: 'PRO', label: 'PRO' },
-                        ]}
-                    />
-                    <Segmented
-                        label="Lọc theo vai trò"
-                        value={selectedRole}
-                        onChange={setSelectedRole}
-                        options={[
-                            { id: 'ALL', label: 'Mọi vai trò' },
-                            { id: 'USER', label: 'Người dùng' },
-                            { id: 'ADMIN', label: 'Quản trị' },
-                        ]}
-                    />
-                </div>
+            <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-4">
+                <StatCard icon={<Users className="size-4" />} label="Tổng thành viên" value={statValue(totalUsers)} />
+                <StatCard icon={<Crown className="size-4" />} label="Gói PRO" value={statValue(proUsers)} />
+                <StatCard icon={<UserRound className="size-4" />} label="Gói miễn phí" value={statValue(freeUsers)} />
+                <StatCard icon={<ShieldCheck className="size-4" />} label="Quản trị viên" value={statValue(adminUsers)} />
             </div>
 
-            {isLoading && users.length === 0 ? (
-                <div className={cn(adminSurface.panel, 'py-20 flex items-center justify-center gap-3 text-sm text-admin-muted')}>
-                    <Loader2 className="w-4 h-4 animate-spin" strokeWidth={1.5} />
-                    Đang tải danh sách thành viên
-                </div>
-            ) : isError ? (
-                <AdminEmpty
-                    title="Không tải được danh sách thành viên"
-                    description="Kiểm tra kết nối tới server rồi thử lại."
-                    action={
-                        <button onClick={fetchUsers} className={adminButton.secondary}>
-                            Thử lại
-                        </button>
-                    }
-                />
-            ) : filteredUsers.length === 0 ? (
-                <AdminEmpty title="Không có thành viên khớp bộ lọc" description="Đổi từ khoá hoặc bỏ bớt bộ lọc." />
-            ) : (
-                <div className={cn(adminSurface.panel, 'overflow-hidden')}>
-                    {/* Desktop table */}
-                    <div className="hidden md:block overflow-x-auto">
-                        <table className="w-full border-collapse">
-                            <thead>
-                                <tr>
-                                    <th className={cn(adminSurface.tableHead, 'pl-6')}>Thành viên</th>
-                                    <th className={adminSurface.tableHead}>Email</th>
-                                    <th className={adminSurface.tableHead}>Vai trò</th>
-                                    <th className={adminSurface.tableHead}>Gói</th>
-                                    <th className={cn(adminSurface.tableHead, 'text-right pr-6')}>Thao tác</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {filteredUsers.map((user) => {
-                                    const isPro = user.tier === 'PRO';
-                                    const isAdmin = user.role === 'ADMIN';
-                                    const isUpdating = updatingUserId === user.id;
+            <Card className="py-0">
+                <div className="flex flex-col gap-3 border-b px-6 py-4 lg:flex-row lg:items-center lg:justify-between">
+                    <label className="relative w-full max-w-sm">
+                        <span className="sr-only">Tìm thành viên</span>
+                        <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-ad-muted-foreground" />
+                        <Input
+                            type="text"
+                            placeholder="Tìm theo tên, email hoặc ID"
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                            className="pl-8"
+                        />
+                    </label>
 
-                                    return (
-                                        <tr key={user.id} className={adminSurface.row}>
-                                            <td className={cn(adminSurface.tableCell, 'pl-6')}>
-                                                <div className="flex items-center gap-3">
-                                                    <UserAvatar user={user} />
-                                                    <div className="min-w-0">
-                                                        <p className="text-sm text-admin-text truncate">{user.name || 'Chưa đặt tên'}</p>
-                                                        <p className="font-admin-mono text-xs text-admin-muted truncate max-w-[220px]">{user.id}</p>
-                                                    </div>
-                                                </div>
-                                            </td>
-                                            <td className={adminSurface.tableCell}>{user.email}</td>
-                                            <td className={adminSurface.tableCell}>{isAdmin ? 'Quản trị' : 'Người dùng'}</td>
-                                            <td className={adminSurface.tableCell}>
-                                                <TierLabel isPro={isPro} />
-                                            </td>
-                                            <td className={cn(adminSurface.tableCell, 'text-right pr-6')}>
-                                                {isAdmin ? (
-                                                    <span className="text-xs text-admin-muted">Không đổi gói quản trị</span>
-                                                ) : (
-                                                    <TierButton
-                                                        isPro={isPro}
-                                                        isUpdating={isUpdating}
-                                                        onClick={() => handleUpdateTier(user.id, user.tier as UserTier | undefined)}
-                                                    />
-                                                )}
-                                            </td>
-                                        </tr>
-                                    );
-                                })}
-                            </tbody>
-                        </table>
-                    </div>
-
-                    {/* Mobile cards */}
-                    <div className="divide-y divide-admin-line md:hidden">
-                        {filteredUsers.map((user) => {
-                            const isPro = user.tier === 'PRO';
-                            const isAdmin = user.role === 'ADMIN';
-                            const isUpdating = updatingUserId === user.id;
-
-                            return (
-                                <div key={user.id} className="p-4 space-y-3">
-                                    <div className="flex items-start justify-between gap-3">
-                                        <div className="flex items-center gap-3 min-w-0">
-                                            <UserAvatar user={user} />
-                                            <div className="min-w-0">
-                                                <p className="text-sm text-admin-text truncate">{user.name || 'Chưa đặt tên'}</p>
-                                                <p className="text-xs text-admin-muted truncate">{user.email}</p>
-                                            </div>
-                                        </div>
-                                        <span className="text-xs text-admin-muted shrink-0">{isAdmin ? 'Quản trị' : 'Người dùng'}</span>
-                                    </div>
-
-                                    <div className="flex items-center justify-between">
-                                        <TierLabel isPro={isPro} />
-                                        {isAdmin ? (
-                                            <span className="text-xs text-admin-muted">Quản trị</span>
-                                        ) : (
-                                            <TierButton
-                                                isPro={isPro}
-                                                isUpdating={isUpdating}
-                                                onClick={() => handleUpdateTier(user.id, user.tier)}
-                                            />
-                                        )}
-                                    </div>
-                                </div>
-                            );
-                        })}
+                    <div className="flex flex-wrap items-center gap-2">
+                        <FilterToggle
+                            label="Lọc theo gói"
+                            value={selectedTier}
+                            onChange={setSelectedTier}
+                            options={[
+                                { id: 'ALL', label: 'Mọi gói' },
+                                { id: 'FREE', label: 'Miễn phí' },
+                                { id: 'PRO', label: 'PRO' },
+                            ]}
+                        />
+                        <FilterToggle
+                            label="Lọc theo vai trò"
+                            value={selectedRole}
+                            onChange={setSelectedRole}
+                            options={[
+                                { id: 'ALL', label: 'Mọi vai trò' },
+                                { id: 'USER', label: 'Người dùng' },
+                                { id: 'ADMIN', label: 'Quản trị' },
+                            ]}
+                        />
                     </div>
                 </div>
-            )}
+
+                {isLoading && users.length === 0 ? (
+                    <div className="flex items-center justify-center gap-3 py-20 text-sm text-ad-muted-foreground">
+                        <Loader2 className="size-4 animate-spin" />
+                        Đang tải danh sách thành viên
+                    </div>
+                ) : isError ? (
+                    <div className="p-6">
+                        <AdminEmpty
+                            title="Không tải được danh sách thành viên"
+                            description="Kiểm tra kết nối tới server rồi thử lại."
+                            action={
+                                <Button variant="outline" onClick={fetchUsers}>
+                                    Thử lại
+                                </Button>
+                            }
+                        />
+                    </div>
+                ) : (
+                    <AdminDataTable
+                        data={filteredUsers}
+                        columns={columns}
+                        getRowId={(u) => u.id}
+                        unit="thành viên"
+                        emptyText="Không có thành viên khớp bộ lọc. Đổi từ khoá hoặc bỏ bớt bộ lọc."
+                    />
+                )}
+            </Card>
         </div>
     );
 }

@@ -2,20 +2,30 @@
 
 import React, { useState } from 'react';
 import { Reorder, useDragControls } from 'framer-motion';
-import { 
-    Edit2, 
-    Trash2, 
-    Eye, 
-    EyeOff, 
-    GripVertical, 
-    Film, 
-    Tv, 
+import {
+    Edit2,
+    Trash2,
+    GripVertical,
+    Film,
+    Tv,
     Hash,
-    RefreshCw
+    RefreshCw,
+    MoreHorizontal,
 } from 'lucide-react';
 import { cn } from '@/shared/lib/utils';
 import { AdminTopBanner } from './banner-management-client';
-import { adminButton } from '@/features/admin/components/admin-ui';
+import { Badge } from '@/features/admin/ui/badge';
+import { Button } from '@/features/admin/ui/button';
+import { Switch } from '@/features/admin/ui/switch';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/features/admin/ui/tooltip';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuGroup,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from '@/features/admin/ui/dropdown-menu';
 
 interface BannerCardProps {
     banner: AdminTopBanner;
@@ -49,116 +59,136 @@ export function BannerCard({ banner, index, onEdit, onDelete, onToggleActive, on
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
             className={cn(
-                'flex flex-col md:flex-row md:items-center gap-4 p-3 bg-admin-card border border-admin-line rounded-2xl transition-colors duration-150 ease-admin hover:border-white/15',
+                'flex flex-col gap-4 rounded-xl bg-ad-card p-3 text-ad-card-foreground shadow-xs ring-1 ring-ad-foreground/10 transition-shadow hover:ring-ad-foreground/20 md:flex-row md:items-center',
                 !banner.isActive && 'opacity-60'
             )}
         >
             {/* Drag Handle & Index */}
-            <div className="hidden md:flex flex-col items-center gap-1 w-8 text-admin-muted">
+            <div className="hidden w-8 flex-col items-center gap-1 text-ad-muted-foreground md:flex">
                 <div
                     onPointerDown={(e) => controls.start(e)}
-                    className="cursor-grab active:cursor-grabbing p-1.5 rounded-md hover:text-admin-text hover:bg-admin-raised transition-colors duration-150 ease-admin"
+                    className="cursor-grab rounded-md p-1.5 transition-colors hover:bg-ad-muted hover:text-ad-foreground active:cursor-grabbing"
                     aria-label="Kéo để đổi thứ tự"
                 >
-                    <GripVertical className="w-4 h-4" strokeWidth={1.5} />
+                    <GripVertical className="size-4" />
                 </div>
                 <span className="font-admin-mono text-xs tabular-nums">{banner.order + 1}</span>
             </div>
 
             {/* Backdrop Preview */}
-            <div className="relative w-full md:w-52 aspect-video rounded-xl overflow-hidden bg-admin-raised border border-admin-line flex-shrink-0">
+            <div className="relative aspect-video w-full flex-shrink-0 overflow-hidden rounded-lg bg-ad-muted ring-1 ring-ad-foreground/10 md:w-52">
                 {banner.backdropUrl ? (
                     <img
                         src={banner.backdropUrl}
                         alt={banner.title}
-                        className="w-full h-full object-cover"
+                        className="h-full w-full object-cover"
                     />
                 ) : (
-                    <div className="w-full h-full flex items-center justify-center">
-                        <Film className="w-6 h-6 text-admin-muted" strokeWidth={1.5} />
+                    <div className="flex h-full w-full items-center justify-center">
+                        <Film className="size-6 text-ad-muted-foreground" />
                     </div>
                 )}
             </div>
 
             {/* Info Section */}
-            <div className="flex-1 min-w-0 space-y-1.5">
+            <div className="min-w-0 flex-1 space-y-2">
                 <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="text-base font-medium text-admin-text truncate max-w-[320px]">{banner.title}</h3>
+                    <h3 className="max-w-[320px] truncate text-base font-medium text-ad-foreground">{banner.title}</h3>
+                    <Badge variant="secondary" className="font-normal">
+                        {banner.mediaType === 'MOVIE' ? <Film /> : <Tv />}
+                        {banner.mediaType === 'MOVIE' ? 'Phim lẻ' : 'Phim bộ'}
+                    </Badge>
+                    {banner.rating && (
+                        <Badge variant="outline" className="font-admin-mono font-normal tabular-nums">
+                            IMDb {banner.rating.toFixed(1)}
+                        </Badge>
+                    )}
                     {!banner.isActive && (
-                        <span className="text-xs text-admin-muted">· Đã ẩn</span>
+                        <Badge variant="outline" className="font-normal text-ad-muted-foreground">
+                            Đã ẩn
+                        </Badge>
                     )}
                 </div>
 
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-admin-muted">
-                    <span className="inline-flex items-center gap-1.5">
-                        {banner.mediaType === 'MOVIE'
-                            ? <Film className="w-3.5 h-3.5" strokeWidth={1.5} />
-                            : <Tv className="w-3.5 h-3.5" strokeWidth={1.5} />}
-                        {banner.mediaType === 'MOVIE' ? 'Phim lẻ' : 'Phim bộ'}
-                    </span>
-                    {banner.rating && (
-                        <span className="font-admin-mono tabular-nums">IMDb {banner.rating.toFixed(1)}</span>
-                    )}
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ad-muted-foreground">
                     {banner.slug && (
                         <span className="inline-flex items-center gap-1 font-admin-mono">
-                            <Hash className="w-3.5 h-3.5" strokeWidth={1.5} />
+                            <Hash className="size-3.5" />
                             {banner.slug}
                         </span>
                     )}
                     {banner.externalId && (
                         <span className="font-admin-mono tabular-nums">TMDB {banner.externalId}</span>
                     )}
+                    {banner.genres?.length > 0 && (
+                        <span>
+                            {banner.genres.slice(0, 4).join(', ')}
+                            {banner.genres.length > 4 && ` và ${banner.genres.length - 4} thể loại khác`}
+                        </span>
+                    )}
                 </div>
 
-                <p className="text-sm text-admin-secondary line-clamp-1 max-w-xl">
+                <p className="line-clamp-1 max-w-xl text-sm text-ad-muted-foreground">
                     {banner.description || 'Chưa có mô tả'}
                 </p>
-
-                {banner.genres?.length > 0 && (
-                    <p className="text-xs text-admin-muted">
-                        {banner.genres.slice(0, 4).join(', ')}
-                        {banner.genres.length > 4 && ` và ${banner.genres.length - 4} thể loại khác`}
-                    </p>
-                )}
             </div>
 
             {/* Actions */}
             <div className="flex items-center gap-1 md:pr-1">
-                <button
-                    onClick={handleRefresh}
-                    disabled={isRefreshing || !banner.slug}
-                    title={banner.slug ? 'Đồng bộ từ KKPhim' : 'Không có slug để đồng bộ'}
-                    aria-label="Đồng bộ từ KKPhim"
-                    className={adminButton.icon}
-                >
-                    <RefreshCw className={cn('w-4 h-4', isRefreshing && 'animate-spin')} strokeWidth={1.5} />
-                </button>
-                <button
-                    onClick={onToggleActive}
-                    title={banner.isActive ? 'Ẩn banner' : 'Hiện banner'}
-                    aria-label={banner.isActive ? 'Ẩn banner' : 'Hiện banner'}
-                    className={adminButton.icon}
-                >
-                    {banner.isActive
-                        ? <Eye className="w-4 h-4" strokeWidth={1.5} />
-                        : <EyeOff className="w-4 h-4" strokeWidth={1.5} />}
-                </button>
-                <button
-                    onClick={onEdit}
-                    title="Chỉnh sửa"
-                    aria-label="Chỉnh sửa"
-                    className={adminButton.icon}
-                >
-                    <Edit2 className="w-4 h-4" strokeWidth={1.5} />
-                </button>
-                <button
-                    onClick={onDelete}
-                    title="Xóa banner"
-                    aria-label="Xóa banner"
-                    className={cn(adminButton.icon, 'hover:text-admin-negative')}
-                >
-                    <Trash2 className="w-4 h-4" strokeWidth={1.5} />
-                </button>
+                <label className="mr-2 flex items-center gap-2 text-sm text-ad-muted-foreground">
+                    <Switch
+                        checked={banner.isActive}
+                        onCheckedChange={() => onToggleActive()}
+                        aria-label={banner.isActive ? 'Ẩn banner' : 'Hiện banner'}
+                    />
+                    <span className="max-sm:sr-only">Hiển thị</span>
+                </label>
+
+                <Tooltip>
+                    <TooltipTrigger
+                        render={
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={handleRefresh}
+                                disabled={isRefreshing || !banner.slug}
+                                aria-label="Đồng bộ từ KKPhim"
+                            />
+                        }
+                    >
+                        <RefreshCw className={cn(isRefreshing && 'animate-spin')} />
+                    </TooltipTrigger>
+                    <TooltipContent>{banner.slug ? 'Đồng bộ từ KKPhim' : 'Không có slug để đồng bộ'}</TooltipContent>
+                </Tooltip>
+
+                <Button variant="ghost" size="icon" onClick={onEdit} aria-label="Chỉnh sửa">
+                    <Edit2 />
+                </Button>
+
+                <DropdownMenu>
+                    <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="Thao tác khác" />}>
+                        <MoreHorizontal />
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-48">
+                        <DropdownMenuGroup>
+                            <DropdownMenuItem onClick={onEdit}>
+                                <Edit2 />
+                                Chỉnh sửa
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={handleRefresh} disabled={isRefreshing || !banner.slug}>
+                                <RefreshCw />
+                                Đồng bộ từ KKPhim
+                            </DropdownMenuItem>
+                        </DropdownMenuGroup>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuGroup>
+                            <DropdownMenuItem variant="destructive" onClick={onDelete}>
+                                <Trash2 />
+                                Xóa banner
+                            </DropdownMenuItem>
+                        </DropdownMenuGroup>
+                    </DropdownMenuContent>
+                </DropdownMenu>
             </div>
         </Reorder.Item>
     );

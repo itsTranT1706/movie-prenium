@@ -2,9 +2,25 @@
 
 import React from 'react';
 import { motion } from 'framer-motion';
-import { Send, Loader2 } from 'lucide-react';
+import {
+    Send,
+    Loader2,
+    Eye,
+    CalendarDays,
+    CalendarRange,
+    CalendarClock,
+    Clapperboard,
+    Users,
+    Timer,
+    type LucideIcon,
+} from 'lucide-react';
 import { cn } from '@/shared/lib/utils';
 import { apiClient } from '@/shared/lib/api';
+import { AdminEmpty, AdminPageHeader, StatusLabel, StatusDot } from '@/features/admin/components/admin-ui';
+import { Avatar, AvatarFallback } from '@/features/admin/ui/avatar';
+import { Button } from '@/features/admin/ui/button';
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle, CardAction } from '@/features/admin/ui/card';
+import { Badge } from '@/features/admin/ui/badge';
 
 type Stat = { name: string; value: string; change?: string; trend?: string };
 type Activity = { user: string; action: string; time: string; color?: string };
@@ -45,38 +61,44 @@ function relativeTime(iso: string): string {
     return `${Math.round(diffHrs / 24)} ngày trước`;
 }
 
-function StatFigure({ stat, loading }: { stat: Stat; loading: boolean }) {
+const STAT_ICONS: Record<string, LucideIcon> = {
+    'Tổng lượt xem': Eye,
+    'Xem hôm nay': CalendarClock,
+    'Xem tháng này': CalendarDays,
+    'Xem năm nay': CalendarRange,
+    'Phim & Series': Clapperboard,
+    'Người dùng active': Users,
+    'Thời gian xem TB': Timer,
+};
+
+const TONE_LABEL = { positive: 'Thành công', negative: 'Lỗi', running: 'Đang chạy', neutral: 'Tài khoản' } as const;
+
+/** Statistics card after AdminCN statistics-card-01: icon chip, figure, title, caption. */
+function StatisticsCard({ stat, loading }: { stat: Stat; loading: boolean }) {
     const period = periodLabel(stat.change);
+    const Icon = STAT_ICONS[stat.name] ?? Eye;
     const isKey = stat.name === KEY_STAT_NAME;
     return (
-        <div className="px-5 py-5 first:pl-6 min-w-0">
-            <div className="flex items-center gap-2 text-sm text-admin-secondary">
-                {isKey && <span className="w-1.5 h-1.5 rounded-full bg-admin-accent" aria-hidden />}
-                <span className="truncate">{stat.name}</span>
-            </div>
-            <p
-                className={cn(
-                    'mt-3 font-admin-mono text-[28px] leading-none font-medium tabular-nums',
-                    loading ? 'text-admin-muted' : 'text-admin-text'
-                )}
-            >
-                {loading ? '—' : stat.value}
-            </p>
-            <p className="mt-2 h-4 text-xs text-admin-muted">{period}</p>
-        </div>
-    );
-}
-
-function StatPanel({ title, stats, loading, columns }: { title: string; stats: Stat[]; loading: boolean; columns: string }) {
-    return (
-        <section className="bg-admin-card border border-admin-line rounded-2xl">
-            <h2 className="px-6 pt-5 text-sm text-admin-muted">{title}</h2>
-            <div className={cn('grid divide-admin-line', columns)}>
-                {stats.map((stat) => (
-                    <StatFigure key={stat.name} stat={stat} loading={loading} />
-                ))}
-            </div>
-        </section>
+        <Card>
+            <CardHeader className="flex items-center gap-2">
+                <div className="flex size-8 shrink-0 items-center justify-center rounded-sm bg-ad-primary/10 text-ad-primary">
+                    <Icon className="size-4" />
+                </div>
+                <span
+                    className={cn(
+                        'font-admin-mono text-2xl font-semibold tabular-nums',
+                        loading ? 'text-ad-muted-foreground' : 'text-ad-foreground'
+                    )}
+                >
+                    {loading ? '—' : stat.value}
+                </span>
+                {isKey && !loading && <StatusDot tone="running" className="ml-auto" />}
+            </CardHeader>
+            <CardContent className="flex flex-col gap-1">
+                <span className="text-sm font-medium">{stat.name}</span>
+                <span className="h-4 text-xs text-ad-muted-foreground">{period}</span>
+            </CardContent>
+        </Card>
     );
 }
 
@@ -145,127 +167,114 @@ export default function AdminOverviewPage() {
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-            className="space-y-8"
+            className="space-y-6"
         >
-            {/* Header */}
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-                <div>
-                    <h1 className="text-[32px] leading-tight font-medium text-admin-text">Tổng quan</h1>
-                    <p className="mt-2 text-sm text-admin-secondary">
-                        <span className="first-letter:uppercase inline-block">{today}</span>
-                        <span className="text-admin-muted"> · số liệu làm mới mỗi 5 phút</span>
-                    </p>
-                </div>
-
-                <div className="flex flex-col sm:items-end gap-2">
-                    <button
-                        onClick={handleTriggerBackup}
-                        disabled={isBackingUp}
-                        className="h-9 inline-flex items-center justify-center gap-2 px-4 rounded-lg bg-admin-raised border border-admin-line text-sm text-admin-text hover:bg-[#2a2a2d] active:scale-[0.98] transition-[background-color,transform] duration-150 ease-admin disabled:opacity-50 disabled:cursor-not-allowed shrink-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-admin-secondary"
-                    >
-                        {isBackingUp ? (
-                            <>
-                                <Loader2 className="w-4 h-4 animate-spin text-admin-muted" strokeWidth={1.5} />
-                                <span>Đang sao lưu</span>
-                            </>
-                        ) : (
-                            <>
-                                <Send className="w-4 h-4 text-admin-muted" strokeWidth={1.5} />
-                                <span>Sao lưu DB sang Telegram</span>
-                            </>
+            <AdminPageHeader
+                title="Tổng quan"
+                description={
+                    <>
+                        <span className="inline-block first-letter:uppercase">{today}</span>
+                        <span> · số liệu làm mới mỗi 5 phút</span>
+                    </>
+                }
+                actions={
+                    <div className="flex flex-col gap-2 sm:items-end">
+                        <Button variant="outline" onClick={handleTriggerBackup} disabled={isBackingUp}>
+                            {isBackingUp ? <Loader2 className="animate-spin" /> : <Send />}
+                            {isBackingUp ? 'Đang sao lưu' : 'Sao lưu DB sang Telegram'}
+                        </Button>
+                        {backupStatus && (
+                            <StatusLabel tone={backupStatus.type === 'success' ? 'positive' : 'negative'}>
+                                {backupStatus.message}
+                            </StatusLabel>
                         )}
-                    </button>
-                    {backupStatus && (
-                        <p className="flex items-center gap-2 text-xs text-admin-secondary">
-                            <span
-                                className={cn(
-                                    'w-1.5 h-1.5 rounded-full',
-                                    backupStatus.type === 'success' ? 'bg-admin-positive' : 'bg-admin-negative'
-                                )}
-                                aria-hidden
-                            />
-                            {backupStatus.message}
-                        </p>
-                    )}
-                </div>
+                    </div>
+                }
+            />
+
+            {/* Views */}
+            <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-4">
+                {viewStats.map((stat) => (
+                    <StatisticsCard key={stat.name} stat={stat} loading={isLoadingStats} />
+                ))}
             </div>
 
-            {/* Stats */}
-            <div className="grid grid-cols-1 2xl:grid-cols-[minmax(0,4fr)_minmax(0,3fr)] gap-4">
-                <StatPanel
-                    title="Lượt xem"
-                    stats={viewStats}
-                    loading={isLoadingStats}
-                    columns="grid-cols-2 md:grid-cols-4 md:divide-x"
-                />
-                <StatPanel
-                    title="Kho phim và người dùng"
-                    stats={libraryStats}
-                    loading={isLoadingStats}
-                    columns="grid-cols-2 md:grid-cols-3 md:divide-x"
-                />
+            {/* Catalog and users */}
+            <div className="grid gap-6 sm:grid-cols-3">
+                {libraryStats.map((stat) => (
+                    <StatisticsCard key={stat.name} stat={stat} loading={isLoadingStats} />
+                ))}
             </div>
 
             {/* Views over time + recent activity */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 lg:items-start gap-4">
-                <section className="lg:col-span-2 bg-admin-card border border-admin-line rounded-2xl p-6">
-                    <div className="flex items-start justify-between gap-4">
-                        <div>
-                            <h2 className="text-base font-medium text-admin-text">Lượt xem theo giờ</h2>
-                            <p className="mt-1 text-sm text-admin-muted">Hôm nay, 00:00 tới 23:59</p>
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:items-start">
+                <Card className="lg:col-span-2">
+                    <CardHeader>
+                        <CardTitle>Lượt xem theo giờ</CardTitle>
+                        <CardDescription>Hôm nay, 00:00 tới 23:59</CardDescription>
+                        <CardAction>
+                            <Badge variant="outline" className="font-normal text-ad-muted-foreground">
+                                Chưa có dữ liệu
+                            </Badge>
+                        </CardAction>
+                    </CardHeader>
+                    <CardContent>
+                        <div className="flex h-60 flex-col items-center justify-center">
+                            <AdminEmpty
+                                title="Backend chưa ghi lượt xem theo giờ"
+                                description="Biểu đồ sẽ hiện ở đây khi có dữ liệu theo giờ. Tổng theo ngày, tháng, năm đã có ở trên."
+                            />
                         </div>
-                        <span className="text-xs text-admin-muted">Chưa có dữ liệu</span>
-                    </div>
+                    </CardContent>
+                </Card>
 
-                    <div className="mt-6 h-60 rounded-xl border border-dashed border-admin-line flex flex-col items-center justify-center gap-1 px-6 text-center">
-                        <p className="text-sm text-admin-secondary">Backend chưa ghi lượt xem theo giờ</p>
-                        <p className="text-sm text-admin-muted max-w-sm">
-                            Biểu đồ sẽ hiện ở đây khi có dữ liệu theo giờ. Tổng theo ngày, tháng, năm đã có ở trên.
-                        </p>
-                    </div>
-                </section>
-
-                <section className="bg-admin-card border border-admin-line rounded-2xl p-6 flex flex-col">
-                    <h2 className="text-base font-medium text-admin-text">Hoạt động gần đây</h2>
-
-                    <ul className="mt-4 divide-y divide-admin-line">
-                        {isLoadingStats ? (
-                            <li className="py-3 text-sm text-admin-muted">Đang tải</li>
-                        ) : displayActivities.length > 0 ? (
-                            displayActivities.map((activity, i) => {
-                                const tone = activityTone(activity.color);
-                                return (
-                                    <li key={i} className="py-3 flex gap-3">
-                                        <span
-                                            className={cn(
-                                                'mt-[7px] w-1.5 h-1.5 rounded-full shrink-0',
-                                                tone === 'positive' && 'bg-admin-positive',
-                                                tone === 'negative' && 'bg-admin-negative',
-                                                tone === 'running' && 'bg-admin-accent',
-                                                tone === 'neutral' && 'bg-admin-muted'
-                                            )}
-                                            aria-hidden
-                                        />
-                                        <div className="min-w-0">
-                                            <p className="text-sm text-admin-secondary line-clamp-2">
-                                                <span className="text-admin-text">{activity.user}</span> {activity.action}
-                                            </p>
-                                            <p className="mt-1 font-admin-mono text-xs text-admin-muted tabular-nums">
-                                                {relativeTime(activity.time)}
-                                            </p>
-                                        </div>
-                                    </li>
-                                );
-                            })
-                        ) : (
-                            <li className="py-3 text-sm text-admin-muted">Chưa có hoạt động nào gần đây</li>
-                        )}
-                    </ul>
-
-                    <button className="mt-4 h-9 w-full rounded-lg border border-admin-line text-sm text-admin-secondary hover:text-admin-text hover:bg-admin-raised transition-colors duration-150 ease-admin focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-admin-secondary">
-                        Xem tất cả nhật ký
-                    </button>
-                </section>
+                <Card>
+                    <CardHeader>
+                        <CardTitle>Hoạt động gần đây</CardTitle>
+                        <CardDescription>Đăng ký mới và kết quả job</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <ul className="divide-y">
+                            {isLoadingStats ? (
+                                <li className="flex items-center gap-2 py-3 text-sm text-ad-muted-foreground">
+                                    <Loader2 className="size-4 animate-spin" />
+                                    Đang tải
+                                </li>
+                            ) : displayActivities.length > 0 ? (
+                                displayActivities.map((activity, i) => {
+                                    const tone = activityTone(activity.color);
+                                    return (
+                                        <li key={i} className="flex items-start gap-3 py-3 first:pt-0">
+                                            <Avatar className="size-8">
+                                                <AvatarFallback className="text-xs">
+                                                    {activity.user?.[0]?.toUpperCase() ?? '?'}
+                                                </AvatarFallback>
+                                            </Avatar>
+                                            <div className="min-w-0 flex-1">
+                                                <p className="line-clamp-2 text-sm text-ad-muted-foreground">
+                                                    <span className="font-medium text-ad-foreground">{activity.user}</span> {activity.action}
+                                                </p>
+                                                <div className="mt-1.5 flex items-center gap-2">
+                                                    <StatusLabel tone={tone}>{TONE_LABEL[tone]}</StatusLabel>
+                                                    <span className="font-admin-mono text-xs tabular-nums text-ad-muted-foreground">
+                                                        {relativeTime(activity.time)}
+                                                    </span>
+                                                </div>
+                                            </div>
+                                        </li>
+                                    );
+                                })
+                            ) : (
+                                <li className="py-3 text-sm text-ad-muted-foreground">Chưa có hoạt động nào gần đây</li>
+                            )}
+                        </ul>
+                    </CardContent>
+                    <CardFooter>
+                        <Button variant="outline" className="w-full">
+                            Xem tất cả nhật ký
+                        </Button>
+                    </CardFooter>
+                </Card>
             </div>
         </motion.div>
     );

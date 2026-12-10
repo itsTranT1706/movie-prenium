@@ -1,16 +1,20 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { Loader2, Search } from 'lucide-react';
-import { cn } from '@/shared/lib/utils';
+import { Check, EllipsisVertical, Loader2, Search, X } from 'lucide-react';
+import { AdminEmpty, AdminPageHeader, StatusLabel } from '@/features/admin/components/admin-ui';
+import { AdminDataTable, SortableHeader, type ColumnDef } from '@/features/admin/components/admin-data-table';
+import { Avatar, AvatarFallback } from '@/features/admin/ui/avatar';
+import { Badge } from '@/features/admin/ui/badge';
+import { Button } from '@/features/admin/ui/button';
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/features/admin/ui/card';
 import {
-    AdminEmpty,
-    AdminPageHeader,
-    StatusLabel,
-    adminButton,
-    adminField,
-    adminSurface,
-} from '@/features/admin/components/admin-ui';
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from '@/features/admin/ui/dropdown-menu';
+import { InputGroup, InputGroupAddon, InputGroupInput } from '@/features/admin/ui/input-group';
 import { toast } from 'sonner';
 import { apiClient } from '@/shared/lib/api/client';
 
@@ -75,104 +79,137 @@ export default function AdminReportsPage() {
         }
     };
 
+    const columns: ColumnDef<MovieReport>[] = [
+        {
+            id: 'movie',
+            accessorFn: (r) => r.movie?.title ?? '',
+            header: ({ column }) => <SortableHeader column={column} title="Phim" />,
+            cell: ({ row }) => {
+                const report = row.original;
+                return (
+                    <div className="min-w-0">
+                        <div className="font-medium text-ad-foreground">{report.movie?.title || 'Phim không tồn tại'}</div>
+                        {report.episodeId && (
+                            <div className="mt-1 text-xs text-ad-muted-foreground">Tập {report.episodeId}</div>
+                        )}
+                    </div>
+                );
+            },
+        },
+        {
+            id: 'user',
+            accessorFn: (r) => r.user?.name ?? '',
+            header: 'Người báo cáo',
+            cell: ({ row }) => {
+                const report = row.original;
+                const name = report.user?.name || 'Vô danh';
+                return (
+                    <div className="flex items-center gap-3">
+                        <Avatar size="sm">
+                            <AvatarFallback>{name[0]?.toUpperCase()}</AvatarFallback>
+                        </Avatar>
+                        <div className="min-w-0">
+                            <div className="text-ad-foreground">{name}</div>
+                            <div className="text-xs text-ad-muted-foreground">{report.user?.email || ''}</div>
+                        </div>
+                    </div>
+                );
+            },
+        },
+        {
+            id: 'reason',
+            accessorKey: 'reason',
+            header: 'Lý do',
+            cell: ({ row }) => (
+                <div className="max-w-xs whitespace-normal">
+                    <Badge variant="outline">{row.original.reason}</Badge>
+                    {row.original.details && (
+                        <p className="mt-2 line-clamp-2 text-xs text-ad-muted-foreground">{row.original.details}</p>
+                    )}
+                </div>
+            ),
+        },
+        {
+            id: 'createdAt',
+            accessorKey: 'createdAt',
+            header: ({ column }) => <SortableHeader column={column} title="Thời gian" />,
+            cell: ({ row }) => (
+                <span className="font-admin-mono text-xs tabular-nums text-ad-muted-foreground">
+                    {new Date(row.original.createdAt).toLocaleString('vi-VN')}
+                </span>
+            ),
+        },
+        {
+            id: 'status',
+            accessorKey: 'status',
+            header: 'Trạng thái',
+            cell: ({ row }) => getStatusBadge(row.original.status),
+        },
+        {
+            id: 'actions',
+            header: () => <span className="sr-only">Xử lý</span>,
+            cell: ({ row }) => {
+                const report = row.original;
+                if (report.status !== 'PENDING') return null;
+                return (
+                    <div className="flex justify-end">
+                        <DropdownMenu>
+                            <DropdownMenuTrigger
+                                render={<Button variant="ghost" size="icon-sm" aria-label="Xử lý báo cáo" />}
+                            >
+                                <EllipsisVertical />
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-44">
+                                <DropdownMenuItem onClick={() => handleUpdateStatus(report.id, 'RESOLVED')}>
+                                    <Check />
+                                    Đã xử lý
+                                </DropdownMenuItem>
+                                <DropdownMenuItem variant="destructive" onClick={() => handleUpdateStatus(report.id, 'REJECTED')}>
+                                    <X />
+                                    Từ chối
+                                </DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    </div>
+                );
+            },
+        },
+    ];
+
     return (
-        <div className="space-y-8">
+        <div className="space-y-6">
             <AdminPageHeader title="Báo cáo lỗi" description="Lỗi phim do người dùng gửi lên." />
 
-            <section className={cn(adminSurface.panel, 'overflow-hidden')}>
-                <div className="p-4 border-b border-admin-line">
-                    <label className="relative block w-full sm:w-72">
-                        <span className="sr-only">Tìm báo cáo</span>
-                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-admin-muted pointer-events-none" strokeWidth={1.5} />
-                        <input
-                            type="text"
-                            placeholder="Tìm báo cáo"
-                            className={cn(adminField.input, 'pl-9')}
-                        />
-                    </label>
-                </div>
-
-                <div className="overflow-x-auto">
-                    <table className="w-full border-collapse">
-                        <thead>
-                            <tr>
-                                <th className={adminSurface.tableHead}>Phim</th>
-                                <th className={adminSurface.tableHead}>Người báo cáo</th>
-                                <th className={adminSurface.tableHead}>Lý do</th>
-                                <th className={adminSurface.tableHead}>Trạng thái</th>
-                                <th className={cn(adminSurface.tableHead, 'text-right')}>Xử lý</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {loading ? (
-                                <tr>
-                                    <td colSpan={5} className="px-4 py-16 text-center">
-                                        <span className="inline-flex items-center gap-2 text-sm text-admin-muted">
-                                            <Loader2 className="w-4 h-4 animate-spin" strokeWidth={1.5} />
-                                            Đang tải
-                                        </span>
-                                    </td>
-                                </tr>
-                            ) : reports.length === 0 ? (
-                                <tr>
-                                    <td colSpan={5} className="p-6">
-                                        <AdminEmpty title="Chưa có báo cáo nào" />
-                                    </td>
-                                </tr>
-                            ) : (
-                                reports.map((report) => (
-                                    <tr key={report.id} className={cn(adminSurface.row, 'align-top')}>
-                                        <td className={adminSurface.tableCell}>
-                                            <div className="text-admin-text">{report.movie?.title || 'Phim không tồn tại'}</div>
-                                            {report.episodeId && (
-                                                <div className="mt-1 text-xs text-admin-muted">Tập {report.episodeId}</div>
-                                            )}
-                                            <div className={cn(adminSurface.mono, 'mt-1 text-xs text-admin-muted')}>
-                                                {new Date(report.createdAt).toLocaleString('vi-VN')}
-                                            </div>
-                                        </td>
-                                        <td className={adminSurface.tableCell}>
-                                            <div className="text-admin-text">{report.user?.name || 'Vô danh'}</div>
-                                            <div className="mt-0.5 text-xs text-admin-muted">{report.user?.email || ''}</div>
-                                        </td>
-                                        <td className={cn(adminSurface.tableCell, 'max-w-xs')}>
-                                            <span className="inline-block px-2 py-0.5 rounded-md bg-admin-raised border border-admin-line text-xs text-admin-text">
-                                                {report.reason}
-                                            </span>
-                                            {report.details && (
-                                                <p className="mt-2 text-xs text-admin-secondary line-clamp-2">{report.details}</p>
-                                            )}
-                                        </td>
-                                        <td className={adminSurface.tableCell}>
-                                            {getStatusBadge(report.status)}
-                                        </td>
-                                        <td className={adminSurface.tableCell}>
-                                            <div className="flex items-center justify-end gap-2">
-                                                {report.status === 'PENDING' && (
-                                                    <>
-                                                        <button
-                                                            onClick={() => handleUpdateStatus(report.id, 'RESOLVED')}
-                                                            className={cn(adminButton.secondary, adminButton.sm)}
-                                                        >
-                                                            Đã xử lý
-                                                        </button>
-                                                        <button
-                                                            onClick={() => handleUpdateStatus(report.id, 'REJECTED')}
-                                                            className={cn(adminButton.ghost, adminButton.sm)}
-                                                        >
-                                                            Từ chối
-                                                        </button>
-                                                    </>
-                                                )}
-                                            </div>
-                                        </td>
-                                    </tr>
-                                ))
-                            )}
-                        </tbody>
-                    </table>
-                </div>
-            </section>
+            <Card className="gap-0 py-0">
+                <CardHeader className="border-b py-4">
+                    <CardTitle>Danh sách báo cáo</CardTitle>
+                    <CardDescription>
+                        <span className="font-admin-mono tabular-nums">{reports.length}</span> báo cáo gần nhất
+                    </CardDescription>
+                    <CardAction>
+                        <InputGroup className="w-56 sm:w-72">
+                            <InputGroupAddon>
+                                <Search />
+                            </InputGroupAddon>
+                            <InputGroupInput type="text" placeholder="Tìm báo cáo" aria-label="Tìm báo cáo" />
+                        </InputGroup>
+                    </CardAction>
+                </CardHeader>
+                <CardContent className="px-0">
+                    {loading ? (
+                        <div className="flex items-center justify-center gap-2 py-16 text-sm text-ad-muted-foreground">
+                            <Loader2 className="size-4 animate-spin" />
+                            Đang tải
+                        </div>
+                    ) : reports.length === 0 ? (
+                        <div className="p-6">
+                            <AdminEmpty title="Chưa có báo cáo nào" />
+                        </div>
+                    ) : (
+                        <AdminDataTable data={reports} columns={columns} getRowId={(r) => r.id} unit="báo cáo" />
+                    )}
+                </CardContent>
+            </Card>
         </div>
     );
 }

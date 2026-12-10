@@ -4,17 +4,43 @@ import React, { useState, useEffect, useRef } from 'react';
 import { skipIntroService } from '@/features/skip-intro/api';
 import { apiClient } from '@/shared/lib/api';
 import { toast } from 'sonner';
-import { ThumbsUp, ThumbsDown, Plus, Loader2, Trash2, Edit3, Search, Check, Copy, ChevronDown, ArrowRight } from 'lucide-react';
+import { ThumbsUp, ThumbsDown, Plus, Loader2, Trash2, Edit3, Search, Check, Copy, ChevronDown, ArrowRight, MoreHorizontal } from 'lucide-react';
 import { cn } from '@/shared/lib/utils';
 import {
-  adminButton,
-  adminField,
   AdminEmpty,
   AdminModal,
   AdminPageHeader,
   StatusLabel,
   type AdminTone,
 } from '@/features/admin/components/admin-ui';
+import { Button } from '@/features/admin/ui/button';
+import { Card, CardContent } from '@/features/admin/ui/card';
+import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/features/admin/ui/field';
+import { Input } from '@/features/admin/ui/input';
+import { InputGroup, InputGroupAddon, InputGroupInput } from '@/features/admin/ui/input-group';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/features/admin/ui/select';
+import { Tabs, TabsList, TabsTrigger } from '@/features/admin/ui/tabs';
+import { Badge } from '@/features/admin/ui/badge';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/features/admin/ui/dropdown-menu';
+
+const SORT_ITEMS = [
+  { value: 'desc', label: 'Tên Z–A, tập giảm dần' },
+  { value: 'asc', label: 'Tên A–Z, tập tăng dần' },
+];
+
+const FILTER_LABELS: Record<string, string> = {
+  ALL: 'Tất cả',
+  PENDING: 'Chờ duyệt',
+  APPROVED: 'Đã duyệt',
+  REJECTED: 'Từ chối',
+};
 
 interface SkipIntroItem {
   id: string;
@@ -267,62 +293,66 @@ export default function SkipIntroAdminPage() {
   };
 
   return (
-    <div className="space-y-8 pb-10">
+    <div className="space-y-6 pb-10">
       <AdminPageHeader
         title="Skip intro"
         description="Duyệt thời điểm mở đầu phim do người dùng gửi lên."
         actions={
-          <button onClick={openAddForm} className={adminButton.primary}>
-            <Plus className="w-4 h-4" strokeWidth={1.5} /> Thêm skip intro
-          </button>
+          <Button onClick={openAddForm}>
+            <Plus /> Thêm skip intro
+          </Button>
         }
       />
 
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div className="inline-flex items-center gap-0.5 p-0.5 bg-admin-card border border-admin-line rounded-lg w-fit" role="tablist">
-          {filters.map(f => (
-            <button key={f} onClick={() => setStatusFilter(f)}
-              role="tab"
-              aria-selected={statusFilter === f}
-              className={cn(
-                'h-8 px-3 text-sm rounded-md whitespace-nowrap transition-colors duration-150 ease-admin',
-                statusFilter === f
-                  ? 'bg-admin-raised text-admin-text shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]'
-                  : 'text-admin-muted hover:text-admin-text'
-              )}>
-              {f === 'ALL' ? 'Tất cả' : f === 'PENDING' ? 'Chờ duyệt' : f === 'APPROVED' ? 'Đã duyệt' : 'Từ chối'}
-            </button>
-          ))}
-        </div>
+      <Card size="sm">
+        <CardContent className="flex flex-col justify-between gap-3 md:flex-row md:items-center">
+          <Tabs value={statusFilter} onValueChange={(value) => setStatusFilter(value as string)}>
+            <TabsList>
+              {filters.map(f => (
+                <TabsTrigger key={f} value={f}>
+                  {FILTER_LABELS[f]}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
 
-        <div className="flex items-center gap-2">
-          <label className="relative">
-            <span className="sr-only">Tìm phim</span>
-            <input
-              type="text"
-              value={searchQueryList}
-              onChange={e => setSearchQueryList(e.target.value)}
-              placeholder="Tìm phim"
-              className={cn(adminField.input, 'pl-9 w-48 md:w-60')}
-            />
-            <Search className="w-4 h-4 text-admin-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" strokeWidth={1.5} />
-          </label>
+          <div className="flex items-center gap-2">
+            <InputGroup className="w-48 md:w-60">
+              <InputGroupAddon>
+                <Search />
+              </InputGroupAddon>
+              <InputGroupInput
+                type="text"
+                value={searchQueryList}
+                onChange={e => setSearchQueryList(e.target.value)}
+                placeholder="Tìm phim"
+                aria-label="Tìm phim"
+              />
+            </InputGroup>
 
-          <select
-            value={sortOrder}
-            onChange={e => setSortOrder(e.target.value as 'asc' | 'desc')}
-            className={cn(adminField.select, 'w-auto cursor-pointer')}
-            aria-label="Sắp xếp"
-          >
-            <option value="desc">Tên Z–A, tập giảm dần</option>
-            <option value="asc">Tên A–Z, tập tăng dần</option>
-          </select>
-        </div>
-      </div>
+            <Select
+              items={SORT_ITEMS}
+              value={sortOrder}
+              onValueChange={(value) => setSortOrder(value as 'asc' | 'desc')}
+            >
+              <SelectTrigger aria-label="Sắp xếp">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {SORT_ITEMS.map(item => (
+                  <SelectItem key={item.value} value={item.value}>
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </CardContent>
+      </Card>
 
       {isLoading ? (
-        <div className="flex items-center justify-center gap-2 py-20 text-sm text-admin-muted">
-          <Loader2 className="w-4 h-4 animate-spin" strokeWidth={1.5} /> Đang tải
+        <div className="flex items-center justify-center gap-2 py-20 text-sm text-ad-muted-foreground">
+          <Loader2 className="size-4 animate-spin" /> Đang tải
         </div>
       ) : processedGroups.length === 0 ? (
         <AdminEmpty
@@ -332,48 +362,44 @@ export default function SkipIntroAdminPage() {
       ) : (
         <div className="space-y-3">
           {processedGroups.map(group => (
-            <div
-              key={group.movieId}
-              className="border border-admin-line rounded-2xl bg-admin-card overflow-hidden"
-            >
+            <Card key={group.movieId} className="gap-0 py-0">
               {/* Group Header (Movie info) */}
               <button
                 type="button"
                 onClick={() => toggleMovieExpand(group.movieId)}
                 aria-expanded={!!expandedMovies[group.movieId]}
-                className="w-full px-4 py-3 flex items-center gap-4 text-left hover:bg-admin-raised/60 select-none transition-colors duration-150 ease-admin focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-admin-secondary"
+                className="flex w-full items-center gap-4 px-4 py-3 text-left transition-colors select-none hover:bg-ad-muted/50 focus-visible:ring-3 focus-visible:ring-ad-ring/50 focus-visible:outline-none focus-visible:ring-inset"
               >
                 {group.moviePoster ? (
-                  <img src={group.moviePoster} alt="" className="w-9 h-12 object-cover rounded-md bg-admin-raised border border-admin-line flex-shrink-0" />
+                  <img src={group.moviePoster} alt="" className="h-12 w-9 flex-shrink-0 rounded-md bg-ad-muted object-cover ring-1 ring-ad-foreground/10" />
                 ) : (
-                  <div className="w-9 h-12 rounded-md bg-admin-raised border border-admin-line flex-shrink-0" />
+                  <div className="h-12 w-9 flex-shrink-0 rounded-md bg-ad-muted ring-1 ring-ad-foreground/10" />
                 )}
                 <div className="min-w-0">
-                  <h3 className="text-sm font-medium text-admin-text truncate">
+                  <h3 className="truncate text-sm font-medium text-ad-foreground">
                     {group.movieTitle || 'Không rõ tên phim'}
                   </h3>
-                  <p className="mt-1 text-xs text-admin-muted font-admin-mono truncate">{group.movieId}</p>
+                  <p className="mt-1 truncate font-admin-mono text-xs text-ad-muted-foreground">{group.movieId}</p>
                 </div>
-                <div className="ml-auto flex items-center gap-3 text-admin-muted">
-                  <span className="text-xs">
+                <div className="ml-auto flex items-center gap-3 text-ad-muted-foreground">
+                  <Badge variant="secondary" className="font-normal">
                     <span className="font-admin-mono tabular-nums">{group.intros.length}</span> đóng góp
-                  </span>
+                  </Badge>
                   <ChevronDown
-                    className={cn('w-4 h-4 transition-transform duration-200 ease-admin', expandedMovies[group.movieId] && 'rotate-180')}
-                    strokeWidth={1.5}
+                    className={cn('size-4 transition-transform duration-200', expandedMovies[group.movieId] && 'rotate-180')}
                   />
                 </div>
               </button>
 
               {/* Group Intros list */}
               {expandedMovies[group.movieId] && (
-                <div className="border-t border-admin-line divide-y divide-admin-line admin-fade-in">
+                <div className="divide-y border-t">
                   {group.intros.map((item) => (
-                    <div key={item.id} className="px-4 py-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                      <div className="flex-1 min-w-0 space-y-3">
+                    <div key={item.id} className="flex flex-col justify-between gap-4 px-4 py-4 md:flex-row md:items-center">
+                      <div className="min-w-0 flex-1 space-y-3">
                         <div className="flex items-center gap-3">
                           <StatusBadge status={item.status} />
-                          <span className="text-xs text-admin-muted">
+                          <span className="text-xs text-ad-muted-foreground">
                             {item.episodeNumber ? (
                               <>Tập <span className="font-admin-mono tabular-nums">{item.episodeNumber}</span></>
                             ) : 'Phim lẻ'}
@@ -382,62 +408,74 @@ export default function SkipIntroAdminPage() {
 
                         <div className="flex flex-wrap items-end gap-x-6 gap-y-2">
                           <div>
-                            <span className="block text-xs text-admin-muted mb-1">Bắt đầu</span>
-                            <span className="font-admin-mono tabular-nums text-lg leading-none text-admin-text">{toTimecode(item.introStart)}</span>
+                            <span className="mb-1 block text-xs text-ad-muted-foreground">Bắt đầu</span>
+                            <span className="font-admin-mono text-lg leading-none tabular-nums text-ad-foreground">{toTimecode(item.introStart)}</span>
                           </div>
-                          <ArrowRight className="w-4 h-4 text-admin-muted mb-0.5" strokeWidth={1.5} />
+                          <ArrowRight className="mb-0.5 size-4 text-ad-muted-foreground" />
                           <div>
-                            <span className="block text-xs text-admin-muted mb-1">Kết thúc</span>
-                            <span className="font-admin-mono tabular-nums text-lg leading-none text-admin-text">{toTimecode(item.introEnd)}</span>
+                            <span className="mb-1 block text-xs text-ad-muted-foreground">Kết thúc</span>
+                            <span className="font-admin-mono text-lg leading-none tabular-nums text-ad-foreground">{toTimecode(item.introEnd)}</span>
                           </div>
-                          <div className="border-l border-admin-line pl-6">
-                            <span className="block text-xs text-admin-muted mb-1">Độ dài</span>
-                            <span className="font-admin-mono tabular-nums text-lg leading-none text-admin-secondary">{(item.introEnd - item.introStart).toFixed(1)}s</span>
+                          <div className="border-l pl-6">
+                            <span className="mb-1 block text-xs text-ad-muted-foreground">Độ dài</span>
+                            <span className="font-admin-mono text-lg leading-none tabular-nums text-ad-muted-foreground">{(item.introEnd - item.introStart).toFixed(1)}s</span>
                           </div>
                         </div>
 
                         {/* Position of the intro inside the first 5 minutes */}
-                        <div className="w-full max-w-xl h-1 rounded-full overflow-hidden bg-admin-raised" aria-hidden>
-                          <div className="h-full bg-admin-secondary/60 rounded-full" style={{
+                        <div className="h-1.5 w-full max-w-xl overflow-hidden rounded-full bg-ad-muted" aria-hidden>
+                          <div className="h-full rounded-full bg-ad-primary" style={{
                             width: `${Math.min((item.introEnd - item.introStart) / 300 * 100, 100)}%`,
                             marginLeft: `${Math.min(item.introStart / 300 * 100, 90)}%`
                           }} />
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-admin-muted">
-                          <span className="inline-flex items-center gap-1.5"><ThumbsUp className="w-3.5 h-3.5" strokeWidth={1.5} /><span className="font-admin-mono tabular-nums">{item.upvotes}</span></span>
-                          <span className="inline-flex items-center gap-1.5"><ThumbsDown className="w-3.5 h-3.5" strokeWidth={1.5} /><span className="font-admin-mono tabular-nums">{item.downvotes}</span></span>
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ad-muted-foreground">
+                          <span className="inline-flex items-center gap-1.5"><ThumbsUp className="size-3.5" /><span className="font-admin-mono tabular-nums">{item.upvotes}</span></span>
+                          <span className="inline-flex items-center gap-1.5"><ThumbsDown className="size-3.5" /><span className="font-admin-mono tabular-nums">{item.downvotes}</span></span>
                           <span className="font-admin-mono tabular-nums">{new Date(item.createdAt).toLocaleDateString('vi-VN')}</span>
-                          {item.contributor && <span>gửi bởi <span className="text-admin-secondary">{item.contributor.name || item.contributor.email}</span></span>}
+                          {item.contributor && <span>gửi bởi <span className="text-ad-foreground">{item.contributor.name || item.contributor.email}</span></span>}
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-1 flex-shrink-0 self-start md:self-center">
+                      <div className="flex flex-shrink-0 items-center gap-1 self-start md:self-center">
                         {item.status === 'PENDING' && (
                           <>
-                            <button onClick={() => handleApprove(item.id)} className={cn(adminButton.secondary, adminButton.sm)}>
-                              <Check className="w-4 h-4" strokeWidth={1.5} /> Duyệt
-                            </button>
-                            <button onClick={() => handleReject(item.id)} className={cn(adminButton.ghost, adminButton.sm, 'mr-1')}>
+                            <Button variant="outline" size="sm" onClick={() => handleApprove(item.id)}>
+                              <Check /> Duyệt
+                            </Button>
+                            <Button variant="ghost" size="sm" onClick={() => handleReject(item.id)} className="mr-1">
                               Từ chối
-                            </button>
+                            </Button>
                           </>
                         )}
-                        <button onClick={() => openEditForm(item)} className={adminButton.icon} title="Sửa" aria-label="Sửa">
-                          <Edit3 className="w-4 h-4" strokeWidth={1.5} />
-                        </button>
-                        <button onClick={() => handleDuplicate(item)} className={adminButton.icon} title="Sao chép sang tập khác" aria-label="Sao chép sang tập khác">
-                          <Copy className="w-4 h-4" strokeWidth={1.5} />
-                        </button>
-                        <button onClick={() => handleDelete(item.id)} className={cn(adminButton.icon, 'hover:text-admin-negative')} title="Xoá" aria-label="Xoá">
-                          <Trash2 className="w-4 h-4" strokeWidth={1.5} />
-                        </button>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="Thao tác khác" />}>
+                            <MoreHorizontal />
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="w-52">
+                            <DropdownMenuGroup>
+                              <DropdownMenuItem onClick={() => openEditForm(item)}>
+                                <Edit3 /> Sửa
+                              </DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => handleDuplicate(item)}>
+                                <Copy /> Sao chép sang tập khác
+                              </DropdownMenuItem>
+                            </DropdownMenuGroup>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuGroup>
+                              <DropdownMenuItem variant="destructive" onClick={() => handleDelete(item.id)}>
+                                <Trash2 /> Xoá
+                              </DropdownMenuItem>
+                            </DropdownMenuGroup>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                       </div>
                     </div>
                   ))}
                 </div>
               )}
-            </div>
+            </Card>
           ))}
         </div>
       )}
@@ -449,76 +487,88 @@ export default function SkipIntroAdminPage() {
         title={editingItem ? 'Sửa skip intro' : 'Thêm skip intro'}
         footer={
           <>
-            <button type="button" onClick={() => setShowForm(false)} className={adminButton.ghost}>
+            <Button type="button" variant="outline" onClick={() => setShowForm(false)}>
               Huỷ
-            </button>
-            <button type="submit" form="skip-intro-form" disabled={isSaving || !selectedMovie} className={adminButton.primary}>
-              {isSaving && <Loader2 className="w-4 h-4 animate-spin" strokeWidth={1.5} />}
+            </Button>
+            <Button type="submit" form="skip-intro-form" disabled={isSaving || !selectedMovie}>
+              {isSaving && <Loader2 className="animate-spin" />}
               {editingItem ? 'Lưu thay đổi' : 'Tạo'}
-            </button>
+            </Button>
           </>
         }
       >
-        <form id="skip-intro-form" onSubmit={handleSave} className="space-y-4">
-          <div className="relative" ref={dropdownRef}>
-            <label className={adminField.label} htmlFor="skip-intro-movie">Phim</label>
-            <div className="relative">
-              <input id="skip-intro-movie" type="text" value={searchQuery} onChange={handleSearch} onFocus={() => setShowDropdown(true)}
-                placeholder="Nhập tên phim"
-                className={cn(adminField.input, 'pl-9 pr-9')} />
-              <Search className="w-4 h-4 text-admin-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" strokeWidth={1.5} />
-              {isSearching && <Loader2 className="w-4 h-4 text-admin-muted absolute right-3 top-1/2 -translate-y-1/2 animate-spin" strokeWidth={1.5} />}
-            </div>
-            {showDropdown && searchQuery.length > 0 && (
-              <div className="absolute z-10 w-full mt-2 p-1 bg-admin-raised border border-admin-line rounded-xl shadow-[0_12px_32px_rgba(0,0,0,0.45)] max-h-60 overflow-y-auto custom-scrollbar admin-rise-in">
-                {searchResults.length === 0 && !isSearching ? (
-                  <div className="px-3 py-4 text-center text-sm text-admin-muted">Không tìm thấy phim nào</div>
-                ) : (
-                  searchResults.map(movie => (
-                    <div key={movie.id} onClick={() => selectMovie(movie)}
-                      className="flex items-center gap-3 p-2 rounded-lg hover:bg-admin-card cursor-pointer transition-colors duration-150 ease-admin">
-                      <img src={movie.posterUrl} alt={movie.title} className="w-9 h-12 object-cover rounded-md bg-admin-card border border-admin-line" />
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm text-admin-text truncate">{movie.title}</p>
-                        <p className="text-xs text-admin-muted truncate">{movie.originalTitle || movie.title}</p>
-                      </div>
-                      {selectedMovie?.id === movie.id && <Check className="w-4 h-4 text-admin-positive flex-shrink-0" strokeWidth={1.5} />}
-                    </div>
-                  ))
+        <form id="skip-intro-form" onSubmit={handleSave}>
+          <FieldGroup className="gap-4">
+            <Field className="relative" ref={dropdownRef}>
+              <FieldLabel htmlFor="skip-intro-movie">Phim</FieldLabel>
+              <InputGroup>
+                <InputGroupAddon>
+                  <Search />
+                </InputGroupAddon>
+                <InputGroupInput id="skip-intro-movie" type="text" value={searchQuery} onChange={handleSearch} onFocus={() => setShowDropdown(true)}
+                  placeholder="Nhập tên phim" />
+                {isSearching && (
+                  <InputGroupAddon align="inline-end">
+                    <Loader2 className="animate-spin" />
+                  </InputGroupAddon>
                 )}
+              </InputGroup>
+              {showDropdown && searchQuery.length > 0 && (
+                <div className="custom-scrollbar absolute top-full z-10 mt-2 max-h-60 w-full overflow-y-auto rounded-lg bg-ad-popover p-1 text-ad-popover-foreground shadow-md ring-1 ring-ad-foreground/10">
+                  {searchResults.length === 0 && !isSearching ? (
+                    <div className="px-3 py-4 text-center text-sm text-ad-muted-foreground">Không tìm thấy phim nào</div>
+                  ) : (
+                    searchResults.map(movie => (
+                      <div key={movie.id} onClick={() => selectMovie(movie)}
+                        className="flex cursor-pointer items-center gap-3 rounded-md p-2 transition-colors hover:bg-ad-accent">
+                        <img src={movie.posterUrl} alt={movie.title} className="h-12 w-9 rounded-md bg-ad-muted object-cover ring-1 ring-ad-foreground/10" />
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm text-ad-foreground">{movie.title}</p>
+                          <p className="truncate text-xs text-ad-muted-foreground">{movie.originalTitle || movie.title}</p>
+                        </div>
+                        {selectedMovie?.id === movie.id && <Check className="size-4 flex-shrink-0 text-emerald-400" />}
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
+            </Field>
+
+            <Field>
+              <FieldLabel htmlFor="skip-intro-episode">Tập phim</FieldLabel>
+              <Input id="skip-intro-episode" value={formEpisode} onChange={e => setFormEpisode(e.target.value)} placeholder="Để trống nếu là phim lẻ"
+                className="font-admin-mono tabular-nums" />
+            </Field>
+            <div className="grid grid-cols-2 gap-4">
+              <Field>
+                <FieldLabel htmlFor="skip-intro-start">Bắt đầu (giây)</FieldLabel>
+                <Input id="skip-intro-start" type="number" step="0.1" value={formIntroStart} onChange={e => setFormIntroStart(e.target.value)} required
+                  className="font-admin-mono tabular-nums" />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="skip-intro-end">Kết thúc (giây)</FieldLabel>
+                <Input id="skip-intro-end" type="number" step="0.1" value={formIntroEnd} onChange={e => setFormIntroEnd(e.target.value)} required
+                  className="font-admin-mono tabular-nums" />
+              </Field>
+            </div>
+            {formIntroStart && formIntroEnd && (
+              <FieldDescription className="font-admin-mono tabular-nums">
+                {toTimecode(Number(formIntroStart))} – {toTimecode(Number(formIntroEnd))}
+              </FieldDescription>
+            )}
+
+            {selectedMovie && (
+              <div className="flex items-center gap-3 rounded-lg border p-3">
+                {selectedMovie.posterUrl && (
+                  <img src={selectedMovie.posterUrl} alt="" className="h-11 w-8 rounded-md bg-ad-muted object-cover" />
+                )}
+                <div className="min-w-0">
+                  <p className="truncate text-sm text-ad-foreground">{selectedMovie.title}</p>
+                  <p className="truncate font-admin-mono text-xs text-ad-muted-foreground">{selectedMovie.id}</p>
+                </div>
               </div>
             )}
-          </div>
-
-          <div>
-            <label className={adminField.label}>Tập phim</label>
-            <input value={formEpisode} onChange={e => setFormEpisode(e.target.value)} placeholder="Để trống nếu là phim lẻ"
-              className={cn(adminField.input, 'font-admin-mono tabular-nums')} />
-          </div>
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className={adminField.label}>Bắt đầu (giây)</label>
-              <input type="number" step="0.1" value={formIntroStart} onChange={e => setFormIntroStart(e.target.value)} required
-                className={cn(adminField.input, 'font-admin-mono tabular-nums')} />
-            </div>
-            <div>
-              <label className={adminField.label}>Kết thúc (giây)</label>
-              <input type="number" step="0.1" value={formIntroEnd} onChange={e => setFormIntroEnd(e.target.value)} required
-                className={cn(adminField.input, 'font-admin-mono tabular-nums')} />
-            </div>
-          </div>
-
-          {selectedMovie && (
-            <div className="flex items-center gap-3 p-3 bg-admin-raised border border-admin-line rounded-xl">
-              {selectedMovie.posterUrl && (
-                <img src={selectedMovie.posterUrl} alt="" className="w-8 h-11 object-cover rounded-md bg-admin-card" />
-              )}
-              <div className="min-w-0">
-                <p className="text-sm text-admin-text truncate">{selectedMovie.title}</p>
-                <p className="text-xs text-admin-muted font-admin-mono truncate">{selectedMovie.id}</p>
-              </div>
-            </div>
-          )}
+          </FieldGroup>
         </form>
       </AdminModal>
     </div>

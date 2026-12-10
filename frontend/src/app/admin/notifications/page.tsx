@@ -8,7 +8,21 @@ import { apiClient } from '@/shared/lib/api/client';
 import { User } from '@/types';
 import { toast } from 'sonner';
 import { cn } from '@/shared/lib/utils';
-import { AdminPageHeader, AdminPanel, adminButton, adminField } from '@/features/admin/components/admin-ui';
+import { AdminPageHeader } from '@/features/admin/components/admin-ui';
+import { Avatar, AvatarFallback, AvatarImage } from '@/features/admin/ui/avatar';
+import { Button } from '@/features/admin/ui/button';
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/features/admin/ui/card';
+import { Field, FieldContent, FieldDescription, FieldGroup, FieldLabel, FieldTitle } from '@/features/admin/ui/field';
+import { Input } from '@/features/admin/ui/input';
+import { RadioGroup, RadioGroupItem } from '@/features/admin/ui/radio-group';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/features/admin/ui/select';
+import { Textarea } from '@/features/admin/ui/textarea';
+
+const NOTIFICATION_TYPES = [
+    { value: 'SYSTEM', label: 'Hệ thống' },
+    { value: 'ANNOUNCEMENT', label: 'Thông báo' },
+    { value: 'ALERT', label: 'Cảnh báo' },
+];
 
 export default function AdminNotificationsPage() {
     const [isLoading, setIsLoading] = useState(false);
@@ -135,263 +149,258 @@ export default function AdminNotificationsPage() {
         }
     };
 
-    const optionCard = (active: boolean) =>
-        cn(
-            'flex flex-col items-start gap-1 p-4 rounded-xl border text-left transition-colors duration-150 ease-admin',
-            active
-                ? 'bg-admin-raised border-admin-secondary/40 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]'
-                : 'bg-admin-card border-admin-line hover:border-admin-secondary/25'
-        );
-
     const avatar = (u: User, size: string) => (
-        <div className={cn(size, 'rounded-full bg-admin-raised border border-admin-line overflow-hidden shrink-0')}>
-            {u.avatar ? (
-                <img src={u.avatar} alt="" className="w-full h-full object-cover" />
-            ) : (
-                <div className="w-full h-full flex items-center justify-center text-xs text-admin-secondary">
-                    {u.name?.[0] || u.email[0]}
-                </div>
-            )}
-        </div>
+        <Avatar className={size}>
+            {u.avatar && <AvatarImage src={u.avatar} alt="" />}
+            <AvatarFallback className="text-xs">{u.name?.[0] || u.email[0]}</AvatarFallback>
+        </Avatar>
     );
 
     return (
-        <div className="max-w-3xl space-y-8 pb-20">
+        <div className="max-w-3xl space-y-6 pb-20">
             <AdminPageHeader
                 title="Gửi thông báo"
                 description="Gửi thông báo thủ công tới mọi người dùng hoặc tới một tài khoản."
             />
 
-            <form onSubmit={handleSubmit} className="space-y-6">
-                <AdminPanel title="Người nhận">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <button type="button" aria-pressed={targetType === 'ALL'} onClick={() => setTargetType('ALL')} className={optionCard(targetType === 'ALL')}>
-                            <span className="flex items-center gap-2 text-sm text-admin-text">
-                                {targetType === 'ALL' && <span className="w-1.5 h-1.5 rounded-full bg-admin-accent" aria-hidden />}
-                                Tất cả người dùng
-                            </span>
-                            <span className="text-xs text-admin-muted">Gửi tới mọi tài khoản trên hệ thống</span>
-                        </button>
-                        <button type="button" aria-pressed={targetType === 'SPECIFIC'} onClick={() => setTargetType('SPECIFIC')} className={optionCard(targetType === 'SPECIFIC')}>
-                            <span className="flex items-center gap-2 text-sm text-admin-text">
-                                {targetType === 'SPECIFIC' && <span className="w-1.5 h-1.5 rounded-full bg-admin-accent" aria-hidden />}
-                                Một người dùng
-                            </span>
-                            <span className="text-xs text-admin-muted">Chọn người nhận theo tên hoặc email</span>
-                        </button>
-                    </div>
+            <form onSubmit={handleSubmit}>
+                <Card>
+                    <CardHeader>
+                        <CardTitle>Người nhận</CardTitle>
+                        <CardDescription>Chọn gửi cho toàn bộ hệ thống hoặc một tài khoản.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <FieldGroup>
+                            <RadioGroup
+                                value={targetType}
+                                onValueChange={(value) => setTargetType(value as 'ALL' | 'SPECIFIC')}
+                                className="grid-cols-1 sm:grid-cols-2"
+                            >
+                                <FieldLabel htmlFor="target-all">
+                                    <Field orientation="horizontal">
+                                        <FieldContent>
+                                            <FieldTitle>Tất cả người dùng</FieldTitle>
+                                            <FieldDescription>Gửi tới mọi tài khoản trên hệ thống</FieldDescription>
+                                        </FieldContent>
+                                        <RadioGroupItem value="ALL" id="target-all" />
+                                    </Field>
+                                </FieldLabel>
+                                <FieldLabel htmlFor="target-specific">
+                                    <Field orientation="horizontal">
+                                        <FieldContent>
+                                            <FieldTitle>Một người dùng</FieldTitle>
+                                            <FieldDescription>Chọn người nhận theo tên hoặc email</FieldDescription>
+                                        </FieldContent>
+                                        <RadioGroupItem value="SPECIFIC" id="target-specific" />
+                                    </Field>
+                                </FieldLabel>
+                            </RadioGroup>
 
-                    {targetType === 'SPECIFIC' && (
-                        <div className="mt-5 relative" ref={dropdownRef}>
-                            <span className={adminField.label}>Chọn người nhận</span>
-
-                            <div className="relative">
-                                <button
-                                    type="button"
-                                    onClick={() => setIsUserDropdownOpen(!isUserDropdownOpen)}
-                                    aria-expanded={isUserDropdownOpen}
-                                    className={cn(adminField.input, 'flex items-center justify-between text-left')}
-                                >
-                                    {selectedUser ? (
-                                        <span className="flex items-center gap-2 min-w-0">
-                                            {avatar(selectedUser, 'w-5 h-5')}
-                                            <span className="truncate">{selectedUser.name || selectedUser.email}</span>
-                                            <span className="text-xs text-admin-muted truncate">{selectedUser.email}</span>
-                                        </span>
-                                    ) : (
-                                        <span className="text-admin-muted">Chọn một người dùng</span>
-                                    )}
-                                    <ChevronDown className="w-4 h-4 text-admin-muted shrink-0" strokeWidth={1.5} />
-                                </button>
-
-                                {isUserDropdownOpen && (
-                                    <div className="absolute top-full left-0 w-full mt-2 bg-admin-card border border-admin-line rounded-xl shadow-[0_12px_32px_rgba(0,0,0,0.45)] z-50 overflow-hidden admin-rise-in">
-                                        <div className="p-2 border-b border-admin-line">
-                                            <div className="relative">
-                                                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-admin-muted pointer-events-none" strokeWidth={1.5} />
-                                                <input
-                                                    type="text"
-                                                    autoFocus
-                                                    value={userSearch}
-                                                    onChange={(e) => setUserSearch(e.target.value)}
-                                                    placeholder="Tìm theo tên hoặc email"
-                                                    className={cn(adminField.input, 'pl-9')}
-                                                />
-                                            </div>
-                                        </div>
-                                        <div className="max-h-[300px] overflow-y-auto page-content-scroll p-1">
-                                            {isFetchingUsers ? (
-                                                <div className="py-8 flex items-center justify-center gap-2 text-sm text-admin-muted">
-                                                    <Loader2 className="w-4 h-4 animate-spin" strokeWidth={1.5} />
-                                                    Đang tải danh sách
-                                                </div>
-                                            ) : filteredUsers.length > 0 ? (
-                                                filteredUsers.map((user) => (
-                                                    <div
-                                                        key={user.id}
-                                                        onClick={() => {
-                                                            setSelectedUser(user);
-                                                            setIsUserDropdownOpen(false);
-                                                        }}
-                                                        className={cn(
-                                                            'flex items-center justify-between gap-3 px-3 py-2 rounded-lg cursor-pointer transition-colors duration-150 ease-admin',
-                                                            selectedUser?.id === user.id ? 'bg-admin-raised' : 'hover:bg-admin-raised/60'
-                                                        )}
-                                                    >
-                                                        <div className="flex items-center gap-3 min-w-0">
-                                                            {avatar(user, 'w-7 h-7')}
-                                                            <div className="flex flex-col min-w-0">
-                                                                <span className="text-sm text-admin-text truncate">{user.name || 'Người dùng'}</span>
-                                                                <span className="text-xs text-admin-muted truncate">{user.email}</span>
-                                                            </div>
-                                                        </div>
-                                                        {selectedUser?.id === user.id && <Check className="w-4 h-4 text-admin-text shrink-0" strokeWidth={1.5} />}
-                                                    </div>
-                                                ))
+                            {targetType === 'SPECIFIC' && (
+                                <Field>
+                                    <FieldLabel>Chọn người nhận</FieldLabel>
+                                    <div className="relative" ref={dropdownRef}>
+                                        <button
+                                            type="button"
+                                            onClick={() => setIsUserDropdownOpen(!isUserDropdownOpen)}
+                                            aria-expanded={isUserDropdownOpen}
+                                            className="flex h-9 w-full items-center justify-between gap-2 rounded-md border border-ad-input bg-ad-input/30 px-2.5 text-left text-sm shadow-xs outline-none hover:bg-ad-input/50 focus-visible:border-ad-ring focus-visible:ring-3 focus-visible:ring-ad-ring/50"
+                                        >
+                                            {selectedUser ? (
+                                                <span className="flex min-w-0 items-center gap-2">
+                                                    {avatar(selectedUser, 'size-5')}
+                                                    <span className="truncate">{selectedUser.name || selectedUser.email}</span>
+                                                    <span className="truncate text-xs text-ad-muted-foreground">{selectedUser.email}</span>
+                                                </span>
                                             ) : (
-                                                <p className="py-8 text-center text-sm text-admin-muted">Không tìm thấy người dùng</p>
+                                                <span className="text-ad-muted-foreground">Chọn một người dùng</span>
                                             )}
+                                            <ChevronDown className="size-4 shrink-0 text-ad-muted-foreground" />
+                                        </button>
+
+                                        {isUserDropdownOpen && (
+                                            <div className="absolute top-full left-0 z-50 mt-2 w-full overflow-hidden rounded-lg bg-ad-popover text-ad-popover-foreground shadow-md ring-1 ring-ad-foreground/10">
+                                                <div className="border-b p-2">
+                                                    <div className="relative">
+                                                        <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-ad-muted-foreground" />
+                                                        <Input
+                                                            type="text"
+                                                            autoFocus
+                                                            value={userSearch}
+                                                            onChange={(e) => setUserSearch(e.target.value)}
+                                                            placeholder="Tìm theo tên hoặc email"
+                                                            className="pl-8"
+                                                        />
+                                                    </div>
+                                                </div>
+                                                <div className="page-content-scroll max-h-[300px] overflow-y-auto p-1">
+                                                    {isFetchingUsers ? (
+                                                        <div className="flex items-center justify-center gap-2 py-8 text-sm text-ad-muted-foreground">
+                                                            <Loader2 className="size-4 animate-spin" />
+                                                            Đang tải danh sách
+                                                        </div>
+                                                    ) : filteredUsers.length > 0 ? (
+                                                        filteredUsers.map((user) => (
+                                                            <div
+                                                                key={user.id}
+                                                                onClick={() => {
+                                                                    setSelectedUser(user);
+                                                                    setIsUserDropdownOpen(false);
+                                                                }}
+                                                                className={cn(
+                                                                    'flex cursor-pointer items-center justify-between gap-3 rounded-md px-2 py-1.5',
+                                                                    selectedUser?.id === user.id ? 'bg-ad-accent' : 'hover:bg-ad-accent/60'
+                                                                )}
+                                                            >
+                                                                <div className="flex min-w-0 items-center gap-3">
+                                                                    {avatar(user, 'size-7')}
+                                                                    <div className="flex min-w-0 flex-col">
+                                                                        <span className="truncate text-sm">{user.name || 'Người dùng'}</span>
+                                                                        <span className="truncate text-xs text-ad-muted-foreground">{user.email}</span>
+                                                                    </div>
+                                                                </div>
+                                                                {selectedUser?.id === user.id && <Check className="size-4 shrink-0" />}
+                                                            </div>
+                                                        ))
+                                                    ) : (
+                                                        <p className="py-8 text-center text-sm text-ad-muted-foreground">Không tìm thấy người dùng</p>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        )}
+                                    </div>
+                                </Field>
+                            )}
+                        </FieldGroup>
+                    </CardContent>
+
+                    <div className="border-t" />
+
+                    <CardHeader>
+                        <CardTitle>Nội dung</CardTitle>
+                        <CardDescription>Tiêu đề và nội dung hiện trong chuông thông báo của người dùng.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <FieldGroup>
+                            <Field>
+                                <FieldLabel>Loại thông báo</FieldLabel>
+                                <Select
+                                    items={NOTIFICATION_TYPES}
+                                    value={formData.type}
+                                    onValueChange={(value) => value && setFormData({ ...formData, type: value as string })}
+                                >
+                                    <SelectTrigger className="w-full sm:w-64">
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {NOTIFICATION_TYPES.map((type) => (
+                                            <SelectItem key={type.value} value={type.value}>
+                                                {type.label}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </Field>
+
+                            <Field>
+                                <FieldLabel htmlFor="notif-title">Tiêu đề</FieldLabel>
+                                <Input
+                                    id="notif-title"
+                                    type="text"
+                                    value={formData.title}
+                                    onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+                                    placeholder="Tiêu đề thông báo"
+                                />
+                            </Field>
+
+                            <Field>
+                                <FieldLabel htmlFor="notif-message">Nội dung</FieldLabel>
+                                <Textarea
+                                    id="notif-message"
+                                    value={formData.message}
+                                    onChange={(e) => setFormData({ ...formData, message: e.target.value })}
+                                    placeholder="Nội dung chi tiết"
+                                    rows={4}
+                                    className="min-h-24 resize-none"
+                                />
+                            </Field>
+
+                            <Field>
+                                <FieldLabel htmlFor="notif-link">Đường dẫn khi bấm (tuỳ chọn)</FieldLabel>
+                                <Input
+                                    id="notif-link"
+                                    type="text"
+                                    value={formData.linkUrl}
+                                    onChange={(e) => setFormData({ ...formData, linkUrl: e.target.value })}
+                                    placeholder="/movies/ten-phim hoặc https://"
+                                    className="font-admin-mono"
+                                />
+                                <FieldDescription>Người dùng bấm vào thông báo sẽ được dẫn tới trang này.</FieldDescription>
+                            </Field>
+
+                            <Field>
+                                <FieldLabel htmlFor="notif-icon">Ảnh thông báo (tuỳ chọn)</FieldLabel>
+                                <div className="flex gap-2">
+                                    <div className="relative flex-1">
+                                        <Input
+                                            id="notif-icon"
+                                            type="text"
+                                            value={formData.iconUrl}
+                                            onChange={(e) => setFormData({ ...formData, iconUrl: e.target.value })}
+                                            placeholder="Dán đường dẫn ảnh hoặc tải ảnh lên"
+                                            className="pr-9"
+                                        />
+                                        {formData.iconUrl && (
+                                            <button
+                                                type="button"
+                                                onClick={() => setFormData({ ...formData, iconUrl: '' })}
+                                                aria-label="Xoá ảnh"
+                                                className="absolute top-1/2 right-2.5 -translate-y-1/2 text-ad-muted-foreground transition-colors hover:text-ad-foreground"
+                                            >
+                                                <X className="size-4" />
+                                            </button>
+                                        )}
+                                    </div>
+                                    <input
+                                        type="file"
+                                        ref={fileInputRef}
+                                        onChange={handleImageUpload}
+                                        className="hidden"
+                                        accept="image/*"
+                                    />
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        disabled={isUploading}
+                                        onClick={() => fileInputRef.current?.click()}
+                                    >
+                                        {isUploading ? <Loader2 className="animate-spin" /> : <Upload />}
+                                        Tải ảnh lên
+                                    </Button>
+                                </div>
+                                {formData.iconUrl && (
+                                    <div className="flex w-fit max-w-full items-center gap-3 rounded-lg bg-ad-muted/50 p-3 ring-1 ring-ad-foreground/10">
+                                        <div className="size-12 shrink-0 overflow-hidden rounded-md border bg-ad-card">
+                                            <img src={formData.iconUrl} alt="Xem trước" className="h-full w-full object-cover" />
+                                        </div>
+                                        <div className="min-w-0 text-xs">
+                                            <p className="text-ad-foreground">Xem trước</p>
+                                            <p className="max-w-xs truncate font-admin-mono text-ad-muted-foreground">{formData.iconUrl}</p>
                                         </div>
                                     </div>
                                 )}
-                            </div>
-                        </div>
-                    )}
-                </AdminPanel>
+                                <FieldDescription>Ảnh hiện ở vị trí icon của thông báo.</FieldDescription>
+                            </Field>
+                        </FieldGroup>
+                    </CardContent>
 
-                <AdminPanel title="Nội dung" bodyClassName="space-y-5">
-                    <div>
-                        <span className={adminField.label}>Loại thông báo</span>
-                        <div className="grid grid-cols-3 gap-2">
-                            {[
-                                { id: 'SYSTEM', label: 'Hệ thống' },
-                                { id: 'ANNOUNCEMENT', label: 'Thông báo' },
-                                { id: 'ALERT', label: 'Cảnh báo' },
-                            ].map((type) => (
-                                <button
-                                    key={type.id}
-                                    type="button"
-                                    aria-pressed={formData.type === type.id}
-                                    onClick={() => setFormData({ ...formData, type: type.id })}
-                                    className={cn(
-                                        'h-9 px-3 rounded-lg border text-sm transition-colors duration-150 ease-admin',
-                                        formData.type === type.id
-                                            ? 'bg-admin-raised border-admin-secondary/40 text-admin-text'
-                                            : 'bg-admin-card border-admin-line text-admin-secondary hover:text-admin-text'
-                                    )}
-                                >
-                                    {type.label}
-                                </button>
-                            ))}
-                        </div>
-                    </div>
-
-                    <div>
-                        <label htmlFor="notif-title" className={adminField.label}>Tiêu đề</label>
-                        <input
-                            id="notif-title"
-                            type="text"
-                            value={formData.title}
-                            onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                            placeholder="Tiêu đề thông báo"
-                            className={adminField.input}
-                        />
-                    </div>
-
-                    <div>
-                        <label htmlFor="notif-message" className={adminField.label}>Nội dung</label>
-                        <textarea
-                            id="notif-message"
-                            value={formData.message}
-                            onChange={(e) => setFormData({ ...formData, message: e.target.value })}
-                            placeholder="Nội dung chi tiết"
-                            rows={4}
-                            className={cn(adminField.textarea, 'resize-none')}
-                        />
-                    </div>
-
-                    <div>
-                        <label htmlFor="notif-link" className={adminField.label}>Đường dẫn khi bấm (tuỳ chọn)</label>
-                        <input
-                            id="notif-link"
-                            type="text"
-                            value={formData.linkUrl}
-                            onChange={(e) => setFormData({ ...formData, linkUrl: e.target.value })}
-                            placeholder="/movies/ten-phim hoặc https://"
-                            className={cn(adminField.input, 'font-admin-mono')}
-                        />
-                        <p className={adminField.hint}>Người dùng bấm vào thông báo sẽ được dẫn tới trang này.</p>
-                    </div>
-
-                    <div>
-                        <label htmlFor="notif-icon" className={adminField.label}>Ảnh thông báo (tuỳ chọn)</label>
-                        <div className="flex gap-2">
-                            <div className="relative flex-1">
-                                <input
-                                    id="notif-icon"
-                                    type="text"
-                                    value={formData.iconUrl}
-                                    onChange={(e) => setFormData({ ...formData, iconUrl: e.target.value })}
-                                    placeholder="Dán đường dẫn ảnh hoặc tải ảnh lên"
-                                    className={cn(adminField.input, 'pr-9')}
-                                />
-                                {formData.iconUrl && (
-                                    <button
-                                        type="button"
-                                        onClick={() => setFormData({ ...formData, iconUrl: '' })}
-                                        aria-label="Xoá ảnh"
-                                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-admin-muted hover:text-admin-text transition-colors duration-150 ease-admin"
-                                    >
-                                        <X className="w-4 h-4" strokeWidth={1.5} />
-                                    </button>
-                                )}
-                            </div>
-                            <input
-                                type="file"
-                                ref={fileInputRef}
-                                onChange={handleImageUpload}
-                                className="hidden"
-                                accept="image/*"
-                            />
-                            <button
-                                type="button"
-                                disabled={isUploading}
-                                onClick={() => fileInputRef.current?.click()}
-                                className={adminButton.secondary}
-                            >
-                                {isUploading ? (
-                                    <Loader2 className="w-4 h-4 animate-spin text-admin-muted" strokeWidth={1.5} />
-                                ) : (
-                                    <Upload className="w-4 h-4 text-admin-muted" strokeWidth={1.5} />
-                                )}
-                                <span>Tải ảnh lên</span>
-                            </button>
-                        </div>
-                        {formData.iconUrl && (
-                            <div className="mt-3 flex items-center gap-3 bg-admin-raised border border-admin-line p-3 rounded-xl w-fit max-w-full">
-                                <div className="w-12 h-12 rounded-lg overflow-hidden border border-admin-line bg-admin-card shrink-0">
-                                    <img src={formData.iconUrl} alt="Xem trước" className="w-full h-full object-cover" />
-                                </div>
-                                <div className="text-xs min-w-0">
-                                    <p className="text-admin-secondary">Xem trước</p>
-                                    <p className="text-admin-muted font-admin-mono truncate max-w-xs">{formData.iconUrl}</p>
-                                </div>
-                            </div>
-                        )}
-                        <p className={adminField.hint}>Ảnh hiện ở vị trí icon của thông báo.</p>
-                    </div>
-                </AdminPanel>
-
-                <div className="flex justify-end">
-                    <button type="submit" disabled={isLoading} className={adminButton.primary}>
-                        {isLoading ? (
-                            <Loader2 className="w-4 h-4 animate-spin" strokeWidth={1.5} />
-                        ) : (
-                            <Send className="w-4 h-4" strokeWidth={1.5} />
-                        )}
-                        {isLoading ? 'Đang gửi' : 'Gửi thông báo'}
-                    </button>
-                </div>
+                    <CardFooter className="justify-end border-t">
+                        <Button type="submit" disabled={isLoading}>
+                            {isLoading ? <Loader2 className="animate-spin" /> : <Send />}
+                            {isLoading ? 'Đang gửi' : 'Gửi thông báo'}
+                        </Button>
+                    </CardFooter>
+                </Card>
             </form>
         </div>
     );

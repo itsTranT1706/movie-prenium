@@ -8,7 +8,11 @@ import { BannerCard } from './banner-card';
 import { BannerFormModal } from './banner-form-modal';
 import { toast } from 'sonner';
 import { cn } from '@/shared/lib/utils';
-import { adminButton, adminField, AdminEmpty } from '@/features/admin/components/admin-ui';
+import { AdminEmpty } from '@/features/admin/components/admin-ui';
+import { Button } from '@/features/admin/ui/button';
+import { Card, CardContent } from '@/features/admin/ui/card';
+import { InputGroup, InputGroupAddon, InputGroupInput } from '@/features/admin/ui/input-group';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/features/admin/ui/tooltip';
 
 export interface AdminTopBanner {
     id: string;
@@ -164,42 +168,53 @@ export function BannerManagementClient() {
     return (
         <div className="space-y-6">
             {/* Actions Bar */}
-            <div className="flex flex-col sm:flex-row gap-3 sm:items-center justify-between">
-                <label className="relative w-full sm:w-80">
-                    <span className="sr-only">Tìm banner</span>
-                    <Search
-                        className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-admin-muted pointer-events-none"
-                        strokeWidth={1.5}
-                    />
-                    <input
-                        type="text"
-                        placeholder="Tìm banner theo tên"
-                        value={searchTerm}
-                        onChange={(e) => setSearchTerm(e.target.value)}
-                        className={cn(adminField.input, 'pl-9')}
-                    />
-                </label>
+            <Card size="sm">
+                <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <InputGroup className="w-full sm:w-80">
+                        <InputGroupAddon>
+                            <Search />
+                        </InputGroupAddon>
+                        <InputGroupInput
+                            type="text"
+                            placeholder="Tìm banner theo tên"
+                            aria-label="Tìm banner"
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                        />
+                    </InputGroup>
 
-                <div className="flex items-center gap-2">
-                    <button
-                        onClick={fetchBanners}
-                        className={adminButton.icon}
-                        disabled={isLoading}
-                        aria-label="Tải lại"
-                    >
-                        <RefreshCw className={cn('w-4 h-4', isLoading && 'animate-spin')} strokeWidth={1.5} />
-                    </button>
-                    <button onClick={handleAdd} className={cn(adminButton.primary, 'flex-1 sm:flex-none')}>
-                        <Plus className="w-4 h-4" strokeWidth={1.5} />
-                        <span>Thêm banner</span>
-                    </button>
-                </div>
-            </div>
+                    <div className="flex items-center gap-2">
+                        <span className="mr-1 text-sm text-ad-muted-foreground">
+                            <span className="font-admin-mono tabular-nums text-ad-foreground">{banners.length}</span> banner
+                        </span>
+                        <Tooltip>
+                            <TooltipTrigger
+                                render={
+                                    <Button
+                                        variant="outline"
+                                        size="icon"
+                                        onClick={fetchBanners}
+                                        disabled={isLoading}
+                                        aria-label="Tải lại"
+                                    />
+                                }
+                            >
+                                <RefreshCw className={cn(isLoading && 'animate-spin')} />
+                            </TooltipTrigger>
+                            <TooltipContent>Tải lại</TooltipContent>
+                        </Tooltip>
+                        <Button onClick={handleAdd} className="flex-1 sm:flex-none">
+                            <Plus />
+                            Thêm banner
+                        </Button>
+                    </div>
+                </CardContent>
+            </Card>
 
             {/* List Section */}
             {isLoading && banners.length === 0 ? (
-                <div className="py-24 flex items-center justify-center gap-2 text-sm text-admin-muted">
-                    <Loader2 className="w-4 h-4 animate-spin" strokeWidth={1.5} />
+                <div className="py-24 flex items-center justify-center gap-2 text-sm text-ad-muted-foreground">
+                    <Loader2 className="size-4 animate-spin" />
                     <span>Đang tải danh sách banner</span>
                 </div>
             ) : isError ? (
@@ -207,9 +222,9 @@ export function BannerManagementClient() {
                     title="Không tải được danh sách banner"
                     description="Máy chủ không phản hồi. Thử tải lại sau ít phút."
                     action={
-                        <button onClick={fetchBanners} className={adminButton.secondary}>
+                        <Button variant="outline" onClick={fetchBanners}>
                             Thử lại
-                        </button>
+                        </Button>
                     }
                 />
             ) : filteredBanners.length === 0 ? (

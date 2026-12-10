@@ -3,14 +3,17 @@
 import React, { useState } from 'react';
 import { Play, Trash2, Loader2 } from 'lucide-react';
 import {
-    adminButton,
-    adminField,
     AdminNotice,
     AdminPageHeader,
-    AdminPanel,
     AdminStat,
-    StatusDot,
+    StatusLabel,
 } from '@/features/admin/components/admin-ui';
+import { Button } from '@/features/admin/ui/button';
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/features/admin/ui/card';
+import { Field, FieldDescription, FieldLabel } from '@/features/admin/ui/field';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/features/admin/ui/select';
+
+const PAGE_ITEMS = [1, 2, 3, 4, 5].map((page) => ({ value: page, label: `${page} trang (${page * 20} diễn viên)` }));
 import BaseApiClient from '@/shared/lib/api/base-client';
 
 interface SyncResult {
@@ -83,84 +86,92 @@ export default function AdminActorSyncPage() {
     };
 
     return (
-        <div className="space-y-8 pb-12">
+        <div className="space-y-6 pb-12">
             <AdminPageHeader
                 title="Đồng bộ diễn viên"
                 description="Lấy danh sách diễn viên nổi tiếng từ TMDB, lấy phim của họ rồi liên kết với phim trong kho theo originalTitle."
                 actions={
-                    <button
-                        onClick={handleCleanActors}
-                        disabled={syncing || cleaning}
-                        className={adminButton.danger}
-                    >
-                        <Trash2 className="w-4 h-4" strokeWidth={1.5} />
+                    <Button variant="destructive" onClick={handleCleanActors} disabled={syncing || cleaning}>
+                        <Trash2 />
                         Xoá dữ liệu đã đồng bộ
-                    </button>
+                    </Button>
                 }
             />
 
-            {/* Config & Action Card */}
-            <AdminPanel
-                title="Cấu hình đồng bộ"
-                description="Mỗi trang TMDB có 20 diễn viên. Càng nhiều trang càng chạy lâu."
-            >
-                <div className="flex flex-col sm:flex-row sm:items-end gap-4">
-                    <div className="flex-1 max-w-sm">
-                        <label className={adminField.label} htmlFor="actor-pages">Số trang cần lấy</label>
-                        <select
-                            id="actor-pages"
-                            value={pagesToSync}
-                            onChange={(e) => setPagesToSync(Number(e.target.value))}
-                            className={adminField.select}
-                        >
-                            {[1, 2, 3, 4, 5].map((page) => (
-                                <option key={page} value={page}>{page} trang ({page * 20} diễn viên)</option>
-                            ))}
-                        </select>
-                    </div>
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:items-start">
+                {/* Config & Action Card */}
+                <Card>
+                    <CardHeader>
+                        <CardTitle>Cấu hình đồng bộ</CardTitle>
+                        <CardDescription>Mỗi trang TMDB có 20 diễn viên. Càng nhiều trang càng chạy lâu.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <Field>
+                            <FieldLabel htmlFor="actor-pages">Số trang cần lấy</FieldLabel>
+                            <Select
+                                items={PAGE_ITEMS}
+                                value={pagesToSync}
+                                onValueChange={(value) => setPagesToSync(Number(value))}
+                            >
+                                <SelectTrigger id="actor-pages" className="w-full">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {PAGE_ITEMS.map((item) => (
+                                        <SelectItem key={item.value} value={item.value}>
+                                            {item.label}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                            <FieldDescription>Liên kết theo originalTitle với phim đã có trong kho.</FieldDescription>
+                        </Field>
+                    </CardContent>
+                    <CardFooter className="justify-between gap-3 border-t">
+                        {syncing ? (
+                            <StatusLabel tone="running">Đang lấy diễn viên và liên kết phim</StatusLabel>
+                        ) : (
+                            <span className="text-sm text-ad-muted-foreground">Sẵn sàng</span>
+                        )}
+                        <Button onClick={handleSyncActors} disabled={syncing || cleaning}>
+                            {syncing ? <Loader2 className="animate-spin" /> : <Play />}
+                            {syncing ? 'Đang đồng bộ' : 'Bắt đầu đồng bộ'}
+                        </Button>
+                    </CardFooter>
+                </Card>
 
-                    <button
-                        onClick={handleSyncActors}
-                        disabled={syncing || cleaning}
-                        className={adminButton.primary}
-                    >
-                        {syncing
-                            ? <Loader2 className="w-4 h-4 animate-spin" strokeWidth={1.5} />
-                            : <Play className="w-4 h-4" strokeWidth={1.5} />}
-                        {syncing ? 'Đang đồng bộ' : 'Bắt đầu đồng bộ'}
-                    </button>
+                <div className="space-y-4">
+                    {/* Error Message */}
+                    {error && (
+                        <AdminNotice tone="negative" title="Đồng bộ không thành công">
+                            {error}
+                        </AdminNotice>
+                    )}
+
+                    {/* Clean Message */}
+                    {cleanMessage && (
+                        <AdminNotice tone="positive" title="Đã xoá dữ liệu">
+                            {cleanMessage}
+                        </AdminNotice>
+                    )}
+
+                    {/* Sync Result Banner */}
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>Kết quả lần đồng bộ gần nhất</CardTitle>
+                            {!syncResult && <CardDescription>Chưa chạy lần nào trong phiên này.</CardDescription>}
+                        </CardHeader>
+                        {syncResult && (
+                            <CardContent>
+                                <div className="grid grid-cols-2 gap-6">
+                                    <AdminStat label="Diễn viên đã quét" value={syncResult.processedActors} />
+                                    <AdminStat label="Phim trong kho đã liên kết" value={syncResult.linkedMovies} />
+                                </div>
+                            </CardContent>
+                        )}
+                    </Card>
                 </div>
-
-                {syncing && (
-                    <p className="mt-4 inline-flex items-center gap-2 text-sm text-admin-secondary">
-                        <StatusDot tone="running" /> Đang lấy diễn viên và liên kết phim
-                    </p>
-                )}
-            </AdminPanel>
-
-            {/* Error Message */}
-            {error && (
-                <AdminNotice tone="negative" title="Đồng bộ không thành công">
-                    {error}
-                </AdminNotice>
-            )}
-
-            {/* Clean Message */}
-            {cleanMessage && (
-                <AdminNotice tone="positive" title="Đã xoá dữ liệu">
-                    {cleanMessage}
-                </AdminNotice>
-            )}
-
-            {/* Sync Result Banner */}
-            {syncResult && (
-                <AdminPanel title="Kết quả lần đồng bộ gần nhất" className="admin-rise-in">
-                    <div className="grid grid-cols-2 gap-6 max-w-md">
-                        <AdminStat label="Diễn viên đã quét" value={syncResult.processedActors} />
-                        <AdminStat label="Phim trong kho đã liên kết" value={syncResult.linkedMovies} />
-                    </div>
-                </AdminPanel>
-            )}
+            </div>
         </div>
     );
 }

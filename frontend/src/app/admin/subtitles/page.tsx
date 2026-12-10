@@ -5,14 +5,25 @@ import { apiClient } from '@/shared/lib/api';
 import { toast } from 'sonner';
 import { Upload, Trash2, Search, Loader2, Check, RefreshCw } from 'lucide-react';
 import { cn } from '@/shared/lib/utils';
-import {
-  adminButton,
-  adminField,
-  AdminEmpty,
-  AdminPageHeader,
-  AdminPanel,
-  StatusDot,
-} from '@/features/admin/components/admin-ui';
+import { AdminEmpty, AdminPageHeader, StatusLabel } from '@/features/admin/components/admin-ui';
+import { AdminDataTable, type ColumnDef } from '@/features/admin/components/admin-data-table';
+import { Button } from '@/features/admin/ui/button';
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/features/admin/ui/card';
+import { Checkbox } from '@/features/admin/ui/checkbox';
+import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/features/admin/ui/field';
+import { Input } from '@/features/admin/ui/input';
+import { InputGroup, InputGroupAddon, InputGroupInput } from '@/features/admin/ui/input-group';
+import { Badge } from '@/features/admin/ui/badge';
+
+/** Fields of a subtitle row the table reads. */
+interface SubtitleRow {
+  id: string;
+  label: string;
+  language: string;
+  isDefault?: boolean;
+  episodeNumber?: number | null;
+  createdAt: string;
+}
 
 export default function SubtitlesManagementPage() {
   const [searchQuery, setSearchQuery] = useState('');
@@ -145,207 +156,232 @@ export default function SubtitlesManagementPage() {
     }
   };
 
+  const subtitleColumns: ColumnDef<SubtitleRow>[] = [
+    {
+      accessorKey: 'label',
+      header: 'Phụ đề',
+      cell: ({ row }) => (
+        <div className="flex items-center gap-2">
+          <span className="text-sm text-ad-foreground">{row.original.label}</span>
+          <Badge variant="outline" className="font-admin-mono font-normal">{row.original.language}</Badge>
+          {row.original.isDefault && <StatusLabel tone="positive">Mặc định</StatusLabel>}
+        </div>
+      ),
+    },
+    {
+      id: 'episode',
+      header: 'Tập',
+      cell: ({ row }) => (
+        <span className="text-sm text-ad-muted-foreground">
+          {row.original.episodeNumber ? (
+            <>Tập <span className="font-admin-mono tabular-nums">{row.original.episodeNumber}</span></>
+          ) : 'Phim lẻ'}
+        </span>
+      ),
+    },
+    {
+      accessorKey: 'createdAt',
+      header: 'Ngày tải lên',
+      cell: ({ row }) => (
+        <span className="font-admin-mono text-sm tabular-nums text-ad-muted-foreground">
+          {new Date(row.original.createdAt).toLocaleDateString()}
+        </span>
+      ),
+    },
+    {
+      id: 'actions',
+      header: () => <span className="sr-only">Thao tác</span>,
+      cell: ({ row }) => (
+        <div className="flex justify-end">
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            onClick={() => handleDelete(row.original.id)}
+            disabled={isDeleting === row.original.id}
+            className="hover:text-ad-destructive"
+            aria-label="Xoá phụ đề"
+          >
+            {isDeleting === row.original.id ? <Loader2 className="animate-spin" /> : <Trash2 />}
+          </Button>
+        </div>
+      ),
+    },
+  ];
+
   return (
-    <div className="space-y-8 pb-10">
+    <div className="space-y-6 pb-10">
       <AdminPageHeader
         title="Phụ đề"
         description="Tải lên và quản lý phụ đề .srt, .vtt cho từng phim."
       />
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 lg:items-start">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] xl:items-start">
         {/* Upload Form */}
-        <AdminPanel title="Tải lên phụ đề">
-          <form onSubmit={handleUpload} className="space-y-4">
+        <Card>
+          <CardHeader>
+            <CardTitle>Tải lên phụ đề</CardTitle>
+            <CardDescription>Chọn phim, điền thông tin rồi chọn file.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleUpload}>
+              <FieldGroup className="gap-5">
+                {/* Movie Search */}
+                <Field className="relative" ref={dropdownRef}>
+                  <FieldLabel htmlFor="subtitle-movie">Phim</FieldLabel>
+                  <InputGroup>
+                    <InputGroupAddon>
+                      <Search />
+                    </InputGroupAddon>
+                    <InputGroupInput
+                      id="subtitle-movie"
+                      type="text"
+                      value={searchQuery}
+                      onChange={handleSearch}
+                      onFocus={() => setShowDropdown(true)}
+                      placeholder="Nhập tên phim"
+                    />
+                    {isSearching && (
+                      <InputGroupAddon align="inline-end">
+                        <Loader2 className="animate-spin" />
+                      </InputGroupAddon>
+                    )}
+                  </InputGroup>
 
-            {/* Movie Search */}
-            <div className="relative" ref={dropdownRef}>
-              <label className={adminField.label} htmlFor="subtitle-movie">Phim</label>
-              <div className="relative">
-                <input
-                  id="subtitle-movie"
-                  type="text"
-                  value={searchQuery}
-                  onChange={handleSearch}
-                  onFocus={() => setShowDropdown(true)}
-                  placeholder="Nhập tên phim"
-                  className={cn(adminField.input, 'pl-9 pr-9')}
-                />
-                <Search className="w-4 h-4 text-admin-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" strokeWidth={1.5} />
-                {isSearching && (
-                  <Loader2 className="w-4 h-4 text-admin-muted absolute right-3 top-1/2 -translate-y-1/2 animate-spin" strokeWidth={1.5} />
-                )}
-              </div>
-
-              {showDropdown && (searchQuery.length > 0) && (
-                <div className="absolute z-10 w-full mt-2 p-1 bg-admin-raised border border-admin-line rounded-xl shadow-[0_12px_32px_rgba(0,0,0,0.45)] max-h-72 overflow-y-auto custom-scrollbar admin-rise-in">
-                  {searchResults.length === 0 && !isSearching ? (
-                    <div className="px-3 py-4 text-center text-sm text-admin-muted">
-                      Không tìm thấy phim nào
-                    </div>
-                  ) : (
-                    searchResults.map(movie => (
-                      <div
-                        key={movie.id}
-                        onClick={() => selectMovie(movie)}
-                        className="flex items-center gap-3 p-2 rounded-lg hover:bg-admin-card cursor-pointer transition-colors duration-150 ease-admin"
-                      >
-                        <img src={movie.posterUrl} alt={movie.title} className="w-9 h-12 object-cover rounded-md bg-admin-card border border-admin-line" />
-                        <div className="flex-1 min-w-0">
-                          <p className="text-sm text-admin-text truncate">{movie.title}</p>
-                          <p className="text-xs text-admin-muted truncate">{movie.originalTitle || movie.title}</p>
+                  {showDropdown && (searchQuery.length > 0) && (
+                    <div className="custom-scrollbar absolute top-full z-10 mt-2 max-h-72 w-full overflow-y-auto rounded-lg bg-ad-popover p-1 text-ad-popover-foreground shadow-md ring-1 ring-ad-foreground/10">
+                      {searchResults.length === 0 && !isSearching ? (
+                        <div className="px-3 py-4 text-center text-sm text-ad-muted-foreground">
+                          Không tìm thấy phim nào
                         </div>
-                        {selectedMovie?.id === movie.id && (
-                          <Check className="w-4 h-4 text-admin-positive flex-shrink-0" strokeWidth={1.5} />
-                        )}
-                      </div>
-                    ))
+                      ) : (
+                        searchResults.map(movie => (
+                          <div
+                            key={movie.id}
+                            onClick={() => selectMovie(movie)}
+                            className="flex cursor-pointer items-center gap-3 rounded-md p-2 transition-colors hover:bg-ad-accent"
+                          >
+                            <img src={movie.posterUrl} alt={movie.title} className="h-12 w-9 rounded-md bg-ad-muted object-cover ring-1 ring-ad-foreground/10" />
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-sm text-ad-foreground">{movie.title}</p>
+                              <p className="truncate text-xs text-ad-muted-foreground">{movie.originalTitle || movie.title}</p>
+                            </div>
+                            {selectedMovie?.id === movie.id && (
+                              <Check className="size-4 flex-shrink-0 text-emerald-400" />
+                            )}
+                          </div>
+                        ))
+                      )}
+                    </div>
                   )}
+                </Field>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <Field>
+                    <FieldLabel htmlFor="subtitle-language">Mã ngôn ngữ</FieldLabel>
+                    <Input
+                      id="subtitle-language"
+                      type="text"
+                      value={language}
+                      onChange={(e) => setLanguage(e.target.value)}
+                      placeholder="vi, en"
+                      className="font-admin-mono"
+                      required
+                    />
+                  </Field>
+                  <Field>
+                    <FieldLabel htmlFor="subtitle-label">Tên hiển thị</FieldLabel>
+                    <Input
+                      id="subtitle-label"
+                      type="text"
+                      value={label}
+                      onChange={(e) => setLabel(e.target.value)}
+                      placeholder="Tiếng Việt"
+                      required
+                    />
+                  </Field>
                 </div>
-              )}
-            </div>
 
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className={adminField.label}>Mã ngôn ngữ</label>
-                <input
-                  type="text"
-                  value={language}
-                  onChange={(e) => setLanguage(e.target.value)}
-                  placeholder="vi, en"
-                  className={cn(adminField.input, 'font-admin-mono')}
-                  required
-                />
-              </div>
-              <div>
-                <label className={adminField.label}>Tên hiển thị</label>
-                <input
-                  type="text"
-                  value={label}
-                  onChange={(e) => setLabel(e.target.value)}
-                  placeholder="Tiếng Việt"
-                  className={adminField.input}
-                  required
-                />
-              </div>
-            </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <Field>
+                    <FieldLabel htmlFor="subtitle-episode">Tập phim</FieldLabel>
+                    <Input
+                      id="subtitle-episode"
+                      type="number"
+                      value={episodeNumber}
+                      onChange={(e) => setEpisodeNumber(e.target.value)}
+                      placeholder="1"
+                      className="font-admin-mono tabular-nums"
+                    />
+                    <FieldDescription>Để trống nếu là phim lẻ.</FieldDescription>
+                  </Field>
+                  <Field orientation="horizontal" className="self-start pt-7">
+                    <Checkbox
+                      id="isDefault"
+                      checked={isDefault}
+                      onCheckedChange={(checked) => setIsDefault(checked)}
+                    />
+                    <FieldLabel htmlFor="isDefault" className="font-normal">Bật mặc định</FieldLabel>
+                  </Field>
+                </div>
 
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className={adminField.label}>Tập phim</label>
-                <input
-                  type="number"
-                  value={episodeNumber}
-                  onChange={(e) => setEpisodeNumber(e.target.value)}
-                  placeholder="1"
-                  className={cn(adminField.input, 'font-admin-mono tabular-nums')}
-                />
-                <p className={adminField.hint}>Để trống nếu là phim lẻ.</p>
-              </div>
-              <div className="flex items-center gap-2 h-9 mt-7">
-                <input
-                  type="checkbox"
-                  id="isDefault"
-                  checked={isDefault}
-                  onChange={(e) => setIsDefault(e.target.checked)}
-                  className={adminField.checkbox}
-                />
-                <label htmlFor="isDefault" className="text-sm text-admin-secondary cursor-pointer">
-                  Bật mặc định
-                </label>
-              </div>
-            </div>
+                <Field>
+                  <FieldLabel htmlFor="subtitle-file">File phụ đề (.vtt, .srt)</FieldLabel>
+                  <Input
+                    id="subtitle-file"
+                    type="file"
+                    accept=".vtt,.srt"
+                    onChange={(e) => setFile(e.target.files?.[0] || null)}
+                    className="text-ad-muted-foreground file:text-ad-foreground"
+                    required
+                  />
+                </Field>
 
-            <div>
-              <label className={adminField.label}>File phụ đề (.vtt, .srt)</label>
-              <input
-                type="file"
-                accept=".vtt,.srt"
-                onChange={(e) => setFile(e.target.files?.[0] || null)}
-                className="w-full text-sm text-admin-secondary file:mr-3 file:h-9 file:px-3 file:rounded-lg file:border file:border-admin-line file:bg-admin-raised file:text-sm file:text-admin-text hover:file:bg-[#2a2a2d] file:transition-colors file:duration-150 file:cursor-pointer"
-                required
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={isUploading || !selectedMovie}
-              className={cn(adminButton.primary, 'w-full')}
-            >
-              {isUploading ? (
-                <Loader2 className="w-4 h-4 animate-spin" strokeWidth={1.5} />
-              ) : (
-                <Upload className="w-4 h-4" strokeWidth={1.5} />
-              )}
-              {isUploading ? 'Đang tải lên' : 'Tải lên'}
-            </button>
-          </form>
-        </AdminPanel>
+                <Button type="submit" disabled={isUploading || !selectedMovie} className="w-full">
+                  {isUploading ? <Loader2 className="animate-spin" /> : <Upload />}
+                  {isUploading ? 'Đang tải lên' : 'Tải lên'}
+                </Button>
+              </FieldGroup>
+            </form>
+          </CardContent>
+        </Card>
 
         {/* List Subtitles */}
-        <AdminPanel
-          title="Phụ đề của phim"
-          description={selectedMovie ? selectedMovie.title : 'Chưa chọn phim'}
-          className="flex flex-col h-[600px]"
-          bodyClassName="flex-1 min-h-0 overflow-y-auto custom-scrollbar"
-          actions={
-            <button
-              onClick={fetchSubtitles}
-              disabled={!movieId || isLoading}
-              className={cn(adminButton.ghost, adminButton.sm)}
-            >
-              <RefreshCw className={cn('w-4 h-4', isLoading && 'animate-spin')} strokeWidth={1.5} />
-              Làm mới
-            </button>
-          }
-        >
+        <Card className="gap-0 pb-0">
+          <CardHeader className="border-b pb-4">
+            <CardTitle>Phụ đề của phim</CardTitle>
+            <CardDescription>{selectedMovie ? selectedMovie.title : 'Chưa chọn phim'}</CardDescription>
+            <CardAction>
+              <Button variant="outline" size="sm" onClick={fetchSubtitles} disabled={!movieId || isLoading}>
+                <RefreshCw className={cn(isLoading && 'animate-spin')} />
+                Làm mới
+              </Button>
+            </CardAction>
+          </CardHeader>
           {!movieId ? (
-            <AdminEmpty
-              title="Chưa chọn phim"
-              description="Tìm và chọn một phim ở khung bên trái để xem phụ đề."
-            />
+            <CardContent className="py-6">
+              <AdminEmpty
+                title="Chưa chọn phim"
+                description="Tìm và chọn một phim ở khung bên trái để xem phụ đề."
+              />
+            </CardContent>
           ) : isLoading ? (
-            <div className="py-14 flex items-center justify-center gap-2 text-sm text-admin-muted">
-              <Loader2 className="w-4 h-4 animate-spin" strokeWidth={1.5} />
+            <div className="flex items-center justify-center gap-2 py-14 text-sm text-ad-muted-foreground">
+              <Loader2 className="size-4 animate-spin" />
               Đang tải
             </div>
           ) : subtitles.length === 0 ? (
-            <AdminEmpty title="Phim này chưa có phụ đề" />
+            <CardContent className="py-6">
+              <AdminEmpty title="Phim này chưa có phụ đề" />
+            </CardContent>
           ) : (
-            <ul className="divide-y divide-admin-line -my-3">
-              {subtitles.map((sub) => (
-                <li key={sub.id} className="py-3 flex items-center justify-between gap-4">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm text-admin-text">{sub.label}</span>
-                      <span className="font-admin-mono text-xs text-admin-muted">{sub.language}</span>
-                      {sub.isDefault && (
-                        <span className="inline-flex items-center gap-1.5 text-xs text-admin-secondary">
-                          <StatusDot tone="positive" /> Mặc định
-                        </span>
-                      )}
-                    </div>
-                    <p className="mt-1 text-xs text-admin-muted">
-                      {sub.episodeNumber ? `Tập ${sub.episodeNumber}` : 'Phim lẻ'} · tải lên{' '}
-                      <span className="font-admin-mono tabular-nums">{new Date(sub.createdAt).toLocaleDateString()}</span>
-                    </p>
-                  </div>
-                  <button
-                    onClick={() => handleDelete(sub.id)}
-                    disabled={isDeleting === sub.id}
-                    className={cn(adminButton.icon, 'hover:text-admin-negative')}
-                    aria-label="Xoá phụ đề"
-                  >
-                    {isDeleting === sub.id ? (
-                      <Loader2 className="w-4 h-4 animate-spin" strokeWidth={1.5} />
-                    ) : (
-                      <Trash2 className="w-4 h-4" strokeWidth={1.5} />
-                    )}
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <AdminDataTable
+              data={subtitles}
+              columns={subtitleColumns}
+              getRowId={(row) => row.id}
+              unit="phụ đề"
+            />
           )}
-        </AdminPanel>
+        </Card>
       </div>
     </div>
   );

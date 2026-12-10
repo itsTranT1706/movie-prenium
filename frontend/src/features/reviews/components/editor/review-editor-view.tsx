@@ -21,8 +21,10 @@ import { motion, Reorder } from 'framer-motion';
 import { reviewService, ReviewCategory } from '@/features/reviews/api/review.service';
 import { reviewSectionService, ReviewSection } from '@/features/reviews/api/review-section.service';
 import { BlockType, ContentBlock, TAB_COLORS, getYouTubeID } from './review-editor.shared';
-import { cn } from '@/shared/lib/utils';
-import { StatusDot, adminButton } from '@/features/admin/components/admin-ui';
+import { StatusDot } from '@/features/admin/components/admin-ui';
+import { Badge } from '@/features/admin/ui/badge';
+import { Button } from '@/features/admin/ui/button';
+import { Tabs, TabsList, TabsTrigger } from '@/features/admin/ui/tabs';
 
 const TAB_LABELS: Record<string, string> = {
     'review-phim': 'Review phim',
@@ -113,56 +115,42 @@ export function ReviewEditorView({
     const themeColor = (TAB_COLORS as any)[selectedTab] || '#004d37';
 
     return (
-        <div className="-mx-6 lg:-mx-8 -mt-8 pb-16">
+        <div className="-mx-4 -mt-6 pb-16 sm:-mx-6">
             {/* --- TOP CONTROL BAR --- */}
-            <header className="sticky top-0 z-30 h-14 px-6 lg:px-8 bg-admin-page border-b border-admin-line flex items-center justify-between gap-4">
-                <div className="flex items-center gap-3 min-w-0">
-                    <button onClick={() => router.back()} className={adminButton.icon} aria-label="Quay lại">
-                        <ChevronLeft className="w-[18px] h-[18px]" strokeWidth={1.5} />
-                    </button>
-                    <div className="flex gap-1 p-1 rounded-lg bg-admin-card border border-admin-line overflow-x-auto no-scrollbar" role="tablist">
-                        {Object.keys(TAB_COLORS).map(tab => {
-                            const isActive = selectedTab === tab;
-                            return (
-                                <button
-                                    key={tab}
-                                    role="tab"
-                                    aria-selected={isActive}
-                                    onClick={() => setSelectedTab(tab)}
-                                    className={cn(
-                                        'h-7 px-3 rounded-md text-sm whitespace-nowrap transition-colors duration-150 ease-admin',
-                                        isActive ? 'bg-admin-raised text-admin-text' : 'text-admin-muted hover:text-admin-secondary'
-                                    )}
-                                >
+            {/* Sits right under the admin header (53px tall, sticky). */}
+            <header className="sticky top-[53px] z-30 flex h-14 items-center justify-between gap-4 border-b bg-ad-background/95 px-4 sm:px-6">
+                <div className="flex min-w-0 items-center gap-3">
+                    <Button variant="ghost" size="icon" onClick={() => router.back()} aria-label="Quay lại">
+                        <ChevronLeft className="size-5" />
+                    </Button>
+                    <Tabs value={selectedTab} onValueChange={(value) => setSelectedTab(value as string)}>
+                        <TabsList className="no-scrollbar max-w-full overflow-x-auto">
+                            {Object.keys(TAB_COLORS).map(tab => (
+                                <TabsTrigger key={tab} value={tab} className="flex-none px-3">
                                     {TAB_LABELS[tab] || tab.replace('-', ' ')}
-                                </button>
-                            );
-                        })}
-                    </div>
+                                </TabsTrigger>
+                            ))}
+                        </TabsList>
+                    </Tabs>
                 </div>
 
-                <div className="flex items-center gap-4 shrink-0">
-                    <span className="hidden md:inline-flex items-center gap-2 text-sm text-admin-muted">
+                <div className="flex shrink-0 items-center gap-3">
+                    <Badge variant="secondary" className="hidden gap-1.5 font-normal md:inline-flex">
                         <StatusDot tone="neutral" />
                         Bản nháp
-                    </span>
-                    <button
-                        type="button"
-                        onClick={handleSubmit}
-                        disabled={loading}
-                        className={adminButton.primary}
-                    >
-                        {loading ? 'Đang lưu' : <><Save className="w-4 h-4" strokeWidth={1.5} /> Xuất bản</>}
-                    </button>
+                    </Badge>
+                    <Button type="button" onClick={handleSubmit} disabled={loading}>
+                        {loading ? 'Đang lưu' : <><Save /> Xuất bản</>}
+                    </Button>
                 </div>
             </header>
 
-            <p className="px-6 lg:px-8 pt-6 pb-3 text-sm text-admin-muted">
+            <p className="px-4 pt-6 pb-3 text-sm text-ad-muted-foreground sm:px-6">
                 Xem trước bài viết như trên PheREVIEWS. Bấm vào ảnh, tiêu đề và nội dung để sửa trực tiếp.
             </p>
 
             {/* --- VISUAL BUILDER CANVAS --- */}
-            <div className="mx-6 lg:mx-8 rounded-2xl border border-admin-line overflow-hidden" style={{ backgroundColor: themeColor }}>
+            <div className="mx-4 overflow-hidden rounded-xl ring-1 ring-ad-foreground/10 sm:mx-6" style={{ backgroundColor: themeColor }}>
                 {/* ── 1. HEADER PREVIEW ── */}
                 <header className="pt-24 pb-8 px-6 text-center">
                     <div className="flex flex-col items-center">

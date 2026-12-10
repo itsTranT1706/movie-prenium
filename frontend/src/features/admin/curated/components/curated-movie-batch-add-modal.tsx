@@ -1,11 +1,45 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { X, Search, Loader2, Check, Trash2, Save } from 'lucide-react';
+import { Search, Loader2, Check, Trash2, Save } from 'lucide-react';
 import { apiClient } from '@/shared/lib/api';
 import { toast } from 'sonner';
 import { cn } from '@/shared/lib/utils';
-import { adminButton, adminField } from '@/features/admin/components/admin-ui';
+import { Button } from '@/features/admin/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/features/admin/ui/dialog';
+import { Field, FieldLabel } from '@/features/admin/ui/field';
+import { InputGroup, InputGroupAddon, InputGroupInput } from '@/features/admin/ui/input-group';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/features/admin/ui/select';
+
+/** Base UI Select over plain string values; '' is the "no filter" option. */
+function OptionSelect({
+    value,
+    options,
+    onValue,
+    ariaLabel,
+    className,
+}: {
+    value: string;
+    options: { value: string; label: string }[];
+    onValue: (value: string) => void;
+    ariaLabel?: string;
+    className?: string;
+}) {
+    return (
+        <Select items={options} value={value} onValueChange={(next) => onValue((next as string | null) ?? '')}>
+            <SelectTrigger className={className} aria-label={ariaLabel}>
+                <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+                {options.map((option) => (
+                    <SelectItem key={option.value || 'none'} value={option.value}>
+                        {option.label}
+                    </SelectItem>
+                ))}
+            </SelectContent>
+        </Select>
+    );
+}
 import { Movie } from '@/types';
 
 interface CuratedMovieBatchAddModalProps {
@@ -154,96 +188,77 @@ export function CuratedMovieBatchAddModal({ isOpen, onClose, listKey, onSuccess 
 
     if (!isOpen) return null;
 
-    const filterSelect = cn(adminField.select, 'w-auto min-w-[140px]');
 
     return (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center p-4">
-            <div onClick={onClose} className="absolute inset-0 bg-black/70 admin-fade-in" />
-
-            <div
-                role="dialog"
-                aria-modal="true"
-                className="relative w-full max-w-6xl h-[90dvh] bg-admin-card border border-admin-line rounded-2xl shadow-[0_24px_64px_rgba(0,0,0,0.5)] overflow-hidden flex flex-col admin-rise-in"
-            >
+        <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+            <DialogContent className="flex h-[90dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-6xl">
                 {/* Header */}
-                <div className="flex items-start justify-between gap-4 px-6 pt-5 pb-4 border-b border-admin-line">
-                    <div className="min-w-0">
-                        <h2 className="text-base font-medium text-admin-text">Thêm nhiều phim</h2>
-                        <p className="mt-1 text-sm text-admin-muted">
-                            Vào mục <span className="font-admin-mono">{listKey}</span>
-                        </p>
-                    </div>
-                    <button onClick={onClose} className={cn(adminButton.icon, '-mr-2')} aria-label="Đóng">
-                        <X className="w-[18px] h-[18px]" strokeWidth={1.5} />
-                    </button>
-                </div>
+                <DialogHeader className="border-b px-6 pt-5 pb-4 pr-12">
+                    <DialogTitle>Thêm nhiều phim</DialogTitle>
+                    <DialogDescription>
+                        Vào mục <span className="font-admin-mono">{listKey}</span>
+                    </DialogDescription>
+                </DialogHeader>
 
-                <div className="flex-1 flex overflow-hidden">
+                <div className="flex flex-1 overflow-hidden">
                     {/* Left: Filters & Search Results */}
-                    <div className="flex-1 flex flex-col border-r border-admin-line overflow-hidden">
+                    <div className="flex flex-1 flex-col overflow-hidden border-r">
                         {/* Filter Bar */}
-                        <div className="px-6 py-4 border-b border-admin-line space-y-3">
+                        <div className="space-y-3 border-b px-6 py-4">
                             <form onSubmit={handleSearch} className="flex gap-2">
-                                <div className="relative flex-1">
-                                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-admin-muted pointer-events-none" strokeWidth={1.5} />
-                                    <input
-                                        type="text"
+                                <InputGroup className="flex-1">
+                                    <InputGroupAddon>
+                                        <Search />
+                                    </InputGroupAddon>
+                                    <InputGroupInput
                                         placeholder="Tên phim"
                                         value={filters.search}
                                         onChange={(e) => setFilters(prev => ({ ...prev, search: e.target.value }))}
-                                        className={cn(adminField.input, 'pl-9')}
                                     />
-                                </div>
-                                <button type="submit" className={adminButton.secondary}>Tìm</button>
+                                </InputGroup>
+                                <Button type="submit" variant="outline">Tìm</Button>
                             </form>
 
                             <div className="flex flex-wrap gap-2">
-                                <select
+                                <OptionSelect
+                                    ariaLabel="Loại phim"
+                                    className="min-w-36"
                                     value={filters.type}
-                                    onChange={(e) => setFilters(prev => ({ ...prev, type: e.target.value, page: 1 }))}
-                                    className={filterSelect}
-                                    aria-label="Loại phim"
-                                >
-                                    <option value="">Tất cả loại</option>
-                                    {TYPES.map(t => <option key={t.slug} value={t.slug}>{t.label}</option>)}
-                                </select>
-
-                                <select
+                                    options={[{ value: '', label: 'Tất cả loại' }, ...TYPES.map(t => ({ value: t.slug, label: t.label }))]}
+                                    onValue={(value) => setFilters(prev => ({ ...prev, type: value, page: 1 }))}
+                                />
+                                <OptionSelect
+                                    ariaLabel="Thể loại"
+                                    className="min-w-36"
                                     value={filters.genre}
-                                    onChange={(e) => setFilters(prev => ({ ...prev, genre: e.target.value, page: 1 }))}
-                                    className={filterSelect}
-                                    aria-label="Thể loại"
-                                >
-                                    <option value="">Thể loại</option>
-                                    {GENRES.map(g => <option key={g.slug} value={g.slug}>{g.label}</option>)}
-                                </select>
-
-                                <select
+                                    options={[{ value: '', label: 'Thể loại' }, ...GENRES.map(g => ({ value: g.slug, label: g.label }))]}
+                                    onValue={(value) => setFilters(prev => ({ ...prev, genre: value, page: 1 }))}
+                                />
+                                <OptionSelect
+                                    ariaLabel="Quốc gia"
+                                    className="min-w-36"
                                     value={filters.country}
-                                    onChange={(e) => setFilters(prev => ({ ...prev, country: e.target.value, page: 1 }))}
-                                    className={filterSelect}
-                                    aria-label="Quốc gia"
-                                >
-                                    <option value="">Quốc gia</option>
-                                    {COUNTRIES.map(c => <option key={c.slug} value={c.slug}>{c.label}</option>)}
-                                </select>
-
-                                <button
+                                    options={[{ value: '', label: 'Quốc gia' }, ...COUNTRIES.map(c => ({ value: c.slug, label: c.label }))]}
+                                    onValue={(value) => setFilters(prev => ({ ...prev, country: value, page: 1 }))}
+                                />
+                                <Button
+                                    variant="ghost"
                                     onClick={() => setFilters({ search: '', genre: '', country: '', type: '', page: 1 })}
-                                    className={adminButton.ghost}
-                                >Xóa bộ lọc</button>
+                                >
+                                    Xóa bộ lọc
+                                </Button>
                             </div>
                         </div>
 
                         {/* Search Results Grid */}
                         <div className="flex-1 overflow-y-auto p-6 custom-scrollbar">
                             {isSearching ? (
-                                <div className="h-full flex items-center justify-center gap-2 text-sm text-admin-muted">
-                                    <Loader2 className="w-4 h-4 animate-spin" strokeWidth={1.5} />
+                                <div className="h-full flex items-center justify-center gap-2 text-sm text-ad-muted-foreground">
+                                    <Loader2 className="size-4 animate-spin" />
                                     <span>Đang tìm phim</span>
                                 </div>
                             ) : searchResults.length === 0 ? (
-                                <div className="h-full flex items-center justify-center text-sm text-admin-muted">
+                                <div className="h-full flex items-center justify-center text-sm text-ad-muted-foreground">
                                     Không có phim khớp bộ lọc
                                 </div>
                             ) : (
@@ -259,23 +274,23 @@ export function CuratedMovieBatchAddModal({ isOpen, onClose, listKey, onSuccess 
                                                 className="group text-left focus-visible:outline-none"
                                             >
                                                 <div className={cn(
-                                                    "relative aspect-[2/3] rounded-lg overflow-hidden border bg-admin-raised transition-colors duration-150 ease-admin",
+                                                    "relative aspect-[2/3] rounded-lg overflow-hidden border bg-ad-muted transition-colors",
                                                     isSelected
-                                                        ? "border-admin-accent ring-1 ring-admin-accent"
-                                                        : "border-admin-line group-hover:border-admin-secondary/40 group-focus-visible:border-admin-secondary"
+                                                        ? "border-ad-primary ring-1 ring-ad-primary"
+                                                        : "border-ad-border group-hover:border-ad-ring group-focus-visible:border-ad-ring"
                                                 )}>
                                                     <img src={movie.posterUrl} alt={movie.title} className="w-full h-full object-cover" />
 
                                                     {/* Checkbox overlay */}
                                                     <span className={cn(
-                                                        "absolute top-2 right-2 w-5 h-5 rounded-md flex items-center justify-center transition-colors duration-150 ease-admin",
-                                                        isSelected ? "bg-admin-accent" : "bg-black/60 border border-white/20"
+                                                        "absolute top-2 right-2 w-5 h-5 rounded-md flex items-center justify-center transition-colors",
+                                                        isSelected ? "bg-ad-primary" : "bg-black/60 border border-white/20"
                                                     )}>
                                                         {isSelected && <Check className="w-3.5 h-3.5 text-white" strokeWidth={2} />}
                                                     </span>
                                                 </div>
-                                                <p className="mt-2 text-sm text-admin-text line-clamp-1">{movie.title}</p>
-                                                <p className="mt-0.5 text-xs text-admin-muted">
+                                                <p className="mt-2 text-sm text-ad-foreground line-clamp-1">{movie.title}</p>
+                                                <p className="mt-0.5 text-xs text-ad-muted-foreground">
                                                     <span className="font-admin-mono">{movie.releaseDate?.split('-')[0]}</span>
                                                     {movie.lang && <> · {movie.lang}</>}
                                                 </p>
@@ -288,75 +303,78 @@ export function CuratedMovieBatchAddModal({ isOpen, onClose, listKey, onSuccess 
                     </div>
 
                     {/* Right: Selected Draft List (The "Tray") */}
-                    <div className="w-80 bg-admin-page flex flex-col overflow-hidden">
-                        <div className="h-14 px-5 border-b border-admin-line flex items-center justify-between">
-                            <h3 className="text-sm font-medium text-admin-text">Đã chọn</h3>
-                            <span className="font-admin-mono text-sm tabular-nums text-admin-secondary">{selectedMovies.length}</span>
+                    <div className="w-80 bg-ad-background/50 flex flex-col overflow-hidden">
+                        <div className="h-14 px-5 border-b border-ad-border flex items-center justify-between">
+                            <h3 className="text-sm font-medium text-ad-foreground">Đã chọn</h3>
+                            <span className="font-admin-mono text-sm tabular-nums text-ad-muted-foreground">{selectedMovies.length}</span>
                         </div>
 
                         <div className="flex-1 overflow-y-auto p-3 space-y-1 custom-scrollbar">
                             {selectedMovies.length === 0 ? (
-                                <div className="h-full flex items-center justify-center text-center px-6 text-sm text-admin-muted">
+                                <div className="h-full flex items-center justify-center text-center px-6 text-sm text-ad-muted-foreground">
                                     Chọn phim ở bên trái để đưa vào danh sách chờ lưu.
                                 </div>
                             ) : (
                                 selectedMovies.map((movie, index) => (
-                                    <div key={`${movie.id}-${index}`} className="flex items-center gap-3 p-2 rounded-lg hover:bg-admin-card transition-colors duration-150 ease-admin">
-                                        <div className="w-9 h-[54px] bg-admin-raised border border-admin-line rounded-md overflow-hidden flex-shrink-0">
+                                    <div key={`${movie.id}-${index}`} className="flex items-center gap-3 p-2 rounded-lg hover:bg-ad-muted/60 transition-colors">
+                                        <div className="w-9 h-[54px] bg-ad-muted border border-ad-border rounded-md overflow-hidden flex-shrink-0">
                                             <img src={movie.posterUrl} alt="" className="w-full h-full object-cover" />
                                         </div>
                                         <div className="flex-1 min-w-0">
-                                            <p className="text-sm text-admin-text truncate">{movie.title}</p>
-                                            <p className="mt-0.5 font-admin-mono text-xs text-admin-muted truncate">{movie.slug}</p>
+                                            <p className="text-sm text-ad-foreground truncate">{movie.title}</p>
+                                            <p className="mt-0.5 font-admin-mono text-xs text-ad-muted-foreground truncate">{movie.slug}</p>
                                         </div>
-                                        <button
+                                        <Button
+                                            variant="ghost"
+                                            size="icon-sm"
                                             onClick={(e) => {
                                                 e.stopPropagation();
                                                 setSelectedMovies(prev => prev.filter(m => m.id !== movie.id));
                                             }}
-                                            className={cn(adminButton.icon, 'w-8 h-8 hover:text-admin-negative')}
+                                            className="text-ad-muted-foreground hover:bg-ad-destructive/10 hover:text-ad-destructive"
                                             aria-label="Bỏ phim"
                                         >
-                                            <Trash2 className="w-4 h-4" strokeWidth={1.5} />
-                                        </button>
+                                            <Trash2 />
+                                        </Button>
                                     </div>
                                 ))
                             )}
                         </div>
 
-                        <div className="p-5 border-t border-admin-line space-y-4">
+                        <div className="p-5 border-t border-ad-border space-y-4">
                             {selectedMovies.length > 0 && (
                                 <div className="space-y-3">
-                                    <p className="text-xs text-admin-muted leading-5">
+                                    <p className="text-xs text-ad-muted-foreground leading-5">
                                         Thông tin chi tiết của phim được tự động bổ sung sau khi lưu.
                                     </p>
-                                    <div>
-                                        <label className={adminField.label}>Quốc gia (tùy chọn)</label>
-                                        <select
+                                    <Field className="gap-2">
+                                        <FieldLabel>Quốc gia (tùy chọn)</FieldLabel>
+                                        <OptionSelect
+                                            className="w-full"
                                             value={batchCategory}
-                                            onChange={(e) => setBatchCategory(e.target.value)}
-                                            className={adminField.select}
-                                        >
-                                            <option value="">Không phân loại</option>
-                                            <option value="KOREA">Hàn Quốc</option>
-                                            <option value="CHINA">Trung Quốc</option>
-                                            <option value="USUK">Âu Mỹ</option>
-                                        </select>
-                                    </div>
+                                            options={[
+                                                { value: '', label: 'Không phân loại' },
+                                                { value: 'KOREA', label: 'Hàn Quốc' },
+                                                { value: 'CHINA', label: 'Trung Quốc' },
+                                                { value: 'USUK', label: 'Âu Mỹ' },
+                                            ]}
+                                            onValue={setBatchCategory}
+                                        />
+                                    </Field>
                                 </div>
                             )}
-                            <button
+                            <Button
                                 disabled={selectedMovies.length === 0 || isLoading}
                                 onClick={handleBulkSubmit}
-                                className={cn(adminButton.primary, 'w-full')}
+                                className="w-full"
                             >
-                                {isLoading ? <Loader2 className="w-4 h-4 animate-spin" strokeWidth={1.5} /> : <Save className="w-4 h-4" strokeWidth={1.5} />}
-                                <span>Lưu {selectedMovies.length} phim</span>
-                            </button>
+                                {isLoading ? <Loader2 className="animate-spin" /> : <Save />}
+                                Lưu {selectedMovies.length} phim
+                            </Button>
                         </div>
                     </div>
                 </div>
-            </div>
-        </div>
+            </DialogContent>
+        </Dialog>
     );
 }

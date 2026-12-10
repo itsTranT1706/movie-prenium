@@ -2,18 +2,19 @@
 
 import React, { useEffect, useState, useTransition } from 'react';
 import { cronLogsService, CronJobLog } from '@/features/admin/cron-logs/api/cron-logs.service';
-import { Play, RefreshCw, Loader2, ChevronDown } from 'lucide-react';
+import { Play, RefreshCw, Loader2, ChevronRight, Activity, ListChecks, Clapperboard, BellRing, type LucideIcon } from 'lucide-react';
 import { cn } from '@/shared/lib/utils';
 import {
     AdminEmpty,
+    AdminModal,
     AdminNotice,
     AdminPageHeader,
-    AdminStat,
     StatusLabel,
-    adminButton,
-    adminSurface,
     type AdminTone,
 } from '@/features/admin/components/admin-ui';
+import { AdminDataTable, SortableHeader, type ColumnDef } from '@/features/admin/components/admin-data-table';
+import { Button } from '@/features/admin/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/features/admin/ui/card';
 
 const STATUS_TEXT: Record<string, { tone: AdminTone; label: string }> = {
     SUCCESS: { tone: 'positive', label: 'Thành công' },
@@ -24,6 +25,24 @@ const STATUS_TEXT: Record<string, { tone: AdminTone; label: string }> = {
 function JobStatus({ status }: { status: string }) {
     const s = STATUS_TEXT[status] ?? STATUS_TEXT.RUNNING;
     return <StatusLabel tone={s.tone}>{s.label}</StatusLabel>;
+}
+
+/** Statistics card after AdminCN statistics-card-01. */
+function StatCard({ icon: Icon, label, value, caption }: { icon: LucideIcon; label: string; value: React.ReactNode; caption: React.ReactNode }) {
+    return (
+        <Card>
+            <CardHeader className="flex items-center gap-2">
+                <div className="flex size-8 shrink-0 items-center justify-center rounded-sm bg-ad-primary/10 text-ad-primary">
+                    <Icon className="size-4" />
+                </div>
+                <span className="font-admin-mono text-2xl font-semibold tabular-nums">{value}</span>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-1">
+                <span className="text-sm font-medium">{label}</span>
+                <span className="text-xs text-ad-muted-foreground">{caption}</span>
+            </CardContent>
+        </Card>
+    );
 }
 
 export default function AdminCronLogsPage() {
@@ -109,25 +128,84 @@ export default function AdminCronLogsPage() {
         });
     };
 
+    const expandedLog = logs.find((l) => l.id === expandedLogId) ?? null;
+
+    const columns: ColumnDef<CronJobLog>[] = [
+        {
+            accessorKey: 'startedAt',
+            header: ({ column }) => <SortableHeader column={column} title="Bắt đầu" />,
+            cell: ({ row }) => (
+                <span className="font-admin-mono whitespace-nowrap tabular-nums">{formatDate(row.original.startedAt)}</span>
+            ),
+        },
+        {
+            accessorKey: 'jobName',
+            header: 'Tiến trình',
+            cell: ({ row }) => <span className="font-admin-mono text-ad-muted-foreground">{row.original.jobName}</span>,
+        },
+        {
+            accessorKey: 'status',
+            header: 'Trạng thái',
+            cell: ({ row }) => <JobStatus status={row.original.status} />,
+        },
+        {
+            accessorKey: 'durationMs',
+            header: ({ column }) => (
+                <div className="flex justify-end">
+                    <SortableHeader column={column} title="Thời lượng" />
+                </div>
+            ),
+            cell: ({ row }) => (
+                <span className="block text-right font-admin-mono tabular-nums text-ad-muted-foreground">
+                    {formatDuration(row.original.durationMs)}
+                </span>
+            ),
+        },
+        {
+            accessorKey: 'processedCount',
+            header: () => <span className="block text-right">Phim đã quét</span>,
+            cell: ({ row }) => <span className="block text-right font-admin-mono tabular-nums">{row.original.processedCount}</span>,
+        },
+        {
+            accessorKey: 'alertCount',
+            header: () => <span className="block text-right">Thông báo</span>,
+            cell: ({ row }) => <span className="block text-right font-admin-mono tabular-nums">{row.original.alertCount}</span>,
+        },
+        {
+            id: 'detail',
+            header: () => <span className="sr-only">Chi tiết</span>,
+            cell: ({ row }) =>
+                row.original.status === 'FAILED' ? (
+                    <div className="flex justify-end">
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setExpandedLogId(row.original.id)}
+                            aria-label="Xem chi tiết lỗi"
+                        >
+                            Chi tiết
+                            <ChevronRight />
+                        </Button>
+                    </div>
+                ) : null,
+        },
+    ];
+
     return (
-        <div className="space-y-8 pb-12">
+        <div className="space-y-6 pb-12">
             <AdminPageHeader
                 title="Cron job"
                 description="Lịch sử đồng bộ phim mới từ KKPhim và các thông báo tập mới đã gửi."
                 actions={
                     <>
-                        <button onClick={() => fetchLogs()} disabled={loading || syncing} className={adminButton.secondary}>
-                            <RefreshCw className={cn('w-4 h-4 text-admin-muted', loading && 'animate-spin')} strokeWidth={1.5} />
+                        <Button variant="outline" onClick={() => fetchLogs()} disabled={loading || syncing}>
+                            <RefreshCw className={cn(loading && 'animate-spin')} />
                             Tải lại
-                        </button>
-                        <button onClick={handleForceSync} disabled={syncing || loading} className={adminButton.primary}>
-                            {syncing ? (
-                                <Loader2 className="w-4 h-4 animate-spin" strokeWidth={1.5} />
-                            ) : (
-                                <Play className="w-4 h-4" strokeWidth={1.5} />
-                            )}
+                        </Button>
+                        <Button onClick={handleForceSync} disabled={syncing || loading}>
+                            {syncing ? <Loader2 className="animate-spin" /> : <Play />}
                             {syncing ? 'Đang quét phim' : 'Quét phim ngay'}
-                        </button>
+                        </Button>
                     </>
                 }
             />
@@ -136,136 +214,77 @@ export default function AdminCronLogsPage() {
 
             {syncResult && (
                 <AdminNotice tone="positive" title="Đã quét xong" onClose={() => setSyncResult(null)}>
-                    Đã quét <span className="font-admin-mono tabular-nums text-admin-text">{syncResult.processed}</span> phim và gửi thông báo tập mới cho{' '}
-                    <span className="font-admin-mono tabular-nums text-admin-text">{syncResult.alerts}</span> phim bộ.
+                    Đã quét <span className="font-admin-mono tabular-nums text-ad-foreground">{syncResult.processed}</span> phim và gửi thông báo tập mới cho{' '}
+                    <span className="font-admin-mono tabular-nums text-ad-foreground">{syncResult.alerts}</span> phim bộ.
                 </AdminNotice>
             )}
 
-            <section className={cn(adminSurface.panel, 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-admin-line lg:divide-x')}>
-                <div className="px-6 py-5 min-w-0">
-                    <p className="text-sm text-admin-secondary">Lượt gần nhất</p>
-                    <div className="mt-3 h-6 flex items-center">
-                        {latestLog ? <JobStatus status={latestLog.status} /> : <span className="text-sm text-admin-muted">Chưa có dữ liệu</span>}
-                    </div>
-                    <p className="mt-2 text-xs text-admin-muted font-admin-mono tabular-nums">
-                        {latestLog ? formatDate(latestLog.startedAt) : 'Chưa có lượt chạy'}
-                    </p>
-                </div>
-                <div className="px-6 py-5">
-                    <AdminStat
-                        label="Số lượt chạy"
-                        value={totalExecutions}
-                        caption={
-                            <span className="font-admin-mono tabular-nums">
-                                {successExecutions} thành công · {failedExecutions} lỗi
-                            </span>
-                        }
-                    />
-                </div>
-                <div className="px-6 py-5">
-                    <AdminStat label="Phim đã quét" value={totalProcessed.toLocaleString('vi-VN')} caption="Cộng dồn các lượt bên dưới" />
-                </div>
-                <div className="px-6 py-5">
-                    <AdminStat label="Thông báo tập mới" value={totalAlerts.toLocaleString('vi-VN')} caption="Gửi tới người bật chuông" />
-                </div>
-            </section>
+            <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-4">
+                <Card>
+                    <CardHeader className="flex items-center gap-2">
+                        <div className="flex size-8 shrink-0 items-center justify-center rounded-sm bg-ad-primary/10 text-ad-primary">
+                            <Activity className="size-4" />
+                        </div>
+                        {latestLog ? <JobStatus status={latestLog.status} /> : <span className="text-sm text-ad-muted-foreground">Chưa có dữ liệu</span>}
+                    </CardHeader>
+                    <CardContent className="flex flex-col gap-1">
+                        <span className="text-sm font-medium">Lượt gần nhất</span>
+                        <span className="font-admin-mono text-xs tabular-nums text-ad-muted-foreground">
+                            {latestLog ? formatDate(latestLog.startedAt) : 'Chưa có lượt chạy'}
+                        </span>
+                    </CardContent>
+                </Card>
+                <StatCard
+                    icon={ListChecks}
+                    label="Số lượt chạy"
+                    value={totalExecutions}
+                    caption={
+                        <span className="font-admin-mono tabular-nums">
+                            {successExecutions} thành công · {failedExecutions} lỗi
+                        </span>
+                    }
+                />
+                <StatCard icon={Clapperboard} label="Phim đã quét" value={totalProcessed.toLocaleString('vi-VN')} caption="Cộng dồn các lượt bên dưới" />
+                <StatCard icon={BellRing} label="Thông báo tập mới" value={totalAlerts.toLocaleString('vi-VN')} caption="Gửi tới người bật chuông" />
+            </div>
 
-            <section className={cn(adminSurface.panel, 'overflow-hidden')}>
-                <div className="px-6 pt-5 pb-4">
-                    <h2 className="text-base font-medium text-admin-text">Lịch sử chạy</h2>
-                    <p className="mt-1 text-sm text-admin-muted">50 lượt gần nhất. Bấm vào lượt lỗi để xem chi tiết.</p>
-                </div>
+            <Card className="gap-0 pb-0">
+                <CardHeader className="border-b pb-4">
+                    <CardTitle>Lịch sử chạy</CardTitle>
+                    <CardDescription>50 lượt gần nhất. Bấm “Chi tiết” ở lượt lỗi để xem nguyên nhân.</CardDescription>
+                </CardHeader>
 
                 {loading ? (
-                    <div className="py-16 flex items-center justify-center gap-2 text-sm text-admin-muted border-t border-admin-line">
-                        <Loader2 className="w-4 h-4 animate-spin" strokeWidth={1.5} />
+                    <div className="flex items-center justify-center gap-2 py-16 text-sm text-ad-muted-foreground">
+                        <Loader2 className="size-4 animate-spin" />
                         Đang tải lịch sử
                     </div>
                 ) : logs.length === 0 ? (
-                    <div className="px-6 pb-6">
+                    <div className="p-6">
                         <AdminEmpty title="Chưa có lượt chạy nào" />
                     </div>
                 ) : (
-                    <div className="overflow-x-auto">
-                        <table className="w-full border-collapse">
-                            <thead>
-                                <tr className="border-t border-admin-line">
-                                    <th className={cn(adminSurface.tableHead, 'pl-6')}>Bắt đầu</th>
-                                    <th className={adminSurface.tableHead}>Tiến trình</th>
-                                    <th className={adminSurface.tableHead}>Trạng thái</th>
-                                    <th className={cn(adminSurface.tableHead, 'text-right')}>Thời lượng</th>
-                                    <th className={cn(adminSurface.tableHead, 'text-right')}>Phim đã quét</th>
-                                    <th className={cn(adminSurface.tableHead, 'text-right')}>Thông báo</th>
-                                    <th className={cn(adminSurface.tableHead, 'w-14 pr-6')}><span className="sr-only">Chi tiết</span></th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {logs.map((log) => {
-                                    const isExpanded = expandedLogId === log.id;
-                                    const isFailed = log.status === 'FAILED';
-
-                                    return (
-                                        <React.Fragment key={log.id}>
-                                            <tr
-                                                className={cn(adminSurface.row, isFailed && 'cursor-pointer')}
-                                                onClick={() => {
-                                                    if (log.status === 'FAILED') {
-                                                        setExpandedLogId(isExpanded ? null : log.id);
-                                                    }
-                                                }}
-                                            >
-                                                <td className={cn(adminSurface.tableCell, 'pl-6 whitespace-nowrap font-admin-mono tabular-nums text-admin-text')}>
-                                                    {formatDate(log.startedAt)}
-                                                </td>
-                                                <td className={cn(adminSurface.tableCell, 'font-admin-mono')}>{log.jobName}</td>
-                                                <td className={adminSurface.tableCell}>
-                                                    <JobStatus status={log.status} />
-                                                </td>
-                                                <td className={cn(adminSurface.tableCell, 'text-right font-admin-mono tabular-nums')}>
-                                                    {formatDuration(log.durationMs)}
-                                                </td>
-                                                <td className={cn(adminSurface.tableCell, 'text-right font-admin-mono tabular-nums text-admin-text')}>
-                                                    {log.processedCount}
-                                                </td>
-                                                <td className={cn(adminSurface.tableCell, 'text-right font-admin-mono tabular-nums text-admin-text')}>
-                                                    {log.alertCount}
-                                                </td>
-                                                <td className={cn(adminSurface.tableCell, 'pr-6 text-right')}>
-                                                    {isFailed && (
-                                                        <button
-                                                            className={cn(adminButton.icon, 'w-7 h-7')}
-                                                            aria-label={isExpanded ? 'Ẩn chi tiết lỗi' : 'Xem chi tiết lỗi'}
-                                                            aria-expanded={isExpanded}
-                                                        >
-                                                            <ChevronDown
-                                                                className={cn('w-4 h-4 transition-transform duration-200 ease-admin', isExpanded && 'rotate-180')}
-                                                                strokeWidth={1.5}
-                                                            />
-                                                        </button>
-                                                    )}
-                                                </td>
-                                            </tr>
-
-                                            {isFailed && isExpanded && (
-                                                <tr>
-                                                    <td colSpan={7} className="px-6 py-4 border-b border-admin-line bg-admin-page">
-                                                        <div className="admin-rise-in">
-                                                            <p className="text-xs text-admin-muted mb-2">Chi tiết lỗi</p>
-                                                            <pre className="font-admin-mono text-xs leading-5 text-admin-secondary whitespace-pre-wrap break-all bg-admin-card border border-admin-line rounded-lg p-4">
-                                                                {log.errorMessage || 'Không có chi tiết lỗi'}
-                                                            </pre>
-                                                        </div>
-                                                    </td>
-                                                </tr>
-                                            )}
-                                        </React.Fragment>
-                                    );
-                                })}
-                            </tbody>
-                        </table>
-                    </div>
+                    <AdminDataTable data={logs} columns={columns} getRowId={(l) => l.id} unit="lượt chạy" />
                 )}
-            </section>
+            </Card>
+
+            <AdminModal
+                open={expandedLog !== null}
+                onClose={() => setExpandedLogId(null)}
+                title="Chi tiết lỗi"
+                description={
+                    expandedLog ? (
+                        <span className="font-admin-mono tabular-nums">
+                            {expandedLog.jobName} · {formatDate(expandedLog.startedAt)}
+                        </span>
+                    ) : undefined
+                }
+                size="lg"
+            >
+                <pre className="rounded-lg bg-ad-muted/50 p-4 font-admin-mono text-xs leading-5 break-all whitespace-pre-wrap text-ad-foreground ring-1 ring-ad-foreground/10">
+                    {expandedLog?.errorMessage || 'Không có chi tiết lỗi'}
+                </pre>
+            </AdminModal>
         </div>
     );
 }

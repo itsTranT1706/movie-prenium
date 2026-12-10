@@ -4,6 +4,7 @@ import { useParams, useSearchParams } from 'next/navigation';
 import { CuratedMovieManagementClient } from '@/features/admin/curated/components/curated-movie-management-client';
 import Link from 'next/link';
 import { ChevronLeft } from 'lucide-react';
+import { Button } from '@/features/admin/ui/button';
 
 export default function CuratedMoviesPage() {
     const params = useParams();
@@ -13,13 +14,16 @@ export default function CuratedMoviesPage() {
 
     return (
         <div className="space-y-6">
-            <Link
-                href="/admin/curated"
-                className="inline-flex items-center gap-1 h-8 -ml-1 px-1 rounded-md text-sm text-admin-muted hover:text-admin-text transition-colors duration-150 ease-admin"
+            <Button
+                variant="ghost"
+                size="sm"
+                nativeButton={false}
+                render={<Link href="/admin/curated" />}
+                className="-ml-2 text-ad-muted-foreground"
             >
-                <ChevronLeft className="w-4 h-4" strokeWidth={1.5} />
-                <span>Bố cục trang chủ</span>
-            </Link>
+                <ChevronLeft />
+                Bố cục trang chủ
+            </Button>
             
             <CuratedMovieManagementClient 
                 listKey={key} 
