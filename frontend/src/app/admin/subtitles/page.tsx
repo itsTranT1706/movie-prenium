@@ -3,8 +3,16 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { apiClient } from '@/shared/lib/api';
 import { toast } from 'sonner';
-import { Subtitles, Upload, Trash2, Search, Loader2, Check } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { Upload, Trash2, Search, Loader2, Check, RefreshCw } from 'lucide-react';
+import { cn } from '@/shared/lib/utils';
+import {
+  adminButton,
+  adminField,
+  AdminEmpty,
+  AdminPageHeader,
+  AdminPanel,
+  StatusDot,
+} from '@/features/admin/components/admin-ui';
 
 export default function SubtitlesManagementPage() {
   const [searchQuery, setSearchQuery] = useState('');
@@ -139,98 +147,83 @@ export default function SubtitlesManagementPage() {
 
   return (
     <div className="space-y-8 pb-10">
-      <div>
-        <h1 className="text-3xl font-black tracking-tight text-white mb-2 flex items-center gap-3">
-          <Subtitles className="w-8 h-8 text-[#e50914]" />
-          Quản lý Phụ đề
-        </h1>
-        <p className="text-zinc-500 text-sm font-medium">
-          Tải lên và quản lý phụ đề (.srt, .vtt) cho từng bộ phim.
-        </p>
-      </div>
+      <AdminPageHeader
+        title="Phụ đề"
+        description="Tải lên và quản lý phụ đề .srt, .vtt cho từng phim."
+      />
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 lg:items-start">
         {/* Upload Form */}
-        <div className="bg-[#121214] border border-white/5 p-6 rounded-2xl">
-          <h2 className="text-xl font-bold text-white mb-6 flex items-center gap-2">
-            <Upload className="w-5 h-5 text-[#e50914]" />
-            Tải lên Phụ đề
-          </h2>
+        <AdminPanel title="Tải lên phụ đề">
           <form onSubmit={handleUpload} className="space-y-4">
-            
+
             {/* Movie Search */}
             <div className="relative" ref={dropdownRef}>
-              <label className="block text-sm font-medium text-zinc-400 mb-1">Chọn Phim</label>
+              <label className={adminField.label} htmlFor="subtitle-movie">Phim</label>
               <div className="relative">
                 <input
+                  id="subtitle-movie"
                   type="text"
                   value={searchQuery}
                   onChange={handleSearch}
                   onFocus={() => setShowDropdown(true)}
-                  placeholder="Nhập tên phim để tìm kiếm..."
-                  className="w-full bg-white/5 border border-white/10 rounded-lg pl-10 pr-4 py-2.5 text-white focus:border-[#e50914] focus:ring-1 focus:ring-[#e50914] transition-all outline-none"
+                  placeholder="Nhập tên phim"
+                  className={cn(adminField.input, 'pl-9 pr-9')}
                 />
-                <Search className="w-4 h-4 text-zinc-500 absolute left-3.5 top-3.5" />
+                <Search className="w-4 h-4 text-admin-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" strokeWidth={1.5} />
                 {isSearching && (
-                  <Loader2 className="w-4 h-4 text-zinc-500 absolute right-3.5 top-3.5 animate-spin" />
+                  <Loader2 className="w-4 h-4 text-admin-muted absolute right-3 top-1/2 -translate-y-1/2 animate-spin" strokeWidth={1.5} />
                 )}
               </div>
-              
-              <AnimatePresence>
-                {showDropdown && (searchQuery.length > 0) && (
-                  <motion.div 
-                    initial={{ opacity: 0, y: -5 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -5 }}
-                    className="absolute z-10 w-full mt-2 bg-[#1a1a1f] border border-white/10 rounded-lg shadow-xl overflow-hidden max-h-60 overflow-y-auto"
-                  >
-                    {searchResults.length === 0 && !isSearching ? (
-                      <div className="p-4 text-center text-sm text-zinc-500">
-                        Không tìm thấy phim nào
-                      </div>
-                    ) : (
-                      searchResults.map(movie => (
-                        <div 
-                          key={movie.id} 
-                          onClick={() => selectMovie(movie)}
-                          className="flex items-center gap-3 p-3 hover:bg-white/5 cursor-pointer transition-colors border-b border-white/5 last:border-0"
-                        >
-                          <img src={movie.posterUrl} alt={movie.title} className="w-10 h-14 object-cover rounded bg-zinc-800" />
-                          <div className="flex-1 min-w-0">
-                            <h4 className="text-white font-medium truncate">{movie.title}</h4>
-                            <p className="text-xs text-zinc-500 truncate">{movie.originalTitle || movie.title}</p>
-                          </div>
-                          {selectedMovie?.id === movie.id && (
-                            <Check className="w-4 h-4 text-green-500 flex-shrink-0" />
-                          )}
+
+              {showDropdown && (searchQuery.length > 0) && (
+                <div className="absolute z-10 w-full mt-2 p-1 bg-admin-raised border border-admin-line rounded-xl shadow-[0_12px_32px_rgba(0,0,0,0.45)] max-h-72 overflow-y-auto custom-scrollbar admin-rise-in">
+                  {searchResults.length === 0 && !isSearching ? (
+                    <div className="px-3 py-4 text-center text-sm text-admin-muted">
+                      Không tìm thấy phim nào
+                    </div>
+                  ) : (
+                    searchResults.map(movie => (
+                      <div
+                        key={movie.id}
+                        onClick={() => selectMovie(movie)}
+                        className="flex items-center gap-3 p-2 rounded-lg hover:bg-admin-card cursor-pointer transition-colors duration-150 ease-admin"
+                      >
+                        <img src={movie.posterUrl} alt={movie.title} className="w-9 h-12 object-cover rounded-md bg-admin-card border border-admin-line" />
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm text-admin-text truncate">{movie.title}</p>
+                          <p className="text-xs text-admin-muted truncate">{movie.originalTitle || movie.title}</p>
                         </div>
-                      ))
-                    )}
-                  </motion.div>
-                )}
-              </AnimatePresence>
+                        {selectedMovie?.id === movie.id && (
+                          <Check className="w-4 h-4 text-admin-positive flex-shrink-0" strokeWidth={1.5} />
+                        )}
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
             </div>
 
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-zinc-400 mb-1">Mã ngôn ngữ</label>
+                <label className={adminField.label}>Mã ngôn ngữ</label>
                 <input
                   type="text"
                   value={language}
                   onChange={(e) => setLanguage(e.target.value)}
-                  placeholder="VD: vi, en"
-                  className="w-full bg-white/5 border border-white/10 rounded-lg px-4 py-2.5 text-white focus:border-[#e50914] transition-all outline-none"
+                  placeholder="vi, en"
+                  className={cn(adminField.input, 'font-admin-mono')}
                   required
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-zinc-400 mb-1">Tên hiển thị</label>
+                <label className={adminField.label}>Tên hiển thị</label>
                 <input
                   type="text"
                   value={label}
                   onChange={(e) => setLabel(e.target.value)}
-                  placeholder="VD: Tiếng Việt"
-                  className="w-full bg-white/5 border border-white/10 rounded-lg px-4 py-2.5 text-white focus:border-[#e50914] transition-all outline-none"
+                  placeholder="Tiếng Việt"
+                  className={adminField.input}
                   required
                 />
               </div>
@@ -238,37 +231,37 @@ export default function SubtitlesManagementPage() {
 
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-zinc-400 mb-1">Tập phim (Tùy chọn)</label>
+                <label className={adminField.label}>Tập phim</label>
                 <input
                   type="number"
                   value={episodeNumber}
                   onChange={(e) => setEpisodeNumber(e.target.value)}
-                  placeholder="VD: 1"
-                  className="w-full bg-white/5 border border-white/10 rounded-lg px-4 py-2.5 text-white focus:border-[#e50914] transition-all outline-none"
+                  placeholder="1"
+                  className={cn(adminField.input, 'font-admin-mono tabular-nums')}
                 />
-                <p className="text-xs text-zinc-500 mt-1">Để trống nếu là Phim Lẻ.</p>
+                <p className={adminField.hint}>Để trống nếu là phim lẻ.</p>
               </div>
-              <div className="flex items-center gap-3 pt-6">
+              <div className="flex items-center gap-2 h-9 mt-7">
                 <input
                   type="checkbox"
                   id="isDefault"
                   checked={isDefault}
                   onChange={(e) => setIsDefault(e.target.checked)}
-                  className="w-5 h-5 rounded border-white/10 bg-white/5 accent-[#e50914]"
+                  className={adminField.checkbox}
                 />
-                <label htmlFor="isDefault" className="text-sm font-medium text-zinc-400 cursor-pointer">
-                  Mặc định hiển thị
+                <label htmlFor="isDefault" className="text-sm text-admin-secondary cursor-pointer">
+                  Bật mặc định
                 </label>
               </div>
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-zinc-400 mb-1">File Phụ đề (.vtt, .srt)</label>
+              <label className={adminField.label}>File phụ đề (.vtt, .srt)</label>
               <input
                 type="file"
                 accept=".vtt,.srt"
                 onChange={(e) => setFile(e.target.files?.[0] || null)}
-                className="w-full bg-white/5 border border-white/10 rounded-lg px-4 py-2.5 text-zinc-400 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-[#e50914] file:text-white hover:file:bg-[#e50914]/90 transition-all outline-none"
+                className="w-full text-sm text-admin-secondary file:mr-3 file:h-9 file:px-3 file:rounded-lg file:border file:border-admin-line file:bg-admin-raised file:text-sm file:text-admin-text hover:file:bg-[#2a2a2d] file:transition-colors file:duration-150 file:cursor-pointer"
                 required
               />
             </div>
@@ -276,89 +269,83 @@ export default function SubtitlesManagementPage() {
             <button
               type="submit"
               disabled={isUploading || !selectedMovie}
-              className="w-full bg-[#e50914] text-white font-bold py-3 px-4 rounded-lg hover:bg-[#e50914]/90 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+              className={cn(adminButton.primary, 'w-full')}
             >
               {isUploading ? (
-                <Loader2 className="w-5 h-5 animate-spin" />
+                <Loader2 className="w-4 h-4 animate-spin" strokeWidth={1.5} />
               ) : (
-                <Upload className="w-5 h-5" />
+                <Upload className="w-4 h-4" strokeWidth={1.5} />
               )}
-              {isUploading ? 'Đang tải lên...' : 'Tải lên ngay'}
+              {isUploading ? 'Đang tải lên' : 'Tải lên'}
             </button>
           </form>
-        </div>
+        </AdminPanel>
 
         {/* List Subtitles */}
-        <div className="bg-[#121214] border border-white/5 p-6 rounded-2xl flex flex-col h-[600px]">
-          <h2 className="text-xl font-bold text-white mb-6 flex items-center justify-between">
-            <span className="flex items-center gap-2">
-              <Search className="w-5 h-5 text-[#e50914]" />
-              Danh sách Phụ đề
-            </span>
+        <AdminPanel
+          title="Phụ đề của phim"
+          description={selectedMovie ? selectedMovie.title : 'Chưa chọn phim'}
+          className="flex flex-col h-[600px]"
+          bodyClassName="flex-1 min-h-0 overflow-y-auto custom-scrollbar"
+          actions={
             <button
               onClick={fetchSubtitles}
               disabled={!movieId || isLoading}
-              className="text-sm bg-white/10 hover:bg-white/20 px-3 py-1.5 rounded-md transition-colors disabled:opacity-50 flex items-center gap-2"
+              className={cn(adminButton.ghost, adminButton.sm)}
             >
-              {isLoading && <Loader2 className="w-4 h-4 animate-spin" />}
+              <RefreshCw className={cn('w-4 h-4', isLoading && 'animate-spin')} strokeWidth={1.5} />
               Làm mới
             </button>
-          </h2>
-
-          <div className="flex-1 overflow-y-auto pr-2 space-y-3">
-            {!movieId ? (
-              <div className="h-full flex flex-col items-center justify-center text-zinc-500 text-sm text-center">
-                <Search className="w-12 h-12 mb-4 opacity-20" />
-                Hãy tìm và chọn một bộ phim bên trái <br /> để xem danh sách phụ đề của nó.
-              </div>
-            ) : isLoading ? (
-              <div className="h-full flex items-center justify-center">
-                <Loader2 className="w-8 h-8 text-[#e50914] animate-spin" />
-              </div>
-            ) : subtitles.length === 0 ? (
-              <div className="h-full flex items-center justify-center text-zinc-500 text-sm">
-                Chưa có phụ đề nào cho bộ phim này.
-              </div>
-            ) : (
-              subtitles.map((sub) => (
-                <motion.div
-                  key={sub.id}
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className="bg-white/5 border border-white/5 rounded-xl p-4 flex items-center justify-between group hover:border-white/20 transition-all"
-                >
-                  <div>
-                    <div className="flex items-center gap-2 mb-1">
-                      <span className="font-bold text-white">{sub.label}</span>
-                      <span className="text-xs uppercase bg-white/10 px-2 py-0.5 rounded-full text-zinc-400">
-                        {sub.language}
-                      </span>
+          }
+        >
+          {!movieId ? (
+            <AdminEmpty
+              title="Chưa chọn phim"
+              description="Tìm và chọn một phim ở khung bên trái để xem phụ đề."
+            />
+          ) : isLoading ? (
+            <div className="py-14 flex items-center justify-center gap-2 text-sm text-admin-muted">
+              <Loader2 className="w-4 h-4 animate-spin" strokeWidth={1.5} />
+              Đang tải
+            </div>
+          ) : subtitles.length === 0 ? (
+            <AdminEmpty title="Phim này chưa có phụ đề" />
+          ) : (
+            <ul className="divide-y divide-admin-line -my-3">
+              {subtitles.map((sub) => (
+                <li key={sub.id} className="py-3 flex items-center justify-between gap-4">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm text-admin-text">{sub.label}</span>
+                      <span className="font-admin-mono text-xs text-admin-muted">{sub.language}</span>
                       {sub.isDefault && (
-                        <span className="text-xs uppercase bg-[#e50914]/20 text-[#e50914] px-2 py-0.5 rounded-full border border-[#e50914]/30">
-                          Mặc định
+                        <span className="inline-flex items-center gap-1.5 text-xs text-admin-secondary">
+                          <StatusDot tone="positive" /> Mặc định
                         </span>
                       )}
                     </div>
-                    <div className="text-sm text-zinc-500">
-                      {sub.episodeNumber ? `Tập ${sub.episodeNumber}` : 'Phim lẻ'} • Đã tải lên: {new Date(sub.createdAt).toLocaleDateString()}
-                    </div>
+                    <p className="mt-1 text-xs text-admin-muted">
+                      {sub.episodeNumber ? `Tập ${sub.episodeNumber}` : 'Phim lẻ'} · tải lên{' '}
+                      <span className="font-admin-mono tabular-nums">{new Date(sub.createdAt).toLocaleDateString()}</span>
+                    </p>
                   </div>
                   <button
                     onClick={() => handleDelete(sub.id)}
                     disabled={isDeleting === sub.id}
-                    className="p-2 text-zinc-500 hover:text-red-500 bg-white/5 hover:bg-red-500/10 rounded-lg transition-colors"
+                    className={cn(adminButton.icon, 'hover:text-admin-negative')}
+                    aria-label="Xoá phụ đề"
                   >
                     {isDeleting === sub.id ? (
-                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <Loader2 className="w-4 h-4 animate-spin" strokeWidth={1.5} />
                     ) : (
-                      <Trash2 className="w-4 h-4" />
+                      <Trash2 className="w-4 h-4" strokeWidth={1.5} />
                     )}
                   </button>
-                </motion.div>
-              ))
-            )}
-          </div>
-        </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </AdminPanel>
       </div>
     </div>
   );

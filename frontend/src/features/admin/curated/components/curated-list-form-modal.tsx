@@ -1,11 +1,11 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { X, Save, Loader2, Sparkles } from 'lucide-react';
+import { Save, Loader2 } from 'lucide-react';
 import { apiClient } from '@/shared/lib/api';
 import { toast } from 'sonner';
 import { cn } from '@/shared/lib/utils';
+import { AdminModal, adminButton, adminField } from '@/features/admin/components/admin-ui';
 
 interface CuratedListFormModalProps {
   isOpen: boolean;
@@ -94,124 +94,89 @@ export function CuratedListFormModal({ isOpen, onClose, list, onSuccess }: Curat
     }
   };
 
-  if (!isOpen) return null;
-
   return (
-    <AnimatePresence>
-      <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
-        <motion.div 
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={onClose}
-            className="fixed inset-0 bg-black/60 backdrop-blur-sm" 
-        />
-        
-        <motion.div
-            initial={{ opacity: 0, scale: 0.95, y: 20 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: 20 }}
-            className="relative w-full max-w-xl bg-[#121214] border border-white/5 rounded-3xl shadow-2xl overflow-hidden glassmorphism"
-        >
-          <div className="flex items-center justify-between px-8 py-6 border-b border-white/5 bg-white/[0.02]">
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-[#e50914]/10 rounded-xl">
-                <Sparkles className="w-5 h-5 text-[#e50914]" />
-              </div>
-              <h2 className="text-xl font-bold text-white">
-                {isEditing ? 'Sửa danh sách' : 'Tạo danh sách mới'}
-              </h2>
-            </div>
-            <button onClick={onClose} className="p-2 text-zinc-500 hover:text-white rounded-full transition-all">
-              <X className="w-6 h-6" />
-            </button>
-          </div>
+    <AdminModal
+      open={isOpen}
+      onClose={onClose}
+      title={isEditing ? 'Sửa mục' : 'Thêm mục trang chủ'}
+      footer={
+        <>
+          <button type="button" onClick={onClose} className={adminButton.ghost}>
+            Hủy
+          </button>
+          <button type="submit" form="curated-list-form" disabled={isSubmitting} className={adminButton.primary}>
+            {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" strokeWidth={1.5} /> : <Save className="w-4 h-4" strokeWidth={1.5} />}
+            <span>{isEditing ? 'Lưu thay đổi' : 'Tạo mục'}</span>
+          </button>
+        </>
+      }
+    >
+      <form id="curated-list-form" onSubmit={handleSubmit} className="space-y-5">
+        <div>
+          <label className={adminField.label}>Mã mục (key)</label>
+          <input
+            name="key"
+            value={formData.key}
+            onChange={handleChange}
+            disabled={isEditing}
+            className={cn(adminField.input, 'font-admin-mono')}
+            placeholder="ACTION_MOVIES"
+          />
+          {isEditing && <p className={adminField.hint}>Không đổi được mã sau khi tạo.</p>}
+        </div>
 
-          <form onSubmit={handleSubmit} className="p-8 space-y-5">
-            <div className="space-y-2">
-              <label className="text-xs font-bold text-zinc-400 uppercase tracking-wider px-1">Mã danh sách (Key)</label>
-              <input
-                name="key"
-                value={formData.key}
-                onChange={handleChange}
-                disabled={isEditing}
-                className="w-full bg-white/5 border border-white/5 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-1 focus:ring-[#e50914]/50 disabled:opacity-50 font-mono"
-                placeholder="VD: ACTION_MOVIES"
-              />
-            </div>
+        <div>
+          <label className={adminField.label}>Tiêu đề hiển thị</label>
+          <input
+            name="title"
+            value={formData.title}
+            onChange={handleChange}
+            className={adminField.input}
+            placeholder="Phim hành động đặc sắc"
+          />
+        </div>
 
-            <div className="space-y-2">
-              <label className="text-xs font-bold text-zinc-400 uppercase tracking-wider px-1">Tiêu đề hiển thị</label>
-              <input
-                name="title"
-                value={formData.title}
-                onChange={handleChange}
-                className="w-full bg-white/5 border border-white/5 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-1 focus:ring-[#e50914]/50"
-                placeholder="VD: Phim Hành Động Đặc Sắc"
-              />
-            </div>
+        <div>
+          <label className={adminField.label}>Kiểu hiển thị</label>
+          <select
+            name="layoutType"
+            value={formData.layoutType}
+            onChange={handleChange}
+            className={adminField.select}
+          >
+            <option value="POSTER_ROW">Hàng poster dọc</option>
+            <option value="BACKDROP_ROW">Hàng backdrop ngang</option>
+            <option value="TOP_10">Top 10 xếp hạng</option>
+            <option value="UPCOMING">Phim sắp chiếu</option>
+            <option value="ANIME">Anime nổi bật</option>
+            <option value="COUNTRY_ROW">Phim theo quốc gia (tự động)</option>
+            <option value="WIDE_CARD">Series và hoạt hình (thẻ rộng)</option>
+            <option value="HERO_BANNER">Banner lớn</option>
+          </select>
+        </div>
 
-            <div className="space-y-2">
-              <label className="text-xs font-bold text-zinc-400 uppercase tracking-wider px-1">Kiểu hiển thị (Layout)</label>
-              <select
-                name="layoutType"
-                value={formData.layoutType}
-                onChange={handleChange}
-                className="w-full bg-[#1c1c1f] border border-white/5 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-1 focus:ring-[#e50914]/50 appearance-none"
-              >
-                <option value="POSTER_ROW">Phim Poster (Dọc)</option>
-                <option value="BACKDROP_ROW">Phim Backdrop (Ngang - Cinema)</option>
-                <option value="TOP_10">Top 10 Phim (Xếp hạng)</option>
-                <option value="UPCOMING">Phim sắp chiếu (Ngang - Landscape)</option>
-                <option value="ANIME">Anime Showcase (Đặc biệt)</option>
-                <option value="COUNTRY_ROW">Phim theo quốc gia (Tự động API)</option>
-                <option value="WIDE_CARD">Phim Series/Hoạt hình (Wide - Overlay)</option>
-                <option value="HERO_BANNER">Banner quảng cáo lớn</option>
-              </select>
-            </div>
+        <div>
+          <label className={adminField.label}>Mô tả</label>
+          <textarea
+            name="description"
+            value={formData.description}
+            onChange={handleChange}
+            className={cn(adminField.textarea, 'min-h-[96px]')}
+            placeholder="Ghi chú nội bộ cho mục này"
+          />
+        </div>
 
-            <div className="space-y-2">
-              <label className="text-xs font-bold text-zinc-400 uppercase tracking-wider px-1">Mô tả</label>
-              <textarea
-                name="description"
-                value={formData.description}
-                onChange={handleChange}
-                className="w-full bg-white/5 border border-white/5 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-1 focus:ring-[#e50914]/50 min-h-[100px] resize-none"
-                placeholder="Ghi chú về danh sách này..."
-              />
-            </div>
-
-            <label className="flex items-center gap-3 p-3 bg-white/[0.02] border border-white/5 rounded-2xl cursor-pointer hover:bg-white/5 transition-all group">
-              <input
-                type="checkbox"
-                name="isActive"
-                checked={formData.isActive}
-                onChange={handleChange}
-                className="w-4 h-4 accent-[#e50914]"
-              />
-              <span className="text-sm font-medium text-zinc-400 group-hover:text-white transition-colors">Công khai trên trang chủ</span>
-            </label>
-
-            <div className="flex items-center justify-end gap-3 pt-4">
-              <button
-                type="button"
-                onClick={onClose}
-                className="px-6 py-2.5 bg-white/5 hover:bg-white/10 text-zinc-400 font-bold text-sm rounded-xl transition-all"
-              >
-                Hủy
-              </button>
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className="flex items-center gap-2 px-8 py-2.5 bg-[#e50914] text-white font-bold text-sm rounded-xl transition-all shadow-lg active:scale-[0.98] disabled:opacity-50"
-              >
-                {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-                <span>{isEditing ? 'Cập nhật' : 'Tạo danh sách'}</span>
-              </button>
-            </div>
-          </form>
-        </motion.div>
-      </div>
-    </AnimatePresence>
+        <label className="flex items-center gap-3 cursor-pointer text-sm text-admin-secondary hover:text-admin-text transition-colors duration-150 ease-admin">
+          <input
+            type="checkbox"
+            name="isActive"
+            checked={formData.isActive}
+            onChange={handleChange}
+            className={adminField.checkbox}
+          />
+          <span>Hiện trên trang chủ</span>
+        </label>
+      </form>
+    </AdminModal>
   );
 }

@@ -122,7 +122,7 @@ export default function VisualReviewEditor() {
             console.log('[ReviewEditor] Phản hồi từ API:', result);
 
             if (result.success) {
-                toast.success('Đăng bài thành công!');
+                toast.success('Đã đăng bài');
                 router.push('/admin/reviews');
             } else {
                 toast.error(result.error || 'Lỗi đăng bài');

@@ -21,6 +21,18 @@ import { motion, Reorder } from 'framer-motion';
 import { reviewService, ReviewCategory } from '@/features/reviews/api/review.service';
 import { reviewSectionService, ReviewSection } from '@/features/reviews/api/review-section.service';
 import { BlockType, ContentBlock, TAB_COLORS, getYouTubeID } from './review-editor.shared';
+import { cn } from '@/shared/lib/utils';
+import { StatusDot, adminButton } from '@/features/admin/components/admin-ui';
+
+const TAB_LABELS: Record<string, string> = {
+    'review-phim': 'Review phim',
+    'top-phim': 'Top phim',
+    'what-to-watch': 'What to watch',
+};
+
+/** Add-block buttons sit on the light article preview, so they use its neutral greys. */
+const addBlockButton =
+    'inline-flex items-center gap-2 h-9 px-3 rounded-lg text-sm text-zinc-500 hover:text-black hover:bg-zinc-100 transition-colors duration-150';
 
 export interface ReviewEditorMeta {
     title: string;
@@ -84,63 +96,73 @@ export function ReviewEditorView({
     };
 
     const handleImageUpload = async (file: File, callback: (url: string) => void) => {
-        const uploadToast = toast.loading('Uploading...');
+        const uploadToast = toast.loading('Đang tải ảnh lên');
         try {
             const result = await reviewService.uploadImage(file, 'reviews');
             if (result.success) {
                 callback(result.data!.url);
-                toast.success('Uploaded!', { id: uploadToast });
+                toast.success('Đã tải ảnh lên', { id: uploadToast });
             } else {
-                toast.error('Upload failed', { id: uploadToast });
+                toast.error('Tải ảnh lên thất bại', { id: uploadToast });
             }
         } catch (error) {
-            toast.error('Upload failed', { id: uploadToast });
+            toast.error('Tải ảnh lên thất bại', { id: uploadToast });
         }
     };
 
     const themeColor = (TAB_COLORS as any)[selectedTab] || '#004d37';
 
     return (
-        <div className="min-h-screen bg-black text-white pb-40 overflow-x-hidden">
+        <div className="-mx-6 lg:-mx-8 -mt-8 pb-16">
             {/* --- TOP CONTROL BAR --- */}
-            <header className="fixed top-0 left-0 right-0 h-16 bg-zinc-900/80 backdrop-blur-md border-b border-white/5 z-[100] px-6 flex items-center justify-between shadow-2xl">
-                <div className="flex items-center gap-4">
-                    <button onClick={() => router.back()} className="p-2 hover:bg-white/10 rounded-full transition-colors">
-                        <ChevronLeft className="w-5 h-5 text-white" />
+            <header className="sticky top-0 z-30 h-14 px-6 lg:px-8 bg-admin-page border-b border-admin-line flex items-center justify-between gap-4">
+                <div className="flex items-center gap-3 min-w-0">
+                    <button onClick={() => router.back()} className={adminButton.icon} aria-label="Quay lại">
+                        <ChevronLeft className="w-[18px] h-[18px]" strokeWidth={1.5} />
                     </button>
-                    <div className="flex gap-2 bg-black/40 p-1 rounded-xl border border-white/5">
-                        {Object.keys(TAB_COLORS).map(tab => (
-                            <button
-                                key={tab}
-                                onClick={() => setSelectedTab(tab)}
-                                className={`px-5 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all ${
-                                    selectedTab === tab ? 'bg-white text-black shadow-lg scale-105' : 'text-zinc-500 hover:text-white'
-                                }`}
-                            >
-                                {tab.replace('-', ' ')}
-                            </button>
-                        ))}
+                    <div className="flex gap-1 p-1 rounded-lg bg-admin-card border border-admin-line overflow-x-auto no-scrollbar" role="tablist">
+                        {Object.keys(TAB_COLORS).map(tab => {
+                            const isActive = selectedTab === tab;
+                            return (
+                                <button
+                                    key={tab}
+                                    role="tab"
+                                    aria-selected={isActive}
+                                    onClick={() => setSelectedTab(tab)}
+                                    className={cn(
+                                        'h-7 px-3 rounded-md text-sm whitespace-nowrap transition-colors duration-150 ease-admin',
+                                        isActive ? 'bg-admin-raised text-admin-text' : 'text-admin-muted hover:text-admin-secondary'
+                                    )}
+                                >
+                                    {TAB_LABELS[tab] || tab.replace('-', ' ')}
+                                </button>
+                            );
+                        })}
                     </div>
                 </div>
 
-                <div className="flex items-center gap-4">
-                    <div className="hidden md:flex items-center gap-3 px-4 py-1.5 bg-white/5 rounded-full border border-white/5">
-                        <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
-                        <span className="text-[10px] font-black uppercase tracking-widest text-zinc-400">Draft Mode</span>
-                    </div>
+                <div className="flex items-center gap-4 shrink-0">
+                    <span className="hidden md:inline-flex items-center gap-2 text-sm text-admin-muted">
+                        <StatusDot tone="neutral" />
+                        Bản nháp
+                    </span>
                     <button
                         type="button"
                         onClick={handleSubmit}
                         disabled={loading}
-                        className="flex items-center gap-2 px-8 py-2.5 bg-white text-black hover:bg-zinc-200 rounded-full font-black text-[10px] uppercase tracking-[0.2em] transition-all disabled:opacity-50"
+                        className={adminButton.primary}
                     >
-                        {loading ? 'Đang lưu...' : <><Save className="w-3.5 h-3.5" /> Xuất bản</>}
+                        {loading ? 'Đang lưu' : <><Save className="w-4 h-4" strokeWidth={1.5} /> Xuất bản</>}
                     </button>
                 </div>
             </header>
 
+            <p className="px-6 lg:px-8 pt-6 pb-3 text-sm text-admin-muted">
+                Xem trước bài viết như trên PheREVIEWS. Bấm vào ảnh, tiêu đề và nội dung để sửa trực tiếp.
+            </p>
+
             {/* --- VISUAL BUILDER CANVAS --- */}
-            <div className="mt-16" style={{ backgroundColor: themeColor }}>
+            <div className="mx-6 lg:mx-8 rounded-2xl border border-admin-line overflow-hidden" style={{ backgroundColor: themeColor }}>
                 {/* ── 1. HEADER PREVIEW ── */}
                 <header className="pt-24 pb-8 px-6 text-center">
                     <div className="flex flex-col items-center">
@@ -169,7 +191,7 @@ export function ReviewEditorView({
                         {/* Backdrop Upload */}
                         <div className="flex-1 flex flex-col gap-3">
                             <div 
-                                className="w-full relative overflow-hidden shadow-2xl bg-zinc-800 border-4 border-white/10 group"
+                                className="w-full relative overflow-hidden bg-zinc-800 border-4 border-white/10 group"
                                 style={{ aspectRatio: '16/9' }}
                             >
                                 {meta.backdrop ? (
@@ -183,7 +205,7 @@ export function ReviewEditorView({
                                 ) : (
                                     <label className="absolute inset-0 flex flex-col items-center justify-center cursor-pointer hover:bg-white/5 transition-colors">
                                         <ImageIcon className="w-12 h-12 text-white/20 mb-3" />
-                                        <span className="text-[10px] font-black uppercase tracking-widest text-white/40 text-center px-4">Tải lên Backdrop (16:9)</span>
+                                        <span className="text-sm text-white/60 text-center px-4">Tải backdrop lên (16:9)</span>
                                         <input type="file" className="hidden" accept="image/*" onChange={e => e.target.files?.[0] && handleImageUpload(e.target.files[0], url => setMeta(prev => ({ ...prev, backdrop: url })))} />
                                     </label>
                                 )}
@@ -193,8 +215,8 @@ export function ReviewEditorView({
                             <div className="relative">
                                 <input 
                                     type="text" 
-                                    placeholder="Hoặc dán URL backdrop..."
-                                    className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-2 text-[10px] text-white/60 focus:text-white outline-none focus:border-white/20 transition-all"
+                                    placeholder="Hoặc dán URL backdrop"
+                                    className="w-full h-9 bg-black/30 border border-white/10 rounded-lg px-3 text-sm text-white/80 placeholder:text-white/40 focus:text-white outline-none focus:border-white/30 transition-colors"
                                     value={meta.backdrop}
                                     onChange={(e) => setMeta(prev => ({ ...prev, backdrop: e.target.value }))}
                                 />
@@ -204,7 +226,7 @@ export function ReviewEditorView({
                         {/* Movie Logo Upload */}
                         <div className="w-full md:w-[240px] flex flex-col gap-3">
                             <div 
-                                className="w-full relative overflow-hidden shadow-2xl bg-zinc-800 border-4 border-white/10 group"
+                                className="w-full relative overflow-hidden bg-zinc-800 border-4 border-white/10 group"
                                 style={{ aspectRatio: '1/1' }}
                             >
                                 {meta.logoUrl ? (
@@ -214,14 +236,14 @@ export function ReviewEditorView({
                                             <Upload className="w-8 h-8 text-white" />
                                             <input type="file" className="hidden" accept="image/*" onChange={e => e.target.files?.[0] && handleImageUpload(e.target.files[0], url => setMeta(prev => ({ ...prev, logoUrl: url })))} />
                                         </label>
-                                        <button onClick={() => setMeta(prev => ({ ...prev, logoUrl: '' }))} className="absolute top-2 right-2 p-1 bg-red-500 rounded-full opacity-0 group-hover:opacity-100 transition-opacity">
+                                        <button onClick={() => setMeta(prev => ({ ...prev, logoUrl: '' }))} aria-label="Bỏ logo" className="absolute top-2 right-2 p-1 bg-black/70 rounded-full opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity">
                                             <X className="w-3 h-3 text-white" />
                                         </button>
                                     </div>
                                 ) : (
                                     <label className="absolute inset-0 flex flex-col items-center justify-center cursor-pointer hover:bg-white/5 transition-colors">
                                         <ImageIcon className="w-8 h-8 text-white/20 mb-2" />
-                                        <span className="text-[10px] font-black uppercase tracking-widest text-white/40 text-center px-4">Tải lên Movie Logo (PNG)</span>
+                                        <span className="text-sm text-white/60 text-center px-4">Tải logo phim lên (PNG)</span>
                                         <input type="file" className="hidden" accept="image/*" onChange={e => e.target.files?.[0] && handleImageUpload(e.target.files[0], url => setMeta(prev => ({ ...prev, logoUrl: url })))} />
                                     </label>
                                 )}
@@ -231,8 +253,8 @@ export function ReviewEditorView({
                             <div className="relative">
                                 <input 
                                     type="text" 
-                                    placeholder="Hoặc dán URL logo..."
-                                    className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-2 text-[10px] text-white/60 focus:text-white outline-none focus:border-white/20 transition-all"
+                                    placeholder="Hoặc dán URL logo"
+                                    className="w-full h-9 bg-black/30 border border-white/10 rounded-lg px-3 text-sm text-white/80 placeholder:text-white/40 focus:text-white outline-none focus:border-white/30 transition-colors"
                                     value={meta.logoUrl}
                                     onChange={(e) => setMeta(prev => ({ ...prev, logoUrl: e.target.value }))}
                                 />
@@ -242,7 +264,7 @@ export function ReviewEditorView({
                         {/* Theme Color Picker */}
                         <div className="w-full md:w-[120px] flex flex-col gap-3">
                             <div 
-                                className="w-full relative overflow-hidden shadow-2xl rounded-3xl border-4 border-white/10 flex items-center justify-center transition-transform hover:scale-105"
+                                className="w-full relative overflow-hidden rounded-2xl border-4 border-white/10 flex items-center justify-center"
                                 style={{ aspectRatio: '1/1', backgroundColor: meta.color }}
                             >
                                 <input 
@@ -251,12 +273,12 @@ export function ReviewEditorView({
                                     value={meta.color}
                                     onChange={(e) => setMeta(prev => ({ ...prev, color: e.target.value }))}
                                 />
-                                <span className="text-[10px] font-black uppercase tracking-widest text-white mix-blend-difference pointer-events-none">Màu nền</span>
+                                <span className="text-sm text-white mix-blend-difference pointer-events-none">Màu nền</span>
                             </div>
                             <div className="relative">
                                 <input 
                                     type="text" 
-                                    className="w-full bg-white/5 border border-white/10 rounded-xl px-2 py-2 text-[10px] text-white/60 text-center font-mono outline-none focus:border-white/20"
+                                    className="w-full h-9 bg-black/30 border border-white/10 rounded-lg px-2 text-xs text-white/80 text-center font-admin-mono outline-none focus:border-white/30"
                                     value={meta.color}
                                     onChange={(e) => setMeta(prev => ({ ...prev, color: e.target.value }))}
                                 />
@@ -298,7 +320,7 @@ export function ReviewEditorView({
                             </select>
 
                             <textarea 
-                                placeholder="NHẬP TIÊU ĐỀ BÀI VIẾT..."
+                                placeholder="Tiêu đề bài viết"
                                 className="w-full text-center bg-transparent border-none focus:ring-0 text-4xl md:text-5xl font-black tracking-tight leading-[1.1] font-archivo uppercase text-neutral-900 resize-none h-auto"
                                 rows={2}
                                 value={meta.title}
@@ -309,26 +331,26 @@ export function ReviewEditorView({
                                <div className="flex items-center gap-2 px-3 py-1 bg-zinc-100 rounded-full border border-zinc-200">
                                    <Layout className="w-3 h-3 text-zinc-400" />
                                    <select
-                                       className="bg-transparent border-none focus:ring-0 text-[10px] font-black uppercase tracking-widest text-zinc-600 outline-none appearance-none cursor-pointer"
+                                       className="bg-transparent border-none focus:ring-0 text-xs text-zinc-600 outline-none appearance-none cursor-pointer"
                                        value={selectedSectionId}
                                        onChange={(e) => setSelectedSectionId(e.target.value)}
                                    >
                                        {sections.length > 0 ? (
                                            <>
-                                               <option value="">Chọn Section Layout</option>
+                                               <option value="">Chọn section</option>
                                                {sections.map(s => (
-                                                   <option key={s.id} value={s.id}>{s.name.toUpperCase()}</option>
+                                                   <option key={s.id} value={s.id}>{s.name}</option>
                                                ))}
                                            </>
                                        ) : (
-                                           <option value="">Chưa có Section (Tạo trong Admin)</option>
+                                           <option value="">Chưa có section, tạo ở trang Biên tập nội dung</option>
                                        )}
                                    </select>
                                </div>
                             </div>
 
                             <textarea 
-                                placeholder="Nhập mô tả ngắn (Excerpt)..."
+                                placeholder="Mô tả ngắn"
                                 className="w-full text-center bg-transparent border-none focus:ring-0 text-base md:text-lg text-neutral-500 font-medium leading-relaxed resize-none"
                                 rows={2}
                                 value={meta.excerpt}
@@ -341,7 +363,7 @@ export function ReviewEditorView({
                             <Reorder.Group axis="y" values={blocks} onReorder={setBlocks} className="space-y-6">
                                 {blocks.map((block) => (
                                     <Reorder.Item key={block.id} value={block}>
-                                        <div className="group relative bg-zinc-50 rounded-2xl p-4 border border-transparent hover:border-zinc-200 transition-all">
+                                        <div className="group relative bg-zinc-50 rounded-2xl p-4 border border-transparent hover:border-zinc-200 transition-colors duration-150">
                                             <div className="absolute -left-10 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity cursor-grab">
                                                 <GripVertical className="w-5 h-5 text-zinc-400" />
                                             </div>
@@ -349,7 +371,7 @@ export function ReviewEditorView({
                                             {block.type === 'text' && (
                                                 <textarea 
                                                     className="w-full bg-transparent border-none focus:ring-0 text-lg leading-relaxed text-neutral-800 placeholder:text-zinc-300 resize-none"
-                                                    placeholder="Bắt đầu viết nội dung..."
+                                                    placeholder="Viết nội dung"
                                                     rows={4}
                                                     value={block.value}
                                                     onChange={(e) => updateBlock(block.id, e.target.value)}
@@ -362,8 +384,8 @@ export function ReviewEditorView({
                                                         {block.value ? (
                                                             <>
                                                                 <img src={block.value} className="w-full h-full object-cover" alt="" />
-                                                                <div className="absolute inset-0 bg-black/40 opacity-0 group-hover/img:opacity-100 flex items-center justify-center transition-all duration-300 backdrop-blur-[2px]">
-                                                                    <label className="p-3 bg-white/20 backdrop-blur-xl rounded-full cursor-pointer hover:bg-white/40 transition-colors border border-white/20">
+                                                                <div className="absolute inset-0 bg-black/50 opacity-0 group-hover/img:opacity-100 flex items-center justify-center transition-opacity duration-150">
+                                                                    <label className="p-3 bg-black/50 rounded-full cursor-pointer hover:bg-black/70 transition-colors border border-white/20">
                                                                         <Upload className="w-5 h-5 text-white" />
                                                                         <input type="file" className="hidden" onChange={e => e.target.files?.[0] && handleImageUpload(e.target.files[0], url => updateBlock(block.id, url))} />
                                                                     </label>
@@ -372,10 +394,10 @@ export function ReviewEditorView({
                                                         ) : (
                                                             <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center">
                                                                 <label className="flex flex-col items-center justify-center cursor-pointer group/upload">
-                                                                    <div className="w-12 h-12 rounded-full bg-zinc-200 flex items-center justify-center mb-3 group-hover/upload:bg-zinc-300 transition-all duration-300 scale-95 group-hover/upload:scale-100">
+                                                                    <div className="w-12 h-12 rounded-full bg-zinc-200 flex items-center justify-center mb-3 group-hover/upload:bg-zinc-300 transition-colors duration-150">
                                                                         <Upload className="w-5 h-5 text-zinc-500" />
                                                                     </div>
-                                                                    <span className="text-[10px] font-black uppercase tracking-[0.2em] text-zinc-400 group-hover/upload:text-zinc-600 transition-colors">Tải ảnh lên</span>
+                                                                    <span className="text-sm text-zinc-500 group-hover/upload:text-zinc-700 transition-colors">Tải ảnh lên</span>
                                                                     <input type="file" className="hidden" onChange={e => e.target.files?.[0] && handleImageUpload(e.target.files[0], url => updateBlock(block.id, url))} />
                                                                 </label>
                                                             </div>
@@ -384,8 +406,8 @@ export function ReviewEditorView({
                                                     <div className="relative">
                                                         <input 
                                                             type="text" 
-                                                            placeholder="Hoặc dán URL ảnh tại đây..."
-                                                            className="w-full bg-zinc-100 border border-zinc-200/50 rounded-xl px-4 py-2.5 text-[10px] font-bold uppercase tracking-widest text-zinc-500 focus:text-black outline-none focus:border-zinc-400 transition-all placeholder:text-zinc-300"
+                                                            placeholder="Hoặc dán URL ảnh"
+                                                            className="w-full h-9 bg-zinc-100 border border-zinc-200 rounded-lg px-3 text-sm text-zinc-700 focus:text-black outline-none focus:border-zinc-400 transition-colors placeholder:text-zinc-400"
                                                             value={block.value || ''}
                                                             onChange={(e) => updateBlock(block.id, e.target.value)}
                                                         />
@@ -408,15 +430,15 @@ export function ReviewEditorView({
                                                         ) : (
                                                             <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center">
                                                                 <Video className="w-12 h-12 text-zinc-200 mb-3" />
-                                                                <span className="text-[10px] font-black uppercase tracking-[0.2em] text-zinc-400">Chưa có video YouTube</span>
+                                                                <span className="text-sm text-zinc-500">Chưa có video YouTube</span>
                                                             </div>
                                                         )}
                                                     </div>
                                                     <div className="relative">
                                                         <input 
                                                             type="text" 
-                                                            placeholder="Dán link YouTube tại đây (ví dụ: https://www.youtube.com/watch?v=...)"
-                                                            className="w-full bg-zinc-100 border border-zinc-200/50 rounded-xl px-4 py-2.5 text-[10px] font-bold uppercase tracking-widest text-zinc-500 focus:text-black outline-none focus:border-zinc-400 transition-all placeholder:text-zinc-300"
+                                                            placeholder="Link YouTube, ví dụ https://www.youtube.com/watch?v=…"
+                                                            className="w-full h-9 bg-zinc-100 border border-zinc-200 rounded-lg px-3 text-sm text-zinc-700 focus:text-black outline-none focus:border-zinc-400 transition-colors placeholder:text-zinc-400"
                                                             value={block.value || ''}
                                                             onChange={(e) => updateBlock(block.id, e.target.value)}
                                                         />
@@ -426,7 +448,8 @@ export function ReviewEditorView({
 
                                             <button 
                                                 onClick={() => removeBlock(block.id)}
-                                                className="absolute -right-10 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 p-2 text-red-500 hover:bg-red-50 rounded-full transition-all"
+                                                aria-label="Xóa khối"
+                                                className="absolute -right-10 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 p-2 text-red-500 hover:bg-red-50 rounded-full transition-opacity duration-150"
                                             >
                                                 <Trash2 className="w-5 h-5" />
                                             </button>
@@ -435,18 +458,19 @@ export function ReviewEditorView({
                                 ))}
                             </Reorder.Group>
 
-                            <div className="flex justify-center items-center gap-12 py-10 border-t border-zinc-100">
-                                <button onClick={() => addBlock('text')} className="flex items-center gap-3 group transition-all">
-                                    <span className="text-xl font-light text-zinc-300 group-hover:text-black transition-colors font-serif">T</span>
-                                    <span className="text-[10px] font-black uppercase tracking-[0.3em] text-zinc-400 group-hover:text-black transition-colors">TEXT</span>
+                            <div className="flex justify-center items-center gap-2 py-8 border-t border-zinc-100">
+                                <span className="mr-2 text-sm text-zinc-400">Thêm khối</span>
+                                <button onClick={() => addBlock('text')} className={addBlockButton}>
+                                    <Type className="w-4 h-4" strokeWidth={1.5} />
+                                    Văn bản
                                 </button>
-                                <button onClick={() => addBlock('image')} className="flex items-center gap-3 group transition-all">
-                                    <ImageIcon className="w-4 h-4 text-zinc-300 group-hover:text-black transition-colors" />
-                                    <span className="text-[10px] font-black uppercase tracking-[0.3em] text-zinc-400 group-hover:text-black transition-colors">IMAGE</span>
+                                <button onClick={() => addBlock('image')} className={addBlockButton}>
+                                    <ImageIcon className="w-4 h-4" strokeWidth={1.5} />
+                                    Ảnh
                                 </button>
-                                <button onClick={() => addBlock('video')} className="flex items-center gap-3 group transition-all">
-                                    <Video className="w-4 h-4 text-zinc-300 group-hover:text-black transition-colors" />
-                                    <span className="text-[10px] font-black uppercase tracking-[0.3em] text-zinc-400 group-hover:text-black transition-colors">YOUTUBE</span>
+                                <button onClick={() => addBlock('video')} className={addBlockButton}>
+                                    <Video className="w-4 h-4" strokeWidth={1.5} />
+                                    YouTube
                                 </button>
                             </div>
                         </div>

@@ -6,6 +6,8 @@ import { CSS } from '@dnd-kit/utilities';
 import { GripVertical, Plus, Edit2, Trash2, Layout } from 'lucide-react';
 import Link from 'next/link';
 import { ReviewSection } from '../../api/review-section.service';
+import { cn } from '@/shared/lib/utils';
+import { adminButton, adminSurface } from '@/features/admin/components/admin-ui';
 
 interface SortableSectionCardProps {
   section: ReviewSection;
@@ -35,85 +37,88 @@ export function SortableSectionCard({ section, onEdit, onDelete, categorySlug }:
     <div
       ref={setNodeRef}
       style={style}
-      className="bg-[#111] border border-white/10 rounded-xl overflow-hidden mb-4 group"
+      className={cn(adminSurface.panel, 'overflow-hidden', isDragging && 'border-admin-secondary/40')}
     >
-      <div className="p-4 flex items-center justify-between border-b border-white/5 bg-white/[0.02]">
-        <div className="flex items-center gap-3">
+      <div className="h-14 px-3 flex items-center justify-between gap-3 border-b border-admin-line">
+        <div className="flex items-center gap-2 min-w-0">
           <button
             {...attributes}
             {...listeners}
-            className="p-1 hover:bg-white/5 rounded cursor-grab active:cursor-grabbing text-white/20 hover:text-white/60"
+            className={cn(adminButton.icon, 'w-8 h-8 cursor-grab active:cursor-grabbing')}
+            aria-label="Kéo để sắp xếp"
           >
-            <GripVertical className="w-4 h-4" />
+            <GripVertical className="w-4 h-4" strokeWidth={1.5} />
           </button>
-          
-          <div className="flex items-center gap-2">
-            <h3 className="font-black uppercase tracking-tighter text-sm">{section.name}</h3>
-            <span className="px-2 py-0.5 bg-[#004d37]/30 text-[#00c28b] rounded-[4px] text-[9px] font-black uppercase tracking-widest flex items-center gap-1">
-              <Layout className="w-2.5 h-2.5" />
-              {section.layoutType}
-            </span>
-            {section.backgroundColor && (
-              <div 
-                className="w-3 h-3 rounded-full border border-white/20" 
-                style={{ backgroundColor: section.backgroundColor }}
-                title={`Màu nền: ${section.backgroundColor}`}
-              />
-            )}
-          </div>
+
+          <h3 className="text-sm font-medium text-admin-text truncate">{section.name}</h3>
+          <span className="shrink-0 inline-flex items-center gap-1.5 h-6 px-2 rounded-md bg-admin-raised border border-admin-line text-xs text-admin-secondary">
+            <Layout className="w-3.5 h-3.5 text-admin-muted" strokeWidth={1.5} />
+            {LAYOUT_LABELS[section.layoutType] || section.layoutType}
+          </span>
+          {section.backgroundColor && (
+            <span
+              className="shrink-0 w-3 h-3 rounded-full border border-admin-line"
+              style={{ backgroundColor: section.backgroundColor }}
+              title={`Màu nền: ${section.backgroundColor}`}
+            />
+          )}
         </div>
 
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1 shrink-0">
           <Link
             href={`/admin/reviews/new?sectionId=${section.id}&categorySlug=${categorySlug}`}
-            className="p-2 hover:bg-[#00c28b]/10 text-white/40 hover:text-[#00c28b] rounded-md transition-all flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest"
+            className={cn(adminButton.ghost, adminButton.sm)}
           >
-            <Plus className="w-3.5 h-3.5" />
+            <Plus className="w-4 h-4" strokeWidth={1.5} />
             Thêm bài
           </Link>
-          <button
-            onClick={() => onEdit(section)}
-            className="p-2 hover:bg-white/5 text-white/40 hover:text-white rounded-md transition-all"
-          >
-            <Edit2 className="w-3.5 h-3.5" />
+          <button onClick={() => onEdit(section)} className={cn(adminButton.icon, 'w-8 h-8')} aria-label="Sửa section">
+            <Edit2 className="w-4 h-4" strokeWidth={1.5} />
           </button>
           <button
             onClick={() => onDelete(section.id)}
-            className="p-2 hover:bg-red-500/10 text-white/40 hover:text-red-500 rounded-md transition-all"
+            className={cn(adminButton.icon, 'w-8 h-8 hover:text-admin-negative')}
+            aria-label="Xóa section"
           >
-            <Trash2 className="w-3.5 h-3.5" />
+            <Trash2 className="w-4 h-4" strokeWidth={1.5} />
           </button>
         </div>
       </div>
 
-      <div className="p-4 bg-black/20">
+      <div className="p-3">
         {section.posts && section.posts.length > 0 ? (
-          <div className="space-y-2">
+          <ul className="space-y-1">
             {section.posts.map((post: any) => (
-              <div key={post.id} className="flex items-center justify-between py-2 px-3 bg-white/[0.02] border border-white/5 rounded-lg group/item">
-                <div className="flex items-center gap-3 overflow-hidden">
-                  <div className="w-10 h-6 rounded bg-white/5 overflow-hidden flex-shrink-0">
+              <li
+                key={post.id}
+                className="h-11 flex items-center justify-between gap-3 px-2 rounded-lg hover:bg-admin-raised transition-colors duration-150 ease-admin"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-12 h-7 rounded-md bg-admin-raised overflow-hidden shrink-0">
                     {post.thumbnail && <img src={post.thumbnail} className="w-full h-full object-cover" alt="" />}
                   </div>
-                  <span className="text-xs font-bold truncate text-white/60 group-hover/item:text-white transition-colors">
-                    {post.title}
-                  </span>
+                  <span className="text-sm text-admin-secondary truncate">{post.title}</span>
                 </div>
-                <Link 
+                <Link
                   href={`/admin/reviews/${post.slug}/edit`}
-                  className="text-[10px] font-black uppercase tracking-widest text-white/20 hover:text-[#00c28b] transition-colors"
+                  className="shrink-0 text-sm text-admin-muted hover:text-admin-text transition-colors duration-150 ease-admin"
                 >
                   Sửa
                 </Link>
-              </div>
+              </li>
             ))}
-          </div>
+          </ul>
         ) : (
-          <div className="py-8 text-center border-2 border-dashed border-white/5 rounded-xl">
-            <p className="text-[10px] font-black uppercase tracking-widest text-white/10">Trống rỗng như vũ trụ</p>
-          </div>
+          <p className="py-6 text-center text-sm text-admin-muted">Section chưa có bài nào</p>
         )}
       </div>
     </div>
   );
 }
+
+const LAYOUT_LABELS: Record<string, string> = {
+  SPOTLIGHT: 'Spotlight',
+  SIDEBAR_LIST: 'Danh sách bên',
+  GRID: 'Lưới',
+  COUNTDOWN: 'Đếm ngược',
+};

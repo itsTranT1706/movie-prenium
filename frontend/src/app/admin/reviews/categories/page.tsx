@@ -2,7 +2,9 @@
 
 import React, { useState, useEffect } from 'react';
 import { toast } from 'sonner';
-import { Plus, Layout, Type, List, Grid, Save, Trash2 } from 'lucide-react';
+import { Plus, Pencil, Type, Save, Trash2 } from 'lucide-react';
+import { cn } from '@/shared/lib/utils';
+import { AdminPageHeader, AdminPanel, adminButton, adminField, adminSurface } from '@/features/admin/components/admin-ui';
 import { reviewService, ReviewCategory } from '@/features/reviews/api/review.service';
 
 export default function AdminCategoriesPage() {
@@ -24,15 +26,15 @@ export default function AdminCategoriesPage() {
         const file = e.target.files?.[0];
         if (!file) return;
 
-        toast.loading('Uploading logo...');
+        toast.loading('Đang tải logo lên');
         const result = await reviewService.uploadImage(file);
         toast.dismiss();
 
         if (result.success && result.data) {
             setNewCat(prev => ({ ...prev, logo: result.data!.url }));
-            toast.success('Logo uploaded!');
+            toast.success('Đã tải logo lên');
         } else {
-            toast.error('Upload failed');
+            toast.error('Tải logo lên thất bại');
         }
     };
 
@@ -50,7 +52,7 @@ export default function AdminCategoriesPage() {
         }
 
         if (result.success) {
-            toast.success(editingCat ? 'Đã cập nhật!' : 'Đã tạo chuyên mục!');
+            toast.success(editingCat ? 'Đã cập nhật chuyên mục' : 'Đã tạo chuyên mục');
             cancelEdit();
             loadCategories();
         } else {
@@ -87,126 +89,115 @@ export default function AdminCategoriesPage() {
     };
 
     return (
-        <div className="min-h-screen bg-black text-white p-8 lg:p-12">
-            <div className="max-w-4xl mx-auto">
-                <header className="mb-12">
-                    <h1 className="text-3xl font-black uppercase tracking-tighter mb-2">Quản lý Chuyên mục</h1>
-                    <p className="text-white/40 text-sm">Thiết lập cấu trúc và layout cho tạp chí PheReviews của bạn.</p>
-                </header>
+        <div className="max-w-4xl space-y-8">
+            <AdminPageHeader
+                title="Chuyên mục"
+                description="Cấu trúc chuyên mục cho tạp chí PheReviews."
+            />
 
-                {/* --- Create/Edit Category --- */}
-                <div className="bg-[#111] border border-white/10 rounded-xl p-8 mb-12">
-                    <h2 className="text-xs font-black uppercase tracking-[0.2em] text-white/40 mb-6 flex items-center gap-2">
-                        {editingCat ? <Save className="w-4 h-4" /> : <Plus className="w-4 h-4" />} 
-                        {editingCat ? 'Chỉnh sửa chuyên mục' : 'Thêm chuyên mục mới'}
-                    </h2>
-                    <form onSubmit={handleCreate} className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div className="space-y-2">
-                            <label className="text-[10px] font-black text-white/60 uppercase tracking-widest">Tên hiển thị</label>
-                            <div className="relative">
-                                <Type className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/30" />
-                                <input
-                                    type="text"
-                                    placeholder="Ví dụ: Phim Chiếu Rạp"
-                                    value={newCat.name}
-                                    onChange={e => setNewCat(prev => ({ ...prev, name: e.target.value }))}
-                                    className="w-full bg-white/5 border border-white/10 rounded-md py-3 pl-10 pr-3 text-sm focus:border-white/30 focus:outline-none"
-                                />
-                            </div>
+            {/* --- Create/Edit Category --- */}
+            <AdminPanel title={editingCat ? `Sửa chuyên mục “${editingCat.name}”` : 'Thêm chuyên mục'}>
+                <form onSubmit={handleCreate} className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    <div>
+                        <label className={adminField.label}>Tên hiển thị</label>
+                        <div className="relative">
+                            <Type className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-admin-muted pointer-events-none" strokeWidth={1.5} />
+                            <input
+                                type="text"
+                                placeholder="Ví dụ: Phim chiếu rạp"
+                                value={newCat.name}
+                                onChange={e => setNewCat(prev => ({ ...prev, name: e.target.value }))}
+                                className={cn(adminField.input, 'pl-9')}
+                            />
                         </div>
+                    </div>
 
-                        <div className="space-y-2">
-                            <label className="text-[10px] font-black text-white/60 uppercase tracking-widest">Logo Chuyên mục</label>
-                            <div className="flex items-center gap-4">
-                                <div className="w-16 h-10 rounded bg-white/5 border border-white/10 overflow-hidden flex items-center justify-center relative group">
-                                    {newCat.logo ? (
-                                        <img src={newCat.logo} className="w-full h-full object-contain" alt="Logo" />
-                                    ) : (
-                                        <Plus className="w-4 h-4 text-white/20" />
-                                    )}
-                                    <label className="absolute inset-0 cursor-pointer">
-                                        <input type="file" className="hidden" accept="image/*" onChange={handleUpload} />
-                                    </label>
-                                </div>
-                                <span className="text-[10px] text-white/30 italic">Upload ảnh PNG/SVG (Trong suốt)</span>
-                            </div>
+                    <div>
+                        <label className={adminField.label}>Logo</label>
+                        <div className="flex items-center gap-3">
+                            <label className="relative w-16 h-9 shrink-0 rounded-lg bg-admin-card border border-dashed border-admin-line overflow-hidden flex items-center justify-center cursor-pointer hover:border-admin-secondary/40 transition-colors duration-150 ease-admin">
+                                {newCat.logo ? (
+                                    <img src={newCat.logo} className="w-full h-full object-contain" alt="Logo" />
+                                ) : (
+                                    <Plus className="w-4 h-4 text-admin-muted" strokeWidth={1.5} />
+                                )}
+                                <input type="file" className="hidden" accept="image/*" onChange={handleUpload} />
+                                <span className="sr-only">Tải logo lên</span>
+                            </label>
+                            <span className="text-xs text-admin-muted">PNG hoặc SVG nền trong suốt</span>
                         </div>
+                    </div>
 
-                        <div className="space-y-2">
-                            <label className="text-[10px] font-black text-white/60 uppercase tracking-widest">Màu chủ đạo (Theme Color)</label>
-                            <div className="flex gap-2">
-                                <input
-                                    type="text"
-                                    placeholder="#004d37"
-                                    value={newCat.color}
-                                    onChange={e => setNewCat(prev => ({ ...prev, color: e.target.value }))}
-                                    className="flex-1 bg-white/5 border border-white/10 rounded-md py-3 px-4 text-sm focus:border-white/30 focus:outline-none"
-                                />
-                                <input
-                                    type="color"
-                                    value={newCat.color || '#004d37'}
-                                    onChange={e => setNewCat(prev => ({ ...prev, color: e.target.value }))}
-                                    className="w-12 h-12 bg-transparent border-none cursor-pointer"
-                                />
-                            </div>
+                    <div>
+                        <label className={adminField.label}>Màu chủ đạo</label>
+                        <div className="flex gap-2">
+                            <input
+                                type="text"
+                                placeholder="#004d37"
+                                value={newCat.color}
+                                onChange={e => setNewCat(prev => ({ ...prev, color: e.target.value }))}
+                                className={cn(adminField.input, 'flex-1 font-admin-mono')}
+                            />
+                            <input
+                                type="color"
+                                value={newCat.color || '#004d37'}
+                                onChange={e => setNewCat(prev => ({ ...prev, color: e.target.value }))}
+                                className="w-9 h-9 shrink-0 rounded-lg bg-admin-card border border-admin-line cursor-pointer p-1"
+                                aria-label="Chọn màu"
+                            />
                         </div>
+                    </div>
 
-                        <div className="md:col-span-2 flex justify-end gap-3 pt-4">
-                            {editingCat && (
-                                <button
-                                    type="button"
-                                    onClick={cancelEdit}
-                                    className="px-6 py-3 bg-white/5 hover:bg-white/10 rounded-md font-bold text-xs uppercase tracking-[0.2em] transition-all"
-                                >
-                                    Hủy bỏ
-                                </button>
-                            )}
-                            <button
-                                type="submit"
-                                disabled={loading}
-                                className="px-8 py-3 bg-[#004d37] hover:bg-[#005d43] disabled:opacity-50 rounded-md font-bold text-xs uppercase tracking-[0.2em] transition-all flex items-center gap-2"
-                            >
-                                <Save className="w-4 h-4" />
-                                {loading ? 'Đang lưu...' : editingCat ? 'Cập nhật' : 'Tạo ngay'}
+                    <div className="md:col-span-2 flex justify-end gap-2 pt-1">
+                        {editingCat && (
+                            <button type="button" onClick={cancelEdit} className={adminButton.ghost}>
+                                Hủy
                             </button>
-                        </div>
-                    </form>
-                </div>
+                        )}
+                        <button type="submit" disabled={loading} className={adminButton.primary}>
+                            <Save className="w-4 h-4" strokeWidth={1.5} />
+                            {loading ? 'Đang lưu' : editingCat ? 'Cập nhật' : 'Tạo chuyên mục'}
+                        </button>
+                    </div>
+                </form>
+            </AdminPanel>
 
-                {/* --- Category List --- */}
-                <div className="space-y-4">
-                    <h2 className="text-xs font-black uppercase tracking-[0.2em] text-white/40 mb-6">Danh sách hiện có</h2>
-                    {categories.map(cat => (
-                        <div key={cat.id} className="bg-[#111] border border-white/10 rounded-lg p-4 flex items-center justify-between group hover:border-white/20 transition-all">
-                            <div className="flex items-center gap-4">
-                                <div className="w-10 h-10 rounded bg-white/5 flex items-center justify-center">
-                                    <div className="w-4 h-4 rounded-full" style={{ backgroundColor: cat.color || '#004d37' }} />
+            {/* --- Category List --- */}
+            <AdminPanel title="Danh sách chuyên mục" bodyClassName="px-3 pb-3">
+                {categories.length === 0 ? (
+                    <p className="px-3 py-6 text-sm text-admin-muted">Chưa có chuyên mục nào</p>
+                ) : (
+                    <ul className="divide-y divide-admin-line">
+                        {categories.map(cat => (
+                            <li key={cat.id} className="h-14 px-3 flex items-center justify-between gap-4">
+                                <div className="flex items-center gap-3 min-w-0">
+                                    <span
+                                        className="w-3 h-3 rounded-full shrink-0 border border-admin-line"
+                                        style={{ backgroundColor: cat.color || '#004d37' }}
+                                        aria-hidden
+                                    />
+                                    <div className="min-w-0">
+                                        <h3 className="text-sm text-admin-text truncate">{cat.name}</h3>
+                                        <p className={cn(adminSurface.mono, 'text-xs text-admin-muted truncate')}>{cat.slug}</p>
+                                    </div>
                                 </div>
-                                <div>
-                                    <h3 className="font-bold text-sm uppercase tracking-wide">{cat.name}</h3>
-                                    <p className="text-[10px] text-white/40 font-black tracking-widest uppercase mt-1">
-                                        Slug: <span className="text-white/60">{cat.slug}</span>
-                                    </p>
+                                <div className="flex items-center gap-1 shrink-0">
+                                    <button onClick={() => startEdit(cat)} className={cn(adminButton.icon, 'w-8 h-8')} aria-label={`Sửa ${cat.name}`}>
+                                        <Pencil className="w-4 h-4" strokeWidth={1.5} />
+                                    </button>
+                                    <button
+                                        onClick={() => handleDelete(cat.id)}
+                                        className={cn(adminButton.icon, 'w-8 h-8 hover:text-admin-negative')}
+                                        aria-label={`Xóa ${cat.name}`}
+                                    >
+                                        <Trash2 className="w-4 h-4" strokeWidth={1.5} />
+                                    </button>
                                 </div>
-                            </div>
-                            <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                                <button 
-                                    onClick={() => startEdit(cat)}
-                                    className="p-2 hover:bg-white/5 rounded-md text-white/40 hover:text-white transition-colors"
-                                >
-                                    <Layout className="w-4 h-4" />
-                                </button>
-                                <button 
-                                    onClick={() => handleDelete(cat.id)}
-                                    className="p-2 hover:bg-white/5 rounded-md text-white/40 hover:text-red-500 transition-colors"
-                                >
-                                    <Trash2 className="w-4 h-4" />
-                                </button>
-                            </div>
-                        </div>
-                    ))}
-                </div>
-            </div>
+                            </li>
+                        ))}
+                    </ul>
+                )}
+            </AdminPanel>
         </div>
     );
 }

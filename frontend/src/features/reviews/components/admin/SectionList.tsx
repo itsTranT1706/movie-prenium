@@ -57,7 +57,7 @@ export function SectionList({ sections, categorySlug, onReorder, onEdit, onDelet
         items={sections.map(s => s.id)}
         strategy={verticalListSortingStrategy}
       >
-        <div className="space-y-4">
+        <div className="space-y-3">
           {sections.map((section) => (
             <SortableSectionCard
               key={section.id}

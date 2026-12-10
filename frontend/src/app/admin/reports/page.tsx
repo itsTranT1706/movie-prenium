@@ -1,7 +1,16 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { Loader2, CheckCircle, XCircle, Clock, Search, Trash2 } from 'lucide-react';
+import { Loader2, Search } from 'lucide-react';
+import { cn } from '@/shared/lib/utils';
+import {
+    AdminEmpty,
+    AdminPageHeader,
+    StatusLabel,
+    adminButton,
+    adminField,
+    adminSurface,
+} from '@/features/admin/components/admin-ui';
 import { toast } from 'sonner';
 import { apiClient } from '@/shared/lib/api/client';
 
@@ -56,116 +65,114 @@ export default function AdminReportsPage() {
     const getStatusBadge = (status: ReportStatus) => {
         switch (status) {
             case 'PENDING':
-                return <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-yellow-500/10 text-yellow-500 border border-yellow-500/20"><Clock className="w-3.5 h-3.5" /> Chờ xử lý</span>;
+                return <StatusLabel tone="running">Chờ xử lý</StatusLabel>;
             case 'RESOLVED':
-                return <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-green-500/10 text-green-500 border border-green-500/20"><CheckCircle className="w-3.5 h-3.5" /> Đã xử lý</span>;
+                return <StatusLabel tone="positive">Đã xử lý</StatusLabel>;
             case 'REJECTED':
-                return <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-red-500/10 text-red-500 border border-red-500/20"><XCircle className="w-3.5 h-3.5" /> Đã từ chối</span>;
+                return <StatusLabel tone="neutral">Đã từ chối</StatusLabel>;
             default:
                 return null;
         }
     };
 
     return (
-        <div className="min-h-screen bg-[#09090b] text-white p-8">
-            <div className="max-w-6xl mx-auto">
-                <header className="mb-8">
-                    <h1 className="text-3xl font-black uppercase tracking-tighter">Báo cáo lỗi</h1>
-                    <p className="text-white/40 text-sm mt-1">Quản lý các báo cáo lỗi phim từ người dùng.</p>
-                </header>
+        <div className="space-y-8">
+            <AdminPageHeader title="Báo cáo lỗi" description="Lỗi phim do người dùng gửi lên." />
 
-                <div className="bg-[#121214] border border-white/5 rounded-xl overflow-hidden shadow-2xl">
-                    <div className="p-4 border-b border-white/5 bg-[#18181b] flex items-center justify-between">
-                        <div className="relative w-64">
-                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
-                            <input
-                                type="text"
-                                placeholder="Tìm kiếm báo cáo..."
-                                className="w-full bg-[#09090b] border border-white/10 rounded-lg pl-9 pr-4 py-2 text-sm text-white focus:outline-none focus:border-[#e50914] transition-colors"
-                            />
-                        </div>
-                    </div>
+            <section className={cn(adminSurface.panel, 'overflow-hidden')}>
+                <div className="p-4 border-b border-admin-line">
+                    <label className="relative block w-full sm:w-72">
+                        <span className="sr-only">Tìm báo cáo</span>
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-admin-muted pointer-events-none" strokeWidth={1.5} />
+                        <input
+                            type="text"
+                            placeholder="Tìm báo cáo"
+                            className={cn(adminField.input, 'pl-9')}
+                        />
+                    </label>
+                </div>
 
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-left border-collapse">
-                            <thead>
-                                <tr className="border-b border-white/5 bg-[#18181b]/50">
-                                    <th className="px-6 py-4 text-xs font-bold uppercase tracking-widest text-zinc-400">Phim</th>
-                                    <th className="px-6 py-4 text-xs font-bold uppercase tracking-widest text-zinc-400">Người báo cáo</th>
-                                    <th className="px-6 py-4 text-xs font-bold uppercase tracking-widest text-zinc-400">Lý do</th>
-                                    <th className="px-6 py-4 text-xs font-bold uppercase tracking-widest text-zinc-400">Trạng thái</th>
-                                    <th className="px-6 py-4 text-xs font-bold uppercase tracking-widest text-zinc-400">Hành động</th>
+                <div className="overflow-x-auto">
+                    <table className="w-full border-collapse">
+                        <thead>
+                            <tr>
+                                <th className={adminSurface.tableHead}>Phim</th>
+                                <th className={adminSurface.tableHead}>Người báo cáo</th>
+                                <th className={adminSurface.tableHead}>Lý do</th>
+                                <th className={adminSurface.tableHead}>Trạng thái</th>
+                                <th className={cn(adminSurface.tableHead, 'text-right')}>Xử lý</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {loading ? (
+                                <tr>
+                                    <td colSpan={5} className="px-4 py-16 text-center">
+                                        <span className="inline-flex items-center gap-2 text-sm text-admin-muted">
+                                            <Loader2 className="w-4 h-4 animate-spin" strokeWidth={1.5} />
+                                            Đang tải
+                                        </span>
+                                    </td>
                                 </tr>
-                            </thead>
-                            <tbody>
-                                {loading ? (
-                                    <tr>
-                                        <td colSpan={5} className="px-6 py-20 text-center text-zinc-500">
-                                            <div className="flex flex-col items-center justify-center gap-3">
-                                                <Loader2 className="w-8 h-8 animate-spin text-[#e50914]" />
-                                                <span className="text-sm font-medium uppercase tracking-widest">Đang tải dữ liệu...</span>
+                            ) : reports.length === 0 ? (
+                                <tr>
+                                    <td colSpan={5} className="p-6">
+                                        <AdminEmpty title="Chưa có báo cáo nào" />
+                                    </td>
+                                </tr>
+                            ) : (
+                                reports.map((report) => (
+                                    <tr key={report.id} className={cn(adminSurface.row, 'align-top')}>
+                                        <td className={adminSurface.tableCell}>
+                                            <div className="text-admin-text">{report.movie?.title || 'Phim không tồn tại'}</div>
+                                            {report.episodeId && (
+                                                <div className="mt-1 text-xs text-admin-muted">Tập {report.episodeId}</div>
+                                            )}
+                                            <div className={cn(adminSurface.mono, 'mt-1 text-xs text-admin-muted')}>
+                                                {new Date(report.createdAt).toLocaleString('vi-VN')}
+                                            </div>
+                                        </td>
+                                        <td className={adminSurface.tableCell}>
+                                            <div className="text-admin-text">{report.user?.name || 'Vô danh'}</div>
+                                            <div className="mt-0.5 text-xs text-admin-muted">{report.user?.email || ''}</div>
+                                        </td>
+                                        <td className={cn(adminSurface.tableCell, 'max-w-xs')}>
+                                            <span className="inline-block px-2 py-0.5 rounded-md bg-admin-raised border border-admin-line text-xs text-admin-text">
+                                                {report.reason}
+                                            </span>
+                                            {report.details && (
+                                                <p className="mt-2 text-xs text-admin-secondary line-clamp-2">{report.details}</p>
+                                            )}
+                                        </td>
+                                        <td className={adminSurface.tableCell}>
+                                            {getStatusBadge(report.status)}
+                                        </td>
+                                        <td className={adminSurface.tableCell}>
+                                            <div className="flex items-center justify-end gap-2">
+                                                {report.status === 'PENDING' && (
+                                                    <>
+                                                        <button
+                                                            onClick={() => handleUpdateStatus(report.id, 'RESOLVED')}
+                                                            className={cn(adminButton.secondary, adminButton.sm)}
+                                                        >
+                                                            Đã xử lý
+                                                        </button>
+                                                        <button
+                                                            onClick={() => handleUpdateStatus(report.id, 'REJECTED')}
+                                                            className={cn(adminButton.ghost, adminButton.sm)}
+                                                        >
+                                                            Từ chối
+                                                        </button>
+                                                    </>
+                                                )}
                                             </div>
                                         </td>
                                     </tr>
-                                ) : reports.length === 0 ? (
-                                    <tr>
-                                        <td colSpan={5} className="px-6 py-20 text-center text-zinc-500">
-                                            <p className="text-sm">Chưa có báo cáo nào.</p>
-                                        </td>
-                                    </tr>
-                                ) : (
-                                    reports.map((report) => (
-                                        <tr key={report.id} className="border-b border-white/5 hover:bg-white/[0.02] transition-colors">
-                                            <td className="px-6 py-4">
-                                                <div className="font-bold text-sm text-white">{report.movie?.title || 'Phim không tồn tại'}</div>
-                                                {report.episodeId && (
-                                                    <div className="text-xs text-zinc-500 mt-1">Tập {report.episodeId}</div>
-                                                )}
-                                                <div className="text-[10px] text-zinc-600 mt-1">{new Date(report.createdAt).toLocaleString('vi-VN')}</div>
-                                            </td>
-                                            <td className="px-6 py-4">
-                                                <div className="text-sm font-medium text-white">{report.user?.name || 'Vô danh'}</div>
-                                                <div className="text-xs text-zinc-500">{report.user?.email || ''}</div>
-                                            </td>
-                                            <td className="px-6 py-4 max-w-xs">
-                                                <span className="inline-block px-2.5 py-1 bg-white/5 border border-white/10 rounded-md text-xs font-medium text-white mb-2">
-                                                    {report.reason}
-                                                </span>
-                                                {report.details && (
-                                                    <p className="text-xs text-zinc-400 line-clamp-2 mt-1">{report.details}</p>
-                                                )}
-                                            </td>
-                                            <td className="px-6 py-4">
-                                                {getStatusBadge(report.status)}
-                                            </td>
-                                            <td className="px-6 py-4">
-                                                <div className="flex items-center gap-2">
-                                                    {report.status === 'PENDING' && (
-                                                        <>
-                                                            <button
-                                                                onClick={() => handleUpdateStatus(report.id, 'RESOLVED')}
-                                                                className="px-3 py-1.5 bg-green-500/10 hover:bg-green-500/20 text-green-500 rounded-md text-xs font-medium transition-colors border border-green-500/20"
-                                                            >
-                                                                Đã xử lý
-                                                            </button>
-                                                            <button
-                                                                onClick={() => handleUpdateStatus(report.id, 'REJECTED')}
-                                                                className="px-3 py-1.5 bg-red-500/10 hover:bg-red-500/20 text-red-500 rounded-md text-xs font-medium transition-colors border border-red-500/20"
-                                                            >
-                                                                Từ chối
-                                                            </button>
-                                                        </>
-                                                    )}
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    ))
-                                )}
-                            </tbody>
-                        </table>
-                    </div>
+                                ))
+                            )}
+                        </tbody>
+                    </table>
                 </div>
-            </div>
+            </section>
         </div>
     );
 }

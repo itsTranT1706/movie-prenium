@@ -1,18 +1,25 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence, Reorder } from 'framer-motion';
-import { 
-    Plus, Search, Loader2, List, Edit2, Trash2, 
-    ArrowRight, Layout, GripVertical, Eye, 
-    Monitor, Smartphone, Save,
-    LayoutTemplate, Sparkles, Move
+import { Reorder } from 'framer-motion';
+import {
+    Plus, Search, Loader2, List, Edit2, Trash2,
+    ArrowRight, GripVertical, Eye,
+    Monitor, Save,
 } from 'lucide-react';
 import { apiClient } from '@/shared/lib/api';
 import { toast } from 'sonner';
 import { cn } from '@/shared/lib/utils';
 import Link from 'next/link';
 import { CuratedListFormModal } from './curated-list-form-modal';
+import {
+    AdminPageHeader,
+    AdminEmpty,
+    StatusLabel,
+    adminButton,
+    adminField,
+    adminSurface,
+} from '@/features/admin/components/admin-ui';
 
 export interface AdminCuratedList {
     id: string;
@@ -24,6 +31,9 @@ export interface AdminCuratedList {
     description?: string;
 }
 
+/** Neutral wireframe block used by the layout previews. */
+const block = 'bg-admin-raised border border-admin-line';
+
 /**
  * Visual Mini Preview for each Layout Type
  */
@@ -31,80 +41,67 @@ function LayoutPreview({ type }: { type: string }) {
     switch (type) {
         case 'HERO_BANNER':
             return (
-                <div className="w-full aspect-[21/9] bg-white/5 rounded-xl border border-white/10 p-3 flex flex-col justify-end gap-2 overflow-hidden relative group-hover:bg-white/[0.08] transition-colors">
-                    <div className="absolute top-3 right-3 w-6 h-6 rounded-full bg-[#e50914]/20 flex items-center justify-center">
-                        <Sparkles className="w-3 h-3 text-[#e50914]" />
-                    </div>
-                    <div className="w-1/2 h-2.5 bg-white/20 rounded shadow-sm" />
-                    <div className="w-1/3 h-2 bg-white/10 rounded shadow-sm" />
+                <div className={cn('w-full aspect-[21/9] rounded-lg p-3 flex flex-col justify-end gap-2 overflow-hidden', block)}>
+                    <div className="w-1/2 h-2.5 bg-admin-muted/40 rounded" />
+                    <div className="w-1/3 h-2 bg-admin-muted/20 rounded" />
                     <div className="flex gap-2 mt-1">
-                        <div className="w-12 h-4 bg-[#e50914] rounded shadow-lg" />
-                        <div className="w-12 h-4 bg-white/10 rounded" />
+                        <div className="w-12 h-4 bg-admin-accent rounded" />
+                        <div className="w-12 h-4 bg-admin-muted/20 rounded" />
                     </div>
                 </div>
             );
         case 'BACKDROP_ROW':
             return (
-                <div className="w-full py-1 space-y-2">
-                    <div className="flex gap-2 overflow-hidden">
-                        {[1, 2, 3].map(i => (
-                            <div key={i} className="flex-shrink-0 w-28 aspect-video bg-white/5 rounded-lg border border-white/5 relative overflow-hidden group-hover:border-white/20 transition-all shadow-md">
-                                <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
-                                <div className="absolute bottom-2 left-2 w-12 h-1.5 bg-white/30 rounded-full" />
-                            </div>
-                        ))}
-                    </div>
+                <div className="flex gap-2 overflow-hidden">
+                    {[1, 2, 3].map(i => (
+                        <div key={i} className={cn('relative flex-shrink-0 w-28 aspect-video rounded-lg', block)}>
+                            <div className="absolute bottom-2 left-2 w-12 h-1.5 bg-admin-muted/40 rounded-full" />
+                        </div>
+                    ))}
                 </div>
             );
         case 'TOP_10':
             return (
-                <div className="w-full py-1">
-                    <div className="flex gap-3 overflow-hidden items-end pl-2">
-                        {[1, 2, 3].map(i => (
-                            <div key={i} className="flex-shrink-0 w-12 aspect-[2/3] bg-white/5 rounded-lg border border-white/5 relative shadow-md">
-                                <span className="absolute -bottom-2 -left-2 text-xl font-black text-white/20 italic select-none">{i}</span>
-                            </div>
-                        ))}
-                    </div>
+                <div className="flex gap-4 overflow-hidden items-end pl-2">
+                    {[1, 2, 3].map(i => (
+                        <div key={i} className={cn('relative flex-shrink-0 w-12 aspect-[2/3] rounded-lg', block)}>
+                            <span className="absolute -bottom-2 -left-2 font-admin-mono text-lg text-admin-muted select-none">{i}</span>
+                        </div>
+                    ))}
                 </div>
             );
         case 'UPCOMING':
             return (
-                <div className="w-full py-1">
-                    <div className="flex gap-2 overflow-hidden">
-                        {[1, 2, 3].map(i => (
-                            <div key={i} className="flex-shrink-0 w-24 aspect-[16/10] bg-white/5 rounded-lg border border-white/5 relative overflow-hidden shadow-md">
-                                <div className="absolute top-1 left-1 px-1 py-0.5 bg-[#e50914] rounded-[2px]">
-                                    <div className="w-4 h-1 bg-white/80 rounded-full" />
-                                </div>
-                                <div className="absolute bottom-2 left-2 w-10 h-1.5 bg-white/20 rounded-full" />
-                            </div>
-                        ))}
-                    </div>
+                <div className="flex gap-2 overflow-hidden">
+                    {[1, 2, 3].map(i => (
+                        <div key={i} className={cn('relative flex-shrink-0 w-24 aspect-[16/10] rounded-lg', block)}>
+                            <div className="absolute top-1.5 left-1.5 w-5 h-1.5 bg-admin-accent rounded-full" />
+                            <div className="absolute bottom-2 left-2 w-10 h-1.5 bg-admin-muted/30 rounded-full" />
+                        </div>
+                    ))}
                 </div>
             );
         case 'ANIME':
             return (
-                <div className="w-full aspect-[21/9] bg-white/5 rounded-xl border border-white/10 p-3 flex gap-3 overflow-hidden group-hover:bg-white/[0.08] transition-colors shadow-lg">
-                    <div className="flex-1 h-full bg-white/10 rounded-lg relative overflow-hidden">
-                         <div className="absolute inset-0 bg-gradient-to-r from-black/40 to-transparent" />
-                         <div className="absolute bottom-3 left-3 w-16 h-2.5 bg-white/30 rounded-full shadow-sm" />
+                <div className={cn('w-full aspect-[21/9] rounded-lg p-3 flex gap-3 overflow-hidden', block)}>
+                    <div className="relative flex-1 h-full bg-admin-muted/10 rounded-md">
+                        <div className="absolute bottom-3 left-3 w-16 h-2.5 bg-admin-muted/40 rounded-full" />
                     </div>
                     <div className="w-12 h-full space-y-2">
-                        {[1, 2, 3].map(i => <div key={i} className="w-full h-4 bg-white/5 rounded shadow-sm" />)}
+                        {[1, 2, 3].map(i => <div key={i} className="w-full h-4 bg-admin-muted/10 rounded" />)}
                     </div>
                 </div>
             );
         case 'COUNTRY_ROW':
             return (
-                <div className="w-full py-1 flex gap-4 items-center">
+                <div className="flex gap-4 items-center">
                     <div className="w-16 flex flex-col gap-1.5 flex-shrink-0">
-                        <div className="w-full h-2 bg-white/30 rounded-full shadow-sm" />
-                        <div className="w-2/3 h-1.5 bg-white/10 rounded-full" />
+                        <div className="w-full h-2 bg-admin-muted/40 rounded-full" />
+                        <div className="w-2/3 h-1.5 bg-admin-muted/20 rounded-full" />
                     </div>
                     <div className="flex-1 flex gap-2 overflow-hidden">
                         {[1, 2, 3].map(i => (
-                            <div key={i} className="flex-shrink-0 w-24 aspect-video bg-white/5 rounded-lg border border-white/5 shadow-md" />
+                            <div key={i} className={cn('flex-shrink-0 w-24 aspect-video rounded-lg', block)} />
                         ))}
                     </div>
                 </div>
@@ -112,12 +109,10 @@ function LayoutPreview({ type }: { type: string }) {
         case 'POSTER_ROW':
         default:
             return (
-                <div className="w-full py-1">
-                    <div className="flex gap-2 overflow-hidden">
-                        {[1, 2, 3, 4, 5].map(i => (
-                            <div key={i} className="flex-shrink-0 w-14 aspect-[2/3] bg-white/5 rounded-lg border border-white/5 shadow-md group-hover:scale-105 transition-transform" />
-                        ))}
-                    </div>
+                <div className="flex gap-2 overflow-hidden">
+                    {[1, 2, 3, 4, 5].map(i => (
+                        <div key={i} className={cn('flex-shrink-0 w-14 aspect-[2/3] rounded-lg', block)} />
+                    ))}
                 </div>
             );
     }
@@ -218,201 +213,169 @@ export function CuratedListManagementClient() {
         (l.key?.toLowerCase() || '').includes(searchTerm.toLowerCase())
     );
 
+    const segment = (active: boolean) => cn(
+        'h-8 inline-flex items-center gap-2 px-3 rounded-md text-sm transition-colors duration-150 ease-admin',
+        active ? 'bg-admin-raised text-admin-text shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]' : 'text-admin-muted hover:text-admin-text'
+    );
+
     return (
-        <div className="space-y-8 max-w-6xl mx-auto px-4 pb-20">
-            {/* Page Header */}
-            <div className="flex flex-col lg:flex-row gap-6 items-center justify-between">
-                <div>
-                    <h1 className="text-3xl font-black text-white tracking-tight flex items-center gap-3">
-                        <LayoutTemplate className="w-8 h-8 text-[#e50914]" />
-                        Thiết kế Trang chủ
-                    </h1>
-                    <p className="text-zinc-500 mt-1 font-medium">Sắp xếp bố cục và quản lý nội dung hiển thị trên trang chủ.</p>
-                </div>
-                
-                <div className="flex items-center gap-2 p-1.5 bg-white/5 rounded-2xl border border-white/5 shadow-inner">
-                    <button 
-                        onClick={() => setViewMode('preview')}
-                        className={cn(
-                            "flex items-center gap-2 px-6 py-2 text-xs font-bold rounded-xl transition-all",
-                            viewMode === 'preview' 
-                                ? "bg-white/10 text-white shadow-[0_0_15px_rgba(255,255,255,0.05)] ring-1 ring-white/10" 
-                                : "text-zinc-500 hover:text-zinc-300"
-                        )}
-                    >
-                        <Eye className="w-4 h-4" />
-                        <span>Homepage Preview</span>
-                    </button>
-                    <button 
-                        onClick={() => setViewMode('list')}
-                        className={cn(
-                            "flex items-center gap-2 px-6 py-2 text-xs font-bold rounded-xl transition-all",
-                            viewMode === 'list' 
-                                ? "bg-white/10 text-white shadow-[0_0_15px_rgba(255,255,255,0.05)] ring-1 ring-white/10" 
-                                : "text-zinc-500 hover:text-zinc-300"
-                        )}
-                    >
-                        <List className="w-4 h-4" />
-                        <span>Dạng Danh sách</span>
-                    </button>
-                </div>
-            </div>
+        <div className="space-y-6 pb-20">
+            <AdminPageHeader
+                title="Bố cục trang chủ"
+                description="Sắp xếp thứ tự các mục và chọn phim hiển thị trên trang chủ."
+                actions={
+                    <div className="flex items-center gap-1 p-1 bg-admin-card border border-admin-line rounded-lg">
+                        <button onClick={() => setViewMode('preview')} className={segment(viewMode === 'preview')}>
+                            <Eye className="w-4 h-4" strokeWidth={1.5} />
+                            <span>Xem trước</span>
+                        </button>
+                        <button onClick={() => setViewMode('list')} className={segment(viewMode === 'list')}>
+                            <List className="w-4 h-4" strokeWidth={1.5} />
+                            <span>Danh sách</span>
+                        </button>
+                    </div>
+                }
+            />
 
             {/* Actions Bar */}
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 sticky top-4 z-40 bg-[#0a0a0a]/80 backdrop-blur-xl p-4 rounded-2xl border border-white/5 shadow-2xl">
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 sticky top-4 z-30 bg-admin-page p-3 rounded-xl border border-admin-line">
                 <div className="relative flex-1 w-full max-w-md">
-                     <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
-                     <input 
-                        type="text" 
-                        placeholder="Tìm kiếm section..."
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-admin-muted pointer-events-none" strokeWidth={1.5} />
+                    <input
+                        type="text"
+                        placeholder="Tìm mục"
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
-                        className="w-full bg-white/5 border border-white/5 rounded-xl py-3 pl-11 pr-4 text-sm focus:outline-none focus:ring-1 focus:ring-[#e50914]/50 text-white transition-all"
+                        className={cn(adminField.input, 'pl-9')}
                     />
                 </div>
-                <div className="flex items-center gap-3 w-full sm:w-auto">
+                <div className="flex items-center gap-2 w-full sm:w-auto">
                     {hasOrderChanged && (
-                        <button 
-                            onClick={handleSaveOrder} 
-                            disabled={isSaving}
-                            className="flex items-center gap-2 px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm rounded-xl transition-all shadow-lg animate-bounce-subtle"
-                        >
-                            {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-                            <span>Lưu bố cục</span>
+                        <button onClick={handleSaveOrder} disabled={isSaving} className={adminButton.secondary}>
+                            {isSaving ? <Loader2 className="w-4 h-4 animate-spin" strokeWidth={1.5} /> : <Save className="w-4 h-4" strokeWidth={1.5} />}
+                            <span>Lưu thứ tự</span>
                         </button>
                     )}
-                    <a href="/" target="_blank" className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-6 py-3 bg-white/5 hover:bg-white/10 text-white text-sm font-bold rounded-xl transition-all border border-white/5 active:scale-[0.98]">
-                        <Monitor className="w-4 h-4" />
-                        <span>Xem kết quả</span>
+                    <a href="/" target="_blank" className={cn(adminButton.ghost, 'flex-1 sm:flex-none')}>
+                        <Monitor className="w-4 h-4" strokeWidth={1.5} />
+                        <span>Xem trang chủ</span>
                     </a>
-                    <button onClick={handleAdd} className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-8 py-3 bg-[#e50914] text-white font-bold text-sm rounded-xl transition-all shadow-[0_4px_20px_rgba(229,9,20,0.3)] hover:shadow-[0_4px_25px_rgba(229,9,20,0.5)] active:scale-[0.98]">
-                        <Plus className="w-5 h-5" />
-                        <span>Thêm Section</span>
+                    <button onClick={handleAdd} className={cn(adminButton.primary, 'flex-1 sm:flex-none')}>
+                        <Plus className="w-4 h-4" strokeWidth={1.5} />
+                        <span>Thêm mục</span>
                     </button>
                 </div>
             </div>
 
-            {/* Mini Homepage Preview Canvas */}
+            {/* Homepage canvas */}
             <div className={cn(
-                "relative transition-all duration-500",
-                viewMode === 'preview' 
-                    ? "bg-[#0a0a0a] rounded-[3rem] border-[12px] border-[#1a1a1e] p-10 min-h-[800px] shadow-[0_0_100px_rgba(0,0,0,0.5)]"
-                    : "space-y-4"
+                viewMode === 'preview'
+                    ? cn(adminSurface.panel, 'p-4 sm:p-6 min-h-[600px]')
+                    : 'space-y-2'
             )}>
                 {viewMode === 'preview' && (
-                    <>
-                        <div className="absolute -top-6 left-1/2 -translate-x-1/2 px-6 py-2 bg-[#1a1a1e] rounded-2xl text-[10px] font-black text-zinc-400 flex items-center gap-3 border border-white/10 shadow-xl select-none z-10">
-                            <Move className="w-4 h-4 text-[#e50914] animate-pulse" />
-                            <span className="uppercase tracking-widest">KÉO THẢ ĐỂ THAY ĐỔI VỊ TRÍ TRÊN WEB</span>
-                        </div>
-                        <div className="absolute top-0 inset-x-0 h-40 bg-gradient-to-b from-[#e50914]/5 to-transparent pointer-events-none rounded-t-[2.5rem]" />
-                    </>
+                    <p className="mb-4 px-2 flex items-center gap-2 text-sm text-admin-muted select-none">
+                        <GripVertical className="w-4 h-4" strokeWidth={1.5} />
+                        Kéo thả để đổi vị trí trên trang chủ
+                    </p>
                 )}
 
                 {isLoading ? (
-                    <div className="py-40 flex flex-col items-center justify-center gap-4 text-zinc-500">
-                        <Loader2 className="w-12 h-12 animate-spin text-[#e50914]" />
-                        <p className="font-bold tracking-tight">Đang tải kiến trúc Trang chủ...</p>
+                    <div className="py-32 flex items-center justify-center gap-2 text-sm text-admin-muted">
+                        <Loader2 className="w-4 h-4 animate-spin" strokeWidth={1.5} />
+                        <span>Đang tải bố cục</span>
                     </div>
                 ) : filteredLists.length === 0 ? (
-                    <div className="py-40 flex flex-col items-center justify-center gap-6 border-2 border-dashed border-white/5 rounded-[2.5rem]">
-                        <div className="p-6 bg-white/5 rounded-full">
-                            <Monitor className="w-12 h-12 text-zinc-800" />
-                        </div>
-                        <p className="text-zinc-500 font-medium">Chưa có khu vực nội dung nào được thiết lập.</p>
-                        <button onClick={handleAdd} className="text-[#e50914] font-bold text-sm hover:underline underline-offset-4">Bắt đầu thiết kế ngay</button>
-                    </div>
+                    <AdminEmpty
+                        title="Chưa có mục nào"
+                        description="Thêm mục đầu tiên để bắt đầu sắp xếp trang chủ."
+                        action={
+                            <button onClick={handleAdd} className={adminButton.secondary}>
+                                <Plus className="w-4 h-4" strokeWidth={1.5} />
+                                <span>Thêm mục</span>
+                            </button>
+                        }
+                    />
                 ) : (
-                    <Reorder.Group 
-                        axis="y" 
-                        values={filteredLists} 
-                        onReorder={handleReorder} 
-                        className={cn(viewMode === 'preview' ? "space-y-12" : "space-y-3")}
+                    <Reorder.Group
+                        axis="y"
+                        values={filteredLists}
+                        onReorder={handleReorder}
+                        className="space-y-2"
                     >
                         {filteredLists.map((list) => (
-                            <Reorder.Item 
-                                key={list.id} 
-                                value={list} 
+                            <Reorder.Item
+                                key={list.id}
+                                value={list}
                                 drag={!searchTerm ? "y" : false}
                                 className="relative group outline-none"
                             >
                                 <div className={cn(
-                                    "relative transition-all duration-300",
-                                    viewMode === 'preview' 
-                                        ? "p-6 rounded-[2rem] hover:bg-white/[0.03] cursor-grab active:cursor-grabbing border border-transparent hover:border-white/5"
-                                        : "bg-[#121214] border border-white/5 rounded-2xl p-5 flex items-center justify-between hover:border-white/10"
+                                    'relative transition-colors duration-150 ease-admin',
+                                    viewMode === 'preview'
+                                        ? 'p-4 rounded-xl border border-transparent hover:border-admin-line hover:bg-admin-raised/40 cursor-grab active:cursor-grabbing'
+                                        : cn(adminSurface.panel, 'rounded-xl px-4 py-3 flex items-center justify-between gap-4 hover:border-admin-secondary/20')
                                 )}>
                                     {/* Action Buttons Overlay for Preview Mode */}
                                     {viewMode === 'preview' && (
-                                        <div className="absolute -top-3 -right-3 flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-all z-50 transform translate-y-2 group-hover:translate-y-0">
-                                            <div className="flex bg-[#1a1a1e] border border-white/10 rounded-2xl p-1.5 shadow-2xl backdrop-blur-xl">
-                                                <button onClick={() => handleEdit(list)} className="p-3 text-zinc-400 hover:text-white hover:bg-white/5 rounded-xl transition-all tooltip" title="Sửa cấu hình">
-                                                    <Edit2 className="w-4 h-4" />
-                                                </button>
-                                                <div className="w-px h-6 bg-white/10 my-auto" />
-                                                <button onClick={() => handleDelete(list.id)} className="p-3 text-zinc-400 hover:text-red-500 hover:bg-red-500/10 rounded-xl transition-all" title="Xóa section">
-                                                    <Trash2 className="w-4 h-4" />
-                                                </button>
-                                                <div className="w-px h-6 bg-white/10 my-auto" />
-                                                <Link 
-                                                    href={`/admin/curated/${list.key}`}
-                                                    className="p-3 text-zinc-400 hover:text-[#e50914] hover:bg-[#e50914]/10 rounded-xl transition-all"
-                                                    title="Quản lý phim"
-                                                >
-                                                    <ArrowRight className="w-4 h-4" />
-                                                </Link>
-                                            </div>
+                                        <div className="absolute top-3 right-3 flex items-center gap-1 p-1 bg-admin-card border border-admin-line rounded-lg opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-150 ease-admin z-10">
+                                            <button onClick={() => handleEdit(list)} className={cn(adminButton.icon, 'w-8 h-8')} title="Sửa cấu hình" aria-label="Sửa cấu hình">
+                                                <Edit2 className="w-4 h-4" strokeWidth={1.5} />
+                                            </button>
+                                            <button onClick={() => handleDelete(list.id)} className={cn(adminButton.icon, 'w-8 h-8 hover:text-admin-negative')} title="Xóa mục" aria-label="Xóa mục">
+                                                <Trash2 className="w-4 h-4" strokeWidth={1.5} />
+                                            </button>
+                                            <Link
+                                                href={`/admin/curated/${list.key}`}
+                                                className={cn(adminButton.icon, 'w-8 h-8')}
+                                                title="Quản lý phim"
+                                                aria-label="Quản lý phim"
+                                            >
+                                                <ArrowRight className="w-4 h-4" strokeWidth={1.5} />
+                                            </Link>
                                         </div>
                                     )}
 
                                     {/* Content Rendering */}
                                     {viewMode === 'preview' ? (
-                                        <div className="space-y-4">
-                                            <div className="flex items-center justify-between px-2">
-                                                <div className="flex items-center gap-3">
-                                                    <div className="w-2 h-2 rounded-full bg-[#e50914] shadow-[0_0_10px_#e50914]" />
-                                                    <h3 className="text-sm font-black text-white uppercase tracking-[0.2em]">{list.title}</h3>
-                                                    {!list.isActive && <span className="text-[10px] px-2 py-0.5 bg-red-500/10 text-red-500 rounded-lg uppercase font-bold border border-red-500/20">Đã ẩn</span>}
-                                                </div>
-                                                <div className="flex items-center gap-3">
-                                                    <span className="text-[10px] font-bold text-zinc-600 tracking-widest uppercase">{list.layoutType}</span>
-                                                    <GripVertical className="w-5 h-5 text-zinc-800 group-hover:text-zinc-600 transition-colors" />
-                                                </div>
+                                        <div className="space-y-3">
+                                            <div className="flex items-center gap-3 pr-32 min-w-0">
+                                                <GripVertical className="w-4 h-4 text-admin-muted shrink-0" strokeWidth={1.5} />
+                                                <h3 className="text-sm font-medium text-admin-text truncate">{list.title}</h3>
+                                                {!list.isActive && <StatusLabel tone="neutral">Đã ẩn</StatusLabel>}
+                                                <span className="ml-auto font-admin-mono text-xs text-admin-muted shrink-0">{list.layoutType}</span>
                                             </div>
                                             <LayoutPreview type={list.layoutType} />
                                         </div>
                                     ) : (
                                         <>
-                                            <div className="flex items-center gap-5">
-                                                <div className="p-4 bg-white/5 rounded-2xl text-zinc-400 group-hover:text-[#e50914] transition-colors shadow-inner">
-                                                    <GripVertical className="w-6 h-6 cursor-grab active:cursor-grabbing" />
-                                                </div>
-                                                <div>
-                                                    <h3 className="font-bold text-white flex items-center gap-3 text-base">
-                                                        {list.title}
-                                                        {!list.isActive && <span className="text-[10px] px-2 py-0.5 bg-zinc-900 text-zinc-600 rounded-lg font-bold border border-white/5">ẨN</span>}
+                                            <div className="flex items-center gap-3 min-w-0">
+                                                <GripVertical className="w-4 h-4 text-admin-muted cursor-grab active:cursor-grabbing shrink-0" strokeWidth={1.5} />
+                                                <div className="min-w-0">
+                                                    <h3 className="text-sm font-medium text-admin-text flex items-center gap-3">
+                                                        <span className="truncate">{list.title}</span>
+                                                        {!list.isActive && <StatusLabel tone="neutral">Đã ẩn</StatusLabel>}
                                                     </h3>
-                                                    <div className="flex items-center gap-4 mt-1.5">
-                                                        <span className="text-xs font-mono text-zinc-500">ID: {list.key}</span>
-                                                        <span className="w-1 h-1 bg-zinc-800 rounded-full" />
-                                                        <span className="text-xs font-bold text-zinc-600 uppercase tracking-wider">{list.layoutType}</span>
-                                                    </div>
+                                                    <p className="mt-1 flex items-center gap-2 font-admin-mono text-xs text-admin-muted">
+                                                        <span>{list.key}</span>
+                                                        <span aria-hidden>·</span>
+                                                        <span>{list.layoutType}</span>
+                                                    </p>
                                                 </div>
                                             </div>
-                                            <div className="flex items-center gap-2">
-                                                <button onClick={() => handleEdit(list)} className="p-3 hover:bg-white/5 rounded-xl text-zinc-500 hover:text-white transition-all">
-                                                    <Edit2 className="w-4.5 h-4.5" />
+                                            <div className="flex items-center gap-1 shrink-0">
+                                                <button onClick={() => handleEdit(list)} className={adminButton.icon} aria-label="Sửa cấu hình">
+                                                    <Edit2 className="w-4 h-4" strokeWidth={1.5} />
                                                 </button>
-                                                <button onClick={() => handleDelete(list.id)} className="p-3 hover:bg-white/5 rounded-xl text-zinc-500 hover:text-red-500 transition-all">
-                                                    <Trash2 className="w-4.5 h-4.5" />
+                                                <button onClick={() => handleDelete(list.id)} className={cn(adminButton.icon, 'hover:text-admin-negative')} aria-label="Xóa mục">
+                                                    <Trash2 className="w-4 h-4" strokeWidth={1.5} />
                                                 </button>
-                                                <div className="w-px h-8 bg-white/5 mx-3" />
-                                                <Link 
+                                                <Link
                                                     href={`/admin/curated/${list.key}?title=${encodeURIComponent(list.title)}`}
-                                                    className="flex items-center gap-2 px-5 py-2.5 bg-[#e50914]/10 hover:bg-[#e50914] text-[#e50914] hover:text-white text-xs font-black rounded-xl transition-all shadow-sm"
+                                                    className={cn(adminButton.secondary, adminButton.sm, 'ml-2')}
                                                 >
-                                                    <span>QUẢN LÝ PHIM</span>
-                                                    <ArrowRight className="w-3.5 h-3.5" />
+                                                    <span>Quản lý phim</span>
+                                                    <ArrowRight className="w-4 h-4" strokeWidth={1.5} />
                                                 </Link>
                                             </div>
                                         </>
@@ -424,7 +387,7 @@ export function CuratedListManagementClient() {
                 )}
             </div>
 
-            <CuratedListFormModal 
+            <CuratedListFormModal
                 isOpen={isModalOpen}
                 onClose={() => setIsModalOpen(false)}
                 list={editingList}

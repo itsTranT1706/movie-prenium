@@ -1,8 +1,8 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence, Reorder } from 'framer-motion';
-import { Plus, Search, Loader2, RefreshCw, AlertCircle, Film, Trash2 } from 'lucide-react';
+import { AnimatePresence, Reorder } from 'framer-motion';
+import { Plus, Search, Loader2, RefreshCw, Trash2 } from 'lucide-react';
 import { apiClient } from '@/shared/lib/api';
 import { CuratedMovieCard, AdminCuratedMovie } from './curated-movie-card';
 import { CuratedMovieFormModal } from './curated-movie-form-modal';
@@ -10,6 +10,13 @@ import { CuratedMovieBatchAddModal } from './curated-movie-batch-add-modal';
 import { toast } from 'sonner';
 import { cn } from '@/shared/lib/utils';
 import { LayoutGrid } from 'lucide-react';
+import {
+    AdminPageHeader,
+    AdminEmpty,
+    adminButton,
+    adminField,
+    adminSurface,
+} from '@/features/admin/components/admin-ui';
 
 interface CuratedMovieManagementClientProps {
     listKey: string;
@@ -204,111 +211,98 @@ export function CuratedMovieManagementClient({ listKey, title }: CuratedMovieMan
 
     return (
         <div className="space-y-6">
-            <div className="flex flex-col sm:flex-row gap-4 items-center justify-between">
-                <div>
-                    <h1 className="text-2xl font-bold text-white">{title}</h1>
-                    <p className="text-zinc-500 text-sm">Quản lý và sắp xếp thứ tự phim trong danh sách này.</p>
-                </div>
-                <div className="flex items-center gap-3 w-full sm:w-auto">
-                    <div className="relative flex-1 sm:w-64">
-                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
-                         <input 
-                            type="text" 
-                            placeholder="Tìm trong danh sách..."
-                            value={searchTerm}
-                            onChange={(e) => setSearchTerm(e.target.value)}
-                            className="w-full bg-[#121214] border border-white/5 rounded-xl py-2 pl-9 pr-4 text-sm focus:outline-none focus:ring-1 focus:ring-[#e50914]/50"
-                        />
-                    </div>
-                    <button 
-                        onClick={fetchMovies}
-                        className="p-2 bg-[#121214] border border-white/5 rounded-xl text-zinc-400 hover:text-white transition-all disabled:opacity-50"
-                        disabled={isLoading}
-                    >
-                        <RefreshCw className={cn("w-5 h-5", isLoading && "animate-spin")} />
-                    </button>
-                    <button 
-                        onClick={() => setIsBatchModalOpen(true)}
-                        className="flex items-center gap-2 px-4 py-2 bg-white/5 border border-white/10 text-white font-bold text-sm rounded-xl hover:bg-white/10 transition-all active:scale-[0.98]"
-                    >
-                        <LayoutGrid className="w-5 h-5 text-indigo-500" />
-                        <span>Thêm Nhiều</span>
-                    </button>
-                    <button 
-                        onClick={handleAdd}
-                        className="flex items-center gap-2 px-6 py-2 bg-[#e50914] text-white font-bold text-sm rounded-xl transition-all shadow-lg active:scale-[0.98]"
-                    >
-                        <Plus className="w-5 h-5" />
-                        <span>Thêm Phim</span>
-                    </button>
-                </div>
-            </div>
+            <AdminPageHeader
+                title={title}
+                description="Thêm phim và kéo thả để sắp xếp thứ tự trong mục này."
+                actions={
+                    <>
+                        <button
+                            onClick={fetchMovies}
+                            className={adminButton.icon}
+                            disabled={isLoading}
+                            aria-label="Tải lại"
+                        >
+                            <RefreshCw className={cn("w-4 h-4", isLoading && "animate-spin")} strokeWidth={1.5} />
+                        </button>
+                        <button onClick={() => setIsBatchModalOpen(true)} className={adminButton.secondary}>
+                            <LayoutGrid className="w-4 h-4 text-admin-muted" strokeWidth={1.5} />
+                            <span>Thêm nhiều</span>
+                        </button>
+                        <button onClick={handleAdd} className={adminButton.primary}>
+                            <Plus className="w-4 h-4" strokeWidth={1.5} />
+                            <span>Thêm phim</span>
+                        </button>
+                    </>
+                }
+            />
 
-            {/* Category Tabs */}
-            <div className="flex flex-wrap items-center gap-2 p-1.5 bg-[#121214]/50 border border-white/5 rounded-2xl w-fit">
-                {[
-                    { id: 'ALL', label: 'Tất cả', color: 'text-zinc-400' },
-                    { id: 'KOREA', label: 'Hàn Quốc', color: 'text-blue-400' },
-                    { id: 'CHINA', label: 'Trung Quốc', color: 'text-emerald-400' },
-                    { id: 'USUK', label: 'Âu Mỹ', color: 'text-amber-400' }
-                ].map((cat) => (
-                    <button
-                        key={cat.id}
-                        onClick={() => setSelectedCategory(cat.id)}
-                        className={cn(
-                            "px-5 py-2 text-xs font-black uppercase tracking-widest rounded-xl transition-all flex items-center gap-2",
-                            selectedCategory === cat.id 
-                                ? "bg-white/10 text-white shadow-lg" 
-                                : "text-zinc-500 hover:text-zinc-300 hover:bg-white/5"
-                        )}
-                    >
-                        <span className={cn("w-1.5 h-1.5 rounded-full", 
-                            cat.id === 'ALL' ? 'bg-zinc-500' : 
-                            cat.id === 'KOREA' ? 'bg-blue-500' : 
-                            cat.id === 'CHINA' ? 'bg-emerald-500' : 'bg-amber-500'
-                        )} />
-                        {cat.label}
-                        <span className="ml-1 px-1.5 py-0.5 bg-white/5 rounded-md text-[9px] opacity-60">
-                            {categoryCounts[cat.id as keyof typeof categoryCounts]}
-                        </span>
-                    </button>
-                ))}
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                {/* Category Tabs */}
+                <div className="flex flex-wrap items-center gap-1 p-1 bg-admin-card border border-admin-line rounded-lg w-fit">
+                    {[
+                        { id: 'ALL', label: 'Tất cả' },
+                        { id: 'KOREA', label: 'Hàn Quốc' },
+                        { id: 'CHINA', label: 'Trung Quốc' },
+                        { id: 'USUK', label: 'Âu Mỹ' }
+                    ].map((cat) => (
+                        <button
+                            key={cat.id}
+                            onClick={() => setSelectedCategory(cat.id)}
+                            className={cn(
+                                "h-8 px-3 text-sm rounded-md transition-colors duration-150 ease-admin flex items-center gap-2",
+                                selectedCategory === cat.id
+                                    ? "bg-admin-raised text-admin-text shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
+                                    : "text-admin-muted hover:text-admin-text"
+                            )}
+                        >
+                            {cat.label}
+                            <span className="font-admin-mono text-xs text-admin-muted tabular-nums">
+                                {categoryCounts[cat.id as keyof typeof categoryCounts]}
+                            </span>
+                        </button>
+                    ))}
+                </div>
+
+                <div className="relative w-full lg:w-72">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-admin-muted pointer-events-none" strokeWidth={1.5} />
+                    <input
+                        type="text"
+                        placeholder="Tìm trong mục"
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                        className={cn(adminField.input, 'pl-9')}
+                    />
+                </div>
             </div>
 
             {/* Bulk Selection Bar */}
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between p-4 bg-[#121214]/50 border border-white/5 rounded-2xl gap-4">
+            <div className={cn(adminSurface.panel, 'rounded-xl flex flex-col sm:flex-row items-start sm:items-center justify-between px-4 py-3 gap-3 min-h-[52px]')}>
                 <div className="flex items-center gap-3">
-                    <input 
+                    <input
                         type="checkbox"
                         checked={filteredMovies.length > 0 && filteredMovies.every(m => selectedIds.includes(m.id))}
                         onChange={(e) => handleSelectAll(e.target.checked)}
                         disabled={filteredMovies.length === 0}
-                        className="w-5 h-5 rounded border-white/10 bg-white/5 text-[#e50914] focus:ring-0 focus:ring-offset-0 cursor-pointer accent-[#e50914] disabled:opacity-40 disabled:cursor-not-allowed"
+                        className={cn(adminField.checkbox, 'cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed')}
                         id="select-all-header"
                     />
-                    <label htmlFor="select-all-header" className="text-sm text-zinc-400 font-medium cursor-pointer select-none disabled:opacity-40">
-                        Chọn tất cả ({filteredMovies.length} phim)
+                    <label htmlFor="select-all-header" className="text-sm text-admin-secondary cursor-pointer select-none">
+                        Chọn tất cả <span className="font-admin-mono tabular-nums text-admin-muted">({filteredMovies.length})</span>
                     </label>
                 </div>
 
                 {selectedIds.length > 0 && (
-                    <div className="flex items-center gap-4 animate-in fade-in slide-in-from-right-2 duration-200 w-full sm:w-auto justify-between sm:justify-end">
-                        <span className="text-sm text-zinc-300">
-                            Đã chọn <strong className="text-white font-bold">{selectedIds.length}</strong> phim
+                    <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
+                        <span className="text-sm text-admin-secondary">
+                            Đã chọn <span className="font-admin-mono tabular-nums text-admin-text">{selectedIds.length}</span> phim
                         </span>
-                        <div className="flex items-center gap-3">
-                            <button
-                                onClick={() => setSelectedIds([])}
-                                className="px-3 py-1.5 text-xs text-zinc-400 hover:text-white font-bold uppercase transition-colors"
-                            >
-                                Hủy chọn
+                        <div className="flex items-center gap-2">
+                            <button onClick={() => setSelectedIds([])} className={cn(adminButton.ghost, adminButton.sm)}>
+                                Bỏ chọn
                             </button>
-                            <button
-                                onClick={handleBulkDelete}
-                                className="flex items-center gap-2 px-4 py-2 bg-red-600 hover:bg-red-700 text-white font-bold text-xs rounded-xl transition-all shadow-lg active:scale-[0.98]"
-                            >
-                                <Trash2 className="w-4 h-4" />
-                                <span>Xóa đã chọn ({selectedIds.length})</span>
+                            <button onClick={handleBulkDelete} className={cn(adminButton.danger, adminButton.sm)}>
+                                <Trash2 className="w-4 h-4" strokeWidth={1.5} />
+                                <span>Xóa {selectedIds.length} phim</span>
                             </button>
                         </div>
                     </div>
@@ -316,25 +310,25 @@ export function CuratedMovieManagementClient({ listKey, title }: CuratedMovieMan
             </div>
 
             {isLoading && movies.length === 0 ? (
-                <div className="py-24 flex flex-col items-center justify-center gap-4 text-zinc-500">
-                    <Loader2 className="w-10 h-10 animate-spin text-[#e50914]" />
-                    <p>Đang tải dữ liệu...</p>
+                <div className="py-24 flex items-center justify-center gap-2 text-sm text-admin-muted">
+                    <Loader2 className="w-4 h-4 animate-spin" strokeWidth={1.5} />
+                    <span>Đang tải phim</span>
                 </div>
             ) : isError ? (
-                <div className="py-24 flex flex-col items-center justify-center gap-4 text-zinc-500">
-                    <AlertCircle className="w-12 h-12 text-red-500/50" />
-                    <button onClick={fetchMovies} className="px-6 py-2 bg-white/5 text-white rounded-lg text-xs font-bold">Thử lại</button>
-                </div>
+                <AdminEmpty
+                    title="Không tải được danh sách phim"
+                    description="Kiểm tra kết nối tới server rồi thử lại."
+                    action={<button onClick={fetchMovies} className={adminButton.secondary}>Thử lại</button>}
+                />
             ) : filteredMovies.length === 0 ? (
-                <div className="py-24 flex flex-col items-center justify-center gap-4 border-2 border-dashed border-white/5 rounded-3xl">
-                    <Film className="w-12 h-12 text-zinc-800" />
-                    <p className="text-zinc-500">Danh sách trống hoặc không tìm thấy phim.</p>
-                </div>
+                <AdminEmpty
+                    title={movies.length === 0 ? 'Mục này chưa có phim' : 'Không có phim khớp bộ lọc'}
+                />
             ) : (
-                <Reorder.Group axis="y" values={filteredMovies} onReorder={handleReorder} className="grid grid-cols-1 gap-3">
+                <Reorder.Group axis="y" values={filteredMovies} onReorder={handleReorder} className="grid grid-cols-1 gap-2">
                     <AnimatePresence mode='popLayout'>
                         {filteredMovies.map((movie, index) => (
-                            <CuratedMovieCard 
+                            <CuratedMovieCard
                                 key={movie.id} movie={movie} index={index}
                                 isSelected={selectedIds.includes(movie.id)}
                                 onSelectChange={(checked) => handleSelectChange(movie.id, checked)}

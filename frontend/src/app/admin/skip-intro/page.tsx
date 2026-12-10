@@ -4,8 +4,17 @@ import React, { useState, useEffect, useRef } from 'react';
 import { skipIntroService } from '@/features/skip-intro/api';
 import { apiClient } from '@/shared/lib/api';
 import { toast } from 'sonner';
-import { SkipForward, ThumbsUp, ThumbsDown, Plus, Loader2, Trash2, Edit3, Search, Check, Copy, ChevronDown, ChevronUp } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { ThumbsUp, ThumbsDown, Plus, Loader2, Trash2, Edit3, Search, Check, Copy, ChevronDown, ArrowRight } from 'lucide-react';
+import { cn } from '@/shared/lib/utils';
+import {
+  adminButton,
+  adminField,
+  AdminEmpty,
+  AdminModal,
+  AdminPageHeader,
+  StatusLabel,
+  type AdminTone,
+} from '@/features/admin/components/admin-ui';
 
 interface SkipIntroItem {
   id: string;
@@ -259,301 +268,280 @@ export default function SkipIntroAdminPage() {
 
   return (
     <div className="space-y-8 pb-10">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-black tracking-tight text-white flex items-center gap-3">
-            <SkipForward className="w-8 h-8 text-white" />
-            Skip Intro
-          </h1>
-          <p className="text-zinc-500 text-sm font-medium mt-2">
-            Quản lý đóng góp thời gian mở đầu phim từ người dùng.
-          </p>
-        </div>
-        <button onClick={openAddForm}
-          className="bg-white text-black font-bold px-5 py-2.5 rounded-lg text-sm flex items-center gap-2 transition-all shadow-[0_0_15px_rgba(255,255,255,0.15)] hover:shadow-[0_0_20px_rgba(255,255,255,0.25)] border border-white">
-          <Plus className="w-4 h-4" /> Tạo mới
-        </button>
-      </div>
+      <AdminPageHeader
+        title="Skip intro"
+        description="Duyệt thời điểm mở đầu phim do người dùng gửi lên."
+        actions={
+          <button onClick={openAddForm} className={adminButton.primary}>
+            <Plus className="w-4 h-4" strokeWidth={1.5} /> Thêm skip intro
+          </button>
+        }
+      />
 
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-white/10 pb-6">
-        <div className="flex items-center gap-2 border border-white/20 rounded-lg p-1 w-fit">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="inline-flex items-center gap-0.5 p-0.5 bg-admin-card border border-admin-line rounded-lg w-fit" role="tablist">
           {filters.map(f => (
             <button key={f} onClick={() => setStatusFilter(f)}
-              className={`px-4 py-1.5 text-xs font-bold rounded-md transition-all whitespace-nowrap ${statusFilter === f ? 'bg-white text-black shadow-sm' : 'text-white/60 hover:text-white'}`}>
+              role="tab"
+              aria-selected={statusFilter === f}
+              className={cn(
+                'h-8 px-3 text-sm rounded-md whitespace-nowrap transition-colors duration-150 ease-admin',
+                statusFilter === f
+                  ? 'bg-admin-raised text-admin-text shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]'
+                  : 'text-admin-muted hover:text-admin-text'
+              )}>
               {f === 'ALL' ? 'Tất cả' : f === 'PENDING' ? 'Chờ duyệt' : f === 'APPROVED' ? 'Đã duyệt' : 'Từ chối'}
             </button>
           ))}
         </div>
 
-        <div className="flex items-center gap-3">
-          <div className="relative">
+        <div className="flex items-center gap-2">
+          <label className="relative">
+            <span className="sr-only">Tìm phim</span>
             <input
               type="text"
               value={searchQueryList}
               onChange={e => setSearchQueryList(e.target.value)}
-              placeholder="Tìm kiếm phim..."
-              className="bg-[#121214] border border-white/20 rounded-lg pl-9 pr-4 py-2 text-xs text-white outline-none focus:border-white/50 transition-all w-48 md:w-60"
+              placeholder="Tìm phim"
+              className={cn(adminField.input, 'pl-9 w-48 md:w-60')}
             />
-            <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-2.5" />
-          </div>
+            <Search className="w-4 h-4 text-admin-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" strokeWidth={1.5} />
+          </label>
 
           <select
             value={sortOrder}
             onChange={e => setSortOrder(e.target.value as 'asc' | 'desc')}
-            className="bg-[#121214] border border-white/20 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-white/50 transition-all cursor-pointer"
+            className={cn(adminField.select, 'w-auto cursor-pointer')}
+            aria-label="Sắp xếp"
           >
-            <option value="desc">Tên phim Z-A / Tập giảm dần</option>
-            <option value="asc">Tên phim A-Z / Tập tăng dần</option>
+            <option value="desc">Tên Z–A, tập giảm dần</option>
+            <option value="asc">Tên A–Z, tập tăng dần</option>
           </select>
         </div>
       </div>
 
       {isLoading ? (
-        <div className="flex justify-center py-20"><Loader2 className="w-8 h-8 text-white/60 animate-spin" /></div>
-      ) : processedGroups.length === 0 ? (
-        <div className="border border-white/10 rounded-2xl p-16 text-center">
-          <SkipForward className="w-16 h-16 text-zinc-600 mx-auto mb-4" />
-          <p className="text-zinc-500 text-lg">Chưa có đóng góp nào khớp với bộ lọc</p>
-          <p className="text-zinc-600 text-sm mt-1">Người dùng sẽ gửi đóng góp từ trang xem phim</p>
+        <div className="flex items-center justify-center gap-2 py-20 text-sm text-admin-muted">
+          <Loader2 className="w-4 h-4 animate-spin" strokeWidth={1.5} /> Đang tải
         </div>
+      ) : processedGroups.length === 0 ? (
+        <AdminEmpty
+          title="Không có đóng góp nào khớp bộ lọc"
+          description="Người dùng gửi đóng góp từ trang xem phim."
+        />
       ) : (
-        <div className="space-y-6">
-          <AnimatePresence>
-            {processedGroups.map(group => (
-              <motion.div
-                key={group.movieId}
-                layout
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                className="border border-white/10 rounded-2xl bg-zinc-900/10 overflow-hidden"
+        <div className="space-y-3">
+          {processedGroups.map(group => (
+            <div
+              key={group.movieId}
+              className="border border-admin-line rounded-2xl bg-admin-card overflow-hidden"
+            >
+              {/* Group Header (Movie info) */}
+              <button
+                type="button"
+                onClick={() => toggleMovieExpand(group.movieId)}
+                aria-expanded={!!expandedMovies[group.movieId]}
+                className="w-full px-4 py-3 flex items-center gap-4 text-left hover:bg-admin-raised/60 select-none transition-colors duration-150 ease-admin focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-admin-secondary"
               >
-                {/* Group Header (Movie info) */}
-                <div
-                  onClick={() => toggleMovieExpand(group.movieId)}
-                  className="bg-white/5 px-6 py-4 flex items-center gap-4 border-b border-white/10 cursor-pointer hover:bg-white/10 select-none transition-colors"
-                >
-                  {group.moviePoster && (
-                    <img src={group.moviePoster} alt="" className="w-10 h-14 object-cover rounded bg-zinc-800 flex-shrink-0" />
-                  )}
-                  <div>
-                    <h3 className="text-base font-bold text-white leading-tight">
-                      {group.movieTitle || 'Không rõ tên phim'}
-                    </h3>
-                    <p className="text-[10px] text-zinc-500 font-mono mt-1">ID: {group.movieId}</p>
-                  </div>
-                  <div className="ml-auto flex items-center gap-4">
-                    <span className="text-[11px] bg-white/10 px-2.5 py-1 rounded-full text-zinc-300 font-bold">
-                      {group.intros.length} Đóng góp
-                    </span>
-                    <div className="text-zinc-400">
-                      {expandedMovies[group.movieId] ? (
-                        <ChevronUp className="w-4 h-4" />
-                      ) : (
-                        <ChevronDown className="w-4 h-4" />
-                      )}
-                    </div>
-                  </div>
+                {group.moviePoster ? (
+                  <img src={group.moviePoster} alt="" className="w-9 h-12 object-cover rounded-md bg-admin-raised border border-admin-line flex-shrink-0" />
+                ) : (
+                  <div className="w-9 h-12 rounded-md bg-admin-raised border border-admin-line flex-shrink-0" />
+                )}
+                <div className="min-w-0">
+                  <h3 className="text-sm font-medium text-admin-text truncate">
+                    {group.movieTitle || 'Không rõ tên phim'}
+                  </h3>
+                  <p className="mt-1 text-xs text-admin-muted font-admin-mono truncate">{group.movieId}</p>
                 </div>
+                <div className="ml-auto flex items-center gap-3 text-admin-muted">
+                  <span className="text-xs">
+                    <span className="font-admin-mono tabular-nums">{group.intros.length}</span> đóng góp
+                  </span>
+                  <ChevronDown
+                    className={cn('w-4 h-4 transition-transform duration-200 ease-admin', expandedMovies[group.movieId] && 'rotate-180')}
+                    strokeWidth={1.5}
+                  />
+                </div>
+              </button>
 
-                {/* Group Intros list */}
-                <AnimatePresence initial={false}>
-                  {expandedMovies[group.movieId] && (
-                    <motion.div
-                      initial={{ height: 0, opacity: 0 }}
-                      animate={{ height: 'auto', opacity: 1 }}
-                      exit={{ height: 0, opacity: 0 }}
-                      transition={{ duration: 0.2 }}
-                      className="p-6 space-y-5 divide-y divide-white/5 overflow-hidden"
-                    >
-                      {group.intros.map((item, index) => (
-                        <div key={item.id} className={`pt-5 first:pt-0 flex flex-col md:flex-row md:items-center justify-between gap-6`}>
-                          <div className="flex-1 min-w-0 space-y-3">
-                            <div className="flex items-center gap-3">
-                              <StatusBadge status={item.status} />
-                              {item.episodeNumber ? (
-                                <span className="text-xs border border-white/20 px-2.5 py-0.5 rounded text-zinc-300 font-bold flex-shrink-0">
-                                  Tập {item.episodeNumber}
-                                </span>
-                              ) : (
-                                <span className="text-xs border border-white/10 px-2.5 py-0.5 rounded text-zinc-500 font-bold flex-shrink-0">
-                                  Phim lẻ
-                                </span>
-                              )}
-                            </div>
+              {/* Group Intros list */}
+              {expandedMovies[group.movieId] && (
+                <div className="border-t border-admin-line divide-y divide-admin-line admin-fade-in">
+                  {group.intros.map((item) => (
+                    <div key={item.id} className="px-4 py-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                      <div className="flex-1 min-w-0 space-y-3">
+                        <div className="flex items-center gap-3">
+                          <StatusBadge status={item.status} />
+                          <span className="text-xs text-admin-muted">
+                            {item.episodeNumber ? (
+                              <>Tập <span className="font-admin-mono tabular-nums">{item.episodeNumber}</span></>
+                            ) : 'Phim lẻ'}
+                          </span>
+                        </div>
 
-                            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
-                              <div>
-                                <span className="text-zinc-500 text-[10px] uppercase block mb-0.5">Bắt đầu</span>
-                                <span className="text-white text-lg font-bold font-mono">{formatDuration(item.introStart)}</span>
-                                <span className="text-zinc-500 text-xs ml-1">({item.introStart}s)</span>
-                              </div>
-                              <div className="text-zinc-600 text-xl">→</div>
-                              <div>
-                                <span className="text-zinc-500 text-[10px] uppercase block mb-0.5">Kết thúc</span>
-                                <span className="text-white text-lg font-bold font-mono">{formatDuration(item.introEnd)}</span>
-                                <span className="text-zinc-500 text-xs ml-1">({item.introEnd}s)</span>
-                              </div>
-                              <div className="border-l border-white/10 pl-6">
-                                <span className="text-zinc-500 text-[10px] uppercase block mb-0.5">Độ dài</span>
-                                <span className="text-white text-lg font-bold">{(item.introEnd - item.introStart).toFixed(1)}s</span>
-                              </div>
-                            </div>
-
-                            <div className="w-full max-w-xl h-1.5 border border-white/10 rounded-full overflow-hidden bg-transparent">
-                              <div className="h-full bg-white/40 rounded-full" style={{
-                                width: `${Math.min((item.introEnd - item.introStart) / 300 * 100, 100)}%`,
-                                marginLeft: `${Math.min(item.introStart / 300 * 100, 90)}%`
-                              }} />
-                            </div>
-
-                            <div className="flex items-center gap-4 text-xs text-zinc-500">
-                              <span className="flex items-center gap-1.5"><ThumbsUp className="w-3.5 h-3.5 text-white/60" />{item.upvotes}</span>
-                              <span className="flex items-center gap-1.5"><ThumbsDown className="w-3.5 h-3.5 text-white/40" />{item.downvotes}</span>
-                              <span>• {new Date(item.createdAt).toLocaleDateString('vi-VN')}</span>
-                              {item.contributor && <span>• Bởi: <span className="text-zinc-400">{item.contributor.name || item.contributor.email}</span></span>}
-                            </div>
+                        <div className="flex flex-wrap items-end gap-x-6 gap-y-2">
+                          <div>
+                            <span className="block text-xs text-admin-muted mb-1">Bắt đầu</span>
+                            <span className="font-admin-mono tabular-nums text-lg leading-none text-admin-text">{toTimecode(item.introStart)}</span>
                           </div>
-
-                          <div className="flex items-center gap-2 flex-shrink-0 self-start md:self-center">
-                            {item.status === 'PENDING' && (
-                              <>
-                                <button onClick={() => handleApprove(item.id)}
-                                  className="px-4 py-2 border border-white/30 hover:bg-white hover:text-black text-white font-bold text-xs rounded-lg transition-all flex items-center gap-2">
-                                  <ThumbsUp className="w-3.5 h-3.5" /> Duyệt
-                                </button>
-                                <button onClick={() => handleReject(item.id)}
-                                  className="px-4 py-2 border border-white/20 hover:bg-white/10 text-white/60 hover:text-white text-xs rounded-lg transition-all flex items-center gap-2">
-                                  <ThumbsDown className="w-3.5 h-3.5" /> Từ chối
-                                </button>
-                              </>
-                            )}
-                            <button onClick={() => openEditForm(item)} className="p-2 border border-white/20 hover:bg-white/10 rounded-lg transition-all" title="Sửa">
-                              <Edit3 className="w-4 h-4 text-white/60" />
-                            </button>
-                            <button onClick={() => handleDuplicate(item)} className="p-2 border border-white/20 hover:bg-white/10 rounded-lg transition-all" title="Nhân bản sang tập khác">
-                              <Copy className="w-4 h-4 text-white/60" />
-                            </button>
-                            <button onClick={() => handleDelete(item.id)} className="p-2 border border-white/20 hover:bg-white/10 rounded-lg transition-all" title="Xóa">
-                              <Trash2 className="w-4 h-4 text-white/60" />
-                            </button>
+                          <ArrowRight className="w-4 h-4 text-admin-muted mb-0.5" strokeWidth={1.5} />
+                          <div>
+                            <span className="block text-xs text-admin-muted mb-1">Kết thúc</span>
+                            <span className="font-admin-mono tabular-nums text-lg leading-none text-admin-text">{toTimecode(item.introEnd)}</span>
+                          </div>
+                          <div className="border-l border-admin-line pl-6">
+                            <span className="block text-xs text-admin-muted mb-1">Độ dài</span>
+                            <span className="font-admin-mono tabular-nums text-lg leading-none text-admin-secondary">{(item.introEnd - item.introStart).toFixed(1)}s</span>
                           </div>
                         </div>
-                      ))}
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </motion.div>
-            ))}
-          </AnimatePresence>
+
+                        {/* Position of the intro inside the first 5 minutes */}
+                        <div className="w-full max-w-xl h-1 rounded-full overflow-hidden bg-admin-raised" aria-hidden>
+                          <div className="h-full bg-admin-secondary/60 rounded-full" style={{
+                            width: `${Math.min((item.introEnd - item.introStart) / 300 * 100, 100)}%`,
+                            marginLeft: `${Math.min(item.introStart / 300 * 100, 90)}%`
+                          }} />
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-admin-muted">
+                          <span className="inline-flex items-center gap-1.5"><ThumbsUp className="w-3.5 h-3.5" strokeWidth={1.5} /><span className="font-admin-mono tabular-nums">{item.upvotes}</span></span>
+                          <span className="inline-flex items-center gap-1.5"><ThumbsDown className="w-3.5 h-3.5" strokeWidth={1.5} /><span className="font-admin-mono tabular-nums">{item.downvotes}</span></span>
+                          <span className="font-admin-mono tabular-nums">{new Date(item.createdAt).toLocaleDateString('vi-VN')}</span>
+                          {item.contributor && <span>gửi bởi <span className="text-admin-secondary">{item.contributor.name || item.contributor.email}</span></span>}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1 flex-shrink-0 self-start md:self-center">
+                        {item.status === 'PENDING' && (
+                          <>
+                            <button onClick={() => handleApprove(item.id)} className={cn(adminButton.secondary, adminButton.sm)}>
+                              <Check className="w-4 h-4" strokeWidth={1.5} /> Duyệt
+                            </button>
+                            <button onClick={() => handleReject(item.id)} className={cn(adminButton.ghost, adminButton.sm, 'mr-1')}>
+                              Từ chối
+                            </button>
+                          </>
+                        )}
+                        <button onClick={() => openEditForm(item)} className={adminButton.icon} title="Sửa" aria-label="Sửa">
+                          <Edit3 className="w-4 h-4" strokeWidth={1.5} />
+                        </button>
+                        <button onClick={() => handleDuplicate(item)} className={adminButton.icon} title="Sao chép sang tập khác" aria-label="Sao chép sang tập khác">
+                          <Copy className="w-4 h-4" strokeWidth={1.5} />
+                        </button>
+                        <button onClick={() => handleDelete(item.id)} className={cn(adminButton.icon, 'hover:text-admin-negative')} title="Xoá" aria-label="Xoá">
+                          <Trash2 className="w-4 h-4" strokeWidth={1.5} />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
         </div>
       )}
 
-      <AnimatePresence>
-        {showForm && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4" onClick={() => setShowForm(false)}>
-            <motion.div initial={{ scale: 0.95 }} animate={{ scale: 1 }} exit={{ scale: 0.95 }}
-              className="bg-black border border-white/20 rounded-2xl p-6 w-full max-w-lg" onClick={e => e.stopPropagation()}>
-              <h2 className="text-lg font-bold text-white mb-6">{editingItem ? 'Sửa Skip Intro' : 'Tạo Skip Intro mới'}</h2>
-              <form onSubmit={handleSave} className="space-y-5">
-                <div className="relative" ref={dropdownRef}>
-                  <label className="text-sm text-zinc-400 mb-1.5 block">Chọn phim</label>
-                  <div className="relative">
-                    <input type="text" value={searchQuery} onChange={handleSearch} onFocus={() => setShowDropdown(true)}
-                      placeholder="Nhập tên phim để tìm kiếm..."
-                      className="w-full bg-[#121214] border border-white/20 rounded-lg pl-10 pr-4 py-3 text-white outline-none focus:border-white/50 transition-all" />
-                    <Search className="w-4 h-4 text-zinc-500 absolute left-3.5 top-3.5" />
-                    {isSearching && <Loader2 className="w-4 h-4 text-zinc-500 absolute right-3.5 top-3.5 animate-spin" />}
-                  </div>
-                  <AnimatePresence>
-                    {showDropdown && searchQuery.length > 0 && (
-                      <motion.div initial={{ opacity: 0, y: -5 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -5 }}
-                        className="absolute z-10 w-full mt-2 bg-[#1a1a1f] border border-white/10 rounded-lg shadow-xl overflow-hidden max-h-60 overflow-y-auto">
-                        {searchResults.length === 0 && !isSearching ? (
-                          <div className="p-4 text-center text-sm text-zinc-500">Không tìm thấy phim nào</div>
-                        ) : (
-                          searchResults.map(movie => (
-                            <div key={movie.id} onClick={() => selectMovie(movie)}
-                              className="flex items-center gap-3 p-3 hover:bg-white/5 cursor-pointer transition-colors border-b border-white/5 last:border-0">
-                              <img src={movie.posterUrl} alt={movie.title} className="w-10 h-14 object-cover rounded bg-zinc-800" />
-                              <div className="flex-1 min-w-0">
-                                <h4 className="text-white font-medium truncate">{movie.title}</h4>
-                                <p className="text-xs text-zinc-500 truncate">{movie.originalTitle || movie.title}</p>
-                              </div>
-                              {selectedMovie?.id === movie.id && <Check className="w-4 h-4 text-white flex-shrink-0" />}
-                            </div>
-                          ))
-                        )}
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-                </div>
-
-                <div>
-                  <label className="text-sm text-zinc-400 mb-1.5 block">Episode <span className="text-zinc-600">(tuỳ chọn)</span></label>
-                  <input value={formEpisode} onChange={e => setFormEpisode(e.target.value)} placeholder="Để trống nếu là phim lẻ"
-                    className="w-full bg-[#121214] border border-white/20 rounded-lg px-4 py-3 text-white outline-none focus:border-white/50 transition-all" />
-                </div>
-                <div className="grid grid-cols-2 gap-5">
-                  <div>
-                    <label className="text-sm text-zinc-400 mb-1.5 block">Intro Start (giây)</label>
-                    <input type="number" step="0.1" value={formIntroStart} onChange={e => setFormIntroStart(e.target.value)} required
-                      className="w-full bg-[#121214] border border-white/20 rounded-lg px-4 py-3 text-white outline-none focus:border-white/50 transition-all" />
-                  </div>
-                  <div>
-                    <label className="text-sm text-zinc-400 mb-1.5 block">Intro End (giây)</label>
-                    <input type="number" step="0.1" value={formIntroEnd} onChange={e => setFormIntroEnd(e.target.value)} required
-                      className="w-full bg-[#121214] border border-white/20 rounded-lg px-4 py-3 text-white outline-none focus:border-white/50 transition-all" />
-                  </div>
-                </div>
-
-                {selectedMovie && (
-                  <div className="flex items-center gap-3 p-3 border border-white/10 rounded-lg bg-white/5">
-                    {selectedMovie.posterUrl && (
-                      <img src={selectedMovie.posterUrl} alt="" className="w-8 h-11 object-cover rounded bg-zinc-800" />
-                    )}
-                    <div>
-                      <p className="text-white text-sm font-medium">{selectedMovie.title}</p>
-                      <p className="text-zinc-500 text-xs font-mono">ID: {selectedMovie.id}</p>
+      <AdminModal
+        open={showForm}
+        onClose={() => setShowForm(false)}
+        size="sm"
+        title={editingItem ? 'Sửa skip intro' : 'Thêm skip intro'}
+        footer={
+          <>
+            <button type="button" onClick={() => setShowForm(false)} className={adminButton.ghost}>
+              Huỷ
+            </button>
+            <button type="submit" form="skip-intro-form" disabled={isSaving || !selectedMovie} className={adminButton.primary}>
+              {isSaving && <Loader2 className="w-4 h-4 animate-spin" strokeWidth={1.5} />}
+              {editingItem ? 'Lưu thay đổi' : 'Tạo'}
+            </button>
+          </>
+        }
+      >
+        <form id="skip-intro-form" onSubmit={handleSave} className="space-y-4">
+          <div className="relative" ref={dropdownRef}>
+            <label className={adminField.label} htmlFor="skip-intro-movie">Phim</label>
+            <div className="relative">
+              <input id="skip-intro-movie" type="text" value={searchQuery} onChange={handleSearch} onFocus={() => setShowDropdown(true)}
+                placeholder="Nhập tên phim"
+                className={cn(adminField.input, 'pl-9 pr-9')} />
+              <Search className="w-4 h-4 text-admin-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" strokeWidth={1.5} />
+              {isSearching && <Loader2 className="w-4 h-4 text-admin-muted absolute right-3 top-1/2 -translate-y-1/2 animate-spin" strokeWidth={1.5} />}
+            </div>
+            {showDropdown && searchQuery.length > 0 && (
+              <div className="absolute z-10 w-full mt-2 p-1 bg-admin-raised border border-admin-line rounded-xl shadow-[0_12px_32px_rgba(0,0,0,0.45)] max-h-60 overflow-y-auto custom-scrollbar admin-rise-in">
+                {searchResults.length === 0 && !isSearching ? (
+                  <div className="px-3 py-4 text-center text-sm text-admin-muted">Không tìm thấy phim nào</div>
+                ) : (
+                  searchResults.map(movie => (
+                    <div key={movie.id} onClick={() => selectMovie(movie)}
+                      className="flex items-center gap-3 p-2 rounded-lg hover:bg-admin-card cursor-pointer transition-colors duration-150 ease-admin">
+                      <img src={movie.posterUrl} alt={movie.title} className="w-9 h-12 object-cover rounded-md bg-admin-card border border-admin-line" />
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm text-admin-text truncate">{movie.title}</p>
+                        <p className="text-xs text-admin-muted truncate">{movie.originalTitle || movie.title}</p>
+                      </div>
+                      {selectedMovie?.id === movie.id && <Check className="w-4 h-4 text-admin-positive flex-shrink-0" strokeWidth={1.5} />}
                     </div>
-                  </div>
+                  ))
                 )}
+              </div>
+            )}
+          </div>
 
-                <div className="flex gap-3 pt-2">
-                  <button type="button" onClick={() => setShowForm(false)}
-                    className="flex-1 border border-white/20 hover:bg-white/10 text-white font-medium py-3 rounded-lg transition-all">
-                    Hủy
-                  </button>
-                  <button type="submit" disabled={isSaving || !selectedMovie}
-                    className="flex-1 bg-white text-black font-bold py-3 rounded-lg transition-all disabled:opacity-50 flex items-center justify-center gap-2 shadow-[0_0_15px_rgba(255,255,255,0.15)]">
-                    {isSaving && <Loader2 className="w-4 h-4 animate-spin" />}
-                    {editingItem ? 'Cập nhật' : 'Tạo mới'}
-                  </button>
-                </div>
-              </form>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+          <div>
+            <label className={adminField.label}>Tập phim</label>
+            <input value={formEpisode} onChange={e => setFormEpisode(e.target.value)} placeholder="Để trống nếu là phim lẻ"
+              className={cn(adminField.input, 'font-admin-mono tabular-nums')} />
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className={adminField.label}>Bắt đầu (giây)</label>
+              <input type="number" step="0.1" value={formIntroStart} onChange={e => setFormIntroStart(e.target.value)} required
+                className={cn(adminField.input, 'font-admin-mono tabular-nums')} />
+            </div>
+            <div>
+              <label className={adminField.label}>Kết thúc (giây)</label>
+              <input type="number" step="0.1" value={formIntroEnd} onChange={e => setFormIntroEnd(e.target.value)} required
+                className={cn(adminField.input, 'font-admin-mono tabular-nums')} />
+            </div>
+          </div>
+
+          {selectedMovie && (
+            <div className="flex items-center gap-3 p-3 bg-admin-raised border border-admin-line rounded-xl">
+              {selectedMovie.posterUrl && (
+                <img src={selectedMovie.posterUrl} alt="" className="w-8 h-11 object-cover rounded-md bg-admin-card" />
+              )}
+              <div className="min-w-0">
+                <p className="text-sm text-admin-text truncate">{selectedMovie.title}</p>
+                <p className="text-xs text-admin-muted font-admin-mono truncate">{selectedMovie.id}</p>
+              </div>
+            </div>
+          )}
+        </form>
+      </AdminModal>
     </div>
   );
 }
 
+/** Seconds as a timecode, e.g. 92.4 to 01:32. */
+function toTimecode(seconds: number) {
+  const m = Math.floor(seconds / 60);
+  const s = Math.floor(seconds % 60);
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
 function StatusBadge({ status }: { status: string }) {
-  const styles: Record<string, string> = {
-    PENDING: 'border border-white/40 text-white/80',
-    APPROVED: 'bg-white text-black border border-white',
-    REJECTED: 'border border-white/20 text-white/40',
+  const tones: Record<string, AdminTone> = {
+    PENDING: 'running',
+    APPROVED: 'positive',
+    REJECTED: 'neutral',
   };
   const labels: Record<string, string> = {
     PENDING: 'Chờ duyệt',
     APPROVED: 'Đã duyệt',
     REJECTED: 'Từ chối',
   };
-  return (
-    <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${styles[status] || styles.PENDING}`}>
-      {labels[status] || status}
-    </span>
-  );
+  return <StatusLabel tone={tones[status] || 'neutral'}>{labels[status] || status}</StatusLabel>;
 }
