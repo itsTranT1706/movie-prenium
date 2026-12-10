@@ -1,89 +1,115 @@
 'use client';
 
-import React from 'react';
-import {
-    Search,
-    Bell,
-    ExternalLink,
-    LogOut,
-    Menu,
-} from 'lucide-react';
-import { useAuth } from '@/features/auth';
+import { Fragment } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { ExternalLink, LogOut } from 'lucide-react';
+import { useAuth } from '@/features/auth';
+import { adminBreadcrumbs } from '@/features/admin/config/admin-nav';
+import { Avatar, AvatarFallback, AvatarImage } from '@/features/admin/ui/avatar';
+import {
+    Breadcrumb,
+    BreadcrumbItem,
+    BreadcrumbLink,
+    BreadcrumbList,
+    BreadcrumbPage,
+    BreadcrumbSeparator,
+} from '@/features/admin/ui/breadcrumb';
+import { Button } from '@/features/admin/ui/button';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuGroup,
+    DropdownMenuItem,
+    DropdownMenuLabel,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from '@/features/admin/ui/dropdown-menu';
+import { Separator } from '@/features/admin/ui/separator';
+import { SidebarTrigger } from '@/features/admin/ui/sidebar';
 
-const iconButton =
-    'w-9 h-9 flex items-center justify-center rounded-lg text-admin-muted hover:text-admin-text hover:bg-admin-card transition-colors duration-150 ease-admin focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-admin-secondary';
-
-export function AdminHeader() {
+function ProfileDropdown() {
     const { user, logout } = useAuth();
+    const initials = user?.name?.[0]?.toUpperCase() ?? 'A';
 
     return (
-        <header className="h-16 bg-admin-page border-b border-admin-line flex items-center justify-between gap-4 px-6 lg:px-8 sticky top-0 z-40">
-            <div className="flex items-center gap-3 flex-1 max-w-md">
-                <button className={`${iconButton} lg:hidden`} aria-label="Mở menu">
-                    <Menu className="w-[18px] h-[18px]" strokeWidth={1.5} />
-                </button>
-
-                <label className="relative w-full hidden md:block">
-                    <span className="sr-only">Tìm kiếm</span>
-                    <Search
-                        className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-admin-muted pointer-events-none"
-                        strokeWidth={1.5}
-                    />
-                    <input
-                        type="text"
-                        placeholder="Tìm phim, người dùng, banner"
-                        className="w-full h-9 bg-admin-card border border-admin-line rounded-lg pl-9 pr-3 text-sm text-admin-text placeholder:text-admin-muted focus:outline-none focus:border-admin-secondary/40 focus:bg-admin-raised transition-colors duration-150 ease-admin"
-                    />
-                </label>
-            </div>
-
-            <div className="flex items-center gap-1">
-                <Link
-                    href="/"
-                    target="_blank"
-                    className="hidden sm:flex h-9 items-center gap-2 px-3 rounded-lg text-sm text-admin-secondary hover:text-admin-text hover:bg-admin-card transition-colors duration-150 ease-admin"
-                >
-                    <ExternalLink className="w-4 h-4" strokeWidth={1.5} />
-                    <span>Trang chủ</span>
-                </Link>
-
-                <button className={iconButton} aria-label="Thông báo">
-                    <Bell className="w-[18px] h-[18px]" strokeWidth={1.5} />
-                </button>
-
-                <div className="h-6 w-px bg-admin-line mx-3" />
-
-                <div className="relative group flex items-center gap-3">
-                    <div className="hidden sm:flex flex-col items-end">
-                        <span className="text-sm text-admin-text leading-5">{user?.name}</span>
-                        <span className="text-xs text-admin-muted leading-4">Quản trị viên</span>
-                    </div>
-
-                    <button
-                        className="w-8 h-8 rounded-full bg-admin-raised border border-admin-line overflow-hidden focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-admin-secondary"
-                        aria-label="Tài khoản"
-                    >
-                        {user?.avatar ? (
-                            <img src={user.avatar} alt={user.name} className="w-full h-full object-cover" />
-                        ) : (
-                            <span className="w-full h-full flex items-center justify-center text-xs text-admin-secondary">
-                                {user?.name?.[0]?.toUpperCase()}
-                            </span>
-                        )}
-                    </button>
-
-                    <div className="absolute top-full right-0 pt-2 w-48 opacity-0 invisible translate-y-1 group-hover:opacity-100 group-hover:visible group-hover:translate-y-0 group-focus-within:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 transition-[opacity,transform] duration-200 ease-admin z-50">
-                        <div className="p-1 bg-admin-card border border-admin-line rounded-xl shadow-[0_8px_24px_rgba(0,0,0,0.4)]">
-                            <button
-                                onClick={() => logout()}
-                                className="w-full h-9 flex items-center gap-2.5 px-3 rounded-lg text-sm text-admin-secondary hover:text-admin-text hover:bg-admin-raised transition-colors duration-150 ease-admin"
-                            >
-                                <LogOut className="w-4 h-4" strokeWidth={1.5} />
-                                <span>Đăng xuất</span>
-                            </button>
+        <DropdownMenu>
+            <DropdownMenuTrigger
+                render={<Button variant="ghost" size="icon" className="rounded-full hover:bg-transparent" aria-label="Tài khoản" />}
+            >
+                <Avatar>
+                    {user?.avatar && <AvatarImage src={user.avatar} alt={user.name} />}
+                    <AvatarFallback>{initials}</AvatarFallback>
+                </Avatar>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-60">
+                <DropdownMenuGroup>
+                    <DropdownMenuLabel className="flex items-center gap-3 px-2 py-2.5 font-normal">
+                        <Avatar className="size-9">
+                            {user?.avatar && <AvatarImage src={user.avatar} alt={user.name} />}
+                            <AvatarFallback>{initials}</AvatarFallback>
+                        </Avatar>
+                        <div className="flex min-w-0 flex-1 flex-col items-start">
+                            <span className="truncate text-sm font-medium text-ad-foreground">{user?.name}</span>
+                            <span className="truncate text-xs text-ad-muted-foreground">{user?.email ?? 'Quản trị viên'}</span>
                         </div>
-                    </div>
+                    </DropdownMenuLabel>
+                </DropdownMenuGroup>
+                <DropdownMenuSeparator />
+                <DropdownMenuGroup>
+                    <DropdownMenuItem render={<Link href="/" target="_blank" />}>
+                        <ExternalLink />
+                        <span>Mở trang chủ</span>
+                    </DropdownMenuItem>
+                </DropdownMenuGroup>
+                <DropdownMenuSeparator />
+                <DropdownMenuGroup>
+                    <DropdownMenuItem variant="destructive" onClick={() => logout()}>
+                        <LogOut />
+                        <span>Đăng xuất</span>
+                    </DropdownMenuItem>
+                </DropdownMenuGroup>
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
+}
+
+export function AdminHeader() {
+    const pathname = usePathname();
+    const trail = adminBreadcrumbs(pathname);
+
+    return (
+        <header className="sticky top-0 z-40 border-b bg-ad-card">
+            <div className="mx-auto flex max-w-360 items-center justify-between gap-6 px-4 py-2 sm:px-6">
+                <div className="flex min-w-0 items-center gap-4">
+                    <SidebarTrigger className="[&_svg]:size-5!" />
+                    <Separator orientation="vertical" className="hidden h-4! data-vertical:self-center sm:block" />
+                    <Breadcrumb className="hidden sm:block">
+                        <BreadcrumbList>
+                            {trail.map((crumb, index) => {
+                                const isLast = index === trail.length - 1;
+                                return (
+                                    <Fragment key={crumb.href}>
+                                        <BreadcrumbItem>
+                                            {isLast ? (
+                                                <BreadcrumbPage>{crumb.label}</BreadcrumbPage>
+                                            ) : (
+                                                <BreadcrumbLink href={crumb.href}>{crumb.label}</BreadcrumbLink>
+                                            )}
+                                        </BreadcrumbItem>
+                                        {!isLast && <BreadcrumbSeparator />}
+                                    </Fragment>
+                                );
+                            })}
+                        </BreadcrumbList>
+                    </Breadcrumb>
+                </div>
+                <div className="flex items-center gap-1.5">
+                    <Button variant="ghost" size="sm" nativeButton={false} render={<Link href="/" target="_blank" />} className="max-sm:hidden">
+                        <ExternalLink />
+                        Trang chủ
+                    </Button>
+                    <ProfileDropdown />
                 </div>
             </div>
         </header>
