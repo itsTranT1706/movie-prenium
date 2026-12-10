@@ -1,52 +1,84 @@
 'use client';
 
 import React from 'react';
-import { motion, Variants } from 'framer-motion';
-import { 
-    Users, 
-    Film, 
-    PlayCircle, 
-    TrendingUp, 
-    ArrowUpRight,
-    ArrowDownRight,
-    Activity,
-    Clock,
-    Eye,
-    Send,
-    Loader2
-} from 'lucide-react';
+import { motion } from 'framer-motion';
+import { Send, Loader2 } from 'lucide-react';
 import { cn } from '@/shared/lib/utils';
 import { apiClient } from '@/shared/lib/api';
 
-const stats = [
-    { name: 'Tổng lượt xem', value: '2.4M', change: '+12.5%', icon: Eye, trend: 'up' },
-    { name: 'Phim & Series', value: '1,284', change: '+48', icon: Film, trend: 'up' },
-    { name: 'Người dùng active', value: '85.2K', change: '+5.2%', icon: Users, trend: 'up' },
-    { name: 'Thời gian xem TB', value: '42m', change: '-2.1%', icon: Clock, trend: 'down' },
-];
+type Stat = { name: string; value: string; change?: string; trend?: string };
+type Activity = { user: string; action: string; time: string; color?: string };
 
-const container: Variants = {
-    hidden: { opacity: 0 },
-    show: {
-        opacity: 1,
-        transition: {
-            staggerChildren: 0.1
-        }
-    }
-};
+/** Stats about views; the rest describe the catalog and the user base. */
+const VIEW_STAT_NAMES = ['Tổng lượt xem', 'Xem hôm nay', 'Xem tháng này', 'Xem năm nay'];
+/** The figure that leads the screen gets the tally dot. */
+const KEY_STAT_NAME = 'Xem hôm nay';
 
-const item: Variants = {
-    hidden: { opacity: 0, y: 20 },
-    show: { 
-        opacity: 1, 
-        y: 0,
-        transition: {
-            type: "spring",
-            stiffness: 100,
-            damping: 15
-        }
-    }
-};
+const PLACEHOLDER_STATS: Stat[] = [
+    ...VIEW_STAT_NAMES,
+    'Phim & Series',
+    'Người dùng active',
+    'Thời gian xem TB',
+].map((name) => ({ name, value: '—' }));
+
+/** The API sends a period label in `change`; "Live" carries no information, so it is hidden. */
+function periodLabel(change?: string): string | null {
+    if (!change || change === 'Live') return null;
+    if (change === 'All time') return 'Từ trước tới nay';
+    return change;
+}
+
+/** Backend colours activities with Tailwind classes; map them to the palette's meaning. */
+function activityTone(color?: string): 'positive' | 'negative' | 'running' | 'neutral' {
+    if (!color) return 'neutral';
+    if (color.includes('green')) return 'positive';
+    if (color.includes('red')) return 'negative';
+    if (color.includes('yellow')) return 'running';
+    return 'neutral';
+}
+
+function relativeTime(iso: string): string {
+    const diffMins = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+    const diffHrs = Math.round(diffMins / 60);
+    if (diffMins < 60) return `${diffMins} phút trước`;
+    if (diffHrs < 24) return `${diffHrs} giờ trước`;
+    return `${Math.round(diffHrs / 24)} ngày trước`;
+}
+
+function StatFigure({ stat, loading }: { stat: Stat; loading: boolean }) {
+    const period = periodLabel(stat.change);
+    const isKey = stat.name === KEY_STAT_NAME;
+    return (
+        <div className="px-5 py-5 first:pl-6 min-w-0">
+            <div className="flex items-center gap-2 text-sm text-admin-secondary">
+                {isKey && <span className="w-1.5 h-1.5 rounded-full bg-admin-accent" aria-hidden />}
+                <span className="truncate">{stat.name}</span>
+            </div>
+            <p
+                className={cn(
+                    'mt-3 font-admin-mono text-[28px] leading-none font-medium tabular-nums',
+                    loading ? 'text-admin-muted' : 'text-admin-text'
+                )}
+            >
+                {loading ? '—' : stat.value}
+            </p>
+            <p className="mt-2 h-4 text-xs text-admin-muted">{period}</p>
+        </div>
+    );
+}
+
+function StatPanel({ title, stats, loading, columns }: { title: string; stats: Stat[]; loading: boolean; columns: string }) {
+    return (
+        <section className="bg-admin-card border border-admin-line rounded-2xl">
+            <h2 className="px-6 pt-5 text-sm text-admin-muted">{title}</h2>
+            <div className={cn('grid divide-admin-line', columns)}>
+                {stats.map((stat) => (
+                    <StatFigure key={stat.name} stat={stat} loading={loading} />
+                ))}
+            </div>
+        </section>
+    );
+}
 
 export default function AdminOverviewPage() {
     const [isBackingUp, setIsBackingUp] = React.useState(false);
@@ -78,225 +110,163 @@ export default function AdminOverviewPage() {
             if (res?.success) {
                 setBackupStatus({
                     type: 'success',
-                    message: '✅ Đã sao lưu DB & gửi Telegram thành công!',
+                    message: 'Đã sao lưu DB và gửi sang Telegram',
                 });
             } else {
                 setBackupStatus({
                     type: 'error',
-                    message: res?.message || '⚠️ Chưa cấu hình Telegram Token/Chat ID.',
+                    message: res?.message || 'Chưa cấu hình Telegram token hoặc chat ID',
                 });
             }
         } catch (err: any) {
             setBackupStatus({
                 type: 'error',
-                message: err?.message || '❌ Không thể kết nối tới server.',
+                message: err?.message || 'Không kết nối được tới server',
             });
         } finally {
             setIsBackingUp(false);
         }
     };
 
-    const displayStats = statsData?.stats || [
-        { name: 'Tổng lượt xem', value: '...', change: 'Live', trend: 'up' },
-        { name: 'Phim & Series', value: '...', change: 'Live', trend: 'up' },
-        { name: 'Người dùng active', value: '...', change: 'Live', trend: 'up' },
-        { name: 'Thời gian xem TB', value: '...', change: 'Live', trend: 'up' },
-    ];
+    const displayStats: Stat[] = statsData?.stats || PLACEHOLDER_STATS;
+    const viewStats = displayStats.filter((s) => VIEW_STAT_NAMES.includes(s.name));
+    const libraryStats = displayStats.filter((s) => !VIEW_STAT_NAMES.includes(s.name));
+    const displayActivities: Activity[] = statsData?.activities || [];
 
-    const displayActivities = statsData?.activities || [];
+    const today = new Intl.DateTimeFormat('vi-VN', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+    }).format(new Date());
 
     return (
-        <div className="space-y-8">
-            {/* Header Section */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+            className="space-y-8"
+        >
+            {/* Header */}
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
                 <div>
-                    <motion.h1 
-                        initial={{ opacity: 0, x: -20 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        className="text-3xl font-black tracking-tight text-white mb-2"
-                    >
-                        Dashboard Tổng quan
-                    </motion.h1>
-                    <motion.p 
-                        initial={{ opacity: 0, x: -20 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        transition={{ delay: 0.1 }}
-                        className="text-zinc-500 text-sm font-medium"
-                    >
-                        Chào mừng trở lại, quản trị viên. Dưới đây là hiệu suất hệ thống (cập nhật theo thời gian thực).
-                    </motion.p>
+                    <h1 className="text-[32px] leading-tight font-medium text-admin-text">Tổng quan</h1>
+                    <p className="mt-2 text-sm text-admin-secondary">
+                        <span className="first-letter:uppercase inline-block">{today}</span>
+                        <span className="text-admin-muted"> · số liệu làm mới mỗi 5 phút</span>
+                    </p>
                 </div>
 
-                {/* Manual Telegram Backup Button */}
                 <div className="flex flex-col sm:items-end gap-2">
                     <button
                         onClick={handleTriggerBackup}
                         disabled={isBackingUp}
-                        className="flex items-center justify-center gap-2 bg-[#1e1e22] hover:bg-[#28282e] text-white border border-white/10 hover:border-white/20 px-4 py-2.5 rounded-xl font-bold text-xs transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0 shadow-md"
+                        className="h-9 inline-flex items-center justify-center gap-2 px-4 rounded-lg bg-admin-raised border border-admin-line text-sm text-admin-text hover:bg-[#2a2a2d] active:scale-[0.98] transition-[background-color,transform] duration-150 ease-admin disabled:opacity-50 disabled:cursor-not-allowed shrink-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-admin-secondary"
                     >
                         {isBackingUp ? (
                             <>
-                                <Loader2 className="w-4 h-4 animate-spin text-blue-400" />
-                                <span>Đang sao lưu & gửi Telegram...</span>
+                                <Loader2 className="w-4 h-4 animate-spin text-admin-muted" strokeWidth={1.5} />
+                                <span>Đang sao lưu</span>
                             </>
                         ) : (
                             <>
-                                <Send className="w-4 h-4 text-blue-400" />
+                                <Send className="w-4 h-4 text-admin-muted" strokeWidth={1.5} />
                                 <span>Sao lưu DB sang Telegram</span>
                             </>
                         )}
                     </button>
                     {backupStatus && (
-                        <p className={cn(
-                            "text-xs font-medium px-2.5 py-1 rounded-md",
-                            backupStatus.type === 'success' ? "bg-green-500/10 text-green-400 border border-green-500/20" : "bg-red-500/10 text-red-400 border border-red-500/20"
-                        )}>
+                        <p className="flex items-center gap-2 text-xs text-admin-secondary">
+                            <span
+                                className={cn(
+                                    'w-1.5 h-1.5 rounded-full',
+                                    backupStatus.type === 'success' ? 'bg-admin-positive' : 'bg-admin-negative'
+                                )}
+                                aria-hidden
+                            />
                             {backupStatus.message}
                         </p>
                     )}
                 </div>
             </div>
 
-            {/* Stats Grid */}
-            <motion.div 
-                variants={container}
-                initial="hidden"
-                animate="show"
-                className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6"
-            >
-                {displayStats.map((stat: any, index: number) => {
-                    // Map generic icon names or index to actual lucide icons if needed
-                    let IconComponent = Eye;
-                    if (stat.name === 'Phim & Series') IconComponent = Film;
-                    if (stat.name === 'Người dùng active') IconComponent = Users;
-                    if (stat.name === 'Thời gian xem TB') IconComponent = Clock;
-                    
-                    return (
-                        <motion.div 
-                            key={stat.name}
-                            variants={item}
-                            className="bg-[#121214] border border-white/5 p-6 rounded-2xl hover:border-[#e50914]/30 transition-all duration-300 group relative overflow-hidden"
-                        >
-                            {isLoadingStats && (
-                                <div className="absolute inset-0 bg-[#121214]/50 backdrop-blur-sm flex items-center justify-center z-10">
-                                    <Loader2 className="w-5 h-5 text-[#e50914] animate-spin" />
-                                </div>
-                            )}
-                            <div className="flex items-start justify-between mb-4">
-                                <div className="p-2.5 bg-white/5 rounded-xl group-hover:bg-[#e50914]/10 transition-colors">
-                                    <IconComponent className="w-5 h-5 text-zinc-400 group-hover:text-[#e50914] transition-colors" />
-                                </div>
-                                <div className={cn(
-                                    "flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider",
-                                    stat.trend === 'up' ? "bg-green-500/10 text-green-500" : "bg-red-500/10 text-red-500"
-                                )}>
-                                    {stat.trend === 'up' ? <ArrowUpRight className="w-3 h-3" /> : <ArrowDownRight className="w-3 h-3" />}
-                                    {stat.change}
-                                </div>
-                            </div>
-                            <div className="space-y-1">
-                                <h3 className="text-zinc-500 text-xs font-bold uppercase tracking-widest">{stat.name}</h3>
-                                <p className="text-3xl font-black text-white font-mono tracking-tighter">
-                                    {stat.value}
-                                </p>
-                            </div>
-                        </motion.div>
-                    );
-                })}
-            </motion.div>
+            {/* Stats */}
+            <div className="grid grid-cols-1 2xl:grid-cols-[minmax(0,4fr)_minmax(0,3fr)] gap-4">
+                <StatPanel
+                    title="Lượt xem"
+                    stats={viewStats}
+                    loading={isLoadingStats}
+                    columns="grid-cols-2 md:grid-cols-4 md:divide-x"
+                />
+                <StatPanel
+                    title="Kho phim và người dùng"
+                    stats={libraryStats}
+                    loading={isLoadingStats}
+                    columns="grid-cols-2 md:grid-cols-3 md:divide-x"
+                />
+            </div>
 
-            {/* Main Content Grid (Bento Style) */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                {/* Large Activity Chart Placeholder */}
-                <motion.div 
-                    initial={{ opacity: 0, scale: 0.95 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    transition={{ delay: 0.4 }}
-                    className="lg:col-span-2 bg-[#121214] border border-white/5 rounded-3xl p-8 relative overflow-hidden"
-                >
-                    <div className="flex items-center justify-between mb-8">
+            {/* Views over time + recent activity */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 lg:items-start gap-4">
+                <section className="lg:col-span-2 bg-admin-card border border-admin-line rounded-2xl p-6">
+                    <div className="flex items-start justify-between gap-4">
                         <div>
-                            <h2 className="text-xl font-bold text-white mb-1">Lưu lượng lượt xem</h2>
-                            <p className="text-zinc-500 text-xs font-medium">Đang phát triển (chưa có dữ liệu theo giờ)</p>
+                            <h2 className="text-base font-medium text-admin-text">Lượt xem theo giờ</h2>
+                            <p className="mt-1 text-sm text-admin-muted">Hôm nay, 00:00 tới 23:59</p>
                         </div>
-                        <div className="flex items-center gap-2">
-                             <div className="flex items-center gap-2 px-3 py-1.5 bg-white/5 rounded-lg text-xs font-medium text-zinc-400 opacity-50">
-                                <div className="w-2 h-2 bg-zinc-500 rounded-full" />
-                                <span>Tạm ngưng</span>
-                             </div>
-                        </div>
+                        <span className="text-xs text-admin-muted">Chưa có dữ liệu</span>
                     </div>
-                    
-                    {/* Visual Placeholder for a chart */}
-                    <div className="h-64 w-full flex items-end gap-2 px-2 opacity-20">
-                        {[40, 60, 45, 80, 55, 90, 100, 75, 50, 65, 85, 40, 55, 70, 45, 90, 100, 120, 110, 80, 60, 45, 30].map((h, i) => (
-                            <motion.div 
-                                key={i}
-                                initial={{ height: 0 }}
-                                animate={{ height: `${h}%` }}
-                                transition={{ delay: 0.5 + i * 0.02, duration: 1 }}
-                                className={cn(
-                                    "flex-1 bg-gradient-to-t rounded-t-sm",
-                                    i === 17 ? "from-[#e50914] to-[#f87171]" : "from-white/5 to-white/10"
-                                )}
-                            />
-                        ))}
-                    </div>
-                    <div className="flex justify-between mt-4 px-2 text-[10px] text-zinc-600 font-bold uppercase tracking-widest opacity-20">
-                        <span>00:00</span>
-                        <span>06:00</span>
-                        <span>12:00</span>
-                        <span>18:00</span>
-                        <span>23:59</span>
-                    </div>
-                </motion.div>
 
-                {/* Side Activity List */}
-                <motion.div 
-                    initial={{ opacity: 0, scale: 0.95 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    transition={{ delay: 0.5 }}
-                    className="bg-[#121214] border border-white/5 rounded-3xl p-8 relative overflow-hidden"
-                >
-                    {isLoadingStats && (
-                        <div className="absolute inset-0 bg-[#121214]/50 backdrop-blur-sm flex items-center justify-center z-10">
-                            <Loader2 className="w-5 h-5 text-[#e50914] animate-spin" />
-                        </div>
-                    )}
-                    <h2 className="text-xl font-bold text-white mb-6">Hoạt động gần đây</h2>
-                    <div className="space-y-6">
-                        {displayActivities.length > 0 ? displayActivities.map((activity: any, i: number) => {
-                            // Calculate simple relative time
-                            const timeObj = new Date(activity.time);
-                            const now = new Date();
-                            const diffMs = now.getTime() - timeObj.getTime();
-                            const diffMins = Math.round(diffMs / 60000);
-                            const diffHrs = Math.round(diffMins / 60);
-                            const timeStr = diffMins < 60 ? `${diffMins} phút trước` : diffHrs < 24 ? `${diffHrs} giờ trước` : `${Math.round(diffHrs/24)} ngày trước`;
+                    <div className="mt-6 h-60 rounded-xl border border-dashed border-admin-line flex flex-col items-center justify-center gap-1 px-6 text-center">
+                        <p className="text-sm text-admin-secondary">Backend chưa ghi lượt xem theo giờ</p>
+                        <p className="text-sm text-admin-muted max-w-sm">
+                            Biểu đồ sẽ hiện ở đây khi có dữ liệu theo giờ. Tổng theo ngày, tháng, năm đã có ở trên.
+                        </p>
+                    </div>
+                </section>
 
-                            return (
-                                <div key={i} className="flex gap-4">
-                                    <div className={cn("w-1 h-10 rounded-full", activity.color)} />
-                                    <div className="space-y-1">
-                                        <p className="text-sm text-zinc-300 font-medium line-clamp-2">
-                                            <span className="text-white font-bold">{activity.user}</span> {activity.action}
-                                        </p>
-                                        <div className="flex items-center gap-2 text-[10px] text-zinc-500 font-bold uppercase tracking-wider">
-                                            <Clock className="w-3 h-3" />
-                                            {timeStr}
+                <section className="bg-admin-card border border-admin-line rounded-2xl p-6 flex flex-col">
+                    <h2 className="text-base font-medium text-admin-text">Hoạt động gần đây</h2>
+
+                    <ul className="mt-4 divide-y divide-admin-line">
+                        {isLoadingStats ? (
+                            <li className="py-3 text-sm text-admin-muted">Đang tải</li>
+                        ) : displayActivities.length > 0 ? (
+                            displayActivities.map((activity, i) => {
+                                const tone = activityTone(activity.color);
+                                return (
+                                    <li key={i} className="py-3 flex gap-3">
+                                        <span
+                                            className={cn(
+                                                'mt-[7px] w-1.5 h-1.5 rounded-full shrink-0',
+                                                tone === 'positive' && 'bg-admin-positive',
+                                                tone === 'negative' && 'bg-admin-negative',
+                                                tone === 'running' && 'bg-admin-accent',
+                                                tone === 'neutral' && 'bg-admin-muted'
+                                            )}
+                                            aria-hidden
+                                        />
+                                        <div className="min-w-0">
+                                            <p className="text-sm text-admin-secondary line-clamp-2">
+                                                <span className="text-admin-text">{activity.user}</span> {activity.action}
+                                            </p>
+                                            <p className="mt-1 font-admin-mono text-xs text-admin-muted tabular-nums">
+                                                {relativeTime(activity.time)}
+                                            </p>
                                         </div>
-                                    </div>
-                                </div>
-                            );
-                        }) : (
-                            <p className="text-sm text-zinc-500">Chưa có hoạt động nào gần đây.</p>
+                                    </li>
+                                );
+                            })
+                        ) : (
+                            <li className="py-3 text-sm text-admin-muted">Chưa có hoạt động nào gần đây</li>
                         )}
-                    </div>
-                    <button className="w-full mt-10 py-3 bg-white/5 hover:bg-white/10 text-white rounded-xl text-xs font-bold uppercase tracking-widest transition-all">
+                    </ul>
+
+                    <button className="mt-4 h-9 w-full rounded-lg border border-admin-line text-sm text-admin-secondary hover:text-admin-text hover:bg-admin-raised transition-colors duration-150 ease-admin focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-admin-secondary">
                         Xem tất cả nhật ký
                     </button>
-                </motion.div>
+                </section>
             </div>
-        </div>
+        </motion.div>
     );
 }

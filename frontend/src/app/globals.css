@@ -1,6 +1,33 @@
 @import "tailwindcss";
 @plugin "@tailwindcss/typography";
 
+/*
+ * Admin console tokens (graphite ramp, PhePhim red used sparingly).
+ * Direction: a projection booth. Neutral surfaces, colour comes from the
+ * posters; a red "tally" dot marks only things that are running right now.
+ * Design pass based on unslop by Damir Sokolovsky (@heydamir), CC BY 4.0.
+ */
+@theme {
+  --color-admin-sidebar: #0f0f10;
+  --color-admin-page: #141415;
+  --color-admin-card: #19191b;
+  --color-admin-raised: #232325;
+  --color-admin-line: rgb(237 237 237 / 0.08);
+  --color-admin-text: #ededed;
+  --color-admin-secondary: #a1a1a6;
+  --color-admin-muted: #85858b;
+  /* Brand red: fills, dots and bars only (3.8:1 as text on the page, too low for copy). */
+  --color-admin-accent: #e50914;
+  --color-admin-accent-hover: #f01b26;
+  --color-admin-positive: #4cc38a;
+  --color-admin-negative: #e5484d;
+  --ease-admin: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@theme inline {
+  --font-admin-mono: var(--font-admin-mono-face), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
 @layer base {
   * {
     -webkit-tap-highlight-color: transparent;
