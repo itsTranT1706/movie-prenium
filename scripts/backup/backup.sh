@@ -5,7 +5,7 @@ BACKUP_DIR="$(dirname "$0")/data"
 RETENTION_DAYS=7
 TIMESTAMP=$(date +%Y%m%d_%H%M%S)
 DUMP_FILE="${BACKUP_DIR}/movie_app_db_${TIMESTAMP}.sql"
-ARCHIVE_FILE="${DUMP_FILE}.gz"
+ARCHIVE_FILE="${DUMP_FILE}.gz.enc"
 
 # Load .env
 ENV_FILE="$(dirname "$0")/.env"
@@ -28,13 +28,21 @@ if [ -z "$DATABASE_URL" ] || [ -z "$TELEGRAM_BOT_TOKEN" ] || [ -z "$TELEGRAM_CHA
   exit 1
 fi
 
+if [ -z "${BACKUP_ENCRYPTION_KEY:-}" ]; then
+  echo "ERROR: BACKUP_ENCRYPTION_KEY is not set, refusing to upload a readable backup" >&2
+  exit 1
+fi
+export BACKUP_ENCRYPTION_KEY
+
 mkdir -p "$BACKUP_DIR"
 
 echo "[$(date +%H:%M:%S)] Dumping database..."
-pg_dump "$DATABASE_URL" --no-owner --no-acl -f "$DUMP_FILE"
+pg_dump "$DATABASE_URL" --no-owner --no-acl --exclude-table-data=public.refresh_tokens -f "$DUMP_FILE"
 
-echo "[$(date +%H:%M:%S)] Compressing..."
+echo "[$(date +%H:%M:%S)] Compressing and encrypting..."
 gzip -f "$DUMP_FILE"
+openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -pass env:BACKUP_ENCRYPTION_KEY -in "${DUMP_FILE}.gz" -out "$ARCHIVE_FILE"
+rm -f "${DUMP_FILE}.gz"
 
 SIZE=$(stat -c%s "$ARCHIVE_FILE" 2>/dev/null || stat -f%z "$ARCHIVE_FILE")
 SIZE_MB=$(echo "scale=2; $SIZE / 1048576" | bc)
@@ -49,6 +57,6 @@ curl -fsS -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendDocumen
 echo -e "\n[$(date +%H:%M:%S)] Uploaded OK"
 
 # Cleanup old
-find "$BACKUP_DIR" -name "*.gz" -mtime +$RETENTION_DAYS -delete
+find "$BACKUP_DIR" \( -name "*.gz" -o -name "*.gz.enc" \) -mtime +$RETENTION_DAYS -delete
 
 echo "[$(date +%H:%M:%S)] Done"

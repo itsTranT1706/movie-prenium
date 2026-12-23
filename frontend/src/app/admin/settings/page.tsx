@@ -283,13 +283,13 @@ export default function AdminSettingsPage() {
 
                 <TabsContent value="backup" className="space-y-6">
                     {!status.telegramConfigured && (
-                        <AdminNotice tone="neutral" title="Chưa cấu hình Telegram">
-                            Server thiếu TELEGRAM_BOT_TOKEN hoặc TELEGRAM_CHAT_ID nên không sao lưu được.
+                        <AdminNotice tone="neutral" title="Chưa cấu hình đủ để sao lưu">
+                            Server cần đủ TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID và BACKUP_ENCRYPTION_KEY mới sao lưu được.
                         </AdminNotice>
                     )}
                     <Section
                         title="Sao lưu DB sang Telegram"
-                        description="pg_dump, nén gzip, chia nhỏ rồi gửi vào nhóm Telegram đã cấu hình."
+                        description="pg_dump, nén gzip, mã hoá, chia nhỏ rồi gửi vào nhóm Telegram đã cấu hình."
                         footer={
                             <>
                                 <Button variant="outline" onClick={handleBackup} disabled={backingUp || !status.telegramConfigured}>

@@ -3,7 +3,8 @@ import { notFound } from 'next/navigation';
 import { serverApi } from '@/shared/lib/api/server';
 import { COUNTRY_NAMES } from '@/shared/constants/taxonomy-names';
 
-export const revalidate = 3600; // ISR cache 1 hour
+// Rendered per request, for PRO/ADMIN sessions only. The movie data itself is still cached (see serverFetch).
+export const dynamic = 'force-dynamic';
 
 interface CountryPaginationPageProps {
     params: Promise<{ slug: string; page: string }>;

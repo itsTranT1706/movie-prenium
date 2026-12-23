@@ -8,7 +8,7 @@ import {
   MessageBody,
 } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
-import { Injectable, Inject, Logger } from '@nestjs/common';
+import { HttpException, HttpStatus, Injectable, Inject, Logger } from '@nestjs/common';
 import { JoinRoomUseCase } from '../../application/use-cases/join-room.use-case';
 import { GetRoomUseCase } from '../../application/use-cases/get-room.use-case';
 import { SyncPlaybackUseCase } from '../../application/use-cases/sync-playback.use-case';
@@ -23,7 +23,10 @@ import {
 } from '../../domain/ports/room.repository.port';
 import { RoomCacheService } from '../services/room-cache.service';
 import { resolveImageFieldsInTree } from '@/shared/infrastructure/cdn/cdn.util';
-import { TOKEN_SERVICE, TokenServicePort } from '@/modules/auth/domain';
+import { TOKEN_SERVICE, TokenPayload, TokenServicePort } from '@/modules/auth/domain';
+import { hasPremiumAccess } from '@/shared/domain';
+import { Redis } from '@upstash/redis';
+import { UPSTASH_REDIS_CLIENT } from '@/shared/infrastructure/redis/upstash-redis.module';
 import {
   SlidingWindowLimiter,
   canControlPlayback,
@@ -80,6 +83,9 @@ export class WatchTogetherGateway
   private readonly controlLimiter = new SlidingWindowLimiter(20, 1000);
   private readonly chatLimiter = new SlidingWindowLimiter(5, 5000);
   private readonly reactionLimiter = new SlidingWindowLimiter(10, 1000);
+  // Room passwords are short: without a cap one socket could try them all. Keyed by user and room, and kept across
+  // reconnects.
+  private readonly passwordLimiter = new SlidingWindowLimiter(5, 60_000);
 
   constructor(
     private readonly joinRoomUseCase: JoinRoomUseCase,
@@ -92,6 +98,8 @@ export class WatchTogetherGateway
     private readonly roomRepository: IRoomRepository,
     @Inject(TOKEN_SERVICE)
     private readonly tokenService: TokenServicePort,
+    @Inject(UPSTASH_REDIS_CLIENT)
+    private readonly redis: Redis,
   ) {}
 
   handleConnection(client: Socket) {
@@ -103,7 +111,27 @@ export class WatchTogetherGateway
       return;
     }
     client.data.userId = payload.userId;
+    // Socket.IO does not wait for this method, so the handlers that let a socket into a room await `ready`.
+    client.data.ready = this.requireLiveSession(client, payload);
     this.logger.debug(`Client connected: ${client.id} (user ${payload.userId})`);
+  }
+
+  /**
+   * The signature alone outlives a logout or a password change. As on the REST side, the Redis session decides whether
+   * the token is still good and whether the user is premium. Fails closed.
+   */
+  private async requireLiveSession(client: Socket, payload: TokenPayload): Promise<void> {
+    let session: any = null;
+    try {
+      const raw = await this.redis.get(`session:${payload.sessionId}`);
+      session = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    } catch (error) {
+      this.logger.error('Could not check the socket session', error as Error);
+    }
+    if (session?.userId === payload.userId && hasPremiumAccess(session)) return;
+    client.data.userId = undefined;
+    client.emit('error', { message: 'Unauthorized', code: 401 });
+    client.disconnect(true);
   }
 
   async handleDisconnect(client: Socket) {
@@ -174,6 +202,7 @@ export class WatchTogetherGateway
     @ConnectedSocket() client: Socket,
     @MessageBody() payload: { roomId: string; password?: string },
   ) {
+    await client.data.ready;
     const userId = this.userOf(client);
     if (!userId) return { event: 'error', error: 'Unauthorized' };
     const { roomId, password } = payload ?? ({} as any);
@@ -181,12 +210,18 @@ export class WatchTogetherGateway
     try {
       if (typeof roomId !== 'string' || !roomId) throw new Error('roomId is required');
 
+      const attemptKey = `${userId}:${roomId}`;
+      if (password && !this.passwordLimiter.allow(attemptKey, Date.now())) {
+        throw new HttpException('Bạn thử mật khẩu quá nhiều lần, hãy đợi một phút', HttpStatus.TOO_MANY_REQUESTS);
+      }
+
       // Authorize first: only then may the socket listen to the room channel.
       const result = await this.joinRoomUseCase.execute(
         userId,
         { roomId, password },
         client.id,
       );
+      this.passwordLimiter.delete(attemptKey);
 
       const pendingTimeout = this.disconnectTimeouts.get(userId);
       if (pendingTimeout) {
@@ -352,6 +387,7 @@ export class WatchTogetherGateway
     @ConnectedSocket() client: Socket,
     @MessageBody() payload: { roomId: string },
   ) {
+    await client.data.ready;
     const userId = this.userOf(client);
     if (!userId) return { status: 'expired' };
     const roomId = payload?.roomId;

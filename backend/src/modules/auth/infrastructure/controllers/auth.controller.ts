@@ -142,12 +142,8 @@ export class AuthController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    console.log('🔄 [AuthController] Incoming refresh request');
-    console.log('🔄 [AuthController] Cookies:', req.cookies);
-
     const incomingRefreshToken = req.cookies?.[REFRESH_COOKIE_NAME];
     if (!incomingRefreshToken) {
-      console.log('❌ [AuthController] No refresh token found in cookies');
       throw new UnauthorizedException('No refresh token');
     }
 

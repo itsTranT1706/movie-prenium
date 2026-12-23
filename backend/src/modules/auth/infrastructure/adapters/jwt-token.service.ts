@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
-import { TokenServicePort, TokenPayload } from '../../domain';
+import { STREAM_TICKET, TokenServicePort, TokenPayload } from '../../domain';
 import { resolveJwtSecret } from '@/shared/infrastructure/auth/jwt-secrets';
 
 @Injectable()
@@ -24,9 +24,15 @@ export class JwtTokenService implements TokenServicePort {
     });
   }
 
+  generateStreamTicket(payload: TokenPayload): string {
+    const { userId, email, sessionId } = payload;
+    return this.jwtService.sign({ userId, email, sessionId, purpose: STREAM_TICKET }, { expiresIn: '60s' });
+  }
+
   verifyAccessToken(token: string): TokenPayload | null {
     try {
-      return this.jwtService.verify<TokenPayload>(token);
+      const payload = this.jwtService.verify<TokenPayload>(token);
+      return payload.purpose ? null : payload;
     } catch {
       return null;
     }
@@ -34,9 +40,7 @@ export class JwtTokenService implements TokenServicePort {
 
   verifyRefreshToken(token: string): TokenPayload | null {
     try {
-      const refreshSecret =
-        this.configService.get<string>('JWT_REFRESH_SECRET') ||
-        'default-refresh-secret';
+      const refreshSecret = resolveJwtSecret(this.configService, 'JWT_REFRESH_SECRET');
       return this.jwtService.verify<TokenPayload>(token, {
         secret: refreshSecret,
       });

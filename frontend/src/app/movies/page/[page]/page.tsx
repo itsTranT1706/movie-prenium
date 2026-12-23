@@ -3,7 +3,8 @@ const MoviesUnifiedPage = MoviesFilterPage;
 import { serverApi } from '@/shared/lib/api/server';
 import { notFound } from 'next/navigation';
 
-export const revalidate = 3600;
+// Rendered per request, for PRO/ADMIN sessions only. The movie data itself is still cached (see serverFetch).
+export const dynamic = 'force-dynamic';
 
 export default async function MoviesPaginationPage({ params }: { params: Promise<{ page: string }> }) {
     const { page: pageStr } = await params;

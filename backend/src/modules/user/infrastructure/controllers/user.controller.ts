@@ -56,8 +56,7 @@ export class UserController {
   }
 
   @Get(':id')
-  async getUserById(@Param('id') id: string) {
-    console.log('📡 [UserController] Getting user by id:', id);
+  async getUserById(@Req() req: any, @Param('id') id: string) {
     const result = await this.getUserByIdUseCase.execute({ userId: id });
 
     if (result.isFailure) {
@@ -65,22 +64,21 @@ export class UserController {
     }
 
     const user = result.value;
-    const response = {
+    // Email and role are private: only the user themselves and admins see them.
+    const canSeePrivate = req.user?.userId === user.id || req.user?.role === 'ADMIN';
+    return {
       success: true,
       data: {
         id: user.id,
-        email: user.email,
         name: user.name,
         avatar: user.avatar,
         backdrop: user.backdrop,
         bio: user.bio,
         gender: user.gender,
-        role: user.role,
         createdAt: user.createdAt,
+        ...(canSeePrivate ? { email: user.email, role: user.role } : {}),
       },
     };
-    console.log('✅ [UserController] Returning user data:', response);
-    return response;
   }
 
   @Patch(':id')
@@ -89,11 +87,6 @@ export class UserController {
     @Param('id') id: string,
     @Body() updateUserDto: UpdateUserDto,
   ) {
-    console.log('📝 [UserController] Updating user profile:', {
-      id,
-      updateData: updateUserDto,
-    });
-
     // Authorization check: user can only update their own profile
     if (req.user.userId !== id) {
       throw new ForbiddenException('You can only update your own profile');
@@ -109,7 +102,7 @@ export class UserController {
     }
 
     const user = result.value;
-    const response = {
+    return {
       success: true,
       data: {
         id: user.id,
@@ -123,8 +116,6 @@ export class UserController {
         createdAt: user.createdAt,
       },
     };
-    console.log('✅ [UserController] Profile updated:', response);
-    return response;
   }
 
   @Patch(':id/password')
@@ -142,6 +133,7 @@ export class UserController {
       userId: id,
       currentPassword: changePasswordDto.currentPassword,
       newPassword: changePasswordDto.newPassword,
+      currentSessionId: req.user.sessionId,
     });
 
     if (result.isFailure) {

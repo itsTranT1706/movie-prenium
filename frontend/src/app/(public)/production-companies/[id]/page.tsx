@@ -2,7 +2,8 @@ import { serverApi } from '@/shared/lib/api/server';
 import CompanyDetailClient from './company-detail-client';
 import { notFound } from 'next/navigation';
 
-export const revalidate = 86400;
+// Rendered per request, for PRO/ADMIN sessions only. The movie data itself is still cached (see serverFetch).
+export const dynamic = 'force-dynamic';
 
 export default async function ProductionCompanyDetailPage({ params }: { params: Promise<{ id: string }> }) {
     const { id } = await params;

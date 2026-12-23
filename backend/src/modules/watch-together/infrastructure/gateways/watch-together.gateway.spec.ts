@@ -28,6 +28,7 @@ function makeGateway(overrides: Record<string, any> = {}) {
     cache: { getRoomState: jest.fn(), setRoomState: jest.fn(), flushToUpstash: jest.fn().mockResolvedValue(undefined), deleteRoomState: jest.fn() },
     repo: { updateEpisode: jest.fn(), findSyncStateById: jest.fn() },
     tokens: { verifyAccessToken: jest.fn((t: string) => (t === 'good' ? { userId: 'u1', email: 'a@b', sessionId: 's' } : null)) },
+    redis: { get: jest.fn(async () => ({ userId: 'u1', role: 'USER', tier: 'PRO' })) },
     ...overrides,
   };
   const gw = new WatchTogetherGateway(
@@ -39,6 +40,7 @@ function makeGateway(overrides: Record<string, any> = {}) {
     deps.cache as any,
     deps.repo as any,
     deps.tokens as any,
+    deps.redis as any,
   );
   (gw as any).server = {
     to: jest.fn(() => ({ emit: roomEmit })),
@@ -88,6 +90,39 @@ describe('WatchTogetherGateway security', () => {
     gw.handleConnection(client);
     expect(client.disconnect).not.toHaveBeenCalled();
     expect(client.data.userId).toBe('u1');
+  });
+
+  it.each([
+    ['logged out', null],
+    ['not premium', { userId: 'u1', role: 'USER', tier: 'FREE' }],
+    ['of someone else', { userId: 'u2', role: 'USER', tier: 'PRO' }],
+  ])('refuses a valid token whose session is %s', async (_name, session) => {
+    const { gw, deps } = makeGateway({ redis: { get: jest.fn(async () => session) } });
+    const { client } = makeClient({ token: 'good' });
+    gw.handleConnection(client);
+    const res: any = await gw.handleJoinRoom(client, { roomId: 'r1' } as any);
+    expect(client.disconnect).toHaveBeenCalledWith(true);
+    expect(deps.join.execute).not.toHaveBeenCalled();
+    expect(res.event).toBe('error');
+  });
+
+  it('refuses the socket when the session cannot be checked', async () => {
+    const { gw } = makeGateway({ redis: { get: jest.fn(async () => { throw new Error('redis down'); }) } });
+    const { client } = makeClient({ token: 'good' });
+    gw.handleConnection(client);
+    await client.data.ready;
+    expect(client.disconnect).toHaveBeenCalledWith(true);
+  });
+
+  it('stops checking room passwords after 5 attempts a minute, across reconnects', async () => {
+    const { gw, deps } = makeGateway();
+    deps.join.execute.mockRejectedValue(new Error('Invalid password'));
+    for (let i = 0; i < 8; i++) {
+      const { client } = makeClient({ token: 'good' }, `s${i}`);
+      gw.handleConnection(client);
+      await gw.handleJoinRoom(client, { roomId: 'r1', password: `p${i}` } as any);
+    }
+    expect(deps.join.execute).toHaveBeenCalledTimes(5);
   });
 
   it('joins with the token user, never the payload user', async () => {

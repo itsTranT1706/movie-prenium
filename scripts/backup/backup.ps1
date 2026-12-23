@@ -26,6 +26,7 @@ if (Test-Path $scriptEnvFile) {
     if (-not $TelegramBotToken) { $TelegramBotToken = $vars['TELEGRAM_BOT_TOKEN'] }
     if (-not $TelegramChatId) { $TelegramChatId = $vars['TELEGRAM_CHAT_ID'] }
     if (-not $DatabaseUrl) { $DatabaseUrl = $vars['DATABASE_URL'] }
+    if (-not $env:BACKUP_ENCRYPTION_KEY) { $env:BACKUP_ENCRYPTION_KEY = $vars['BACKUP_ENCRYPTION_KEY'] }
 }
 
 # Fallback DATABASE_URL from backend/.env or backend/.env.production if not set
@@ -48,19 +49,28 @@ if (-not $DatabaseUrl -or -not $TelegramBotToken -or -not $TelegramChatId) {
     exit 1
 }
 
+if (-not $env:BACKUP_ENCRYPTION_KEY) {
+    Write-Error "BACKUP_ENCRYPTION_KEY is not set, refusing to upload a readable backup"
+    exit 1
+}
+
 if (!(Test-Path $BackupDir)) { New-Item -ItemType Directory -Path $BackupDir -Force | Out-Null }
 
 $timestamp = Get-Date -Format "yyyyMMdd_HHmmss"
 $dumpFile = "$BackupDir\movie_app_db_$timestamp.sql"
-$archiveFile = "$dumpFile.gz"
+$archiveFile = "$dumpFile.gz.enc"
 
 Write-Host "[$(Get-Date -Format 'HH:mm:ss')] Starting DB dump..."
 
-pg_dump $DatabaseUrl --no-owner --no-acl -f $dumpFile 2>&1
+pg_dump $DatabaseUrl --no-owner --no-acl --exclude-table-data=public.refresh_tokens -f $dumpFile 2>&1
 if ($LASTEXITCODE -ne 0) { Write-Error "pg_dump failed"; exit 1 }
 
 gzip -f $dumpFile
 if ($LASTEXITCODE -ne 0) { Write-Error "gzip failed"; exit 1 }
+
+openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -pass env:BACKUP_ENCRYPTION_KEY -in "$dumpFile.gz" -out $archiveFile
+if ($LASTEXITCODE -ne 0) { Write-Error "openssl failed"; exit 1 }
+Remove-Item "$dumpFile.gz" -Force
 
 $fileSize = (Get-Item $archiveFile).Length
 $sizeMB = [math]::Round($fileSize / 1MB, 2)
@@ -105,7 +115,7 @@ finally {
 }
 
 # Cleanup old backups
-Get-ChildItem $BackupDir -Filter "*.gz" | Where-Object {
+Get-ChildItem $BackupDir -Filter "*.gz*" | Where-Object {
     $_.LastWriteTime -lt (Get-Date).AddDays(-$RetentionDays)
 } | Remove-Item -Force
 

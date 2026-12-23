@@ -14,6 +14,7 @@ import {
 } from '../../application/use-cases';
 import { ReactionType } from '../../domain/entities/reaction.entity';
 
+@UseGuards(TierGuard)
 @Controller('movies/reactions')
 export class MovieReactionController {
   constructor(

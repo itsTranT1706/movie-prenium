@@ -13,11 +13,12 @@ import {
   Post,
   Body,
   BadRequestException,
+  Inject,
 } from '@nestjs/common';
 import { Request } from 'express';
 import { NotificationService } from '../../application/services/notification.service';
 import { PushService } from '../../application/services/push.service';
-import { TokenPayload } from '@/modules/auth/domain';
+import { TOKEN_SERVICE, TokenPayload, TokenServicePort } from '@/modules/auth/domain';
 import { Observable } from 'rxjs';
 import { filter, map } from 'rxjs/operators';
 
@@ -26,6 +27,8 @@ export class NotificationController {
   constructor(
     private readonly notificationService: NotificationService,
     private readonly pushService: PushService,
+    @Inject(TOKEN_SERVICE)
+    private readonly tokenService: TokenServicePort,
   ) {}
 
   /** The app sends its FCM token after login and whenever Firebase rotates it. */
@@ -51,6 +54,12 @@ export class NotificationController {
     if (!token) throw new BadRequestException('token is required');
     await this.pushService.removeToken(req.user.userId, token);
     return { success: true };
+  }
+
+  /** For browsers: EventSource cannot send headers, so it opens `live` with this 60-second ticket in the URL. */
+  @Post('ticket')
+  createTicket(@Req() req: Request & { user: TokenPayload }) {
+    return { success: true, data: { ticket: this.tokenService.generateStreamTicket(req.user) } };
   }
 
   @Sse('live')

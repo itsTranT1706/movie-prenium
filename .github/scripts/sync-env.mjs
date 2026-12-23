@@ -117,6 +117,11 @@ async function syncVercel() {
 }
 
 async function main() {
+  // Render's PUT replaces the whole list, so an unset secret would wipe the live value.
+  if (!process.env.ENV_RENDER_SERVER_API_KEY) {
+    throw new Error('SERVER_API_KEY secret is not set: syncing now would break every premium page');
+  }
+
   console.log('\n  ── Environment Variable Sync ──\n');
 
   if (TARGET === 'backend' || TARGET === 'both') {

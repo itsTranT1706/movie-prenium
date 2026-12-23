@@ -9,6 +9,11 @@ import { CuratedListController } from '@/modules/curated-list/infrastructure/con
 import { CuratedMovieController } from '@/modules/curated-movie/infrastructure/controllers/curated-movie.controller';
 import { TopBannerController } from '@/modules/top-banner/infrastructure/controllers/top-banner.controller';
 import { SkipIntroController } from '@/modules/skip-intro/infrastructure/controllers/skip-intro.controller';
+import { RecommendationController } from '@/modules/recommendation/infrastructure/controllers/recommendation.controller';
+import { StreamingController } from '@/modules/streaming/infrastructure/controllers/streaming.controller';
+import { WatchTogetherController } from '@/modules/watch-together/infrastructure/controllers/watch-together.controller';
+import { CommentController } from '@/modules/comment/infrastructure/controllers/comment.controller';
+import { MovieReactionController } from '@/modules/movie/infrastructure/controllers/movie-reaction.controller';
 
 type Handler = (...args: unknown[]) => unknown;
 
@@ -35,6 +40,11 @@ describe('premium catalog routes are enforced by the backend', () => {
     CuratedMovieController,
     TopBannerController,
     SkipIntroController,
+    RecommendationController,
+    StreamingController,
+    WatchTogetherController,
+    CommentController,
+    MovieReactionController,
   ];
 
   describe.each(controllers.map((c) => [c.name, c] as const))('%s', (_name, controller) => {

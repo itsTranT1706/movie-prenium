@@ -24,6 +24,7 @@ import { getRandomImage } from '@/shared/lib/utils/image-utils';
 import { getYouTubeVideoId } from '@/shared/lib/utils/youtube';
 import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
 import { cn } from '@/shared/lib/utils';
+import { decodeEntities } from '@/shared/lib/utils/html-text';
 
 import { useRef } from 'react';
 import { motion, useScroll, useTransform, AnimatePresence } from 'framer-motion';
@@ -517,18 +518,15 @@ export function MovieDetailClient({
                                     {movie.director && (
                                         <div className="text-gray-400 flex gap-1">
                                             <span className="text-gray-500 shrink-0">Đạo diễn:</span>
-                                            <span className="text-white" dangerouslySetInnerHTML={{ __html: movie.director }} />
+                                            <span className="text-white">{decodeEntities(String(movie.director))}</span>
                                         </div>
                                     )}
                                     {movie.cast && (
                                         <div className="text-gray-400 flex gap-1">
                                             <span className="text-gray-500 shrink-0">Diễn viên:</span>
-                                            <span
-                                                className="text-white"
-                                                dangerouslySetInnerHTML={{
-                                                    __html: Array.isArray(movie.cast) ? movie.cast.join(', ') : movie.cast
-                                                }}
-                                            />
+                                            <span className="text-white">
+                                                {decodeEntities(Array.isArray(movie.cast) ? movie.cast.join(', ') : String(movie.cast))}
+                                            </span>
                                         </div>
                                     )}
                                 </div>
@@ -638,18 +636,15 @@ export function MovieDetailClient({
                                     {movie.director && (
                                         <div className="text-gray-400 flex gap-1">
                                             <span className="text-gray-500 shrink-0">Đạo diễn:</span>
-                                            <span className="text-white" dangerouslySetInnerHTML={{ __html: movie.director }} />
+                                            <span className="text-white">{decodeEntities(String(movie.director))}</span>
                                         </div>
                                     )}
                                     {movie.cast && (
                                         <div className="text-gray-400 flex gap-1">
                                             <span className="text-gray-500 shrink-0">Diễn viên:</span>
-                                            <span
-                                                className="text-white"
-                                                dangerouslySetInnerHTML={{
-                                                    __html: Array.isArray(movie.cast) ? movie.cast.join(', ') : movie.cast
-                                                }}
-                                            />
+                                            <span className="text-white">
+                                                {decodeEntities(Array.isArray(movie.cast) ? movie.cast.join(', ') : String(movie.cast))}
+                                            </span>
                                         </div>
                                     )}
                                 </div>

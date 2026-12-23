@@ -32,6 +32,7 @@ import {
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { UserEventType, USER_EVENT_CREATED, userEventPayload } from '@/modules/user-event/constants';
 
+@UseGuards(TierGuard)
 @Controller('comments')
 export class CommentController {
   constructor(

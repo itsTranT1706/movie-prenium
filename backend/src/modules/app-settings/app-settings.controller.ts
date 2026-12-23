@@ -38,7 +38,8 @@ export class AppSettingsController {
         cronEnvEnabled: this.config.get<string>('ENABLE_CRON_JOBS') === 'true',
         movieSyncCronEnv: process.env.MOVIE_SYNC_CRON || '*/15 * * * *',
         pushConfigured: !!this.config.get<string>('FIREBASE_SERVICE_ACCOUNT'),
-        telegramConfigured: !!this.config.get<string>('TELEGRAM_BOT_TOKEN') && !!this.config.get<string>('TELEGRAM_CHAT_ID'),
+        // The backup job refuses to run without an encryption key.
+        telegramConfigured: ['TELEGRAM_BOT_TOKEN', 'TELEGRAM_CHAT_ID', 'BACKUP_ENCRYPTION_KEY'].every((key) => !!this.config.get<string>(key)),
         lastBackup,
       },
     };

@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { v4 as uuidv4 } from 'uuid';
-import * as sharp from 'sharp';
+import sharpModule = require('sharp');
 import { B2Service } from '../../shared/infrastructure/b2/b2.service';
 import {
   ImageKind,
@@ -10,6 +10,12 @@ import {
 } from '../../shared/infrastructure/cdn/cdn.util';
 import { PrismaService } from '../../shared/infrastructure/prisma/prisma.service';
 import { OnEvent } from '@nestjs/event-emitter';
+
+// Under require() sharp exports the function itself, but its typings describe a default export.
+const sharp = sharpModule as unknown as typeof sharpModule.default;
+
+/** A small file can decode to a huge bitmap; 50 MP covers phone cameras. */
+const MAX_UPLOAD_PIXELS = 50_000_000;
 
 @Injectable()
 export class ImageService {
@@ -31,7 +37,7 @@ export class ImageService {
         `Processing image: ${file.originalname} (${file.size} bytes)`,
       );
 
-      const webpBuffer = await sharp(file.buffer)
+      const webpBuffer = await sharp(file.buffer, { limitInputPixels: MAX_UPLOAD_PIXELS })
         .webp({ quality: 80, effort: 4 })
         .toBuffer();
 

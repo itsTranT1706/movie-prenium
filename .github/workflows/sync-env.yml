@@ -65,9 +65,12 @@ jobs:
           ENV_RENDER_ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
           ENV_RENDER_UPSTASH_REDIS_REST_URL: ${{ secrets.UPSTASH_REDIS_REST_URL }}
           ENV_RENDER_UPSTASH_REDIS_REST_TOKEN: ${{ secrets.UPSTASH_REDIS_REST_TOKEN }}
+          # Must be the same value on both sides, or every server-rendered premium page is a 404.
+          ENV_RENDER_SERVER_API_KEY: ${{ secrets.SERVER_API_KEY }}
           ENV_RENDER_NODE_ENV: ${{ vars.NODE_ENV }}
 
           # ─── Frontend (Vercel) ───
+          ENV_VERCEL_SERVER_API_KEY: ${{ secrets.SERVER_API_KEY }}
           ENV_VERCEL_NEXT_PUBLIC_API_URL: ${{ secrets.NEXT_PUBLIC_API_URL }}
           ENV_VERCEL_NEXT_PUBLIC_AGORA_APP_ID: ${{ secrets.NEXT_PUBLIC_AGORA_APP_ID }}
           ENV_VERCEL_NEXT_PUBLIC_SENTRY_DSN: ${{ secrets.NEXT_PUBLIC_SENTRY_DSN }}
