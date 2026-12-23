@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { fetchSubtitleText } from '@/shared/lib/api/subtitle-text';
 import { parseSRT, findCueByTime } from '@/shared/lib/subtitle-utils';
 
 interface UseSubtitleStateProps {
@@ -102,9 +103,7 @@ export const useSubtitleState = ({
   useEffect(() => {
     const defaultSub = dbSubtitles.find(s => s.isDefault);
     if (defaultSub?.id && !subtitleCacheRef.current.has(defaultSub.id)) {
-      const proxyUrl = `/api/v1/subtitles/proxy/${defaultSub.id}`;
-      fetch(proxyUrl)
-        .then(res => res.text())
+      fetchSubtitleText(defaultSub.id)
         .then(text => {
           const cues = parseSRT(text);
           subtitleCacheRef.current.set(defaultSub.id, cues);
@@ -121,10 +120,8 @@ export const useSubtitleState = ({
       return;
     }
 
-    const proxyUrl = `/api/v1/subtitles/proxy/${sub.id}`;
     setIsLoadingSubtitle(true);
-    fetch(proxyUrl)
-      .then(res => res.text())
+    fetchSubtitleText(sub.id)
       .then(text => {
         const cues = parseSRT(text);
         setSubtitleCues(cues);

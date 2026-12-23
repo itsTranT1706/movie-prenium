@@ -73,7 +73,9 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
       const hasTierGuard =
         classGuards.includes(TierGuard) || handlerGuards.includes(TierGuard);
 
-      if (hasTierGuard) {
+      // Strangers see 404. A client that did send a token gets 401, its cue to refresh an expired one.
+      const sentToken = Boolean(context.switchToHttp().getRequest().headers?.authorization);
+      if (hasTierGuard && !sentToken) {
         throw new NotFoundException();
       }
 

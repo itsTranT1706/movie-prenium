@@ -4,6 +4,8 @@
 export interface TokenServicePort {
   generateAccessToken(payload: TokenPayload): string;
   generateRefreshToken(payload: TokenPayload): string;
+  /** Short-lived token that opens the notification stream and nothing else, safe to put in a URL. */
+  generateStreamTicket(payload: TokenPayload): string;
   verifyAccessToken(token: string): TokenPayload | null;
   verifyRefreshToken(token: string): TokenPayload | null;
   /** @deprecated use verifyAccessToken */
@@ -15,6 +17,10 @@ export interface TokenPayload {
   email: string;
   sessionId: string;
   rememberMe?: boolean;
+  /** Set only on single-purpose tokens; an access token has none. */
+  purpose?: string;
 }
+
+export const STREAM_TICKET = 'stream';
 
 export const TOKEN_SERVICE = Symbol('TOKEN_SERVICE');

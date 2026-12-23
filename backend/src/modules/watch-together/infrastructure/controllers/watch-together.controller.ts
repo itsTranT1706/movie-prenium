@@ -22,6 +22,7 @@ import { GetPublicRoomsUseCase } from '../../application/use-cases/get-public-ro
 import { GetMyRoomsUseCase } from '../../application/use-cases/get-my-rooms.use-case';
 import { DeleteRoomUseCase } from '../../application/use-cases/delete-room.use-case';
 
+@UseGuards(TierGuard)
 @Controller('watch-together')
 export class WatchTogetherController {
   constructor(

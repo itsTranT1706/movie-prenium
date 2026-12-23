@@ -2,6 +2,7 @@ import { Controller, Get, Param, Req, UseGuards } from '@nestjs/common';
 import { TierGuard } from '@/shared/infrastructure/auth/guards';
 import { GetStreamUseCase } from '../../application';
 
+@UseGuards(TierGuard)
 @Controller('streaming')
 export class StreamingController {
   constructor(private readonly getStreamUseCase: GetStreamUseCase) {}

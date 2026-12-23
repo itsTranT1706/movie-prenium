@@ -5,11 +5,14 @@ import {
   PASSWORD_SERVICE,
   PasswordServicePort,
 } from '@/modules/auth/domain/ports';
+import { SessionRevocationService } from '@/shared/infrastructure/auth/session-revocation.service';
 
 export interface ChangePasswordInput {
   userId: string;
   currentPassword: string;
   newPassword: string;
+  /** Session that asked: it stays signed in, every other device is signed out. */
+  currentSessionId?: string;
 }
 
 /**
@@ -23,6 +26,7 @@ export class ChangePasswordUseCase {
     private readonly userRepository: UserRepositoryPort,
     @Inject(PASSWORD_SERVICE)
     private readonly passwordService: PasswordServicePort,
+    private readonly sessions: SessionRevocationService,
   ) {}
 
   async execute(input: ChangePasswordInput): Promise<Result<void>> {
@@ -50,6 +54,9 @@ export class ChangePasswordUseCase {
 
     // Persist changes via repository
     await this.userRepository.update(user);
+
+    // Whoever knew the old password must not keep a live session.
+    await this.sessions.revokeAll(input.userId, input.currentSessionId);
 
     return Result.ok(undefined);
   }

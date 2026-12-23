@@ -23,7 +23,7 @@ export class SubtitleController {
 
   @Post('upload')
   @Roles('ADMIN')
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 5 * 1024 * 1024, files: 1 } }))
   async uploadSubtitle(
     @UploadedFile() file: Express.Multer.File,
     @Body('movieId') movieId: string,

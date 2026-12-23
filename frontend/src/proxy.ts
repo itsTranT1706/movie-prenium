@@ -22,7 +22,7 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-    // Pages only: skip Next internals, the API rewrite and static files. Static files are matched by their extension
-    // list, not by "has a dot", so a page whose slug contains a dot is still gated.
-    matcher: ['/((?!_next/|api/|.*\\.(?:ico|png|jpe?g|gif|svg|webp|avif|mp3|mp4|webm|woff2?|ttf|txt|xml|json|webmanifest|map)$).*)'],
+    // Pages only: skip Next internals, the API rewrite and the files of /public, which sit at the root or in the two
+    // folders named here. Never skip by extension alone: "/movies/<slug>.tmdb.1.json" is a page.
+    matcher: ['/((?!_next/|api/|pulse-phephim/|rate/|[^/]+\\.(?:ico|png|jpe?g|gif|svg|webp|avif|mp3|mp4|webm|woff2?|ttf|txt|xml|json|webmanifest|map)$).*)'],
 };
