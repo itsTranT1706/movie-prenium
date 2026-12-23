@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { Plus, Settings2, Loader2 } from 'lucide-react';
+import { Plus, Loader2 } from 'lucide-react';
 import { AdminEmpty, AdminModal, AdminPageHeader } from '@/features/admin/components/admin-ui';
 import { Badge } from '@/features/admin/ui/badge';
 import { Button } from '@/features/admin/ui/button';
@@ -170,9 +170,6 @@ export default function AdminReviewsListPage() {
                 description="Sắp xếp các khối layout và bài viết trên trang chủ PheREVIEWS."
                 actions={
                     <>
-                        <Button variant="outline" size="icon" aria-label="Cài đặt">
-                            <Settings2 />
-                        </Button>
                         <Button nativeButton={false} render={<Link href="/admin/reviews/new" />}>
                             <Plus />
                             Viết bài mới

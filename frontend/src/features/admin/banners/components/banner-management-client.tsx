@@ -49,7 +49,7 @@ export function BannerManagementClient() {
         try {
             setIsLoading(true);
             setIsError(false);
-            const response = await apiClient.request<AdminTopBanner[]>('/top-banners');
+            const response = await apiClient.request<AdminTopBanner[]>('/top-banners/admin');
             if (response.success && response.data) {
                 // Sort by order
                 const sorted = response.data.sort((a, b) => a.order - b.order);

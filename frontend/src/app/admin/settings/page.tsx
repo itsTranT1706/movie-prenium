@@ -1,16 +1,11 @@
 'use client';
 
-/**
- * Settings screen (mockup). Values live in local state only; nothing is read from
- * or saved to the backend. Fields mirror real switches the system has today
- * (ENABLE_CRON_JOBS, movie-sync schedule, Telegram backup, watch reminder) so the
- * screen can be wired to an API later without changing its shape.
- */
-
-import { useState } from 'react';
-import { Bell, CloudUpload, Database, Globe, RefreshCw, Save, Shield } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Bell, CloudUpload, Database, Globe, Loader2, RefreshCw, Save } from 'lucide-react';
+import { toast } from 'sonner';
+import { apiClient } from '@/shared/lib/api';
 import { AdminNotice, AdminPageHeader, StatusLabel } from '@/features/admin/components/admin-ui';
-import { Badge } from '@/features/admin/ui/badge';
+import { settingsService, type AppSettings, type SettingsResponse } from '@/features/admin/settings/api/settings.service';
 import { Button } from '@/features/admin/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/features/admin/ui/card';
 import {
@@ -25,7 +20,6 @@ import { Input } from '@/features/admin/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/features/admin/ui/select';
 import { Switch } from '@/features/admin/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/features/admin/ui/tabs';
-import { Textarea } from '@/features/admin/ui/textarea';
 
 /** One row: label + description on the left, control on the right. */
 function SettingRow({
@@ -75,90 +69,153 @@ function Section({
     );
 }
 
-const SYNC_SCHEDULES = [
-    { value: '15m', label: 'Mỗi 15 phút' },
-    { value: '1h', label: 'Mỗi giờ' },
-    { value: '6h', label: 'Mỗi 6 giờ' },
-    { value: '1d', label: 'Mỗi ngày lúc 03:00' },
-];
-
-const BACKUP_SCHEDULES = [
+const BACKUP_SCHEDULES: { value: AppSettings['backupSchedule']; label: string }[] = [
     { value: 'off', label: 'Tắt' },
-    { value: 'daily', label: 'Hằng ngày' },
+    { value: 'daily', label: 'Hằng ngày lúc 07:00' },
     { value: 'weekly', label: 'Hằng tuần, Chủ nhật 07:00' },
 ];
 
-export default function AdminSettingsPage() {
-    const [s, setS] = useState({
-        siteName: 'PhePhim',
-        siteDescription: 'Xem phim online chất lượng cao, Vietsub, thuyết minh.',
-        supportEmail: 'support@phephim.com',
-        maintenance: false,
-        allowSignup: true,
-        requireActivation: true,
-        cronEnabled: false,
-        syncSchedule: '6h',
-        syncPages: '3',
-        uploadImagesToB2: true,
-        reminderEnabled: true,
-        reminderHour: '09:00',
-        pushEnabled: true,
-        newEpisodeAlerts: true,
-        weeklyDigest: false,
-        recaptcha: true,
-        maxDevices: '3',
-        sessionDays: '30',
-        backupSchedule: 'weekly',
-        backupChunkMb: '45',
-    });
-    const [dirty, setDirty] = useState(false);
+const BACKUP_STATUS = {
+    SUCCESS: { tone: 'positive', label: 'Lần gần nhất thành công' },
+    FAILED: { tone: 'negative', label: 'Lần gần nhất bị lỗi' },
+    RUNNING: { tone: 'running', label: 'Đang sao lưu' },
+} as const;
 
-    const set = <K extends keyof typeof s>(key: K, value: (typeof s)[K]) => {
-        setS((prev) => ({ ...prev, [key]: value }));
-        setDirty(true);
+/** Same limits as UpdateSettingsDto in the backend. */
+const LIMITS = { sessionDays: [1, 90], backupChunkMb: [5, 49] } as const;
+type NumberKey = keyof typeof LIMITS;
+
+const isValid = (key: NumberKey, value: number) => Number.isInteger(value) && value >= LIMITS[key][0] && value <= LIMITS[key][1];
+
+export default function AdminSettingsPage() {
+    const [saved, setSaved] = useState<SettingsResponse | null>(null);
+    const [draft, setDraft] = useState<AppSettings | null>(null);
+    const [error, setError] = useState<string | null>(null);
+    const [saving, setSaving] = useState(false);
+    const [backingUp, setBackingUp] = useState(false);
+
+    useEffect(() => {
+        settingsService.getSettings().then((res) => {
+            if (res.success && res.data) {
+                setSaved(res.data);
+                setDraft(res.data.settings);
+            } else {
+                setError(res.error || 'Lỗi kết nối server');
+            }
+        });
+    }, []);
+
+    if (!saved || !draft) {
+        return (
+            <div className="space-y-6">
+                <AdminPageHeader title="Cài đặt" />
+                {error ? (
+                    <AdminNotice tone="negative" title="Không tải được cài đặt">
+                        {error}
+                    </AdminNotice>
+                ) : (
+                    <div className="flex items-center justify-center gap-2 py-24 text-sm text-ad-muted-foreground">
+                        <Loader2 className="size-4 animate-spin" />
+                        Đang tải cài đặt
+                    </div>
+                )}
+            </div>
+        );
+    }
+
+    const { status } = saved;
+    const changedKeys = (Object.keys(draft) as (keyof AppSettings)[]).filter((key) => draft[key] !== saved.settings[key]);
+    const valid = (Object.keys(LIMITS) as NumberKey[]).every((key) => isValid(key, draft[key]));
+    const set = <K extends keyof AppSettings>(key: K, value: AppSettings[K]) => setDraft({ ...draft, [key]: value });
+
+    const syncSchedules: { value: AppSettings['movieSyncSchedule']; label: string }[] = [
+        { value: 'env', label: `Theo server (${status.movieSyncCronEnv})` },
+        { value: '15m', label: 'Mỗi 15 phút' },
+        { value: '1h', label: 'Mỗi giờ' },
+        { value: '6h', label: 'Mỗi 6 giờ' },
+        { value: '1d', label: 'Mỗi ngày lúc 03:00' },
+    ];
+
+    const handleSave = async () => {
+        setSaving(true);
+        const res = await settingsService.updateSettings(Object.fromEntries(changedKeys.map((key) => [key, draft[key]])));
+        setSaving(false);
+        if (res.success && res.data) {
+            setSaved(res.data);
+            setDraft(res.data.settings);
+            toast.success('Đã lưu cài đặt');
+        } else {
+            toast.error(res.error || 'Không lưu được cài đặt');
+        }
     };
+
+    const handleBackup = async () => {
+        setBackingUp(true);
+        const res = await apiClient.triggerBackupTelegram();
+        setBackingUp(false);
+        if (res.success) toast.success('Đã sao lưu và gửi sang Telegram');
+        else toast.error('Sao lưu thất bại. Xem log server để biết chi tiết.');
+        const latest = await settingsService.getSettings();
+        // Only the status: the form may hold unsaved changes.
+        if (latest.success && latest.data) setSaved(latest.data);
+    };
+
+    const numberField = (key: NumberKey, label: string, hint: string) => (
+        <Field data-invalid={!isValid(key, draft[key])}>
+            <FieldLabel htmlFor={key}>{label}</FieldLabel>
+            <Input
+                id={key}
+                type="number"
+                min={LIMITS[key][0]}
+                max={LIMITS[key][1]}
+                className="font-admin-mono"
+                value={Number.isNaN(draft[key]) ? '' : draft[key]}
+                onChange={(e) => set(key, e.target.valueAsNumber)}
+                aria-invalid={!isValid(key, draft[key])}
+            />
+            <FieldDescription>
+                {hint} Từ {LIMITS[key][0]} tới {LIMITS[key][1]}.
+            </FieldDescription>
+        </Field>
+    );
+
+    const toggle = (key: { [K in keyof AppSettings]: AppSettings[K] extends boolean ? K : never }[keyof AppSettings], label: string, description?: string) => (
+        <SettingRow id={key} label={label} description={description}>
+            <Switch id={key} checked={draft[key]} onCheckedChange={(v) => set(key, v)} />
+        </SettingRow>
+    );
 
     const saveBar = (
         <>
-            <Button variant="ghost" disabled={!dirty} onClick={() => setDirty(false)}>
+            <Button variant="ghost" disabled={changedKeys.length === 0 || saving} onClick={() => setDraft(saved.settings)}>
                 Huỷ thay đổi
             </Button>
-            <Button disabled title="Mockup: chưa nối API lưu cài đặt">
-                <Save />
+            <Button disabled={changedKeys.length === 0 || !valid || saving} onClick={handleSave}>
+                {saving ? <Loader2 className="animate-spin" /> : <Save />}
                 Lưu
             </Button>
         </>
     );
 
+    const backup = status.lastBackup;
+
     return (
         <div className="space-y-6">
-            <AdminPageHeader
-                title="Cài đặt"
-                description="Cấu hình chung của hệ thống, đồng bộ phim, thông báo, bảo mật và sao lưu."
-                actions={
-                    <Badge variant="outline" className="h-7 px-2.5 text-ad-muted-foreground">
-                        Mockup, chưa lưu được
-                    </Badge>
-                }
-            />
+            <AdminPageHeader title="Cài đặt" description="Tài khoản, đồng bộ phim, thông báo và sao lưu. Thay đổi có hiệu lực trong vòng 30 giây." />
 
             <Tabs defaultValue="general" className="gap-6">
                 <TabsList variant="line" className="w-full justify-start border-b *:data-[slot=tabs-trigger]:flex-none *:data-[slot=tabs-trigger]:px-3">
                     <TabsTrigger value="general">
                         <Globe />
-                        Chung
+                        Tài khoản
                     </TabsTrigger>
                     <TabsTrigger value="sync">
                         <RefreshCw />
-                        Đồng bộ và cron
+                        Đồng bộ phim
                     </TabsTrigger>
                     <TabsTrigger value="notifications">
                         <Bell />
                         Thông báo
-                    </TabsTrigger>
-                    <TabsTrigger value="security">
-                        <Shield />
-                        Bảo mật
                     </TabsTrigger>
                     <TabsTrigger value="backup">
                         <Database />
@@ -167,145 +224,100 @@ export default function AdminSettingsPage() {
                 </TabsList>
 
                 <TabsContent value="general" className="space-y-6">
-                    <Section title="Thông tin trang" description="Hiện trên tiêu đề trình duyệt, kết quả tìm kiếm và email." footer={saveBar}>
-                        <Field>
-                            <FieldLabel htmlFor="siteName">Tên trang</FieldLabel>
-                            <Input id="siteName" value={s.siteName} onChange={(e) => set('siteName', e.target.value)} />
-                        </Field>
-                        <Field>
-                            <FieldLabel htmlFor="siteDescription">Mô tả</FieldLabel>
-                            <Textarea id="siteDescription" value={s.siteDescription} onChange={(e) => set('siteDescription', e.target.value)} />
-                            <FieldDescription>Khoảng 150 ký tự, dùng cho thẻ meta description.</FieldDescription>
-                        </Field>
-                        <Field>
-                            <FieldLabel htmlFor="supportEmail">Email hỗ trợ</FieldLabel>
-                            <Input id="supportEmail" type="email" value={s.supportEmail} onChange={(e) => set('supportEmail', e.target.value)} />
-                        </Field>
-                    </Section>
-
-                    <Section title="Truy cập" footer={saveBar}>
-                        <SettingRow id="maintenance" label="Chế độ bảo trì" description="Người dùng thường thấy trang bảo trì. Quản trị viên vẫn vào được.">
-                            <Switch id="maintenance" checked={s.maintenance} onCheckedChange={(v) => set('maintenance', v)} />
-                        </SettingRow>
+                    <Section title="Đăng ký và đăng nhập" footer={saveBar}>
+                        {toggle('allowSignup', 'Cho phép đăng ký mới', 'Khi tắt, người chưa có tài khoản không tạo được tài khoản. Người cũ vẫn đăng nhập bình thường.')}
                         <FieldSeparator />
-                        <SettingRow id="allowSignup" label="Cho phép đăng ký mới">
-                            <Switch id="allowSignup" checked={s.allowSignup} onCheckedChange={(v) => set('allowSignup', v)} />
-                        </SettingRow>
-                        <FieldSeparator />
-                        <SettingRow id="requireActivation" label="Yêu cầu kích hoạt PRO để xem phim" description="Tài khoản chưa kích hoạt chỉ xem được trang chủ và trang giới thiệu.">
-                            <Switch id="requireActivation" checked={s.requireActivation} onCheckedChange={(v) => set('requireActivation', v)} />
-                        </SettingRow>
+                        <div className="max-w-xs">
+                            {numberField('sessionDays', 'Giữ đăng nhập (ngày)', 'Áp dụng từ lần đăng nhập hoặc làm mới phiên kế tiếp.')}
+                        </div>
                     </Section>
                 </TabsContent>
 
                 <TabsContent value="sync" className="space-y-6">
-                    {!s.cronEnabled && (
-                        <AdminNotice tone="neutral" title="Các job định kỳ đang tắt">
-                            Tương ứng biến môi trường ENABLE_CRON_JOBS=false. Đồng bộ phim và nhắc xem tiếp sẽ không tự chạy.
+                    {!status.cronEnvEnabled && (
+                        <AdminNotice tone="neutral" title="Đồng bộ tự động đang bị khoá ở server">
+                            Biến môi trường ENABLE_CRON_JOBS khác true nên lịch bên dưới không chạy, dù công tắc đang bật. Nút “Quét phim ngay” ở trang Cron job vẫn dùng được.
                         </AdminNotice>
                     )}
-                    <Section title="Job định kỳ" description="Bật tắt toàn bộ cron và lịch đồng bộ phim từ KKPhim." footer={saveBar}>
-                        <SettingRow id="cronEnabled" label="Bật cron job" description="Mỗi lần đồng bộ ghi DB và tải ảnh lên B2, tính vào băng thông của server.">
-                            <Switch id="cronEnabled" checked={s.cronEnabled} onCheckedChange={(v) => set('cronEnabled', v)} />
-                        </SettingRow>
+                    <Section title="Đồng bộ phim từ KKPhim" footer={saveBar}>
+                        {toggle('movieSyncEnabled', 'Tự động đồng bộ phim', 'Mỗi lần đồng bộ ghi DB và tải ảnh lên B2, tính vào băng thông của server.')}
                         <FieldSeparator />
-                        <div className="grid gap-6 sm:grid-cols-2">
-                            <Field>
-                                <FieldLabel>Lịch đồng bộ phim</FieldLabel>
-                                <Select items={SYNC_SCHEDULES} value={s.syncSchedule} onValueChange={(v) => v && set('syncSchedule', v)} disabled={!s.cronEnabled}>
-                                    <SelectTrigger className="w-full">
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {SYNC_SCHEDULES.map((o) => (
-                                            <SelectItem key={o.value} value={o.value}>
-                                                {o.label}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                            </Field>
-                            <Field>
-                                <FieldLabel htmlFor="syncPages">Số trang quét mỗi lần</FieldLabel>
-                                <Input id="syncPages" type="number" min={1} max={20} className="font-admin-mono" value={s.syncPages} onChange={(e) => set('syncPages', e.target.value)} disabled={!s.cronEnabled} />
-                            </Field>
-                        </div>
-                        <SettingRow id="uploadImagesToB2" label="Tải poster và backdrop lên B2" description="Tắt để giữ link ảnh gốc và tiết kiệm băng thông.">
-                            <Switch id="uploadImagesToB2" checked={s.uploadImagesToB2} onCheckedChange={(v) => set('uploadImagesToB2', v)} />
-                        </SettingRow>
-                    </Section>
-
-                    <Section title="Nhắc xem tiếp" description="Gửi thông báo cho người bỏ dở phim từ 5 tới 10 ngày." footer={saveBar}>
-                        <SettingRow id="reminderEnabled" label="Bật nhắc xem tiếp">
-                            <Switch id="reminderEnabled" checked={s.reminderEnabled} onCheckedChange={(v) => set('reminderEnabled', v)} />
-                        </SettingRow>
                         <Field className="max-w-xs">
-                            <FieldLabel htmlFor="reminderHour">Giờ gửi (giờ Việt Nam)</FieldLabel>
-                            <Input id="reminderHour" type="time" className="font-admin-mono" value={s.reminderHour} onChange={(e) => set('reminderHour', e.target.value)} disabled={!s.reminderEnabled} />
+                            <FieldLabel htmlFor="movieSyncSchedule">Lịch chạy</FieldLabel>
+                            <Select
+                                items={syncSchedules}
+                                value={draft.movieSyncSchedule}
+                                onValueChange={(v) => v && set('movieSyncSchedule', v)}
+                                disabled={!draft.movieSyncEnabled}
+                            >
+                                <SelectTrigger id="movieSyncSchedule" className="w-full">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {syncSchedules.map((o) => (
+                                        <SelectItem key={o.value} value={o.value}>
+                                            {o.label}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                            <FieldDescription>Giờ Việt Nam, trừ lựa chọn “Theo server”.</FieldDescription>
                         </Field>
                     </Section>
                 </TabsContent>
 
                 <TabsContent value="notifications" className="space-y-6">
-                    <Section title="Kênh gửi" footer={saveBar}>
-                        <SettingRow id="pushEnabled" label="Thông báo đẩy trên app" description="Qua Firebase Cloud Messaging.">
-                            <Switch id="pushEnabled" checked={s.pushEnabled} onCheckedChange={(v) => set('pushEnabled', v)} />
-                        </SettingRow>
+                    {!status.pushConfigured && (
+                        <AdminNotice tone="neutral" title="Chưa cấu hình Firebase">
+                            Server thiếu FIREBASE_SERVICE_ACCOUNT nên không gửi được thông báo đẩy. Thông báo trong ứng dụng vẫn hoạt động.
+                        </AdminNotice>
+                    )}
+                    <Section title="Thông báo" footer={saveBar}>
+                        {toggle('pushEnabled', 'Thông báo đẩy trên app', 'Qua Firebase Cloud Messaging. Khi tắt, thông báo chỉ hiện trong ứng dụng.')}
                         <FieldSeparator />
-                        <SettingRow id="newEpisodeAlerts" label="Báo tập mới" description="Gửi cho người đã bật chuông ở phim đó.">
-                            <Switch id="newEpisodeAlerts" checked={s.newEpisodeAlerts} onCheckedChange={(v) => set('newEpisodeAlerts', v)} />
-                        </SettingRow>
+                        {toggle('newEpisodeAlerts', 'Báo tập mới', 'Gửi cho người đã bật chuông và người đang xem dở phim đó.')}
                         <FieldSeparator />
-                        <SettingRow id="weeklyDigest" label="Bản tin phim mới hằng tuần" description="Email tổng hợp phim mới vào sáng thứ Hai.">
-                            <Switch id="weeklyDigest" checked={s.weeklyDigest} onCheckedChange={(v) => set('weeklyDigest', v)} />
-                        </SettingRow>
-                    </Section>
-                </TabsContent>
-
-                <TabsContent value="security" className="space-y-6">
-                    <Section title="Đăng nhập và phiên" footer={saveBar}>
-                        <SettingRow id="recaptcha" label="reCAPTCHA khi đăng nhập và đăng ký">
-                            <Switch id="recaptcha" checked={s.recaptcha} onCheckedChange={(v) => set('recaptcha', v)} />
-                        </SettingRow>
-                        <FieldSeparator />
-                        <div className="grid gap-6 sm:grid-cols-2">
-                            <Field>
-                                <FieldLabel htmlFor="maxDevices">Số thiết bị tối đa mỗi tài khoản</FieldLabel>
-                                <Input id="maxDevices" type="number" min={1} className="font-admin-mono" value={s.maxDevices} onChange={(e) => set('maxDevices', e.target.value)} />
-                            </Field>
-                            <Field>
-                                <FieldLabel htmlFor="sessionDays">Giữ đăng nhập (ngày)</FieldLabel>
-                                <Input id="sessionDays" type="number" min={1} className="font-admin-mono" value={s.sessionDays} onChange={(e) => set('sessionDays', e.target.value)} />
-                                <FieldDescription>Áp dụng khi người dùng chọn “Ghi nhớ đăng nhập”.</FieldDescription>
-                            </Field>
-                        </div>
+                        {toggle('watchReminderEnabled', 'Nhắc xem tiếp', 'Gửi cho người bỏ dở phim từ 5 tới 10 ngày.')}
                     </Section>
                 </TabsContent>
 
                 <TabsContent value="backup" className="space-y-6">
+                    {!status.telegramConfigured && (
+                        <AdminNotice tone="neutral" title="Chưa cấu hình Telegram">
+                            Server thiếu TELEGRAM_BOT_TOKEN hoặc TELEGRAM_CHAT_ID nên không sao lưu được.
+                        </AdminNotice>
+                    )}
                     <Section
                         title="Sao lưu DB sang Telegram"
                         description="pg_dump, nén gzip, chia nhỏ rồi gửi vào nhóm Telegram đã cấu hình."
                         footer={
                             <>
-                                <Button variant="outline" disabled title="Mockup">
-                                    <CloudUpload />
-                                    Sao lưu ngay
+                                <Button variant="outline" onClick={handleBackup} disabled={backingUp || !status.telegramConfigured}>
+                                    {backingUp ? <Loader2 className="animate-spin" /> : <CloudUpload />}
+                                    {backingUp ? 'Đang sao lưu' : 'Sao lưu ngay'}
                                 </Button>
                                 {saveBar}
                             </>
                         }
                     >
                         <div className="flex flex-wrap items-center gap-3 text-sm">
-                            <StatusLabel tone="positive">Lần gần nhất thành công</StatusLabel>
-                            <span className="font-admin-mono tabular-nums text-ad-muted-foreground">Chủ nhật 07:00 · 123,5 MB · 3 phần</span>
+                            {backup ? (
+                                <>
+                                    <StatusLabel tone={BACKUP_STATUS[backup.status].tone}>{BACKUP_STATUS[backup.status].label}</StatusLabel>
+                                    <span className="font-admin-mono tabular-nums text-ad-muted-foreground">
+                                        {new Date(backup.startedAt).toLocaleString('vi-VN')}
+                                    </span>
+                                </>
+                            ) : (
+                                <StatusLabel tone="neutral">Chưa ghi nhận lần sao lưu nào</StatusLabel>
+                            )}
                         </div>
                         <FieldSeparator />
                         <div className="grid gap-6 sm:grid-cols-2">
                             <Field>
-                                <FieldLabel>Lịch sao lưu</FieldLabel>
-                                <Select items={BACKUP_SCHEDULES} value={s.backupSchedule} onValueChange={(v) => v && set('backupSchedule', v)}>
-                                    <SelectTrigger className="w-full">
+                                <FieldLabel htmlFor="backupSchedule">Lịch sao lưu</FieldLabel>
+                                <Select items={BACKUP_SCHEDULES} value={draft.backupSchedule} onValueChange={(v) => v && set('backupSchedule', v)}>
+                                    <SelectTrigger id="backupSchedule" className="w-full">
                                         <SelectValue />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -316,13 +328,9 @@ export default function AdminSettingsPage() {
                                         ))}
                                     </SelectContent>
                                 </Select>
-                                <FieldDescription>Mỗi lần sao lưu tốn khoảng 125 MB băng thông ra ngoài.</FieldDescription>
+                                <FieldDescription>Giờ Việt Nam. Mỗi lần sao lưu tốn băng thông ra ngoài bằng cỡ file nén.</FieldDescription>
                             </Field>
-                            <Field>
-                                <FieldLabel htmlFor="backupChunkMb">Kích thước mỗi phần (MB)</FieldLabel>
-                                <Input id="backupChunkMb" type="number" min={5} max={49} className="font-admin-mono" value={s.backupChunkMb} onChange={(e) => set('backupChunkMb', e.target.value)} />
-                                <FieldDescription>Telegram giới hạn 50 MB mỗi file.</FieldDescription>
-                            </Field>
+                            {numberField('backupChunkMb', 'Kích thước mỗi phần (MB)', 'Telegram giới hạn 50 MB mỗi file.')}
                         </div>
                     </Section>
                 </TabsContent>

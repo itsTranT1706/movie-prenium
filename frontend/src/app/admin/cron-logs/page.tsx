@@ -106,8 +106,10 @@ export default function AdminCronLogsPage() {
     const totalExecutions = logs.length;
     const successExecutions = logs.filter(l => l.status === 'SUCCESS').length;
     const failedExecutions = logs.filter(l => l.status === 'FAILED').length;
-    const totalProcessed = logs.reduce((sum, l) => sum + (l.processedCount || 0), 0);
-    const totalAlerts = logs.reduce((sum, l) => sum + (l.alertCount || 0), 0);
+    // Bảng còn có job sao lưu và đồng bộ diễn viên; hai số này chỉ tính job quét phim.
+    const movieLogs = logs.filter(l => l.jobName === 'MovieSyncCron');
+    const totalProcessed = movieLogs.reduce((sum, l) => sum + (l.processedCount || 0), 0);
+    const totalAlerts = movieLogs.reduce((sum, l) => sum + (l.alertCount || 0), 0);
     const latestLog = logs[0] || null;
 
     const formatDuration = (ms: number | null) => {
@@ -163,7 +165,7 @@ export default function AdminCronLogsPage() {
         },
         {
             accessorKey: 'processedCount',
-            header: () => <span className="block text-right">Phim đã quét</span>,
+            header: () => <span className="block text-right">Đã xử lý</span>,
             cell: ({ row }) => <span className="block text-right font-admin-mono tabular-nums">{row.original.processedCount}</span>,
         },
         {
@@ -195,7 +197,7 @@ export default function AdminCronLogsPage() {
         <div className="space-y-6 pb-12">
             <AdminPageHeader
                 title="Cron job"
-                description="Lịch sử đồng bộ phim mới từ KKPhim và các thông báo tập mới đã gửi."
+                description="Lịch sử đồng bộ phim, đồng bộ diễn viên và sao lưu cơ sở dữ liệu."
                 actions={
                     <>
                         <Button variant="outline" onClick={() => fetchLogs()} disabled={loading || syncing}>

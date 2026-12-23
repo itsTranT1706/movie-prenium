@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import Link from 'next/link';
 import { motion } from 'framer-motion';
 import {
     Send,
@@ -16,11 +17,12 @@ import {
 } from 'lucide-react';
 import { cn } from '@/shared/lib/utils';
 import { apiClient } from '@/shared/lib/api';
-import { AdminEmpty, AdminPageHeader, StatusLabel, StatusDot } from '@/features/admin/components/admin-ui';
+import { AdminPageHeader, StatusLabel, StatusDot } from '@/features/admin/components/admin-ui';
 import { Avatar, AvatarFallback } from '@/features/admin/ui/avatar';
 import { Button } from '@/features/admin/ui/button';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle, CardAction } from '@/features/admin/ui/card';
-import { Badge } from '@/features/admin/ui/badge';
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/features/admin/ui/card';
+import { OnlineCard } from '@/features/admin/analytics/components/online-card';
+import { HourlyViewsCard } from '@/features/admin/analytics/components/hourly-views-card';
 
 type Stat = { name: string; value: string; change?: string; trend?: string };
 type Activity = { user: string; action: string; time: string; color?: string };
@@ -33,7 +35,7 @@ const KEY_STAT_NAME = 'Xem hôm nay';
 const PLACEHOLDER_STATS: Stat[] = [
     ...VIEW_STAT_NAMES,
     'Phim & Series',
-    'Người dùng active',
+    'Tổng người dùng',
     'Thời gian xem TB',
 ].map((name) => ({ name, value: '—' }));
 
@@ -67,7 +69,7 @@ const STAT_ICONS: Record<string, LucideIcon> = {
     'Xem tháng này': CalendarDays,
     'Xem năm nay': CalendarRange,
     'Phim & Series': Clapperboard,
-    'Người dùng active': Users,
+    'Tổng người dùng': Users,
     'Thời gian xem TB': Timer,
 };
 
@@ -200,7 +202,8 @@ export default function AdminOverviewPage() {
             </div>
 
             {/* Catalog and users */}
-            <div className="grid gap-6 sm:grid-cols-3">
+            <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-4">
+                <OnlineCard />
                 {libraryStats.map((stat) => (
                     <StatisticsCard key={stat.name} stat={stat} loading={isLoadingStats} />
                 ))}
@@ -208,25 +211,7 @@ export default function AdminOverviewPage() {
 
             {/* Views over time + recent activity */}
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:items-start">
-                <Card className="lg:col-span-2">
-                    <CardHeader>
-                        <CardTitle>Lượt xem theo giờ</CardTitle>
-                        <CardDescription>Hôm nay, 00:00 tới 23:59</CardDescription>
-                        <CardAction>
-                            <Badge variant="outline" className="font-normal text-ad-muted-foreground">
-                                Chưa có dữ liệu
-                            </Badge>
-                        </CardAction>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="flex h-60 flex-col items-center justify-center">
-                            <AdminEmpty
-                                title="Backend chưa ghi lượt xem theo giờ"
-                                description="Biểu đồ sẽ hiện ở đây khi có dữ liệu theo giờ. Tổng theo ngày, tháng, năm đã có ở trên."
-                            />
-                        </div>
-                    </CardContent>
-                </Card>
+                <HourlyViewsCard />
 
                 <Card>
                     <CardHeader>
@@ -270,7 +255,7 @@ export default function AdminOverviewPage() {
                         </ul>
                     </CardContent>
                     <CardFooter>
-                        <Button variant="outline" className="w-full">
+                        <Button variant="outline" className="w-full" nativeButton={false} render={<Link href="/admin/cron-logs" />}>
                             Xem tất cả nhật ký
                         </Button>
                     </CardFooter>
