@@ -16,6 +16,7 @@ import {
   RefreshTokenUseCase,
   LogoutUseCase,
   GetMeUseCase,
+  GetSessionUseCase,
   RegisterDto,
   LoginDto,
 } from '../../application';
@@ -46,6 +47,7 @@ export class AuthController {
     private readonly logoutUseCase: LogoutUseCase,
     private readonly getMeUseCase: GetMeUseCase,
     private readonly settings: AppSettingsService,
+    private readonly getSessionUseCase: GetSessionUseCase,
   ) {}
 
   /** `persistent` false gives a session cookie, gone when the browser closes. */
@@ -84,7 +86,7 @@ export class AuthController {
           gender: user.gender,
           role: user.role,
           tier: user.tier,
-          isActivated: user.tier === 'PRO' || user.role === 'ADMIN',
+          isActivated: user.isActivated,
           createdAt: user.createdAt,
         },
         accessToken,
@@ -123,7 +125,7 @@ export class AuthController {
           gender: user.gender,
           role: user.role,
           tier: user.tier,
-          isActivated: user.tier === 'PRO' || user.role === 'ADMIN',
+          isActivated: user.isActivated,
           createdAt: user.createdAt,
         },
         accessToken,
@@ -182,6 +184,20 @@ export class AuthController {
     return { success: true };
   }
 
+  /**
+   * Server-to-server check for the web server: is the refresh cookie a live session, and is it premium? The browser
+   * is never asked. 401 for anything else, and the cookie is left alone (this is not a refresh).
+   */
+  @Public()
+  @Throttle({ default: { limit: 120, ttl: 60_000 } })
+  @Get('session')
+  async getSession(@Req() req: Request) {
+    const result = await this.getSessionUseCase.execute(req.cookies?.[REFRESH_COOKIE_NAME]);
+    if (result.isFailure) throw new UnauthorizedException('No active session');
+    const { isActivated, role, tier } = result.value;
+    return { success: true, data: { isActivated, role, tier } };
+  }
+
   @Get('me')
   async getMe(@Req() req: Request & { user: TokenPayload }) {
     const result = await this.getMeUseCase.execute(req.user);
@@ -203,7 +219,7 @@ export class AuthController {
         gender: user.gender,
         role: user.role,
         tier: user.tier,
-        isActivated: user.tier === 'PRO' || user.role === 'ADMIN',
+        isActivated: user.isActivated,
         createdAt: user.createdAt,
       },
     };
