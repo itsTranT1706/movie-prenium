@@ -1,7 +1,20 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { Loader2, CheckCircle, XCircle, Clock, Search, Trash2 } from 'lucide-react';
+import { Check, EllipsisVertical, Loader2, Search, X } from 'lucide-react';
+import { AdminEmpty, AdminPageHeader, StatusLabel } from '@/features/admin/components/admin-ui';
+import { AdminDataTable, SortableHeader, type ColumnDef } from '@/features/admin/components/admin-data-table';
+import { Avatar, AvatarFallback } from '@/features/admin/ui/avatar';
+import { Badge } from '@/features/admin/ui/badge';
+import { Button } from '@/features/admin/ui/button';
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/features/admin/ui/card';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from '@/features/admin/ui/dropdown-menu';
+import { InputGroup, InputGroupAddon, InputGroupInput } from '@/features/admin/ui/input-group';
 import { toast } from 'sonner';
 import { apiClient } from '@/shared/lib/api/client';
 
@@ -56,116 +69,147 @@ export default function AdminReportsPage() {
     const getStatusBadge = (status: ReportStatus) => {
         switch (status) {
             case 'PENDING':
-                return <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-yellow-500/10 text-yellow-500 border border-yellow-500/20"><Clock className="w-3.5 h-3.5" /> Chờ xử lý</span>;
+                return <StatusLabel tone="running">Chờ xử lý</StatusLabel>;
             case 'RESOLVED':
-                return <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-green-500/10 text-green-500 border border-green-500/20"><CheckCircle className="w-3.5 h-3.5" /> Đã xử lý</span>;
+                return <StatusLabel tone="positive">Đã xử lý</StatusLabel>;
             case 'REJECTED':
-                return <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-red-500/10 text-red-500 border border-red-500/20"><XCircle className="w-3.5 h-3.5" /> Đã từ chối</span>;
+                return <StatusLabel tone="neutral">Đã từ chối</StatusLabel>;
             default:
                 return null;
         }
     };
 
-    return (
-        <div className="min-h-screen bg-[#09090b] text-white p-8">
-            <div className="max-w-6xl mx-auto">
-                <header className="mb-8">
-                    <h1 className="text-3xl font-black uppercase tracking-tighter">Báo cáo lỗi</h1>
-                    <p className="text-white/40 text-sm mt-1">Quản lý các báo cáo lỗi phim từ người dùng.</p>
-                </header>
-
-                <div className="bg-[#121214] border border-white/5 rounded-xl overflow-hidden shadow-2xl">
-                    <div className="p-4 border-b border-white/5 bg-[#18181b] flex items-center justify-between">
-                        <div className="relative w-64">
-                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
-                            <input
-                                type="text"
-                                placeholder="Tìm kiếm báo cáo..."
-                                className="w-full bg-[#09090b] border border-white/10 rounded-lg pl-9 pr-4 py-2 text-sm text-white focus:outline-none focus:border-[#e50914] transition-colors"
-                            />
+    const columns: ColumnDef<MovieReport>[] = [
+        {
+            id: 'movie',
+            accessorFn: (r) => r.movie?.title ?? '',
+            header: ({ column }) => <SortableHeader column={column} title="Phim" />,
+            cell: ({ row }) => {
+                const report = row.original;
+                return (
+                    <div className="min-w-0">
+                        <div className="font-medium text-ad-foreground">{report.movie?.title || 'Phim không tồn tại'}</div>
+                        {report.episodeId && (
+                            <div className="mt-1 text-xs text-ad-muted-foreground">Tập {report.episodeId}</div>
+                        )}
+                    </div>
+                );
+            },
+        },
+        {
+            id: 'user',
+            accessorFn: (r) => r.user?.name ?? '',
+            header: 'Người báo cáo',
+            cell: ({ row }) => {
+                const report = row.original;
+                const name = report.user?.name || 'Vô danh';
+                return (
+                    <div className="flex items-center gap-3">
+                        <Avatar size="sm">
+                            <AvatarFallback>{name[0]?.toUpperCase()}</AvatarFallback>
+                        </Avatar>
+                        <div className="min-w-0">
+                            <div className="text-ad-foreground">{name}</div>
+                            <div className="text-xs text-ad-muted-foreground">{report.user?.email || ''}</div>
                         </div>
                     </div>
-
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-left border-collapse">
-                            <thead>
-                                <tr className="border-b border-white/5 bg-[#18181b]/50">
-                                    <th className="px-6 py-4 text-xs font-bold uppercase tracking-widest text-zinc-400">Phim</th>
-                                    <th className="px-6 py-4 text-xs font-bold uppercase tracking-widest text-zinc-400">Người báo cáo</th>
-                                    <th className="px-6 py-4 text-xs font-bold uppercase tracking-widest text-zinc-400">Lý do</th>
-                                    <th className="px-6 py-4 text-xs font-bold uppercase tracking-widest text-zinc-400">Trạng thái</th>
-                                    <th className="px-6 py-4 text-xs font-bold uppercase tracking-widest text-zinc-400">Hành động</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {loading ? (
-                                    <tr>
-                                        <td colSpan={5} className="px-6 py-20 text-center text-zinc-500">
-                                            <div className="flex flex-col items-center justify-center gap-3">
-                                                <Loader2 className="w-8 h-8 animate-spin text-[#e50914]" />
-                                                <span className="text-sm font-medium uppercase tracking-widest">Đang tải dữ liệu...</span>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                ) : reports.length === 0 ? (
-                                    <tr>
-                                        <td colSpan={5} className="px-6 py-20 text-center text-zinc-500">
-                                            <p className="text-sm">Chưa có báo cáo nào.</p>
-                                        </td>
-                                    </tr>
-                                ) : (
-                                    reports.map((report) => (
-                                        <tr key={report.id} className="border-b border-white/5 hover:bg-white/[0.02] transition-colors">
-                                            <td className="px-6 py-4">
-                                                <div className="font-bold text-sm text-white">{report.movie?.title || 'Phim không tồn tại'}</div>
-                                                {report.episodeId && (
-                                                    <div className="text-xs text-zinc-500 mt-1">Tập {report.episodeId}</div>
-                                                )}
-                                                <div className="text-[10px] text-zinc-600 mt-1">{new Date(report.createdAt).toLocaleString('vi-VN')}</div>
-                                            </td>
-                                            <td className="px-6 py-4">
-                                                <div className="text-sm font-medium text-white">{report.user?.name || 'Vô danh'}</div>
-                                                <div className="text-xs text-zinc-500">{report.user?.email || ''}</div>
-                                            </td>
-                                            <td className="px-6 py-4 max-w-xs">
-                                                <span className="inline-block px-2.5 py-1 bg-white/5 border border-white/10 rounded-md text-xs font-medium text-white mb-2">
-                                                    {report.reason}
-                                                </span>
-                                                {report.details && (
-                                                    <p className="text-xs text-zinc-400 line-clamp-2 mt-1">{report.details}</p>
-                                                )}
-                                            </td>
-                                            <td className="px-6 py-4">
-                                                {getStatusBadge(report.status)}
-                                            </td>
-                                            <td className="px-6 py-4">
-                                                <div className="flex items-center gap-2">
-                                                    {report.status === 'PENDING' && (
-                                                        <>
-                                                            <button
-                                                                onClick={() => handleUpdateStatus(report.id, 'RESOLVED')}
-                                                                className="px-3 py-1.5 bg-green-500/10 hover:bg-green-500/20 text-green-500 rounded-md text-xs font-medium transition-colors border border-green-500/20"
-                                                            >
-                                                                Đã xử lý
-                                                            </button>
-                                                            <button
-                                                                onClick={() => handleUpdateStatus(report.id, 'REJECTED')}
-                                                                className="px-3 py-1.5 bg-red-500/10 hover:bg-red-500/20 text-red-500 rounded-md text-xs font-medium transition-colors border border-red-500/20"
-                                                            >
-                                                                Từ chối
-                                                            </button>
-                                                        </>
-                                                    )}
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    ))
-                                )}
-                            </tbody>
-                        </table>
-                    </div>
+                );
+            },
+        },
+        {
+            id: 'reason',
+            accessorKey: 'reason',
+            header: 'Lý do',
+            cell: ({ row }) => (
+                <div className="max-w-xs whitespace-normal">
+                    <Badge variant="outline">{row.original.reason}</Badge>
+                    {row.original.details && (
+                        <p className="mt-2 line-clamp-2 text-xs text-ad-muted-foreground">{row.original.details}</p>
+                    )}
                 </div>
-            </div>
+            ),
+        },
+        {
+            id: 'createdAt',
+            accessorKey: 'createdAt',
+            header: ({ column }) => <SortableHeader column={column} title="Thời gian" />,
+            cell: ({ row }) => (
+                <span className="font-admin-mono text-xs tabular-nums text-ad-muted-foreground">
+                    {new Date(row.original.createdAt).toLocaleString('vi-VN')}
+                </span>
+            ),
+        },
+        {
+            id: 'status',
+            accessorKey: 'status',
+            header: 'Trạng thái',
+            cell: ({ row }) => getStatusBadge(row.original.status),
+        },
+        {
+            id: 'actions',
+            header: () => <span className="sr-only">Xử lý</span>,
+            cell: ({ row }) => {
+                const report = row.original;
+                if (report.status !== 'PENDING') return null;
+                return (
+                    <div className="flex justify-end">
+                        <DropdownMenu>
+                            <DropdownMenuTrigger
+                                render={<Button variant="ghost" size="icon-sm" aria-label="Xử lý báo cáo" />}
+                            >
+                                <EllipsisVertical />
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-44">
+                                <DropdownMenuItem onClick={() => handleUpdateStatus(report.id, 'RESOLVED')}>
+                                    <Check />
+                                    Đã xử lý
+                                </DropdownMenuItem>
+                                <DropdownMenuItem variant="destructive" onClick={() => handleUpdateStatus(report.id, 'REJECTED')}>
+                                    <X />
+                                    Từ chối
+                                </DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    </div>
+                );
+            },
+        },
+    ];
+
+    return (
+        <div className="space-y-6">
+            <AdminPageHeader title="Báo cáo lỗi" description="Lỗi phim do người dùng gửi lên." />
+
+            <Card className="gap-0 py-0">
+                <CardHeader className="border-b py-4">
+                    <CardTitle>Danh sách báo cáo</CardTitle>
+                    <CardDescription>
+                        <span className="font-admin-mono tabular-nums">{reports.length}</span> báo cáo gần nhất
+                    </CardDescription>
+                    <CardAction>
+                        <InputGroup className="w-56 sm:w-72">
+                            <InputGroupAddon>
+                                <Search />
+                            </InputGroupAddon>
+                            <InputGroupInput type="text" placeholder="Tìm báo cáo" aria-label="Tìm báo cáo" />
+                        </InputGroup>
+                    </CardAction>
+                </CardHeader>
+                <CardContent className="px-0">
+                    {loading ? (
+                        <div className="flex items-center justify-center gap-2 py-16 text-sm text-ad-muted-foreground">
+                            <Loader2 className="size-4 animate-spin" />
+                            Đang tải
+                        </div>
+                    ) : reports.length === 0 ? (
+                        <div className="p-6">
+                            <AdminEmpty title="Chưa có báo cáo nào" />
+                        </div>
+                    ) : (
+                        <AdminDataTable data={reports} columns={columns} getRowId={(r) => r.id} unit="báo cáo" />
+                    )}
+                </CardContent>
+            </Card>
         </div>
     );
 }

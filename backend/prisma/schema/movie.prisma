@@ -40,6 +40,7 @@ model Movie {
   curatedMovies       CuratedMovie[]
   movieReports        MovieReport[]
   userEvents          UserEvent[]
+  viewEvents          ViewEvent[]
   viewCount           Int                 @default(0)
   // Full metadata written by the sync cron (the only ingestion path); readers never fetch from KKPhim.
   castNames           String[]            @default([])

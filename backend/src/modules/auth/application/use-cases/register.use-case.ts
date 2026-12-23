@@ -18,6 +18,7 @@ import {
   PASSWORD_SERVICE,
   PasswordServicePort,
 } from '../../domain';
+import { AppSettingsService } from '@/modules/app-settings/app-settings.service';
 import { PrismaService } from '@/shared/infrastructure/prisma/prisma.service';
 import { RegisterDto } from '../dto';
 
@@ -40,9 +41,15 @@ export class RegisterUseCase {
     private readonly redis: Redis,
     private readonly prisma: PrismaService,
     private readonly configService: ConfigService,
+    private readonly settings: AppSettingsService,
   ) {}
 
   async execute(dto: RegisterDto): Promise<Result<RegisterResult>> {
+    const { allowSignup, sessionDays } = await this.settings.get();
+    if (!allowSignup) {
+      return Result.fail(new Error('Hệ thống đang tạm dừng đăng ký tài khoản mới'));
+    }
+
     // Check if user already exists
     const existingUser = await this.userRepository.findByEmail(dto.email);
     if (existingUser) {
@@ -96,11 +103,11 @@ export class RegisterUseCase {
 
     // Generate tokens
     const accessToken = this.tokenService.generateAccessToken(payload);
-    const refreshToken = this.tokenService.generateRefreshToken(payload);
+    const refreshToken = this.tokenService.generateRefreshToken(payload, sessionDays);
 
     // Store refresh token
     const expiresAt = new Date();
-    expiresAt.setDate(expiresAt.getDate() + 30);
+    expiresAt.setDate(expiresAt.getDate() + sessionDays);
 
     await this.prisma.refreshToken.create({
       data: {

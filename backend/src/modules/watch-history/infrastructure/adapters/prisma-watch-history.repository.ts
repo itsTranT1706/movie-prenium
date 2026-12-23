@@ -3,6 +3,8 @@ import { PrismaService } from '@/shared/infrastructure/prisma/prisma.service';
 import { WatchHistory, WatchHistoryRepository } from '../../domain';
 import { Redis } from '@upstash/redis';
 import { UPSTASH_REDIS_CLIENT } from '@/shared/infrastructure/redis/upstash-redis.module';
+import { ViewEventService } from '@/modules/analytics/view-event.service';
+import { ClientPlatform } from '@/modules/analytics/client-platform';
 import * as dayjs from 'dayjs';
 import * as isoWeek from 'dayjs/plugin/isoWeek';
 
@@ -13,6 +15,7 @@ export class PrismaWatchHistoryRepository implements WatchHistoryRepository {
   constructor(
     private readonly prisma: PrismaService,
     @Optional() @Inject(UPSTASH_REDIS_CLIENT) private readonly redis?: Redis,
+    @Optional() private readonly viewEvents?: ViewEventService,
   ) {}
 
   async addOrUpdate(
@@ -22,6 +25,7 @@ export class PrismaWatchHistoryRepository implements WatchHistoryRepository {
     serverName?: string,
     movieData?: any,
     serverDisplayName?: string,
+    platform: ClientPlatform = 'unknown',
   ): Promise<WatchHistory> {
     const episodeNum = episodeNumber !== undefined ? episodeNumber : null;
 
@@ -143,6 +147,9 @@ export class PrismaWatchHistoryRepository implements WatchHistoryRepository {
       const isNewView =
         !existingHistory ||
         existingHistory.episodeNumber !== (episodeNum as any);
+      if (isNewView) {
+        await this.viewEvents?.record({ userId, movieId: actualMovieId, episodeNumber: episodeNum, platform });
+      }
       if (isNewView && this.redis) {
         try {
           // Increment total view count buffer

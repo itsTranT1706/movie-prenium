@@ -3,9 +3,20 @@
 import React from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { GripVertical, Plus, Edit2, Trash2, Layout } from 'lucide-react';
+import { GripVertical, Plus, Edit2, Trash2, Layout, EllipsisVertical } from 'lucide-react';
 import Link from 'next/link';
 import { ReviewSection } from '../../api/review-section.service';
+import { cn } from '@/shared/lib/utils';
+import { Badge } from '@/features/admin/ui/badge';
+import { Button } from '@/features/admin/ui/button';
+import { Card, CardContent } from '@/features/admin/ui/card';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/features/admin/ui/dropdown-menu';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/features/admin/ui/tooltip';
 
 interface SortableSectionCardProps {
   section: ReviewSection;
@@ -32,88 +43,109 @@ export function SortableSectionCard({ section, onEdit, onDelete, categorySlug }:
   };
 
   return (
-    <div
+    <Card
       ref={setNodeRef}
       style={style}
-      className="bg-[#111] border border-white/10 rounded-xl overflow-hidden mb-4 group"
+      className={cn('gap-0 py-0', isDragging && 'ring-ad-primary/40')}
     >
-      <div className="p-4 flex items-center justify-between border-b border-white/5 bg-white/[0.02]">
-        <div className="flex items-center gap-3">
-          <button
+      <div className="flex h-14 items-center justify-between gap-3 border-b px-3">
+        <div className="flex min-w-0 items-center gap-2">
+          <Button
             {...attributes}
             {...listeners}
-            className="p-1 hover:bg-white/5 rounded cursor-grab active:cursor-grabbing text-white/20 hover:text-white/60"
+            variant="ghost"
+            size="icon-sm"
+            className="cursor-grab text-ad-muted-foreground active:cursor-grabbing"
+            aria-label="Kéo để sắp xếp"
           >
-            <GripVertical className="w-4 h-4" />
-          </button>
-          
-          <div className="flex items-center gap-2">
-            <h3 className="font-black uppercase tracking-tighter text-sm">{section.name}</h3>
-            <span className="px-2 py-0.5 bg-[#004d37]/30 text-[#00c28b] rounded-[4px] text-[9px] font-black uppercase tracking-widest flex items-center gap-1">
-              <Layout className="w-2.5 h-2.5" />
-              {section.layoutType}
-            </span>
-            {section.backgroundColor && (
-              <div 
-                className="w-3 h-3 rounded-full border border-white/20" 
-                style={{ backgroundColor: section.backgroundColor }}
-                title={`Màu nền: ${section.backgroundColor}`}
+            <GripVertical />
+          </Button>
+
+          <h3 className="truncate text-sm font-semibold text-ad-foreground">{section.name}</h3>
+          <Badge variant="secondary" className="shrink-0 font-normal">
+            <Layout />
+            {LAYOUT_LABELS[section.layoutType] || section.layoutType}
+          </Badge>
+          {section.backgroundColor && (
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <span
+                    className="size-3 shrink-0 rounded-full border"
+                    style={{ backgroundColor: section.backgroundColor }}
+                  />
+                }
               />
-            )}
-          </div>
+              <TooltipContent>Màu nền: {section.backgroundColor}</TooltipContent>
+            </Tooltip>
+          )}
         </div>
 
-        <div className="flex items-center gap-1">
-          <Link
-            href={`/admin/reviews/new?sectionId=${section.id}&categorySlug=${categorySlug}`}
-            className="p-2 hover:bg-[#00c28b]/10 text-white/40 hover:text-[#00c28b] rounded-md transition-all flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest"
+        <div className="flex shrink-0 items-center gap-1">
+          <Button
+            variant="ghost"
+            size="sm"
+            nativeButton={false}
+            render={<Link href={`/admin/reviews/new?sectionId=${section.id}&categorySlug=${categorySlug}`} />}
           >
-            <Plus className="w-3.5 h-3.5" />
+            <Plus />
             Thêm bài
-          </Link>
-          <button
-            onClick={() => onEdit(section)}
-            className="p-2 hover:bg-white/5 text-white/40 hover:text-white rounded-md transition-all"
-          >
-            <Edit2 className="w-3.5 h-3.5" />
-          </button>
-          <button
-            onClick={() => onDelete(section.id)}
-            className="p-2 hover:bg-red-500/10 text-white/40 hover:text-red-500 rounded-md transition-all"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-          </button>
+          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Thao tác section" />}>
+              <EllipsisVertical />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-40">
+              <DropdownMenuItem onClick={() => onEdit(section)}>
+                <Edit2 />
+                Sửa section
+              </DropdownMenuItem>
+              <DropdownMenuItem variant="destructive" onClick={() => onDelete(section.id)}>
+                <Trash2 />
+                Xóa section
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
 
-      <div className="p-4 bg-black/20">
+      <CardContent className="px-3 py-3">
         {section.posts && section.posts.length > 0 ? (
-          <div className="space-y-2">
+          <ul className="space-y-1">
             {section.posts.map((post: any) => (
-              <div key={post.id} className="flex items-center justify-between py-2 px-3 bg-white/[0.02] border border-white/5 rounded-lg group/item">
-                <div className="flex items-center gap-3 overflow-hidden">
-                  <div className="w-10 h-6 rounded bg-white/5 overflow-hidden flex-shrink-0">
-                    {post.thumbnail && <img src={post.thumbnail} className="w-full h-full object-cover" alt="" />}
+              <li
+                key={post.id}
+                className="flex h-11 items-center justify-between gap-3 rounded-md px-2 transition-colors hover:bg-ad-muted/50"
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <div className="h-7 w-12 shrink-0 overflow-hidden rounded-sm bg-ad-muted">
+                    {post.thumbnail && <img src={post.thumbnail} className="h-full w-full object-cover" alt="" />}
                   </div>
-                  <span className="text-xs font-bold truncate text-white/60 group-hover/item:text-white transition-colors">
-                    {post.title}
-                  </span>
+                  <span className="truncate text-sm text-ad-foreground">{post.title}</span>
                 </div>
-                <Link 
-                  href={`/admin/reviews/${post.slug}/edit`}
-                  className="text-[10px] font-black uppercase tracking-widest text-white/20 hover:text-[#00c28b] transition-colors"
+                <Button
+                  variant="link"
+                  size="sm"
+                  nativeButton={false}
+                  render={<Link href={`/admin/reviews/${post.slug}/edit`} />}
+                  className="shrink-0 text-ad-muted-foreground hover:text-ad-foreground"
                 >
                   Sửa
-                </Link>
-              </div>
+                </Button>
+              </li>
             ))}
-          </div>
+          </ul>
         ) : (
-          <div className="py-8 text-center border-2 border-dashed border-white/5 rounded-xl">
-            <p className="text-[10px] font-black uppercase tracking-widest text-white/10">Trống rỗng như vũ trụ</p>
-          </div>
+          <p className="py-6 text-center text-sm text-ad-muted-foreground">Section chưa có bài nào</p>
         )}
-      </div>
-    </div>
+      </CardContent>
+    </Card>
   );
 }
+
+const LAYOUT_LABELS: Record<string, string> = {
+  SPOTLIGHT: 'Spotlight',
+  SIDEBAR_LIST: 'Danh sách bên',
+  GRID: 'Lưới',
+  COUNTDOWN: 'Đếm ngược',
+};

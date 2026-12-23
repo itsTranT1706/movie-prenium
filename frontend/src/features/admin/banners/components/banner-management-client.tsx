@@ -1,13 +1,18 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence, Reorder } from 'framer-motion';
-import { Plus, Search, Filter, Loader2, RefreshCw, AlertCircle, Images } from 'lucide-react';
+import { AnimatePresence, Reorder } from 'framer-motion';
+import { Plus, Search, Loader2, RefreshCw } from 'lucide-react';
 import { apiClient } from '@/shared/lib/api';
 import { BannerCard } from './banner-card';
 import { BannerFormModal } from './banner-form-modal';
 import { toast } from 'sonner';
 import { cn } from '@/shared/lib/utils';
+import { AdminEmpty } from '@/features/admin/components/admin-ui';
+import { Button } from '@/features/admin/ui/button';
+import { Card, CardContent } from '@/features/admin/ui/card';
+import { InputGroup, InputGroupAddon, InputGroupInput } from '@/features/admin/ui/input-group';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/features/admin/ui/tooltip';
 
 export interface AdminTopBanner {
     id: string;
@@ -44,7 +49,7 @@ export function BannerManagementClient() {
         try {
             setIsLoading(true);
             setIsError(false);
-            const response = await apiClient.request<AdminTopBanner[]>('/top-banners');
+            const response = await apiClient.request<AdminTopBanner[]>('/top-banners/admin');
             if (response.success && response.data) {
                 // Sort by order
                 const sorted = response.data.sort((a, b) => a.order - b.order);
@@ -163,78 +168,82 @@ export function BannerManagementClient() {
     return (
         <div className="space-y-6">
             {/* Actions Bar */}
-            <div className="flex flex-col sm:flex-row gap-4 items-center justify-between">
-                <div className="relative w-full sm:w-80 group">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500 group-focus-within:text-[#e50914] transition-colors" />
-                    <input 
-                        type="text" 
-                        placeholder="Tìm banner theo tên..."
-                        value={searchTerm}
-                        onChange={(e) => setSearchTerm(e.target.value)}
-                        className="w-full bg-[#121214] border border-white/5 rounded-xl py-2.5 pl-10 pr-4 text-sm focus:outline-none focus:ring-1 focus:ring-[#e50914]/50 focus:bg-white/5 transition-all"
-                    />
-                </div>
+            <Card size="sm">
+                <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <InputGroup className="w-full sm:w-80">
+                        <InputGroupAddon>
+                            <Search />
+                        </InputGroupAddon>
+                        <InputGroupInput
+                            type="text"
+                            placeholder="Tìm banner theo tên"
+                            aria-label="Tìm banner"
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                        />
+                    </InputGroup>
 
-                <div className="flex items-center gap-3 w-full sm:w-auto">
-                    <button 
-                        onClick={fetchBanners}
-                        className="p-2.5 bg-[#121214] border border-white/5 rounded-xl text-zinc-400 hover:text-white transition-all disabled:opacity-50"
-                        disabled={isLoading}
-                    >
-                        <RefreshCw className={cn("w-5 h-5", isLoading && "animate-spin")} />
-                    </button>
-                    <button 
-                        onClick={handleAdd}
-                        className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-6 py-2.5 bg-[#e50914] hover:bg-[#b90710] text-white font-bold text-sm rounded-xl transition-all shadow-lg shadow-[#e50914]/20 active:scale-[0.98]"
-                    >
-                        <Plus className="w-5 h-5" />
-                        <span>Thêm Banner Mới</span>
-                    </button>
-                </div>
-            </div>
+                    <div className="flex items-center gap-2">
+                        <span className="mr-1 text-sm text-ad-muted-foreground">
+                            <span className="font-admin-mono tabular-nums text-ad-foreground">{banners.length}</span> banner
+                        </span>
+                        <Tooltip>
+                            <TooltipTrigger
+                                render={
+                                    <Button
+                                        variant="outline"
+                                        size="icon"
+                                        onClick={fetchBanners}
+                                        disabled={isLoading}
+                                        aria-label="Tải lại"
+                                    />
+                                }
+                            >
+                                <RefreshCw className={cn(isLoading && 'animate-spin')} />
+                            </TooltipTrigger>
+                            <TooltipContent>Tải lại</TooltipContent>
+                        </Tooltip>
+                        <Button onClick={handleAdd} className="flex-1 sm:flex-none">
+                            <Plus />
+                            Thêm banner
+                        </Button>
+                    </div>
+                </CardContent>
+            </Card>
 
             {/* List Section */}
             {isLoading && banners.length === 0 ? (
-                <div className="py-24 flex flex-col items-center justify-center gap-4 text-zinc-500">
-                    <Loader2 className="w-10 h-10 animate-spin text-[#e50914]" />
-                    <p className="font-medium">Đang tải danh sách banner...</p>
+                <div className="py-24 flex items-center justify-center gap-2 text-sm text-ad-muted-foreground">
+                    <Loader2 className="size-4 animate-spin" />
+                    <span>Đang tải danh sách banner</span>
                 </div>
             ) : isError ? (
-                <div className="py-24 flex flex-col items-center justify-center gap-4 text-zinc-500">
-                    <AlertCircle className="w-12 h-12 text-red-500/50" />
-                    <div className="text-center">
-                        <p className="text-white font-bold mb-1">Không thể tải dữ liệu</p>
-                        <p className="text-xs">Đã có lỗi xảy ra khi kết nối đến máy chủ.</p>
-                    </div>
-                    <button 
-                        onClick={fetchBanners}
-                        className="mt-2 px-6 py-2 bg-white/5 hover:bg-white/10 text-white rounded-lg text-xs font-bold transition-all"
-                    >
-                        Thử lại
-                    </button>
-                </div>
+                <AdminEmpty
+                    title="Không tải được danh sách banner"
+                    description="Máy chủ không phản hồi. Thử tải lại sau ít phút."
+                    action={
+                        <Button variant="outline" onClick={fetchBanners}>
+                            Thử lại
+                        </Button>
+                    }
+                />
             ) : filteredBanners.length === 0 ? (
-                <div className="py-24 flex flex-col items-center justify-center gap-4 border-2 border-dashed border-white/5 rounded-3xl">
-                    <div className="w-16 h-16 bg-white/5 rounded-full flex items-center justify-center mb-2">
-                        <Images className="w-8 h-8 text-zinc-600" />
-                    </div>
-                    <div className="text-center">
-                        <p className="text-zinc-400 font-bold">Không tìm thấy banner nào</p>
-                        <p className="text-zinc-600 text-xs mt-1">Hãy thử tìm kiếm khác hoặc thêm mới banner.</p>
-                    </div>
-                </div>
+                <AdminEmpty
+                    title="Không có banner nào"
+                    description="Thử từ khoá khác hoặc thêm banner mới."
+                />
             ) : (
-                <Reorder.Group 
+                <Reorder.Group
                     axis="y"
                     values={filteredBanners}
                     onReorder={handleReorder}
-                    className="grid grid-cols-1 gap-4"
+                    className="grid grid-cols-1 gap-3"
                 >
                     <AnimatePresence mode='popLayout'>
                         {filteredBanners.map((banner, index) => (
-                            <BannerCard 
-                                key={banner.id} 
-                                banner={banner} 
+                            <BannerCard
+                                key={banner.id}
+                                banner={banner}
                                 index={index}
                                 onEdit={() => handleEdit(banner)}
                                 onDelete={() => handleDelete(banner.id)}
@@ -247,9 +256,9 @@ export function BannerManagementClient() {
             )}
 
             {/* Form Modal */}
-            <BannerFormModal 
-                isOpen={isModalOpen} 
-                onClose={() => setIsModalOpen(false)} 
+            <BannerFormModal
+                isOpen={isModalOpen}
+                onClose={() => setIsModalOpen(false)}
                 banner={editingBanner}
                 onSuccess={() => {
                     setIsModalOpen(false);

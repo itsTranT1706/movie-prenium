@@ -2,7 +2,13 @@
 
 import React, { useState, useEffect } from 'react';
 import { toast } from 'sonner';
-import { Plus, Layout, Type, List, Grid, Save, Trash2 } from 'lucide-react';
+import { Plus, Pencil, Type, Save, Trash2 } from 'lucide-react';
+import { AdminPageHeader } from '@/features/admin/components/admin-ui';
+import { Button } from '@/features/admin/ui/button';
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/features/admin/ui/card';
+import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/features/admin/ui/field';
+import { Input } from '@/features/admin/ui/input';
+import { InputGroup, InputGroupAddon, InputGroupInput } from '@/features/admin/ui/input-group';
 import { reviewService, ReviewCategory } from '@/features/reviews/api/review.service';
 
 export default function AdminCategoriesPage() {
@@ -24,15 +30,15 @@ export default function AdminCategoriesPage() {
         const file = e.target.files?.[0];
         if (!file) return;
 
-        toast.loading('Uploading logo...');
+        toast.loading('Đang tải logo lên');
         const result = await reviewService.uploadImage(file);
         toast.dismiss();
 
         if (result.success && result.data) {
             setNewCat(prev => ({ ...prev, logo: result.data!.url }));
-            toast.success('Logo uploaded!');
+            toast.success('Đã tải logo lên');
         } else {
-            toast.error('Upload failed');
+            toast.error('Tải logo lên thất bại');
         }
     };
 
@@ -50,7 +56,7 @@ export default function AdminCategoriesPage() {
         }
 
         if (result.success) {
-            toast.success(editingCat ? 'Đã cập nhật!' : 'Đã tạo chuyên mục!');
+            toast.success(editingCat ? 'Đã cập nhật chuyên mục' : 'Đã tạo chuyên mục');
             cancelEdit();
             loadCategories();
         } else {
@@ -87,126 +93,138 @@ export default function AdminCategoriesPage() {
     };
 
     return (
-        <div className="min-h-screen bg-black text-white p-8 lg:p-12">
-            <div className="max-w-4xl mx-auto">
-                <header className="mb-12">
-                    <h1 className="text-3xl font-black uppercase tracking-tighter mb-2">Quản lý Chuyên mục</h1>
-                    <p className="text-white/40 text-sm">Thiết lập cấu trúc và layout cho tạp chí PheReviews của bạn.</p>
-                </header>
+        <div className="max-w-4xl space-y-6">
+            <AdminPageHeader
+                title="Chuyên mục"
+                description="Cấu trúc chuyên mục cho tạp chí PheReviews."
+            />
 
-                {/* --- Create/Edit Category --- */}
-                <div className="bg-[#111] border border-white/10 rounded-xl p-8 mb-12">
-                    <h2 className="text-xs font-black uppercase tracking-[0.2em] text-white/40 mb-6 flex items-center gap-2">
-                        {editingCat ? <Save className="w-4 h-4" /> : <Plus className="w-4 h-4" />} 
-                        {editingCat ? 'Chỉnh sửa chuyên mục' : 'Thêm chuyên mục mới'}
-                    </h2>
-                    <form onSubmit={handleCreate} className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div className="space-y-2">
-                            <label className="text-[10px] font-black text-white/60 uppercase tracking-widest">Tên hiển thị</label>
-                            <div className="relative">
-                                <Type className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/30" />
-                                <input
-                                    type="text"
-                                    placeholder="Ví dụ: Phim Chiếu Rạp"
-                                    value={newCat.name}
-                                    onChange={e => setNewCat(prev => ({ ...prev, name: e.target.value }))}
-                                    className="w-full bg-white/5 border border-white/10 rounded-md py-3 pl-10 pr-3 text-sm focus:border-white/30 focus:outline-none"
-                                />
-                            </div>
-                        </div>
+            {/* --- Create/Edit Category --- */}
+            <Card>
+                <CardHeader>
+                    <CardTitle>{editingCat ? `Sửa chuyên mục “${editingCat.name}”` : 'Thêm chuyên mục'}</CardTitle>
+                    <CardDescription>Tên, logo và màu chủ đạo hiển thị trên PheReviews.</CardDescription>
+                </CardHeader>
+                <form onSubmit={handleCreate}>
+                    <CardContent>
+                        <FieldGroup className="grid grid-cols-1 gap-6 md:grid-cols-2">
+                            <Field>
+                                <FieldLabel htmlFor="category-name">Tên hiển thị</FieldLabel>
+                                <InputGroup>
+                                    <InputGroupAddon>
+                                        <Type />
+                                    </InputGroupAddon>
+                                    <InputGroupInput
+                                        id="category-name"
+                                        type="text"
+                                        placeholder="Ví dụ: Phim chiếu rạp"
+                                        value={newCat.name}
+                                        onChange={e => setNewCat(prev => ({ ...prev, name: e.target.value }))}
+                                    />
+                                </InputGroup>
+                            </Field>
 
-                        <div className="space-y-2">
-                            <label className="text-[10px] font-black text-white/60 uppercase tracking-widest">Logo Chuyên mục</label>
-                            <div className="flex items-center gap-4">
-                                <div className="w-16 h-10 rounded bg-white/5 border border-white/10 overflow-hidden flex items-center justify-center relative group">
-                                    {newCat.logo ? (
-                                        <img src={newCat.logo} className="w-full h-full object-contain" alt="Logo" />
-                                    ) : (
-                                        <Plus className="w-4 h-4 text-white/20" />
-                                    )}
-                                    <label className="absolute inset-0 cursor-pointer">
-                                        <input type="file" className="hidden" accept="image/*" onChange={handleUpload} />
+                            <Field>
+                                <FieldLabel htmlFor="category-logo">Logo</FieldLabel>
+                                <div className="flex items-center gap-3">
+                                    <label
+                                        htmlFor="category-logo"
+                                        className="relative flex h-9 w-16 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-md border border-dashed border-ad-input bg-ad-input/30 transition-colors hover:border-ad-ring"
+                                    >
+                                        {newCat.logo ? (
+                                            <img src={newCat.logo} className="h-full w-full object-contain" alt="Logo" />
+                                        ) : (
+                                            <Plus className="size-4 text-ad-muted-foreground" />
+                                        )}
+                                        <input id="category-logo" type="file" className="hidden" accept="image/*" onChange={handleUpload} />
+                                        <span className="sr-only">Tải logo lên</span>
                                     </label>
+                                    <FieldDescription>PNG hoặc SVG nền trong suốt</FieldDescription>
                                 </div>
-                                <span className="text-[10px] text-white/30 italic">Upload ảnh PNG/SVG (Trong suốt)</span>
-                            </div>
-                        </div>
+                            </Field>
 
-                        <div className="space-y-2">
-                            <label className="text-[10px] font-black text-white/60 uppercase tracking-widest">Màu chủ đạo (Theme Color)</label>
-                            <div className="flex gap-2">
-                                <input
-                                    type="text"
-                                    placeholder="#004d37"
-                                    value={newCat.color}
-                                    onChange={e => setNewCat(prev => ({ ...prev, color: e.target.value }))}
-                                    className="flex-1 bg-white/5 border border-white/10 rounded-md py-3 px-4 text-sm focus:border-white/30 focus:outline-none"
-                                />
-                                <input
-                                    type="color"
-                                    value={newCat.color || '#004d37'}
-                                    onChange={e => setNewCat(prev => ({ ...prev, color: e.target.value }))}
-                                    className="w-12 h-12 bg-transparent border-none cursor-pointer"
-                                />
-                            </div>
-                        </div>
-
-                        <div className="md:col-span-2 flex justify-end gap-3 pt-4">
-                            {editingCat && (
-                                <button
-                                    type="button"
-                                    onClick={cancelEdit}
-                                    className="px-6 py-3 bg-white/5 hover:bg-white/10 rounded-md font-bold text-xs uppercase tracking-[0.2em] transition-all"
-                                >
-                                    Hủy bỏ
-                                </button>
-                            )}
-                            <button
-                                type="submit"
-                                disabled={loading}
-                                className="px-8 py-3 bg-[#004d37] hover:bg-[#005d43] disabled:opacity-50 rounded-md font-bold text-xs uppercase tracking-[0.2em] transition-all flex items-center gap-2"
-                            >
-                                <Save className="w-4 h-4" />
-                                {loading ? 'Đang lưu...' : editingCat ? 'Cập nhật' : 'Tạo ngay'}
-                            </button>
-                        </div>
-                    </form>
-                </div>
-
-                {/* --- Category List --- */}
-                <div className="space-y-4">
-                    <h2 className="text-xs font-black uppercase tracking-[0.2em] text-white/40 mb-6">Danh sách hiện có</h2>
-                    {categories.map(cat => (
-                        <div key={cat.id} className="bg-[#111] border border-white/10 rounded-lg p-4 flex items-center justify-between group hover:border-white/20 transition-all">
-                            <div className="flex items-center gap-4">
-                                <div className="w-10 h-10 rounded bg-white/5 flex items-center justify-center">
-                                    <div className="w-4 h-4 rounded-full" style={{ backgroundColor: cat.color || '#004d37' }} />
+                            <Field>
+                                <FieldLabel htmlFor="category-color">Màu chủ đạo</FieldLabel>
+                                <div className="flex gap-2">
+                                    <Input
+                                        id="category-color"
+                                        type="text"
+                                        placeholder="#004d37"
+                                        value={newCat.color}
+                                        onChange={e => setNewCat(prev => ({ ...prev, color: e.target.value }))}
+                                        className="flex-1 font-admin-mono"
+                                    />
+                                    <input
+                                        type="color"
+                                        value={newCat.color || '#004d37'}
+                                        onChange={e => setNewCat(prev => ({ ...prev, color: e.target.value }))}
+                                        className="size-9 shrink-0 cursor-pointer rounded-md border border-ad-input bg-ad-input/30 p-1"
+                                        aria-label="Chọn màu"
+                                    />
                                 </div>
-                                <div>
-                                    <h3 className="font-bold text-sm uppercase tracking-wide">{cat.name}</h3>
-                                    <p className="text-[10px] text-white/40 font-black tracking-widest uppercase mt-1">
-                                        Slug: <span className="text-white/60">{cat.slug}</span>
-                                    </p>
-                                </div>
-                            </div>
-                            <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                                <button 
-                                    onClick={() => startEdit(cat)}
-                                    className="p-2 hover:bg-white/5 rounded-md text-white/40 hover:text-white transition-colors"
-                                >
-                                    <Layout className="w-4 h-4" />
-                                </button>
-                                <button 
-                                    onClick={() => handleDelete(cat.id)}
-                                    className="p-2 hover:bg-white/5 rounded-md text-white/40 hover:text-red-500 transition-colors"
-                                >
-                                    <Trash2 className="w-4 h-4" />
-                                </button>
-                            </div>
-                        </div>
-                    ))}
-                </div>
-            </div>
+                            </Field>
+                        </FieldGroup>
+                    </CardContent>
+                    <CardFooter className="mt-6 justify-end gap-2 border-t">
+                        {editingCat && (
+                            <Button type="button" variant="outline" onClick={cancelEdit}>
+                                Hủy
+                            </Button>
+                        )}
+                        <Button type="submit" disabled={loading}>
+                            <Save />
+                            {loading ? 'Đang lưu' : editingCat ? 'Cập nhật' : 'Tạo chuyên mục'}
+                        </Button>
+                    </CardFooter>
+                </form>
+            </Card>
+
+            {/* --- Category List --- */}
+            <Card className="gap-0 pb-0">
+                <CardHeader className="border-b pb-4">
+                    <CardTitle>Danh sách chuyên mục</CardTitle>
+                    <CardDescription>
+                        <span className="font-admin-mono tabular-nums">{categories.length}</span> chuyên mục
+                    </CardDescription>
+                </CardHeader>
+                <CardContent className="px-0">
+                    {categories.length === 0 ? (
+                        <p className="px-6 py-6 text-sm text-ad-muted-foreground">Chưa có chuyên mục nào</p>
+                    ) : (
+                        <ul className="divide-y">
+                            {categories.map(cat => (
+                                <li key={cat.id} className="flex h-14 items-center justify-between gap-4 px-6 transition-colors hover:bg-ad-muted/50">
+                                    <div className="flex min-w-0 items-center gap-3">
+                                        <span
+                                            className="size-3 shrink-0 rounded-full border"
+                                            style={{ backgroundColor: cat.color || '#004d37' }}
+                                            aria-hidden
+                                        />
+                                        <div className="min-w-0">
+                                            <h3 className="truncate text-sm font-medium text-ad-foreground">{cat.name}</h3>
+                                            <p className="truncate font-admin-mono text-xs text-ad-muted-foreground">{cat.slug}</p>
+                                        </div>
+                                    </div>
+                                    <div className="flex shrink-0 items-center gap-1">
+                                        <Button variant="ghost" size="icon-sm" onClick={() => startEdit(cat)} aria-label={`Sửa ${cat.name}`}>
+                                            <Pencil />
+                                        </Button>
+                                        <Button
+                                            variant="ghost"
+                                            size="icon-sm"
+                                            onClick={() => handleDelete(cat.id)}
+                                            className="hover:bg-ad-destructive/10 hover:text-ad-destructive"
+                                            aria-label={`Xóa ${cat.name}`}
+                                        >
+                                            <Trash2 />
+                                        </Button>
+                                    </div>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </CardContent>
+            </Card>
         </div>
     );
 }

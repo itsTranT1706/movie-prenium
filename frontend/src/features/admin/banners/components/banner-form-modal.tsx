@@ -1,12 +1,31 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { X, Save, Loader2, Sparkles, Hash, Info, Image as ImageIcon, Video, Calendar, Star, Clock, Search, Film, Plus } from 'lucide-react';
+import { Save, Loader2, Hash, Image as ImageIcon, Video, Star, Clock, Search, Film, Plus } from 'lucide-react';
 import { apiClient } from '@/shared/lib/api';
 import { AdminTopBanner } from './banner-management-client';
 import { toast } from 'sonner';
 import { cn } from '@/shared/lib/utils';
+import { AdminModal } from '@/features/admin/components/admin-ui';
+import { Button } from '@/features/admin/ui/button';
+import { Input } from '@/features/admin/ui/input';
+import { Textarea } from '@/features/admin/ui/textarea';
+import { Switch } from '@/features/admin/ui/switch';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/features/admin/ui/select';
+import { InputGroup, InputGroupAddon, InputGroupInput } from '@/features/admin/ui/input-group';
+import {
+    Field,
+    FieldDescription,
+    FieldGroup,
+    FieldLabel,
+    FieldLegend,
+    FieldSet,
+} from '@/features/admin/ui/field';
+
+const MEDIA_TYPE_ITEMS = [
+    { value: 'MOVIE', label: 'Phim lẻ' },
+    { value: 'TV', label: 'Phim bộ' },
+];
 
 import { Movie } from '@/types';
 import { useDebounce } from 'react-use';
@@ -230,398 +249,370 @@ export function BannerFormModal({ isOpen, onClose, banner, onSuccess }: BannerFo
 
     if (!isOpen) return null;
 
+    const mono = 'font-admin-mono tabular-nums';
+
     return (
-        <AnimatePresence>
-            <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
-                <motion.div 
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    onClick={onClose}
-                    className="fixed inset-0 bg-black/60 backdrop-blur-sm" 
-                />
-                
-                <motion.div
-                    initial={{ opacity: 0, scale: 0.95, y: 20 }}
-                    animate={{ opacity: 1, scale: 1, y: 0 }}
-                    exit={{ opacity: 0, scale: 0.95, y: 20 }}
-                    className="relative w-full max-w-4xl bg-[#121214] border border-white/5 rounded-3xl shadow-2xl overflow-hidden glassmorphism"
-                    style={{
-                        boxShadow: '0 0 40px rgba(0,0,0,0.5), inset 0 0 0 1px rgba(255,255,255,0.05)'
-                    }}
-                >
-                    {/* Glassmorphism Refraction Edge */}
-                    <div className="absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/10 to-transparent" />
-                    
-                    {/* Modal Header */}
-                    <div className="flex items-center justify-between px-8 py-6 border-b border-white/5 bg-white/[0.02]">
-                        <div className="flex items-center gap-3">
-                            <div className="p-2 bg-[#e50914]/10 rounded-xl">
-                                <Sparkles className="w-5 h-5 text-[#e50914]" />
-                            </div>
-                            <div>
-                                <h2 className="text-xl font-bold text-white leading-tight">
-                                    {banner ? 'Chỉnh sửa Banner' : 'Thêm Banner Mới'}
-                                </h2>
-                                <p className="text-zinc-500 text-xs font-medium">Cung cấp thông tin chi tiết cho banner phim nổi bật.</p>
-                            </div>
-                        </div>
-                        <button 
-                            onClick={onClose}
-                            className="p-2 text-zinc-500 hover:text-white hover:bg-white/5 rounded-full transition-all"
-                        >
-                            <X className="w-6 h-6" />
-                        </button>
-                    </div>
+        <AdminModal
+            open={isOpen}
+            onClose={onClose}
+            size="xl"
+            title={banner ? 'Sửa banner' : 'Thêm banner'}
+            description="Thông tin của phim hiển thị ở banner đầu trang chủ."
+            footer={
+                <>
+                    <Button type="button" variant="outline" onClick={onClose}>
+                        Huỷ
+                    </Button>
+                    <Button type="submit" form="banner-form" disabled={isLoading}>
+                        {isLoading ? <Loader2 className="animate-spin" /> : <Save />}
+                        {banner ? 'Lưu thay đổi' : 'Tạo banner'}
+                    </Button>
+                </>
+            }
+        >
+            <form id="banner-form" onSubmit={handleSubmit}>
+                {/* Movie Search & Auto-fill Section */}
+                {!banner && (
+                    <Field className="relative z-20 mb-6">
+                        <FieldLabel htmlFor="banner-search">Tìm phim để điền sẵn thông tin</FieldLabel>
+                        <div className="relative">
+                            <InputGroup>
+                                <InputGroupAddon>
+                                    {isSearching ? <Loader2 className="animate-spin" /> : <Search />}
+                                </InputGroupAddon>
+                                <InputGroupInput
+                                    id="banner-search"
+                                    type="text"
+                                    value={searchQuery}
+                                    onChange={(e) => setSearchQuery(e.target.value)}
+                                    onFocus={() => searchQuery.length >= 2 && setShowResults(true)}
+                                    placeholder="Ví dụ: Iron Man"
+                                />
+                            </InputGroup>
 
-                    {/* Modal Body */}
-                    <form onSubmit={handleSubmit} className="p-8">
-                        {/* Movie Search & Auto-fill Section */}
-                        {!banner && (
-                            <div className="mb-8 relative z-20">
-                                <label className="text-xs font-black uppercase tracking-widest text-[#e50914] mb-3 block italic">
-                                    Công cụ hỗ trợ nhanh
-                                </label>
-                                <div className="relative group">
-                                    <div className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500 group-focus-within:text-[#e50914] transition-colors">
-                                        {isSearching ? <Loader2 className="w-5 h-5 animate-spin" /> : <Search className="w-5 h-5" />}
-                                    </div>
-                                    <input 
-                                        type="text"
-                                        value={searchQuery}
-                                        onChange={(e) => setSearchQuery(e.target.value)}
-                                        onFocus={() => searchQuery.length >= 2 && setShowResults(true)}
-                                        placeholder="Tìm phim để tự động điền dữ liệu (Ví dụ: Iron Man, Spider-man...)"
-                                        className="w-full bg-white/5 border border-white/10 rounded-2xl py-4 pl-12 pr-4 text-sm focus:outline-none focus:ring-2 focus:ring-[#e50914]/30 focus:bg-white/10 transition-all font-medium placeholder:text-zinc-600 shadow-inner"
+                            {/* Search Results Dropdown */}
+                            {showResults && searchResults.length > 0 && (
+                                <>
+                                    <div
+                                        className="fixed inset-0 z-[-1]"
+                                        onClick={() => setShowResults(false)}
                                     />
-                                    
-                                    {/* Search Results Dropdown */}
-                                    <AnimatePresence>
-                                        {showResults && searchResults.length > 0 && (
-                                            <>
-                                                <motion.div 
-                                                    initial={{ opacity: 0 }}
-                                                    animate={{ opacity: 1 }}
-                                                    exit={{ opacity: 0 }}
-                                                    className="fixed inset-0 z-[-1]"
-                                                    onClick={() => setShowResults(false)}
-                                                />
-                                                <motion.div 
-                                                    initial={{ opacity: 0, y: 10, scale: 0.98 }}
-                                                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                                                    exit={{ opacity: 0, y: 10, scale: 0.98 }}
-                                                    className="absolute top-full left-0 right-0 mt-2 bg-[#1c1c1e] border border-white/10 rounded-2xl shadow-2xl overflow-hidden z-30"
+                                    <div className="absolute top-full right-0 left-0 z-30 mt-2 overflow-hidden rounded-lg bg-ad-popover text-ad-popover-foreground shadow-md ring-1 ring-ad-foreground/10">
+                                        <div className="custom-scrollbar max-h-80 overflow-y-auto p-1">
+                                            {searchResults.map((movie) => (
+                                                <button
+                                                    key={movie.id}
+                                                    type="button"
+                                                    onClick={() => handleSelectMovie(movie)}
+                                                    className="flex w-full items-center gap-3 rounded-md p-2 text-left transition-colors hover:bg-ad-accent"
                                                 >
-                                                    <div className="max-h-80 overflow-y-auto custom-scrollbar p-2">
-                                                        {searchResults.map((movie) => (
-                                                            <button
-                                                                key={movie.id}
-                                                                type="button"
-                                                                onClick={() => handleSelectMovie(movie)}
-                                                                className="w-full flex items-center gap-4 p-3 hover:bg-white/5 rounded-xl transition-all text-left group"
-                                                            >
-                                                                <div className="w-12 h-16 rounded-lg overflow-hidden bg-zinc-800 flex-shrink-0 border border-white/5">
-                                                                    {movie.posterUrl ? (
-                                                                        <img src={movie.posterUrl} alt="" className="w-full h-full object-cover" />
-                                                                    ) : (
-                                                                        <div className="w-full h-full flex items-center justify-center"><Film className="w-5 h-5 text-zinc-700" /></div>
-                                                                    )}
-                                                                </div>
-                                                                <div className="flex-1 min-w-0">
-                                                                    <h4 className="text-sm font-bold text-white truncate group-hover:text-[#e50914] transition-colors">{movie.title}</h4>
-                                                                    <div className="flex items-center gap-2 mt-1">
-                                                                        <span className="text-[10px] bg-white/5 px-1.5 py-0.5 rounded text-zinc-500 font-bold uppercase">{movie.mediaType}</span>
-                                                                        <span className="text-xs text-zinc-500 font-medium">{movie.releaseDate?.split('-')[0]}</span>
-                                                                    </div>
-                                                                </div>
-                                                                <Plus className="w-5 h-5 text-zinc-700 opacity-0 group-hover:opacity-100 transition-opacity" />
-                                                            </button>
-                                                        ))}
+                                                    <div className="h-12 w-9 flex-shrink-0 overflow-hidden rounded-md bg-ad-muted ring-1 ring-ad-foreground/10">
+                                                        {movie.posterUrl ? (
+                                                            <img src={movie.posterUrl} alt="" className="h-full w-full object-cover" />
+                                                        ) : (
+                                                            <div className="flex h-full w-full items-center justify-center">
+                                                                <Film className="size-4 text-ad-muted-foreground" />
+                                                            </div>
+                                                        )}
                                                     </div>
-                                                </motion.div>
-                                            </>
-                                        )}
-                                    </AnimatePresence>
-                                </div>
-                            </div>
-                        )}
+                                                    <div className="min-w-0 flex-1">
+                                                        <p className="truncate text-sm text-ad-foreground">{movie.title}</p>
+                                                        <p className="mt-0.5 text-xs text-ad-muted-foreground">
+                                                            {movie.mediaType === 'tv' ? 'Phim bộ' : 'Phim lẻ'}
+                                                            {movie.releaseDate && (
+                                                                <span className={mono}> · {movie.releaseDate.split('-')[0]}</span>
+                                                            )}
+                                                        </p>
+                                                    </div>
+                                                    <Plus className="size-4 text-ad-muted-foreground" />
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </div>
+                                </>
+                            )}
+                        </div>
+                    </Field>
+                )}
 
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-h-[60vh] overflow-y-auto pr-4 custom-scrollbar">
-                            {/* Basic Info */}
-                            <div className="space-y-6">
-                                <div className="space-y-4">
-                                    <h3 className="text-[10px] uppercase tracking-widest text-[#e50914] font-black">Thông tin cơ bản</h3>
-                                    
-                                    <div className="space-y-2">
-                                        <label className="text-xs font-bold text-zinc-400">Tiêu đề phim *</label>
-                                        <input 
-                                            required
-                                            name="title"
-                                            value={formData.title}
+                <div className="grid grid-cols-1 gap-x-8 gap-y-6 md:grid-cols-2">
+                    {/* Basic Info */}
+                    <div className="space-y-6">
+                        <FieldSet>
+                            <FieldLegend>Thông tin cơ bản</FieldLegend>
+                            <FieldGroup className="gap-4">
+                                <Field>
+                                    <FieldLabel htmlFor="banner-title">Tên phim</FieldLabel>
+                                    <Input
+                                        id="banner-title"
+                                        required
+                                        name="title"
+                                        value={formData.title}
+                                        onChange={handleChange}
+                                        placeholder="Ví dụ: Người lạ trong thành phố"
+                                    />
+                                </Field>
+
+                                <Field>
+                                    <FieldLabel htmlFor="banner-original-title">Tên gốc</FieldLabel>
+                                    <Input
+                                        id="banner-original-title"
+                                        name="originalTitle"
+                                        value={formData.originalTitle ?? ''}
+                                        onChange={handleChange}
+                                        placeholder="Ví dụ: Stranger in the City"
+                                    />
+                                </Field>
+
+                                <div className="grid grid-cols-2 gap-4">
+                                    <Field>
+                                        <FieldLabel>Loại</FieldLabel>
+                                        <Select
+                                            items={MEDIA_TYPE_ITEMS}
+                                            value={formData.mediaType}
+                                            onValueChange={(value) =>
+                                                setFormData(prev => ({ ...prev, mediaType: value as AdminTopBanner['mediaType'] }))
+                                            }
+                                        >
+                                            <SelectTrigger className="w-full">
+                                                <SelectValue />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                {MEDIA_TYPE_ITEMS.map((item) => (
+                                                    <SelectItem key={item.value} value={item.value}>
+                                                        {item.label}
+                                                    </SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                    </Field>
+                                    <Field>
+                                        <FieldLabel htmlFor="banner-order">Thứ tự</FieldLabel>
+                                        <Input
+                                            id="banner-order"
+                                            type="number"
+                                            name="order"
+                                            value={formData.order}
                                             onChange={handleChange}
-                                            className="w-full bg-white/5 border border-white/5 rounded-xl py-3 px-4 text-sm focus:outline-none focus:ring-1 focus:ring-[#e50914]/50 focus:bg-white/10 transition-all"
-                                            placeholder="Ví dụ: Người Lạ Trong Thành Phố"
+                                            className={mono}
                                         />
-                                    </div>
+                                    </Field>
+                                </div>
+                            </FieldGroup>
+                        </FieldSet>
 
-                                    <div className="space-y-2">
-                                        <label className="text-xs font-bold text-zinc-400">Tiêu đề gốc</label>
-                                        <input 
-                                            name="originalTitle"
-                                            value={formData.originalTitle ?? ''}
+                        <FieldSet>
+                            <FieldLegend>Định danh và thông số</FieldLegend>
+                            <FieldGroup className="gap-4">
+                                <div className="grid grid-cols-2 gap-4">
+                                    <Field>
+                                        <FieldLabel htmlFor="banner-slug">
+                                            <Hash className="size-3.5 text-ad-muted-foreground" /> Slug KKPhim
+                                        </FieldLabel>
+                                        <Input
+                                            id="banner-slug"
+                                            name="slug"
+                                            value={formData.slug ?? ''}
                                             onChange={handleChange}
-                                            className="w-full bg-white/5 border border-white/5 rounded-xl py-3 px-4 text-sm focus:outline-none focus:ring-1 focus:ring-[#e50914]/50 focus:bg-white/10 transition-all"
-                                            placeholder="Ví dụ: Stranger in the City"
+                                            className={mono}
+                                            placeholder="nguoi-la-truyen"
                                         />
-                                    </div>
-
-                                    <div className="grid grid-cols-2 gap-4">
-                                        <div className="space-y-2">
-                                            <label className="text-xs font-bold text-zinc-400">Loại Media</label>
-                                            <select 
-                                                name="mediaType"
-                                                value={formData.mediaType}
-                                                onChange={handleChange}
-                                                className="w-full bg-white/5 border border-white/5 rounded-xl py-3 px-4 text-sm focus:outline-none focus:ring-1 focus:ring-[#e50914]/50 focus:bg-white/10 transition-all appearance-none"
-                                            >
-                                                <option value="MOVIE">Movie (Phim lẻ)</option>
-                                                <option value="TV">TV Series (Phim bộ)</option>
-                                            </select>
-                                        </div>
-                                        <div className="space-y-2">
-                                            <label className="text-xs font-bold text-zinc-400 font-mono">Order (Thứ tự)</label>
-                                            <input 
-                                                type="number"
-                                                name="order"
-                                                value={formData.order}
-                                                onChange={handleChange}
-                                                className="w-full bg-white/5 border border-white/5 rounded-xl py-3 px-4 text-sm focus:outline-none focus:ring-1 focus:ring-[#e50914]/50 focus:bg-white/10 transition-all"
-                                            />
-                                        </div>
-                                    </div>
+                                    </Field>
+                                    <Field>
+                                        <FieldLabel htmlFor="banner-external-id">TMDB ID</FieldLabel>
+                                        <Input
+                                            id="banner-external-id"
+                                            name="externalId"
+                                            value={formData.externalId ?? ''}
+                                            onChange={handleChange}
+                                            className={mono}
+                                            placeholder="10293"
+                                        />
+                                    </Field>
                                 </div>
 
-                                <div className="space-y-4">
-                                    <h3 className="text-[10px] uppercase tracking-widest text-[#e50914] font-black">Routing & Metadata</h3>
-                                    
-                                    <div className="grid grid-cols-2 gap-4">
-                                        <div className="space-y-2">
-                                            <label className="text-xs font-bold text-zinc-400 flex items-center gap-1.5">
-                                                <Hash className="w-3.5 h-3.5" /> Slug (KKPhim)
-                                            </label>
-                                            <input 
-                                                name="slug"
-                                                value={formData.slug ?? ''}
-                                                onChange={handleChange}
-                                                className="w-full bg-white/5 border border-white/5 rounded-xl py-3 px-4 text-sm focus:outline-none focus:ring-1 focus:ring-[#e50914]/50 focus:bg-white/10 transition-all text-[#e50914]/80"
-                                                placeholder="nguoi-la-truyen"
-                                            />
-                                        </div>
-                                        <div className="space-y-2">
-                                            <label className="text-xs font-bold text-zinc-400 flex items-center gap-1.5 font-mono">
-                                                <Info className="w-3.5 h-3.5" /> TMDB ID
-                                            </label>
-                                            <input 
-                                                name="externalId"
-                                                value={formData.externalId ?? ''}
-                                                onChange={handleChange}
-                                                className="w-full bg-white/5 border border-white/5 rounded-xl py-3 px-4 text-sm focus:outline-none focus:ring-1 focus:ring-[#e50914]/50 focus:bg-white/10 transition-all"
-                                                placeholder="10293"
-                                            />
-                                        </div>
-                                    </div>
-                                    
-                                    <div className="space-y-2">
-                                        <label className="text-xs font-bold text-zinc-400 flex items-center gap-1.5">
-                                            <Star className="w-3.5 h-3.5" /> Rating (IMDB/TMDB)
-                                        </label>
-                                        <input 
+                                <div className="grid grid-cols-2 gap-4">
+                                    <Field>
+                                        <FieldLabel htmlFor="banner-rating">
+                                            <Star className="size-3.5 text-ad-muted-foreground" /> Điểm IMDb/TMDB
+                                        </FieldLabel>
+                                        <Input
+                                            id="banner-rating"
                                             type="number"
                                             step="0.1"
                                             name="rating"
                                             value={formData.rating ?? 0}
                                             onChange={handleChange}
-                                            className="w-full bg-white/5 border border-white/5 rounded-xl py-3 px-4 text-sm focus:outline-none focus:ring-1 focus:ring-[#e50914]/50 focus:bg-white/10 transition-all font-mono"
+                                            className={mono}
                                         />
-                                    </div>
-
-                                    <div className="space-y-2">
-                                        <label className="text-xs font-bold text-zinc-400 flex items-center gap-1.5">
-                                            <Clock className="w-3.5 h-3.5" /> Thời lượng (phút)
-                                        </label>
-                                        <input 
+                                    </Field>
+                                    <Field>
+                                        <FieldLabel htmlFor="banner-duration">
+                                            <Clock className="size-3.5 text-ad-muted-foreground" /> Thời lượng (phút)
+                                        </FieldLabel>
+                                        <Input
+                                            id="banner-duration"
                                             type="number"
                                             name="duration"
                                             value={formData.duration ?? 0}
                                             onChange={handleChange}
-                                            className="w-full bg-white/5 border border-white/5 rounded-xl py-3 px-4 text-sm focus:outline-none focus:ring-1 focus:ring-[#e50914]/50 focus:bg-white/10 transition-all font-mono"
+                                            className={mono}
                                         />
-                                    </div>
+                                    </Field>
+                                </div>
 
-                                    <div className="space-y-2">
-                                        <label className="text-xs font-bold text-zinc-400">Tập hiện tại</label>
-                                        <input 
+                                <div className="grid grid-cols-2 gap-4">
+                                    <Field>
+                                        <FieldLabel htmlFor="banner-episode">Tập hiện tại</FieldLabel>
+                                        <Input
+                                            id="banner-episode"
                                             name="episodeCurrent"
                                             value={formData.episodeCurrent ?? ''}
                                             onChange={handleChange}
-                                            className="w-full bg-white/5 border border-white/5 rounded-xl py-3 px-4 text-sm focus:outline-none focus:ring-1 focus:ring-[#e50914]/50 focus:bg-white/10 transition-all"
-                                            placeholder="Tập 12, Hoàn tất, ..."
+                                            placeholder="Tập 12, Hoàn tất"
                                         />
-                                    </div>
-                                    <div className="space-y-2">
-                                        <label className="text-xs font-bold text-zinc-400">Chất lượng</label>
-                                        <input 
+                                    </Field>
+                                    <Field>
+                                        <FieldLabel htmlFor="banner-quality">Chất lượng</FieldLabel>
+                                        <Input
+                                            id="banner-quality"
                                             name="quality"
                                             value={formData.quality ?? ''}
                                             onChange={handleChange}
-                                            className="w-full bg-white/5 border border-white/5 rounded-xl py-3 px-4 text-sm focus:outline-none focus:ring-1 focus:ring-[#e50914]/50 focus:bg-white/10 transition-all"
-                                            placeholder="FHD, HD, CAM..."
+                                            placeholder="FHD, HD, CAM"
                                         />
-                                    </div>
-                                    <div className="space-y-2">
-                                        <label className="text-xs font-bold text-zinc-400">Ngôn ngữ</label>
-                                        <input 
+                                    </Field>
+                                </div>
+
+                                <div className="grid grid-cols-2 gap-4">
+                                    <Field>
+                                        <FieldLabel htmlFor="banner-lang">Ngôn ngữ</FieldLabel>
+                                        <Input
+                                            id="banner-lang"
                                             name="lang"
                                             value={formData.lang ?? ''}
                                             onChange={handleChange}
-                                            className="w-full bg-white/5 border border-white/5 rounded-xl py-3 px-4 text-sm focus:outline-none focus:ring-1 focus:ring-[#e50914]/50 focus:bg-white/10 transition-all"
-                                            placeholder="Vietsub, Lồng Tiếng..."
+                                            placeholder="Vietsub, Lồng tiếng"
                                         />
-                                    </div>
-                                    <div className="space-y-2">
-                                        <label className="text-xs font-bold text-zinc-400">Năm phát hành (VD: 2024)</label>
-                                        <input 
+                                    </Field>
+                                    <Field>
+                                        <FieldLabel htmlFor="banner-release">Năm phát hành</FieldLabel>
+                                        <Input
+                                            id="banner-release"
                                             type="text"
                                             name="releaseDate"
                                             value={formData.releaseDate ?? ''}
                                             onChange={handleChange}
-                                            className="w-full bg-white/5 border border-white/5 rounded-xl py-3 px-4 text-sm focus:outline-none focus:ring-1 focus:ring-[#e50914]/50 focus:bg-white/10 transition-all font-mono"
+                                            className={mono}
                                             placeholder="2024"
                                         />
-                                    </div>
-
-                                    <div className="space-y-2">
-                                        <label className="text-xs font-bold text-zinc-400">Thể loại (Ngăn cách bằng dấu phẩy)</label>
-                                        <input 
-                                            value={formData.genres?.join(', ')}
-                                            onChange={handleGenresChange}
-                                            className="w-full bg-white/5 border border-white/5 rounded-xl py-3 px-4 text-sm focus:outline-none focus:ring-1 focus:ring-[#e50914]/50 focus:bg-white/10 transition-all"
-                                            placeholder="Hành động, Viễn tưởng, Kịch tính"
-                                        />
-                                    </div>
-                                </div>
-                            </div>
-
-                            {/* Assets & Visuals */}
-                            <div className="space-y-6">
-                                <div className="space-y-4">
-                                    <h3 className="text-[10px] uppercase tracking-widest text-[#e50914] font-black">Assets & Media</h3>
-                                    
-                                    <div className="space-y-2">
-                                        <label className="text-xs font-bold text-zinc-400 flex items-center gap-1.5">
-                                            <ImageIcon className="w-3.5 h-3.5" /> Backdrop URL
-                                        </label>
-                                        <input 
-                                            name="backdropUrl"
-                                            value={formData.backdropUrl ?? ''}
-                                            onChange={handleChange}
-                                            className="w-full bg-white/5 border border-white/5 rounded-xl py-3 px-4 text-xs focus:outline-none focus:ring-1 focus:ring-[#e50914]/50 focus:bg-white/10 transition-all"
-                                        />
-                                    </div>
-
-                                    <div className="space-y-2">
-                                        <label className="text-xs font-bold text-zinc-400 flex items-center gap-1.5">
-                                            <ImageIcon className="w-3.5 h-3.5" /> Poster URL
-                                        </label>
-                                        <input 
-                                            name="posterUrl"
-                                            value={formData.posterUrl ?? ''}
-                                            onChange={handleChange}
-                                            className="w-full bg-white/5 border border-white/5 rounded-xl py-3 px-4 text-xs focus:outline-none focus:ring-1 focus:ring-[#e50914]/50 focus:bg-white/10 transition-all"
-                                        />
-                                    </div>
-
-                                    <div className="space-y-2">
-                                        <label className="text-xs font-bold text-zinc-400 flex items-center gap-1.5">
-                                            <ImageIcon className="w-3.5 h-3.5" /> Logo URL (PNG)
-                                        </label>
-                                        <input 
-                                            name="logoUrl"
-                                            value={formData.logoUrl ?? ''}
-                                            onChange={handleChange}
-                                            className="w-full bg-white/5 border border-white/5 rounded-xl py-3 px-4 text-xs focus:outline-none focus:ring-1 focus:ring-[#e50914]/50 focus:bg-white/10 transition-all"
-                                        />
-                                    </div>
-
-                                    <div className="space-y-2">
-                                        <label className="text-xs font-bold text-zinc-400 flex items-center gap-1.5">
-                                            <Video className="w-3.5 h-3.5" /> Trailer URL (Youtube)
-                                        </label>
-                                        <input 
-                                            name="trailerUrl"
-                                            value={formData.trailerUrl ?? ''}
-                                            onChange={handleChange}
-                                            className="w-full bg-white/5 border border-white/5 rounded-xl py-3 px-4 text-xs focus:outline-none focus:ring-1 focus:ring-[#e50914]/50 focus:bg-white/10 transition-all"
-                                        />
-                                    </div>
+                                    </Field>
                                 </div>
 
-                                <div className="space-y-2">
-                                    <label className="text-xs font-bold text-zinc-400">Mô tả ngắn</label>
-                                    <textarea 
-                                        name="description"
-                                        value={formData.description ?? ''}
-                                        onChange={handleChange}
-                                        rows={4}
-                                        className="w-full bg-white/5 border border-white/5 rounded-xl py-3 px-4 text-sm focus:outline-none focus:ring-1 focus:ring-[#e50914]/50 focus:bg-white/10 transition-all resize-none"
-                                        placeholder="Tóm tắt nội dung phim..."
+                                <Field>
+                                    <FieldLabel htmlFor="banner-genres">Thể loại</FieldLabel>
+                                    <Input
+                                        id="banner-genres"
+                                        value={formData.genres?.join(', ')}
+                                        onChange={handleGenresChange}
+                                        placeholder="Hành động, Viễn tưởng, Kịch tính"
                                     />
+                                    <FieldDescription>Ngăn cách bằng dấu phẩy.</FieldDescription>
+                                </Field>
+                            </FieldGroup>
+                        </FieldSet>
+                    </div>
+
+                    {/* Assets & Visuals */}
+                    <div className="space-y-6">
+                        <FieldSet>
+                            <FieldLegend>Hình ảnh và video</FieldLegend>
+                            <FieldGroup className="gap-4">
+                                {/* Backdrop preview: the image is the content */}
+                                <div className="aspect-video overflow-hidden rounded-lg bg-ad-muted ring-1 ring-ad-foreground/10">
+                                    {formData.backdropUrl ? (
+                                        <img src={formData.backdropUrl} alt="" className="h-full w-full object-cover" />
+                                    ) : (
+                                        <div className="flex h-full w-full items-center justify-center gap-2 text-sm text-ad-muted-foreground">
+                                            <ImageIcon className="size-4" />
+                                            Chưa có ảnh nền
+                                        </div>
+                                    )}
                                 </div>
 
-                                <label className="flex items-center gap-4 p-4 bg-white/[0.02] border border-white/5 rounded-2xl cursor-pointer hover:bg-white/5 transition-all group">
-                                    <div className="relative w-11 h-6 shrink-0">
-                                        <input 
-                                            type="checkbox"
-                                            name="isActive"
-                                            checked={formData.isActive}
-                                            onChange={handleCheckboxChange}
-                                            className="sr-only peer"
-                                        />
-                                        <div className={cn(
-                                            "absolute inset-0 rounded-full transition-all duration-300 shadow-inner",
-                                            formData.isActive ? "bg-[#e50914]" : "bg-zinc-800"
-                                        )} />
-                                        <div className={cn(
-                                            "absolute top-1 left-1 w-4 h-4 bg-white rounded-full transition-all duration-300 shadow-md",
-                                            formData.isActive ? "translate-x-5" : "translate-x-0"
-                                        )} />
-                                    </div>
-                                    <span className="text-sm font-bold text-zinc-400 group-hover:text-white transition-colors">Hiển thị trên trang chủ</span>
-                                </label>
-                            </div>
-                        </div>
+                                <Field>
+                                    <FieldLabel htmlFor="banner-backdrop">Ảnh nền (backdrop URL)</FieldLabel>
+                                    <Input
+                                        id="banner-backdrop"
+                                        name="backdropUrl"
+                                        value={formData.backdropUrl ?? ''}
+                                        onChange={handleChange}
+                                        className={mono}
+                                    />
+                                </Field>
 
-                        {/* Modal Footer Actions */}
-                        <div className="mt-10 flex items-center justify-end gap-3 pt-6 border-t border-white/5">
-                            <button 
-                                type="button"
-                                onClick={onClose}
-                                className="px-6 py-2.5 bg-white/5 hover:bg-white/10 text-zinc-400 hover:text-white font-bold text-sm rounded-xl transition-all"
-                            >
-                                Hủy bỏ
-                            </button>
-                            <button 
-                                type="submit"
-                                disabled={isLoading}
-                                className="flex items-center gap-2 px-8 py-2.5 bg-[#e50914] hover:bg-[#b90710] text-white font-bold text-sm rounded-xl transition-all shadow-lg shadow-[#e50914]/20 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
-                            >
-                                {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-                                <span>{banner ? 'Lưu thay đổi' : 'Tạo Banner'}</span>
-                            </button>
-                        </div>
-                    </form>
-                </motion.div>
-            </div>
-        </AnimatePresence>
+                                <Field>
+                                    <FieldLabel htmlFor="banner-poster">Poster URL</FieldLabel>
+                                    <Input
+                                        id="banner-poster"
+                                        name="posterUrl"
+                                        value={formData.posterUrl ?? ''}
+                                        onChange={handleChange}
+                                        className={mono}
+                                    />
+                                </Field>
+
+                                <Field>
+                                    <FieldLabel htmlFor="banner-logo">Logo URL (PNG)</FieldLabel>
+                                    <Input
+                                        id="banner-logo"
+                                        name="logoUrl"
+                                        value={formData.logoUrl ?? ''}
+                                        onChange={handleChange}
+                                        className={mono}
+                                    />
+                                </Field>
+
+                                <Field>
+                                    <FieldLabel htmlFor="banner-trailer">
+                                        <Video className="size-3.5 text-ad-muted-foreground" /> Trailer (YouTube URL)
+                                    </FieldLabel>
+                                    <Input
+                                        id="banner-trailer"
+                                        name="trailerUrl"
+                                        value={formData.trailerUrl ?? ''}
+                                        onChange={handleChange}
+                                        className={mono}
+                                    />
+                                </Field>
+                            </FieldGroup>
+                        </FieldSet>
+
+                        <Field>
+                            <FieldLabel htmlFor="banner-description">Mô tả ngắn</FieldLabel>
+                            <Textarea
+                                id="banner-description"
+                                name="description"
+                                value={formData.description ?? ''}
+                                onChange={handleChange}
+                                rows={4}
+                                placeholder="Tóm tắt nội dung phim"
+                            />
+                        </Field>
+
+                        <label className="flex h-12 cursor-pointer items-center justify-between gap-4 rounded-lg border px-4">
+                            <span className="text-sm text-ad-foreground">Hiển thị trên trang chủ</span>
+                            <Switch
+                                name="isActive"
+                                checked={!!formData.isActive}
+                                onCheckedChange={(checked) =>
+                                    setFormData(prev => ({ ...prev, isActive: checked }))
+                                }
+                            />
+                        </label>
+                    </div>
+                </div>
+            </form>
+        </AdminModal>
     );
 }

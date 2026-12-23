@@ -1,4 +1,8 @@
+jest.mock('@/modules/app-settings/app-settings.service', () => ({ AppSettingsService: class {} }));
+
 import { PushService, PUSH_TOPIC_ALL } from './push.service';
+
+const settings = { get: jest.fn(async () => ({ pushEnabled: true })) };
 
 function setup() {
   const prisma = {
@@ -17,7 +21,7 @@ function setup() {
       ],
     }),
   };
-  const service = new PushService(prisma as any);
+  const service = new PushService(prisma as any, settings as any);
   (service as any).messaging = messaging;
   return { service, prisma, messaging };
 }
@@ -27,7 +31,7 @@ const flush = () => new Promise((r) => setImmediate(r));
 describe('PushService', () => {
   it('is a no-op without Firebase credentials', async () => {
     const prisma = { deviceToken: { findMany: jest.fn() } };
-    const service = new PushService(prisma as any);
+    const service = new PushService(prisma as any, settings as any);
     delete process.env.FIREBASE_SERVICE_ACCOUNT;
     service.onModuleInit();
     service.send({ userId: 'u1', title: 't', message: 'm' });
@@ -48,6 +52,15 @@ describe('PushService', () => {
     expect(msg.android.notification.channelId).toBe('phephim_general');
     expect(msg.data).toEqual({ type: 'EPISODE_RELEASE', id: 'n1', linkUrl: '/movies/a' });
     expect(prisma.deviceToken.deleteMany).toHaveBeenCalledWith({ where: { token: { in: ['dead'] } } });
+  });
+
+  it('sends nothing while push is turned off in the admin settings', async () => {
+    const { service, messaging, prisma } = setup();
+    settings.get.mockResolvedValueOnce({ pushEnabled: false });
+    service.send({ userId: 'u1', title: 't', message: 'm' });
+    await flush();
+    expect(prisma.deviceToken.findMany).not.toHaveBeenCalled();
+    expect(messaging.sendEachForMulticast).not.toHaveBeenCalled();
   });
 
   it('broadcasts to the all-users topic', async () => {

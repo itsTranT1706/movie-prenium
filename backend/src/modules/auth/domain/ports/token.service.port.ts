@@ -3,7 +3,7 @@
  */
 export interface TokenServicePort {
   generateAccessToken(payload: TokenPayload): string;
-  generateRefreshToken(payload: TokenPayload): string;
+  generateRefreshToken(payload: TokenPayload, days: number): string;
   /** Short-lived token that opens the notification stream and nothing else, safe to put in a URL. */
   generateStreamTicket(payload: TokenPayload): string;
   verifyAccessToken(token: string): TokenPayload | null;

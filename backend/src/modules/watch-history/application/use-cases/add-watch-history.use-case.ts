@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { ClientPlatform } from '@/modules/analytics/client-platform';
 import { WATCH_HISTORY_REPOSITORY, WatchHistoryRepository } from '../../domain';
 
 @Injectable()
@@ -15,6 +16,7 @@ export class AddWatchHistoryUseCase {
     serverName?: string,
     movieData?: any,
     serverDisplayName?: string,
+    platform?: ClientPlatform,
   ) {
     return await this.repository.addOrUpdate(
       userId,
@@ -23,6 +25,7 @@ export class AddWatchHistoryUseCase {
       serverName,
       movieData,
       serverDisplayName,
+      platform,
     );
   }
 }

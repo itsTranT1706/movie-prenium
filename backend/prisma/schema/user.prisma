@@ -29,6 +29,7 @@ model User {
   userEvents     UserEvent[]
   searchHistories SearchHistory[]
   deviceTokens   DeviceToken[]
+  viewEvents     ViewEvent[]
   userEmbedding  Unsupported("vector(768)")?
   lastEventProcessedAt DateTime?
 

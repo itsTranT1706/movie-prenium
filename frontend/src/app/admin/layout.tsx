@@ -1,20 +1,29 @@
 'use client';
 
 import { ReactNode, useEffect, useState } from 'react';
-import { useRouter, usePathname } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { useAuth } from '@/features/auth';
 import { AdminSidebar } from '@/features/admin/components/admin-sidebar';
 import { AdminHeader } from '@/features/admin/components/admin-header';
+import { adminThemeClasses } from '@/features/admin/admin-fonts';
+import { SidebarInset, SidebarProvider } from '@/features/admin/ui/sidebar';
+import { TooltipProvider } from '@/features/admin/ui/tooltip';
+import { cn } from '@/shared/lib/utils';
 import { Loader2 } from 'lucide-react';
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
     const { user, isLoading, isAuthenticated } = useAuth();
     const router = useRouter();
-    const pathname = usePathname();
     const [isMounted, setIsMounted] = useState(false);
 
     useEffect(() => {
         setIsMounted(true);
+    }, []);
+
+    // Dialogs, menus and tooltips render in portals on <body>; put the theme there too.
+    useEffect(() => {
+        document.body.classList.add(...adminThemeClasses);
+        return () => document.body.classList.remove(...adminThemeClasses);
     }, []);
 
     useEffect(() => {
@@ -27,8 +36,8 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
 
     if (!isMounted || isLoading) {
         return (
-            <div className="flex items-center justify-center min-h-[100dvh] bg-[#09090b]">
-                <Loader2 className="w-8 h-8 text-[#e50914] animate-spin" />
+            <div className={cn(adminThemeClasses, 'flex items-center justify-center min-h-[100dvh]')}>
+                <Loader2 className="w-5 h-5 text-ad-muted-foreground animate-spin" strokeWidth={1.5} />
             </div>
         );
     }
@@ -38,21 +47,14 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
     }
 
     return (
-        <div className="flex min-h-[100dvh] bg-[#09090b] text-white">
-            {/* Sidebar */}
-            <AdminSidebar />
-
-            <div className="flex-1 flex flex-col min-w-0">
-                {/* Header */}
-                <AdminHeader />
-
-                {/* Main Content */}
-                <main className="flex-1 overflow-x-hidden overflow-y-auto page-content-scroll">
-                    <div className="container mx-auto px-4 py-8 max-w-7xl">
-                        {children}
-                    </div>
-                </main>
-            </div>
-        </div>
+        <TooltipProvider>
+            <SidebarProvider className={cn(adminThemeClasses)}>
+                <AdminSidebar />
+                <SidebarInset className="flex min-w-0 flex-1 flex-col">
+                    <AdminHeader />
+                    <main className="mx-auto size-full max-w-360 flex-1 px-4 py-6 sm:px-6">{children}</main>
+                </SidebarInset>
+            </SidebarProvider>
+        </TooltipProvider>
     );
 }

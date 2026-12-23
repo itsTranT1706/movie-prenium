@@ -4,6 +4,7 @@ import { Redis } from '@upstash/redis';
 import { UPSTASH_REDIS_CLIENT } from '@/shared/infrastructure/redis/upstash-redis.module';
 import { Result } from '@/shared/domain';
 import { SESSION_TTL_SECONDS, TOKEN_SERVICE, TokenServicePort } from '../../domain';
+import { AppSettingsService } from '@/modules/app-settings/app-settings.service';
 import { SessionRevocationService } from '@/shared/infrastructure/auth/session-revocation.service';
 import { PrismaService } from '@/shared/infrastructure/prisma/prisma.service';
 
@@ -20,6 +21,7 @@ export class RefreshTokenUseCase {
     @Inject(UPSTASH_REDIS_CLIENT)
     private readonly redis: Redis,
     private readonly prisma: PrismaService,
+    private readonly settings: AppSettingsService,
     private readonly sessions: SessionRevocationService,
   ) {}
 
@@ -97,12 +99,13 @@ export class RefreshTokenUseCase {
     };
 
     // Token rotation: revoke old, issue new
+    const { sessionDays } = await this.settings.get();
     const accessToken = this.tokenService.generateAccessToken(tokenPayload);
     const newRefreshToken =
-      this.tokenService.generateRefreshToken(tokenPayload);
+      this.tokenService.generateRefreshToken(tokenPayload, sessionDays);
 
     const expiresAt = new Date();
-    expiresAt.setDate(expiresAt.getDate() + 30);
+    expiresAt.setDate(expiresAt.getDate() + sessionDays);
 
     const sevenDaysAgo = new Date();
     sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);

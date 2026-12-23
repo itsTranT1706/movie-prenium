@@ -1,0 +1,132 @@
+/*
+ * Admin theme tokens, based on AdminCN v1.0.0 (shadcn/studio, MIT) dark palette,
+ * with PhePhim red as the primary colour. Namespaced as --ad-* and scoped to
+ * .admin-theme so the public site's :root variables and utilities are untouched.
+ */
+
+@theme inline {
+  --color-ad-background: var(--ad-background);
+  --color-ad-foreground: var(--ad-foreground);
+  --color-ad-card: var(--ad-card);
+  --color-ad-card-foreground: var(--ad-card-foreground);
+  --color-ad-popover: var(--ad-popover);
+  --color-ad-popover-foreground: var(--ad-popover-foreground);
+  --color-ad-primary: var(--ad-primary);
+  --color-ad-primary-foreground: var(--ad-primary-foreground);
+  --color-ad-secondary: var(--ad-secondary);
+  --color-ad-secondary-foreground: var(--ad-secondary-foreground);
+  --color-ad-muted: var(--ad-muted);
+  --color-ad-muted-foreground: var(--ad-muted-foreground);
+  --color-ad-accent: var(--ad-accent);
+  --color-ad-accent-foreground: var(--ad-accent-foreground);
+  --color-ad-destructive: var(--ad-destructive);
+  --color-ad-border: var(--ad-border);
+  --color-ad-input: var(--ad-input);
+  --color-ad-ring: var(--ad-ring);
+  --color-ad-chart-1: var(--ad-chart-1);
+  --color-ad-chart-2: var(--ad-chart-2);
+  --color-ad-chart-3: var(--ad-chart-3);
+  --color-ad-chart-4: var(--ad-chart-4);
+  --color-ad-chart-5: var(--ad-chart-5);
+  --color-ad-sidebar: var(--ad-sidebar);
+  --color-ad-sidebar-foreground: var(--ad-sidebar-foreground);
+  --color-ad-sidebar-primary: var(--ad-sidebar-primary);
+  --color-ad-sidebar-primary-foreground: var(--ad-sidebar-primary-foreground);
+  --color-ad-sidebar-accent: var(--ad-sidebar-accent);
+  --color-ad-sidebar-accent-foreground: var(--ad-sidebar-accent-foreground);
+  --color-ad-sidebar-border: var(--ad-sidebar-border);
+  --color-ad-sidebar-ring: var(--ad-sidebar-ring);
+  --font-admin-sans: var(--font-admin-sans-face), ui-sans-serif, system-ui, sans-serif;
+}
+
+.admin-theme {
+  --ad-background: oklch(0.145 0 0);
+  --ad-foreground: oklch(0.985 0 0);
+  --ad-card: oklch(0.205 0 0);
+  --ad-card-foreground: oklch(0.985 0 0);
+  --ad-popover: oklch(0.205 0 0);
+  --ad-popover-foreground: oklch(0.985 0 0);
+  --ad-primary: #e50914;
+  --ad-primary-foreground: #ffffff;
+  --ad-secondary: oklch(0.269 0 0);
+  --ad-secondary-foreground: oklch(0.985 0 0);
+  --ad-muted: oklch(0.269 0 0);
+  --ad-muted-foreground: oklch(0.708 0 0);
+  --ad-accent: oklch(0.269 0 0);
+  --ad-accent-foreground: oklch(0.985 0 0);
+  --ad-destructive: oklch(0.704 0.191 22.216);
+  --ad-border: oklch(1 0 0 / 10%);
+  --ad-input: oklch(1 0 0 / 15%);
+  --ad-ring: oklch(0.556 0 0);
+  --ad-chart-1: #e50914;
+  --ad-chart-2: oklch(0.696 0.17 162.48);
+  --ad-chart-3: oklch(0.769 0.188 70.08);
+  --ad-chart-4: oklch(0.488 0.243 264.376);
+  --ad-chart-5: oklch(0.627 0.265 303.9);
+  --ad-sidebar: oklch(0.205 0 0);
+  --ad-sidebar-foreground: oklch(0.985 0 0);
+  --ad-sidebar-primary: #e50914;
+  --ad-sidebar-primary-foreground: #ffffff;
+  --ad-sidebar-accent: oklch(0.269 0 0);
+  --ad-sidebar-accent-foreground: oklch(0.985 0 0);
+  --ad-sidebar-border: oklch(1 0 0 / 10%);
+  --ad-sidebar-ring: oklch(0.556 0 0);
+
+  /* Earlier admin-* tokens, re-pointed at the AdminCN palette so every screen follows it. */
+  --color-admin-sidebar: var(--ad-sidebar);
+  --color-admin-page: var(--ad-background);
+  --color-admin-card: var(--ad-card);
+  --color-admin-raised: var(--ad-secondary);
+  --color-admin-line: var(--ad-border);
+  --color-admin-text: var(--ad-foreground);
+  --color-admin-secondary: oklch(0.85 0 0);
+  --color-admin-muted: var(--ad-muted-foreground);
+
+  color-scheme: dark;
+  font-family: var(--font-admin-sans-face), ui-sans-serif, system-ui, sans-serif;
+  background-color: var(--ad-background);
+  color: var(--ad-foreground);
+}
+
+@layer base {
+  .admin-theme *,
+  .admin-theme ::before,
+  .admin-theme ::after {
+    border-color: var(--ad-border);
+    outline-color: color-mix(in oklab, var(--ad-ring) 50%, transparent);
+  }
+}
+
+/*
+ * Popup motion for Base UI parts (dialogs, sheets, menus, popovers, tooltips).
+ * tw-animate-css is not loaded globally because public components already carry its
+ * class names; these rules are scoped to the admin theme instead.
+ */
+.admin-theme [data-slot$='-content'],
+.admin-theme [data-slot$='-overlay'],
+.admin-theme [data-slot='tooltip-content'] {
+  transition:
+    opacity 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.admin-theme [data-slot$='-content'][data-starting-style],
+.admin-theme [data-slot$='-content'][data-ending-style] {
+  opacity: 0;
+  transform: translateY(4px) scale(0.98);
+}
+.admin-theme [data-slot='sheet-content'][data-starting-style],
+.admin-theme [data-slot='sheet-content'][data-ending-style] {
+  transform: translateX(-16px);
+}
+.admin-theme [data-slot$='-overlay'][data-starting-style],
+.admin-theme [data-slot$='-overlay'][data-ending-style] {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .admin-theme [data-slot$='-content'],
+  .admin-theme [data-slot$='-overlay'] {
+    transition: none;
+  }
+}
+
+@custom-variant dark (&:where(.dark, .dark *));

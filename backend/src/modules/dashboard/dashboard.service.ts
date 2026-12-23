@@ -6,7 +6,7 @@ import { Redis } from '@upstash/redis';
 @Injectable()
 export class DashboardService {
   private readonly logger = new Logger(DashboardService.name);
-  private readonly CACHE_KEY = 'admin:dashboard:overview:stats';
+  private readonly CACHE_KEY = 'admin:dashboard:overview:stats:v2';
   private readonly CACHE_TTL_SECONDS = 300; // 5 minutes
 
   constructor(
@@ -41,7 +41,7 @@ export class DashboardService {
         this.prisma.movie.count(),
         this.prisma.user.count(),
         this.prisma.watchHistory.aggregate({
-          _avg: { duration: true },
+          _avg: { watchedTime: true },
         }),
         this.prisma.user.findMany({
           orderBy: { createdAt: 'desc' },
@@ -55,7 +55,7 @@ export class DashboardService {
       ]);
 
       const totalViews = totalViewsResult._sum.viewCount || 0;
-      const averageWatchTimeSec = totalWatchHistory._avg.duration || 0;
+      const averageWatchTimeSec = totalWatchHistory._avg.watchedTime || 0;
       const averageWatchTimeMin = Math.round(averageWatchTimeSec / 60);
 
       // Lượt xem theo ngày, tháng, năm dựa trên WatchHistory lastWatchedAt
@@ -115,7 +115,7 @@ export class DashboardService {
           { name: 'Xem tháng này', value: this.formatNumber(viewsThisMonth), change: '30 ngày', trend: 'up' },
           { name: 'Xem năm nay', value: this.formatNumber(viewsThisYear), change: 'Năm nay', trend: 'up' },
           { name: 'Phim & Series', value: this.formatNumber(totalMovies), change: 'Live', trend: 'up' },
-          { name: 'Người dùng active', value: this.formatNumber(totalUsers), change: 'Live', trend: 'up' },
+          { name: 'Tổng người dùng', value: this.formatNumber(totalUsers), change: 'Live', trend: 'up' },
           { name: 'Thời gian xem TB', value: `${averageWatchTimeMin}m`, change: 'Live', trend: 'up' },
         ],
         activities: topActivities

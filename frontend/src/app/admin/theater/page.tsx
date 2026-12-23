@@ -5,10 +5,10 @@ import { CuratedMovieManagementClient } from '@/features/admin/curated/component
 
 export default function TheaterAdminPage() {
     return (
-        <div className="container mx-auto py-8">
+        <div className="space-y-6">
             <CuratedMovieManagementClient 
                 listKey="THEATER" 
-                title="Quản lý Phim Rạp" 
+                title="Phim rạp" 
             />
         </div>
     );

@@ -160,7 +160,7 @@ export default function VisualReviewEditor() {
             if (reviewId) {
                 const result = await reviewService.updateReview(reviewId, payload);
                 if (result.success) {
-                    toast.success('Cập nhật bài thành công!');
+                    toast.success('Đã cập nhật bài');
                     router.push('/admin/reviews');
                 } else {
                     toast.error(result.error || 'Lỗi cập nhật bài');
@@ -168,7 +168,7 @@ export default function VisualReviewEditor() {
             } else {
                 const result = await reviewService.createReview(payload);
                 if (result.success) {
-                    toast.success('Đăng bài thành công!');
+                    toast.success('Đã đăng bài');
                     router.push('/admin/reviews');
                 } else {
                     toast.error(result.error || 'Lỗi đăng bài');

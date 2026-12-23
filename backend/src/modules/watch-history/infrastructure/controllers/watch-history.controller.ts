@@ -24,6 +24,8 @@ import { UPSTASH_REDIS_CLIENT } from '@/shared/infrastructure/redis/upstash-redi
 import { Redis } from '@upstash/redis';
 import { PrismaService } from '@/shared/infrastructure/prisma/prisma.service';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { ViewEventService } from '@/modules/analytics/view-event.service';
+import { detectPlatform } from '@/modules/analytics/client-platform';
 import { UserEventType, USER_EVENT_CREATED, userEventPayload } from '@/modules/user-event/constants';
 @Controller('watch-history')
 export class WatchHistoryController {
@@ -36,6 +38,7 @@ export class WatchHistoryController {
     private readonly redis: Redis,
     private readonly prisma: PrismaService,
     private readonly eventEmitter: EventEmitter2,
+    private readonly viewEvents: ViewEventService,
   ) {}
 
   @Post()
@@ -82,6 +85,7 @@ export class WatchHistoryController {
         body.serverName,
         body.movieData,
         body.serverDisplayName,
+        detectPlatform(req.headers?.['user-agent']),
       );
       console.log('✅ [WatchHistory] Successfully added:', result);
       return result;
@@ -300,6 +304,8 @@ export class WatchHistoryController {
           serverDisplayName: serverDisplayName || null,
         },
       });
+
+      await this.viewEvents.updateProgress([progressData]);
 
       // Remove from dirty set
       await this.redis.srem('user:progress:dirty', progressKey);

@@ -6,6 +6,8 @@ import { PrismaService } from '@/shared/infrastructure/prisma/prisma.service';
 import { Prisma } from '@prisma/client';
 import { v4 as uuidv4 } from 'uuid';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { AppSettingsService } from '@/modules/app-settings/app-settings.service';
+import { ViewEventService } from '@/modules/analytics/view-event.service';
 
 @Injectable()
 export class WatchProgressFlushCron {
@@ -16,6 +18,8 @@ export class WatchProgressFlushCron {
     private readonly redis: Redis,
     private readonly prisma: PrismaService,
     private readonly eventEmitter: EventEmitter2,
+    private readonly settings: AppSettingsService,
+    private readonly viewEvents: ViewEventService,
   ) {}
 
   @Cron('0 * * * * *') // Runs every minute
@@ -198,6 +202,8 @@ export class WatchProgressFlushCron {
                   "serverDisplayName" = COALESCE(EXCLUDED."serverDisplayName", "watch_history"."serverDisplayName")
               `;
 
+              await this.viewEvents.updateProgress(batchValues);
+
               totalFlushed += uniqueBatchValues.length;
             }
           }
@@ -217,7 +223,7 @@ export class WatchProgressFlushCron {
       // Gửi thông báo nhắc nhở thân thiện cho phim đang xem dở sau 5 ngày không tương tác
       // Chỉ chạy check reminder mỗi giờ một lần để tránh quá tải DB (connection pool limit)
       const currentMinutes = new Date().getMinutes();
-      if (currentMinutes === 0) {
+      if (currentMinutes === 0 && (await this.settings.get()).watchReminderEnabled) {
         const fiveDaysAgo = new Date();
         fiveDaysAgo.setDate(fiveDaysAgo.getDate() - 5);
         const tenDaysAgo = new Date();

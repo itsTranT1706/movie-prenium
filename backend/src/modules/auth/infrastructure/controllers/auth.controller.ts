@@ -24,6 +24,7 @@ import { JwtRefreshGuard } from '../guards';
 import { Public } from '@/shared/infrastructure/auth/decorators';
 import { UseGuards } from '@nestjs/common';
 import { TokenPayload } from '../../domain';
+import { AppSettingsService } from '@/modules/app-settings/app-settings.service';
 import { Throttle } from '@nestjs/throttler';
 
 const REFRESH_COOKIE_NAME = 'refreshToken';
@@ -34,7 +35,6 @@ const COOKIE_OPTIONS = {
     process.env.NODE_ENV === 'production'
       ? ('none' as const)
       : ('lax' as const),
-  maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days in ms
   path: '/',
 };
 
@@ -46,8 +46,16 @@ export class AuthController {
     private readonly refreshTokenUseCase: RefreshTokenUseCase,
     private readonly logoutUseCase: LogoutUseCase,
     private readonly getMeUseCase: GetMeUseCase,
+    private readonly settings: AppSettingsService,
     private readonly getSessionUseCase: GetSessionUseCase,
   ) {}
+
+  /** `persistent` false gives a session cookie, gone when the browser closes. */
+  private async refreshCookieOptions(persistent: boolean) {
+    if (!persistent) return COOKIE_OPTIONS;
+    const { sessionDays } = await this.settings.get();
+    return { ...COOKIE_OPTIONS, maxAge: sessionDays * 24 * 60 * 60 * 1000 };
+  }
 
   @Public()
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
@@ -63,7 +71,7 @@ export class AuthController {
     }
 
     const { user, accessToken, refreshToken } = result.value;
-    res.cookie(REFRESH_COOKIE_NAME, refreshToken, COOKIE_OPTIONS);
+    res.cookie(REFRESH_COOKIE_NAME, refreshToken, await this.refreshCookieOptions(true));
 
     return {
       success: true,
@@ -102,13 +110,7 @@ export class AuthController {
 
     const { user, accessToken, refreshToken } = result.value;
 
-    // Set cookie options based on rememberMe
-    const cookieOptions = { ...COOKIE_OPTIONS };
-    if (!dto.rememberMe) {
-      delete (cookieOptions as any).maxAge; // Session cookie
-    }
-
-    res.cookie(REFRESH_COOKIE_NAME, refreshToken, cookieOptions);
+    res.cookie(REFRESH_COOKIE_NAME, refreshToken, await this.refreshCookieOptions(!!dto.rememberMe));
 
     return {
       success: true,
@@ -158,18 +160,13 @@ export class AuthController {
     const { accessToken, refreshToken: newRefreshToken } = result.value;
 
     // Preserve cookie persistence if original login was "Remember Me"
-    const cookieOptions = { ...COOKIE_OPTIONS };
     const rememberMe = !!(req.user as any)?.rememberMe;
 
     console.log(
       `🔄 [AuthController] Refreshing token. RememberMe: ${rememberMe}`,
     );
 
-    if (!rememberMe) {
-      delete (cookieOptions as any).maxAge;
-    }
-
-    res.cookie(REFRESH_COOKIE_NAME, newRefreshToken, cookieOptions);
+    res.cookie(REFRESH_COOKIE_NAME, newRefreshToken, await this.refreshCookieOptions(rememberMe));
 
     return { success: true, data: { accessToken } };
   }

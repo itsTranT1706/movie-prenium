@@ -120,6 +120,7 @@ export class ActorSyncService {
    */
   async syncPopularActors(
     limitPages = 1,
+    onProgress?: (progress: { processedActors: number; linkedMovies: number }) => Promise<void>,
   ): Promise<{ processedActors: number; linkedMovies: number }> {
     this.logger.log(`Starting actor sync. Pages to fetch: ${limitPages}`);
     let processedActors = 0;
@@ -225,6 +226,8 @@ export class ActorSyncService {
               );
             }
           }
+
+          await onProgress?.({ processedActors, linkedMovies: linkedMoviesCount });
 
           // Delay 3500ms để bảo vệ Supabase DB
           await new Promise((resolve) => setTimeout(resolve, 3500));

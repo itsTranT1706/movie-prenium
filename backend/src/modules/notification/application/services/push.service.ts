@@ -1,6 +1,7 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import * as admin from 'firebase-admin';
 import { PrismaService } from '@/shared/infrastructure/prisma';
+import { AppSettingsService } from '@/modules/app-settings/app-settings.service';
 
 /** Topic every app install subscribes to; used for broadcasts (userId === 'ALL'). */
 export const PUSH_TOPIC_ALL = 'all_users';
@@ -38,7 +39,10 @@ export class PushService implements OnModuleInit {
   private readonly logger = new Logger(PushService.name);
   private messaging: admin.messaging.Messaging | null = null;
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly settings: AppSettingsService,
+  ) {}
 
   onModuleInit() {
     const raw = process.env.FIREBASE_SERVICE_ACCOUNT?.trim();
@@ -104,6 +108,7 @@ export class PushService implements OnModuleInit {
   }
 
   private async deliver(payload: PushPayload) {
+    if (!(await this.settings.get()).pushEnabled) return;
     const message = this.buildMessage(payload);
     if (payload.userId === 'ALL') {
       await this.messaging!.send({ ...message, topic: PUSH_TOPIC_ALL });

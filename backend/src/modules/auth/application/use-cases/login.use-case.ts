@@ -15,6 +15,7 @@ import {
   PASSWORD_SERVICE,
   PasswordServicePort,
 } from '../../domain';
+import { AppSettingsService } from '@/modules/app-settings/app-settings.service';
 import { PrismaService } from '@/shared/infrastructure/prisma/prisma.service';
 import { LoginDto } from '../dto';
 
@@ -36,6 +37,7 @@ export class LoginUseCase {
     @Inject(UPSTASH_REDIS_CLIENT)
     private readonly redis: Redis,
     private readonly prisma: PrismaService,
+    private readonly settings: AppSettingsService,
   ) {}
 
   async execute(dto: LoginDto): Promise<Result<LoginResult>> {
@@ -75,12 +77,13 @@ export class LoginUseCase {
     );
 
     // Generate tokens
+    const { sessionDays } = await this.settings.get();
     const accessToken = this.tokenService.generateAccessToken(payload);
-    const refreshToken = this.tokenService.generateRefreshToken(payload);
+    const refreshToken = this.tokenService.generateRefreshToken(payload, sessionDays);
 
     // Store refresh token in DB (allows multiple active sessions across devices)
     const expiresAt = new Date();
-    expiresAt.setDate(expiresAt.getDate() + 30);
+    expiresAt.setDate(expiresAt.getDate() + sessionDays);
 
     const sevenDaysAgo = new Date();
     sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);

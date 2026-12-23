@@ -1,191 +1,209 @@
 'use client';
 
-import React, { useState } from 'react';
-import { 
-    Play, 
-    AlertCircle, 
-    Users,
-    Trash2,
-    CheckCircle2 
-} from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
-import BaseApiClient from '@/shared/lib/api/base-client';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Play, Trash2, Loader2 } from 'lucide-react';
+import {
+    AdminModal,
+    AdminNotice,
+    AdminPageHeader,
+    AdminStat,
+    StatusLabel,
+} from '@/features/admin/components/admin-ui';
+import { actorSyncService, DELETE_ACTORS_PHRASE, type ActorSyncStatus } from '@/features/admin/actors/api/actor-sync.service';
+import { Button } from '@/features/admin/ui/button';
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/features/admin/ui/card';
+import { Field, FieldDescription, FieldLabel } from '@/features/admin/ui/field';
+import { Input } from '@/features/admin/ui/input';
+import { Progress } from '@/features/admin/ui/progress';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/features/admin/ui/select';
 
-interface SyncResult {
-    processedActors: number;
-    linkedMovies: number;
-}
-
-class ActorSyncApiClient extends BaseApiClient {
-    async syncActors(pages: number) {
-        return this.request<SyncResult>(`/movies/sync/actors?pages=${pages}`);
-    }
-
-    async cleanActors() {
-        return this.request<any>('/movies/sync/actors/clean');
-    }
-}
-
-const actorSyncApi = new ActorSyncApiClient();
+const POLL_MS = 4000;
+const STATUS = {
+    RUNNING: { tone: 'running', label: 'Đang chạy' },
+    SUCCESS: { tone: 'positive', label: 'Hoàn tất' },
+    FAILED: { tone: 'negative', label: 'Lỗi' },
+} as const;
+const PAGE_ITEMS = [1, 2, 3, 4, 5].map((page) => ({ value: page, label: `${page} trang (${page * 20} diễn viên)` }));
 
 export default function AdminActorSyncPage() {
     const [pagesToSync, setPagesToSync] = useState(1);
-    const [syncing, setSyncing] = useState(false);
-    const [cleaning, setCleaning] = useState(false);
-    const [syncResult, setSyncResult] = useState<SyncResult | null>(null);
+    const [status, setStatus] = useState<ActorSyncStatus | null>(null);
+    const [loading, setLoading] = useState(true);
+    const [starting, setStarting] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [confirmOpen, setConfirmOpen] = useState(false);
+    const [phrase, setPhrase] = useState('');
+    const [cleaning, setCleaning] = useState(false);
     const [cleanMessage, setCleanMessage] = useState<string | null>(null);
 
+    const running = status?.status === 'RUNNING';
+
+    const loadStatus = useCallback(
+        () =>
+            actorSyncService.getStatus().then((res) => {
+                if (res.success) {
+                    setStatus(res.data ?? null);
+                    setError(null);
+                } else {
+                    setError(res.error || 'Không đọc được trạng thái đồng bộ');
+                }
+                setLoading(false);
+            }),
+        []
+    );
+
+    useEffect(() => {
+        loadStatus();
+    }, [loadStatus]);
+
+    // The job runs on the server, so leaving and reopening this page keeps showing its progress.
+    useEffect(() => {
+        if (!running) return;
+        const timer = setInterval(loadStatus, POLL_MS);
+        return () => clearInterval(timer);
+    }, [running, loadStatus]);
+
     const handleSyncActors = async () => {
-        if (syncing || cleaning) return;
-        setSyncing(true);
-        setSyncResult(null);
+        setStarting(true);
         setError(null);
         setCleanMessage(null);
+        const res = await actorSyncService.start(pagesToSync);
+        if (res.success && res.data) setStatus(res.data);
+        else setError(res.error || 'Không bắt đầu được lượt đồng bộ');
+        setStarting(false);
+    };
 
-        try {
-            const response = await actorSyncApi.syncActors(pagesToSync);
-            if (response.success && response.data) {
-                setSyncResult(response.data);
-            } else {
-                setError(response.error || 'Đồng bộ danh sách diễn viên thất bại');
-            }
-        } catch (err: any) {
-            setError(err.message || 'Lỗi khi kích hoạt đồng bộ diễn viên');
-        } finally {
-            setSyncing(false);
-        }
+    const closeConfirm = () => {
+        setConfirmOpen(false);
+        setPhrase('');
     };
 
     const handleCleanActors = async () => {
-        if (syncing || cleaning) return;
-        if (!confirm('Bạn có chắc chắn muốn xóa toàn bộ diễn viên và liên kết phim đã cào không?')) return;
-        
         setCleaning(true);
-        setSyncResult(null);
         setError(null);
-        setCleanMessage(null);
-
-        try {
-            const response = await actorSyncApi.cleanActors();
-            if (response.success) {
-                setCleanMessage('Đã dọn dẹp sạch toàn bộ dữ liệu diễn viên và liên kết phim!');
-            } else {
-                setError(response.error || 'Dọn dẹp dữ liệu thất bại');
-            }
-        } catch (err: any) {
-            setError(err.message || 'Lỗi khi dọn dẹp dữ liệu');
-        } finally {
-            setCleaning(false);
-        }
+        const res = await actorSyncService.deleteAll(phrase);
+        setCleaning(false);
+        closeConfirm();
+        if (res.success && res.data) setCleanMessage(`Đã xoá ${res.data.deleted.toLocaleString('vi-VN')} diễn viên và các liên kết phim.`);
+        else setError(res.error || 'Không xoá được dữ liệu');
     };
 
     return (
-        <div className="space-y-8 pb-12">
-            {/* Header Area */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                    <h1 className="text-3xl font-black tracking-tight text-white mb-2 flex items-center gap-3">
-                        <Users className="w-8 h-8 text-[#e50914] animate-pulse" />
-                        Đồng Bộ Diễn Viên (TMDB Popular)
-                    </h1>
-                    <p className="text-zinc-500 text-sm font-medium">
-                        Cào danh sách diễn viên nổi tiếng từ TMDB, lấy phim của họ và liên kết với phim local theo originalTitle.
-                    </p>
-                </div>
+        <div className="space-y-6 pb-12">
+            <AdminPageHeader
+                title="Đồng bộ diễn viên"
+                description="Lấy danh sách diễn viên nổi tiếng từ TMDB, lấy phim của họ rồi liên kết với phim trong kho theo originalTitle."
+                actions={
+                    <Button variant="destructive" onClick={() => setConfirmOpen(true)} disabled={loading || starting || running || cleaning}>
+                        <Trash2 />
+                        Xoá dữ liệu đã đồng bộ
+                    </Button>
+                }
+            />
 
-                <div>
-                    <button
-                        onClick={handleCleanActors}
-                        disabled={syncing || cleaning}
-                        className="flex items-center gap-2 px-4 py-2.5 rounded-lg border border-red-500/20 bg-red-500/5 hover:bg-red-500/10 text-red-400 text-sm font-semibold transition-all disabled:opacity-50"
-                    >
-                        <Trash2 className="w-4 h-4" />
-                        Xóa dữ liệu cào thử nghiệm
-                    </button>
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:items-start">
+                {/* Config & Action Card */}
+                <Card>
+                    <CardHeader>
+                        <CardTitle>Cấu hình đồng bộ</CardTitle>
+                        <CardDescription>Mỗi trang TMDB có 20 diễn viên. Mỗi trang mất hơn 1 phút, chạy nền trên server.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <Field>
+                            <FieldLabel htmlFor="actor-pages">Số trang cần lấy</FieldLabel>
+                            <Select
+                                items={PAGE_ITEMS}
+                                value={pagesToSync}
+                                onValueChange={(value) => setPagesToSync(Number(value))}
+                            >
+                                <SelectTrigger id="actor-pages" className="w-full">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {PAGE_ITEMS.map((item) => (
+                                        <SelectItem key={item.value} value={item.value}>
+                                            {item.label}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                            <FieldDescription>Liên kết theo originalTitle với phim đã có trong kho.</FieldDescription>
+                        </Field>
+                    </CardContent>
+                    <CardFooter className="justify-between gap-3 border-t">
+                        {running ? (
+                            <StatusLabel tone="running">Đang lấy diễn viên và liên kết phim</StatusLabel>
+                        ) : (
+                            <span className="text-sm text-ad-muted-foreground">Sẵn sàng</span>
+                        )}
+                        <Button onClick={handleSyncActors} disabled={loading || starting || running || cleaning}>
+                            {running || starting ? <Loader2 className="animate-spin" /> : <Play />}
+                            {running || starting ? 'Đang đồng bộ' : 'Bắt đầu đồng bộ'}
+                        </Button>
+                    </CardFooter>
+                </Card>
+
+                <div className="space-y-4">
+                    {/* Error Message */}
+                    {error && (
+                        <AdminNotice tone="negative" title="Đã xảy ra lỗi">
+                            {error}
+                        </AdminNotice>
+                    )}
+
+                    {/* Clean Message */}
+                    {cleanMessage && (
+                        <AdminNotice tone="positive" title="Đã xoá dữ liệu">
+                            {cleanMessage}
+                        </AdminNotice>
+                    )}
+
+                    {/* Sync Result Banner */}
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>Kết quả lần đồng bộ gần nhất</CardTitle>
+                            <CardDescription>
+                                {status ? new Date(status.startedAt).toLocaleString('vi-VN') : loading ? 'Đang tải' : 'Chưa có lượt chạy nào trong 7 ngày qua.'}
+                            </CardDescription>
+                        </CardHeader>
+                        {status && (
+                            <CardContent className="space-y-6">
+                                <StatusLabel tone={STATUS[status.status].tone}>{STATUS[status.status].label}</StatusLabel>
+                                {running && <Progress value={Math.min(100, (status.processedActors / status.totalActors) * 100)} />}
+                                <div className="grid grid-cols-2 gap-6">
+                                    <AdminStat label="Diễn viên đã quét" value={running ? `${status.processedActors}/${status.totalActors}` : status.processedActors} />
+                                    <AdminStat label="Phim trong kho đã liên kết" value={status.linkedMovies} />
+                                </div>
+                                {status.error && <p className="text-sm break-words text-ad-destructive">{status.error}</p>}
+                            </CardContent>
+                        )}
+                    </Card>
                 </div>
             </div>
 
-            {/* Config & Action Card */}
-            <div className="bg-[#121214] border border-white/5 rounded-3xl p-8 space-y-6">
-                <h3 className="text-lg font-bold text-white">Cấu hình đồng bộ thử nghiệm</h3>
-                
-                <div className="flex flex-col sm:flex-row sm:items-end gap-6">
-                    <div className="flex-1 space-y-2">
-                        <label className="text-xs font-bold uppercase tracking-widest text-zinc-400">Số lượng trang cần cào (20 diễn viên/trang)</label>
-                        <select 
-                            value={pagesToSync}
-                            onChange={(e) => setPagesToSync(Number(e.target.value))}
-                            className="w-full bg-[#1c1c1f] border border-white/5 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-[#e50914]/50 transition-colors"
-                        >
-                            {[1, 2, 3, 4, 5].map((page) => (
-                                <option key={page} value={page}>Cào {page} trang ({page * 20} diễn viên)</option>
-                            ))}
-                        </select>
-                    </div>
-
-                    <button
-                        onClick={handleSyncActors}
-                        disabled={syncing || cleaning}
-                        className="flex items-center justify-center gap-2 px-8 py-3.5 rounded-xl bg-[#e50914] hover:bg-[#b8070f] text-white text-sm font-bold shadow-lg shadow-[#e50914]/20 transition-all hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 disabled:scale-100 min-w-[200px]"
-                    >
-                        <Play className={`w-4 h-4 fill-current ${syncing ? 'animate-ping' : ''}`} />
-                        {syncing ? 'Đang cào & map phim...' : 'Bắt đầu đồng bộ'}
-                    </button>
-                </div>
-            </div>
-
-            {/* Error Message */}
-            {error && (
-                <div className="p-4 rounded-xl border border-red-500/20 bg-red-500/10 flex items-start gap-3">
-                    <AlertCircle className="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5" />
-                    <div>
-                        <h4 className="text-sm font-bold text-red-400">Đã xảy ra lỗi</h4>
-                        <p className="text-xs text-red-300/80 mt-1">{error}</p>
-                    </div>
-                </div>
-            )}
-
-            {/* Clean Message */}
-            {cleanMessage && (
-                <div className="p-4 rounded-xl border border-green-500/20 bg-green-500/10 flex items-start gap-3">
-                    <CheckCircle2 className="w-5 h-5 text-green-500 flex-shrink-0 mt-0.5" />
-                    <div>
-                        <h4 className="text-sm font-bold text-green-400">Đã dọn dẹp</h4>
-                        <p className="text-xs text-green-300/80 mt-1">{cleanMessage}</p>
-                    </div>
-                </div>
-            )}
-
-            {/* Sync Result Banner */}
-            <AnimatePresence>
-                {syncResult && (
-                    <motion.div
-                        initial={{ opacity: 0, y: -10 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -10 }}
-                        className="p-6 rounded-2xl border border-green-500/20 bg-green-500/10 flex items-start gap-4"
-                    >
-                        <CheckCircle2 className="w-6 h-6 text-green-500 flex-shrink-0 mt-0.5" />
-                        <div className="space-y-1">
-                            <h4 className="text-base font-bold text-green-400">Đồng bộ hoàn tất thành công!</h4>
-                            <p className="text-sm text-green-300/80">
-                                Hệ thống đã quét qua danh sách diễn viên nổi bật và liên kết dữ liệu phim.
-                            </p>
-                            <div className="flex gap-8 mt-4">
-                                <div>
-                                    <span className="block text-[10px] text-zinc-500 font-bold uppercase tracking-wider">Số diễn viên đã quét</span>
-                                    <span className="text-2xl font-black text-white font-mono">{syncResult.processedActors}</span>
-                                </div>
-                                <div>
-                                    <span className="block text-[10px] text-zinc-500 font-bold uppercase tracking-wider">Số phim local đã map thành công</span>
-                                    <span className="text-2xl font-black text-white font-mono">{syncResult.linkedMovies}</span>
-                                </div>
-                            </div>
-                        </div>
-                    </motion.div>
-                )}
-            </AnimatePresence>
+            <AdminModal
+                open={confirmOpen}
+                onClose={closeConfirm}
+                title="Xoá toàn bộ diễn viên"
+                description="Xoá mọi diễn viên và liên kết với phim. Phim không bị xoá. Không hoàn tác được."
+                size="sm"
+                footer={
+                    <>
+                        <Button variant="outline" onClick={closeConfirm} disabled={cleaning}>
+                            Huỷ
+                        </Button>
+                        <Button variant="destructive" onClick={handleCleanActors} disabled={phrase !== DELETE_ACTORS_PHRASE || cleaning}>
+                            {cleaning ? <Loader2 className="animate-spin" /> : <Trash2 />}
+                            Xoá
+                        </Button>
+                    </>
+                }
+            >
+                <Field>
+                    <FieldLabel htmlFor="confirm-phrase">Gõ {DELETE_ACTORS_PHRASE} để xác nhận</FieldLabel>
+                    <Input id="confirm-phrase" autoComplete="off" value={phrase} onChange={(e) => setPhrase(e.target.value)} />
+                </Field>
+            </AdminModal>
         </div>
     );
 }
