@@ -4,6 +4,7 @@ import {
   ExecutionContext,
   NotFoundException,
 } from '@nestjs/common';
+import { hasPremiumAccess } from '@/shared/domain';
 
 @Injectable()
 export class TierGuard implements CanActivate {
@@ -18,7 +19,7 @@ export class TierGuard implements CanActivate {
 
     const { user } = request;
 
-    if (!user || (user.tier !== 'PRO' && user.role !== 'ADMIN')) {
+    if (!hasPremiumAccess(user)) {
       throw new NotFoundException();
     }
 

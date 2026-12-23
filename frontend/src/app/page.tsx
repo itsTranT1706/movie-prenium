@@ -1,15 +1,16 @@
 import React from 'react';
-import { cookies } from 'next/headers';
+import { getServerSession } from '@/shared/lib/auth/get-server-session';
 import { serverApi } from '@/shared/lib/api/server';
 import DecoyBlogShell from '@/blog/components/decoy-blog-shell';
 import DynamicCuratedSections from '@/features/home/components/dynamic-curated-sections';
 import { SplashIntro } from '@/features/home/components/splash-intro';
+import { HomeSessionSync } from '@/features/home/components/home-session-sync';
 
 export const dynamic = 'force-dynamic';
 
 export default async function HomePage() {
-  const cookieStore = await cookies();
-  const isActivated = cookieStore.get('is_activated')?.value === 'true';
+  // The backend confirms the session; no cookie the browser can set by hand is trusted.
+  const { isActivated } = await getServerSession();
 
   if (isActivated) {
     try {
@@ -18,6 +19,7 @@ export default async function HomePage() {
       const topBanners = await serverApi.getTopBanners();
       return (
         <SplashIntro>
+          <HomeSessionSync serverActivated />
           <PremiumHomeLoader topBanners={topBanners}>
             <DynamicCuratedSections />
           </PremiumHomeLoader>
@@ -29,6 +31,7 @@ export default async function HomePage() {
         const PremiumHomeLoader = (await import('@/features/home/components/premium-home-loader')).default;
         return (
           <SplashIntro>
+            <HomeSessionSync serverActivated />
             <PremiumHomeLoader topBanners={[]}>
               <DynamicCuratedSections />
             </PremiumHomeLoader>
@@ -61,6 +64,9 @@ export default async function HomePage() {
   }
 
   return (
-    <DecoyBlogShell categories={categories} initialSections={sections} />
+    <>
+      <HomeSessionSync serverActivated={false} />
+      <DecoyBlogShell categories={categories} initialSections={sections} />
+    </>
   );
 }

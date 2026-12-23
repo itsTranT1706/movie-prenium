@@ -1,4 +1,4 @@
-import { BaseEntity } from '@/shared/domain';
+import { BaseEntity, hasPremiumAccess } from '@/shared/domain';
 
 export enum UserRole {
   USER = 'USER',
@@ -69,6 +69,11 @@ export class User extends BaseEntity<string> {
 
   get tier(): UserTier {
     return this.props.tier;
+  }
+
+  /** May see the catalog (see hasPremiumAccess). */
+  get isActivated(): boolean {
+    return hasPremiumAccess(this);
   }
 
   get createdAt(): Date {

@@ -23,7 +23,6 @@ import {
   BulkDeleteCuratedMoviesUseCase,
 } from '../../application';
 import { Roles, TierGuard } from '@/shared/infrastructure/auth/guards';
-import { Public } from '@/shared/infrastructure/auth/decorators/public.decorator';
 import { BilingualCacheService } from '@/modules/movie/infrastructure/services/bilingual-cache.service';
 
 @Controller('curated-movies')
@@ -90,8 +89,8 @@ export class CuratedMovieController {
     };
   }
 
-  // Public: Get country sections (combined)
-  @Public()
+  // PRO/ADMIN only (TierGuard): country sections (combined)
+  @UseGuards(TierGuard)
   @Get('sections/countries')
   async getCountrySections() {
     const result = await this.getCountrySectionsUseCase.execute();
@@ -120,8 +119,8 @@ export class CuratedMovieController {
     };
   }
 
-  // Public: Get curated movies by listKey
-  @Public()
+  // PRO/ADMIN only (TierGuard): curated movies by listKey
+  @UseGuards(TierGuard)
   @Get()
   async getCuratedMovies(
     @Query('listKey') listKey: string,
