@@ -2,10 +2,13 @@ import { Inject, Injectable, UnauthorizedException } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { ConfigService } from '@nestjs/config';
+import { Request } from 'express';
 import { Redis } from '@upstash/redis';
 import { UPSTASH_REDIS_CLIENT } from '@/shared/infrastructure/redis/upstash-redis.module';
-import { SESSION_TTL_SECONDS, TokenPayload } from '../../domain';
+import { SESSION_TTL_SECONDS, STREAM_TICKET, TokenPayload } from '../../domain';
 import { resolveJwtSecret } from '@/shared/infrastructure/auth/jwt-secrets';
+
+const isStreamRequest = (req: Request): boolean => req?.path?.endsWith('/sync/live') === true;
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
@@ -17,16 +20,21 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     super({
       jwtFromRequest: ExtractJwt.fromExtractors([
         ExtractJwt.fromAuthHeaderAsBearerToken(),
-        (req) => {
-          return (req?.query?.token as string) || null;
-        },
+        // EventSource cannot send headers, so the notification stream alone may carry a ticket in its URL.
+        (req) => (isStreamRequest(req) && typeof req.query?.ticket === 'string' ? req.query.ticket : null),
       ]),
       ignoreExpiration: false,
+      passReqToCallback: true,
       secretOrKey: resolveJwtSecret(configService, 'JWT_SECRET'),
     });
   }
 
-  async validate(payload: TokenPayload): Promise<any> {
+  async validate(req: Request, payload: TokenPayload): Promise<any> {
+    // A ticket opens the stream only; an access token (no purpose) opens everything else.
+    if (payload.purpose && !(payload.purpose === STREAM_TICKET && isStreamRequest(req))) {
+      throw new UnauthorizedException('Token not valid here');
+    }
+
     if (!payload.sessionId) {
       throw new UnauthorizedException('Session key missing in token payload');
     }

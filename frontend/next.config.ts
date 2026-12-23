@@ -19,22 +19,34 @@ const nextConfig: NextConfig = {
   // users who are currently on the decoy interface.
   productionBrowserSourceMaps: false,
 
+  // Only hosts we trust: the image optimizer fetches and decodes whatever is allowed here. Images whose URL users or
+  // admins type in are rendered with `unoptimized` instead of being added to this list.
   images: {
     remotePatterns: [
-      {
-        protocol: "https",
-        hostname: "image.tmdb.org",
-        pathname: "/t/p/**",
-      },
-      {
-        protocol: "https",
-        hostname: "static.vecteezy.com",
-      },
-      {
-        protocol: "https",
-        hostname: "**", // Allow all HTTPS domains for user avatars
-      },
+      { protocol: "https", hostname: "img.phephimblog.buzz" },
+      { protocol: "https", hostname: "image.tmdb.org", pathname: "/t/p/**" },
+      { protocol: "https", hostname: "images.unsplash.com" },
+      { protocol: "https", hostname: "dnm.nflximg.net" },
     ],
+  },
+
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          // No script-src yet: the player, ads and embeds load from many hosts and need an inventory first.
+          {
+            key: "Content-Security-Policy",
+            value: "frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'",
+          },
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Strict-Transport-Security", value: "max-age=31536000" },
+        ],
+      },
+    ];
   },
 
   async rewrites() {

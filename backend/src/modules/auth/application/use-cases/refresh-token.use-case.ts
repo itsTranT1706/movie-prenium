@@ -4,6 +4,7 @@ import { Redis } from '@upstash/redis';
 import { UPSTASH_REDIS_CLIENT } from '@/shared/infrastructure/redis/upstash-redis.module';
 import { Result } from '@/shared/domain';
 import { SESSION_TTL_SECONDS, TOKEN_SERVICE, TokenServicePort } from '../../domain';
+import { SessionRevocationService } from '@/shared/infrastructure/auth/session-revocation.service';
 import { PrismaService } from '@/shared/infrastructure/prisma/prisma.service';
 
 export interface RefreshTokenResult {
@@ -19,6 +20,7 @@ export class RefreshTokenUseCase {
     @Inject(UPSTASH_REDIS_CLIENT)
     private readonly redis: Redis,
     private readonly prisma: PrismaService,
+    private readonly sessions: SessionRevocationService,
   ) {}
 
   async execute(
@@ -55,11 +57,8 @@ export class RefreshTokenUseCase {
         `❌ [RefreshTokenUseCase] Malicious reuse detected for user ${payload.userId}. Token revoked at ${storedToken.updatedAt.toISOString()}, current time ${now.toISOString()}. Diff: ${now.getTime() - storedToken.updatedAt.getTime()}ms`,
       );
 
-      // Possible malicious token reuse — revoke all for this user (security)
-      await this.prisma.refreshToken.updateMany({
-        where: { userId: payload.userId },
-        data: { isRevoked: true },
-      });
+      // Possible malicious token reuse: end every session of this user, access tokens included.
+      await this.sessions.revokeAll(payload.userId);
 
       return Result.fail(new Error('Refresh token reused maliciously'));
     }

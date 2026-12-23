@@ -3,9 +3,13 @@ import { ConfigService } from '@nestjs/config';
 import { json, urlencoded } from 'express';
 import * as cookieParser from 'cookie-parser';
 import * as compression from 'compression';
+import helmet from 'helmet';
 
 export function setupApp(app: INestApplication): void {
   const configService = app.get(ConfigService);
+
+  // Security headers. The web reads this API from another origin, so resources stay loadable cross-origin.
+  app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 
   // Increase payload limit for image uploads
   app.use(json({ limit: '10mb' }));

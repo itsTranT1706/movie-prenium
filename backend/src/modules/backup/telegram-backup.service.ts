@@ -5,13 +5,26 @@ import { PrismaService } from '@/shared/infrastructure/prisma/prisma.service';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as zlib from 'zlib';
-import { exec } from 'child_process';
+import { execFile } from 'child_process';
+import { createEncryptStream } from './backup-encryption';
 import { promisify } from 'util';
 import axios from 'axios';
 import FormData = require('form-data');
 import { pipeline } from 'stream/promises';
 
-const execAsync = promisify(exec);
+const execFileAsync = promisify(execFile);
+
+/** Connection settings for pg_dump. Passed by environment: a failed command's error message repeats its arguments. */
+function pgEnv(dbUrl: string): Record<string, string> {
+  const url = new URL(dbUrl);
+  return {
+    PGHOST: url.hostname,
+    PGPORT: url.port || '5432',
+    PGUSER: decodeURIComponent(url.username),
+    PGPASSWORD: decodeURIComponent(url.password),
+    PGDATABASE: decodeURIComponent(url.pathname.slice(1)),
+  };
+}
 
 @Injectable()
 export class TelegramBackupService {
@@ -51,6 +64,19 @@ export class TelegramBackupService {
       return false;
     }
 
+    // The dump holds password hashes and emails: it never leaves this server in the clear.
+    const encryptionKey = process.env.BACKUP_ENCRYPTION_KEY;
+    if (!encryptionKey) {
+      this.logger.error(`Telegram backup NOT made (${triggerSource}): BACKUP_ENCRYPTION_KEY is not set.`);
+      return false;
+    }
+    if (!dbUrl) {
+      this.logger.error(`Telegram backup NOT made (${triggerSource}): DATABASE_URL is not set.`);
+      return false;
+    }
+
+    let dumpPath: string | undefined;
+    let gzPath: string | undefined;
     try {
       const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
       const backupDir = path.join(process.cwd(), 'data', 'backups');
@@ -58,26 +84,19 @@ export class TelegramBackupService {
         fs.mkdirSync(backupDir, { recursive: true });
       }
 
-      const dumpPath = path.join(backupDir, `phephim_db_${timestamp}.sql`);
-      const gzPath = `${dumpPath}.gz`;
-
-      // 1. Clean DB URL (remove Prisma-specific query params)
-      let cleanDbUrl = dbUrl;
-      if (dbUrl) {
-        try {
-          const urlObj = new URL(dbUrl);
-          urlObj.search = '';
-          cleanDbUrl = urlObj.toString();
-        } catch (e) {
-          // ignore parsing errors
-        }
-      }
+      dumpPath = path.join(backupDir, `phephim_db_${timestamp}.sql`);
+      gzPath = `${dumpPath}.gz.enc`;
 
       // 2. Run pg_dump
       this.logger.log('Attempting pg_dump database export...');
       let dumpSuccess = false;
       try {
-        const { stderr } = await execAsync(`pg_dump "${cleanDbUrl}" --no-owner --no-acl -f "${dumpPath}"`);
+        const { stderr } = await execFileAsync(
+          'pg_dump',
+          // Live refresh tokens have no use in a backup: after a restore everyone signs in again.
+          ['--no-owner', '--no-acl', '--exclude-table-data=public.refresh_tokens', '-f', dumpPath],
+          { env: { ...process.env, ...pgEnv(dbUrl) } },
+        );
         if (stderr) {
           this.logger.warn(`pg_dump stderr: ${stderr}`);
         }
@@ -101,7 +120,7 @@ export class TelegramBackupService {
       const gzip = zlib.createGzip();
       const source = fs.createReadStream(dumpPath);
       const destination = fs.createWriteStream(gzPath);
-      await pipeline(source, gzip, destination);
+      await pipeline(source, gzip, createEncryptStream(encryptionKey, destination), destination);
 
       // Clean up raw sql file
       if (fs.existsSync(dumpPath)) {
@@ -201,6 +220,9 @@ export class TelegramBackupService {
         this.logger.error(`Error during Telegram database backup: ${error.message}`, error.stack);
       }
       return false;
+    } finally {
+      // A failed run must not leave a readable dump on the disk.
+      for (const file of [dumpPath, gzPath]) if (file) fs.rmSync(file, { force: true });
     }
   }
 

@@ -4,6 +4,7 @@
  */
 import { parseWatchUrlId } from '@/shared/lib/utils/movie-url';
 import { CuratedMovie } from '@/types';
+import { getServerSession } from '@/shared/lib/auth/get-server-session';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
 const API_PREFIX = '/api/v1';
@@ -66,10 +67,24 @@ interface TopBanner {
     isActive: boolean;
 }
 
+/** The blog home is open to everyone; all other data here is premium. */
+const isPublicEndpoint = (endpoint: string) => /^\/reviews(\/|\?|$)/.test(endpoint);
+
+/**
+ * SERVER_API_KEY makes the backend skip its own PRO/ADMIN check, so the check has to happen here, before the key is
+ * used. proxy.ts alone is not enough: it decides by URL, and a URL it does not recognise still renders a page.
+ */
+async function mayUseServerKey(endpoint: string): Promise<boolean> {
+    return isPublicEndpoint(endpoint) || (await getServerSession()).isActivated;
+}
+
 /**
  * Server-side fetch with error handling
  */
 async function serverFetch<T>(endpoint: string, options?: { revalidate?: number | false }): Promise<ApiResponse<T>> {
+    // Outside the try: Next signals "this page is per-request" by throwing from cookies().
+    if (!(await mayUseServerKey(endpoint))) return { success: false, error: 'HTTP 404: Not Found' };
+
     try {
         const url = `${BASE_URL}${endpoint}`;
         const revalidate = options?.revalidate !== undefined ? options.revalidate : 60;
@@ -220,6 +235,7 @@ export const serverApi = {
      * Note: This endpoint uses /api/top-banners (no /v1 prefix)
      */
     async getTopBanners(): Promise<TopBanner[]> {
+        if (!(await mayUseServerKey('/top-banners'))) return [];
         try {
             const url = `${BASE_URL}/top-banners`;
             const response = await fetch(url, {

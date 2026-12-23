@@ -8,6 +8,7 @@ import { useQuery, useInfiniteQuery, useMutation, useQueryClient } from '@tansta
 let sharedEventSource: EventSource | null = null;
 let sharedToken: string | null = null;
 let activeHookCount = 0;
+let connectAttempt = 0;
 let globalRefreshUser: (() => Promise<void>) | null = null;
 let globalQueryClient: any = null;
 
@@ -24,9 +25,9 @@ function isTokenExpired(token: string): boolean {
   }
 }
 
-function connectSharedSSE(token: string, queryClient: any) {
-  // If connection already exists for this token, do nothing
-  if (sharedEventSource && sharedToken === token) {
+async function connectSharedSSE(token: string, queryClient: any) {
+  // If a connection exists or is being opened for this token, do nothing
+  if (sharedToken === token) {
     return;
   }
 
@@ -40,11 +41,25 @@ function connectSharedSSE(token: string, queryClient: any) {
   sharedToken = token;
   const apiBase = typeof window === 'undefined' ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001') : '';
   const baseUrl = apiBase.includes('/api/v1') ? apiBase : `${apiBase}/api/v1`;
-  const sseUrl = `${baseUrl}/sync/live?token=${token}`;
+
+  // Logout, a new token or a newer call may happen while the ticket is on its way: only the latest attempt connects.
+  const attempt = ++connectAttempt;
+  const ticket = await notificationService.getStreamTicket();
+  if (attempt !== connectAttempt) return;
+  if (!ticket) {
+    sharedToken = null;
+    scheduleReconnect(queryClient);
+    return;
+  }
+  const sseUrl = `${baseUrl}/sync/live?ticket=${encodeURIComponent(ticket)}`;
 
   console.log('📡 [useNotifications] Creating new single EventSource connection');
   const eventSource = new EventSource(sseUrl);
   sharedEventSource = eventSource;
+
+  eventSource.onopen = () => {
+    reconnectDelay = 2000;
+  };
 
   eventSource.onmessage = async (event) => {
     try {
@@ -86,15 +101,23 @@ function connectSharedSSE(token: string, queryClient: any) {
   };
 
   eventSource.onerror = async (error) => {
-    console.warn('⚠️ [useNotifications] EventSource connection error. Reconnecting in 2s...', error);
+    console.warn('⚠️ [useNotifications] EventSource connection error. Reconnecting...', error);
     eventSource.close();
     
     // Only clean up if it's the current active instance
-    if (sharedEventSource === eventSource) {
-      sharedEventSource = null;
-    }
+    if (sharedEventSource !== eventSource) return;
+    sharedEventSource = null;
+    sharedToken = null;
+    scheduleReconnect(queryClient);
+  };
+}
 
-    setTimeout(async () => {
+let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
+let reconnectDelay = 2000;
+
+function scheduleReconnect(queryClient: any) {
+  clearTimeout(reconnectTimer);
+  reconnectTimer = setTimeout(async () => {
       if (activeHookCount <= 0) return;
 
       let currentToken = notificationService.getAccessToken();
@@ -117,16 +140,18 @@ function connectSharedSSE(token: string, queryClient: any) {
       } catch (err) {
         console.error('❌ [useNotifications] Reconnect error:', err);
       }
-    }, 2000);
-  };
+  }, reconnectDelay);
+  reconnectDelay = Math.min(reconnectDelay * 2, 60_000);
 }
 
 function disconnectSharedSSE() {
+  connectAttempt++;
+  clearTimeout(reconnectTimer);
+  sharedToken = null;
   if (sharedEventSource) {
     console.log('🔌 [useNotifications] Closing shared EventSource connection');
     sharedEventSource.close();
     sharedEventSource = null;
-    sharedToken = null;
   }
 }
 

@@ -80,6 +80,12 @@ export class SlidingWindowLimiter {
   ) {}
 
   allow(key: string, now: number): boolean {
+    // Keys nobody deletes would pile up for ever: drop the idle ones once there are many.
+    if (this.hits.size > 5000) {
+      for (const [k, times] of this.hits) {
+        if (now - times[times.length - 1] >= this.windowMs) this.hits.delete(k);
+      }
+    }
     const recent = (this.hits.get(key) ?? []).filter((t) => now - t < this.windowMs);
     if (recent.length >= this.max) {
       this.hits.set(key, recent);

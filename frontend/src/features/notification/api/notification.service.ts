@@ -27,6 +27,12 @@ export class NotificationService extends BaseApiClient {
     return response.data || { items: [], meta: { total: 0, page: 1, limit: 5, totalPages: 0 } };
   }
 
+  /** One-minute ticket for the live stream: EventSource cannot send headers and an access token must not be in a URL. */
+  async getStreamTicket() {
+    const response = await this.request<{ ticket: string }>('/sync/ticket', { method: 'POST' });
+    return response.data?.ticket ?? null;
+  }
+
   async getUnreadCount() {
     const response = await this.request<{ count: number }>('/sync/unread-count');
     return response.data?.count || 0;

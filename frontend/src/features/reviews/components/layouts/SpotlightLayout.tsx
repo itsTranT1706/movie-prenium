@@ -27,6 +27,7 @@ export const SpotlightLayout: React.FC<SpotlightLayoutProps> = ({ title, posts }
                                     src={article.thumbnail || 'https://images.unsplash.com/photo-1536440136628-849c177e76a1?q=80&w=1925&auto=format&fit=crop'}
                                     alt={article.title}
                                     fill
+                                    unoptimized
                                     className="object-cover transition-transform duration-500 group-hover:scale-105"
                                 />
                             </div>

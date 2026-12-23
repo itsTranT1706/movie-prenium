@@ -33,6 +33,7 @@ export const SidebarListLayout: React.FC<SidebarListLayoutProps> = ({
                                     src={featured.thumbnail || 'https://images.unsplash.com/photo-1598899134739-24c46f58b8c0?q=80&w=2056&auto=format&fit=crop'}
                                     alt={featured.title}
                                     fill
+                                    unoptimized
                                     className="object-cover transition-transform duration-700 group-hover:scale-105"
                                 />
                                 <div className="absolute inset-0 bg-black/20 group-hover:bg-black/10 transition-colors" />
@@ -61,7 +62,7 @@ export const SidebarListLayout: React.FC<SidebarListLayoutProps> = ({
                                     </span>
                                 </div>
                                 <div className="relative w-24 h-16 rounded-sm overflow-hidden flex-shrink-0">
-                                    <Image src={item.thumbnail || ''} alt="" fill className="object-cover" />
+                                    <Image src={item.thumbnail || ''} alt="" fill unoptimized className="object-cover" />
                                 </div>
                             </Link>
                         ))}

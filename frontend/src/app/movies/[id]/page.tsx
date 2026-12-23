@@ -8,9 +8,8 @@ import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { isNumericId } from '@/shared/lib/utils/movie-url';
 
-// Sử dụng ISR (Incremental Static Regeneration)
-// Cache trang trong 1 giờ (3600 giây), sau đó tự động revalidate ở background khi có request mới
-export const revalidate = 3600;
+// Rendered per request, for PRO/ADMIN sessions only. The movie data itself is still cached (see serverFetch).
+export const dynamic = 'force-dynamic';
 
 /** Plain text for link previews: the API description is HTML and can be long. */
 function previewText(html: unknown, max = 160): string {

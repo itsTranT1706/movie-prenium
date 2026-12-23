@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { X, Search, ChevronDown, Upload, ArrowRightLeft } from 'lucide-react';
+import { fetchSubtitleText } from '@/shared/lib/api/subtitle-text';
 import { parseSRT, SubtitleCue, formatTime, findCueByTime } from '@/shared/lib/subtitle-utils';
 
 interface BilingualTimelineSidebarProps {
@@ -152,9 +153,7 @@ export function BilingualTimelineSidebar({
     const sub = dbSubtitles.find(s => s.id === primaryStatus);
     if (sub && sub.id) {
       setIsLoadingPrimary(true);
-      const proxyUrl = `/api/v1/subtitles/proxy/${sub.id}`;
-      fetch(proxyUrl)
-        .then(res => res.text())
+      fetchSubtitleText(sub.id)
         .then(text => {
           setSidebarPrimarySubCues(parseSRT(text));
           setIsLoadingPrimary(false);
@@ -174,9 +173,7 @@ export function BilingualTimelineSidebar({
     const sub = dbSubtitles.find(s => s.id === secondaryStatus);
     if (sub && sub.id) {
       setIsLoadingSecondary(true);
-      const proxyUrl = `/api/v1/subtitles/proxy/${sub.id}`;
-      fetch(proxyUrl)
-        .then(res => res.text())
+      fetchSubtitleText(sub.id)
         .then(text => {
           setSidebarSecondarySubCues(parseSRT(text));
           setIsLoadingSecondary(false);
