@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
 import { PrismaService } from '@/shared/infrastructure/prisma';
 import { NotificationService } from '../../application/services/notification.service';
+import { AppSettingsService } from '@/modules/app-settings/app-settings.service';
 import * as crypto from 'crypto';
 import { UserTierUpdatedEvent } from '@/shared/domain/events/user.events';
 
@@ -12,6 +13,7 @@ export class NotificationListener {
   constructor(
     private readonly notificationService: NotificationService,
     private readonly prisma: PrismaService,
+    private readonly settings: AppSettingsService,
   ) {}
 
   @OnEvent('notification.create', { async: true })
@@ -271,6 +273,10 @@ export class NotificationListener {
       this.logger.log(
         `🎬 Episode released event received for movie: ${payload.movieId} (completed: ${payload.isCompleted})`,
       );
+      if (!(await this.settings.get()).newEpisodeAlerts) {
+        this.logger.log('   └─ New-episode alerts are turned off in the admin settings');
+        return;
+      }
 
       // 1. Lấy những người yêu thích phim này và CÓ BẬT CHUÔNG thông báo (notifyOnNewEpisode = true)
       const favoriteSubscribers = await this.prisma.favorite.findMany({

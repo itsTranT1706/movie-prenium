@@ -1,8 +1,10 @@
 jest.mock('@/shared/infrastructure/prisma', () => ({ PrismaService: class {} }));
 jest.mock('@/shared/infrastructure/redis/upstash-redis.module', () => ({ UPSTASH_REDIS_CLIENT: 'UPSTASH_REDIS_CLIENT' }));
+jest.mock('@/modules/app-settings/app-settings.service', () => ({ AppSettingsService: class {} }));
 jest.mock('./movie-ingest.service', () => ({ MovieIngestService: class {} }));
 
 import { MovieSyncCronService } from './movie-sync.cron';
+import { DEFAULT_SETTINGS } from '@/modules/app-settings/app-settings';
 
 const NOW = Date.now();
 const iso = (minsAgo: number) => new Date(NOW - minsAgo * 60_000);
@@ -13,7 +15,7 @@ const item = (slug: string, minsAgo: number, o: any = {}) => ({
 });
 
 function mk(opts: { pages?: any[][]; watermarkMinsAgo?: number | null; enabled?: string; lock?: any; existingSlugs?: string[];
-  ingest?: (slug: string) => any; pending?: any[]; backfill?: any[]; states?: Record<string, any>; backfillPerRun?: string } = {}) {
+  ingest?: (slug: string) => any; pending?: any[]; backfill?: any[]; states?: Record<string, any>; backfillPerRun?: string; settings?: any } = {}) {
   const pages = opts.pages ?? [[]];
   const existingSlugs = new Set(opts.existingSlugs ?? []);
   const recentlyUpdated = jest.fn(async (page: number) => pages[page - 1] ?? []);
@@ -41,8 +43,11 @@ function mk(opts: { pages?: any[][]; watermarkMinsAgo?: number | null; enabled?:
   const config: any = { get: jest.fn((k: string) => cfg[k]) };
   const events: any = { emit: jest.fn() };
   const ingest: any = { ingest: jest.fn(async (slug: string) => (opts.ingest ? opts.ingest(slug) : { id: `row-${slug}`, created: true })) };
-  const svc = new MovieSyncCronService(config, prisma, events, ingest, redis, source, writer);
-  return { svc, prisma, redis, events, ingest, get, writer };
+  const settings: any = { get: jest.fn(async () => ({ ...DEFAULT_SETTINGS, ...opts.settings })) };
+  const job = { setTime: jest.fn() };
+  const scheduler: any = { getCronJob: jest.fn(() => job) };
+  const svc = new MovieSyncCronService(config, prisma, events, ingest, redis, source, writer, settings, scheduler);
+  return { svc, job, prisma, redis, events, ingest, get, writer };
 }
 const emitted = (events: any, name: string) => events.emit.mock.calls.filter((c: any[]) => c[0] === name);
 
@@ -54,6 +59,25 @@ describe('MovieSyncCronService.syncLatestMovies', () => {
     expect(m.get).not.toHaveBeenCalled();
     expect(m.ingest.ingest).not.toHaveBeenCalled();
     expect(m.prisma.cronJobLog.create).not.toHaveBeenCalled();
+  });
+
+  it('skips the scheduled run when turned off in the admin settings', async () => {
+    const m = mk({ settings: { movieSyncEnabled: false }, pages: [[item('a', 1)]] });
+    await m.svc.syncLatestMovies();
+    expect(m.redis.set).not.toHaveBeenCalled();
+  });
+
+  it('still runs from the admin button while the schedule is off', async () => {
+    const m = mk({ enabled: 'false', settings: { movieSyncEnabled: false }, watermarkMinsAgo: 30, pages: [[item('a', 1)]] });
+    expect(await m.svc.runSync()).toMatchObject({ success: true, processed: 1 });
+  });
+
+  it('applies the schedule chosen in the admin, in Vietnam time', () => {
+    const m = mk();
+    m.svc.applySchedule({ ...DEFAULT_SETTINGS, movieSyncSchedule: '1d' });
+    const time = m.job.setTime.mock.calls[0][0];
+    expect(time.source).toBe('0 3 * * *');
+    expect(time.timeZone).toBe('Asia/Ho_Chi_Minh');
   });
 
   it('does nothing and does not release the lock when another instance holds it', async () => {

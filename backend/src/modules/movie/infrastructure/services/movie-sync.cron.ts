@@ -1,7 +1,10 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
-import { Cron } from '@nestjs/schedule';
+import { Inject, Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
+import { Cron, SchedulerRegistry } from '@nestjs/schedule';
+import { CronTime } from 'cron';
 import { ConfigService } from '@nestjs/config';
-import { EventEmitter2 } from '@nestjs/event-emitter';
+import { EventEmitter2, OnEvent } from '@nestjs/event-emitter';
+import { AppSettings, SCHEDULE_TIMEZONE, SETTINGS_UPDATED, SyncSchedule } from '@/modules/app-settings/app-settings';
+import { AppSettingsService } from '@/modules/app-settings/app-settings.service';
 import { PrismaService } from '@/shared/infrastructure/prisma';
 import { Redis } from '@upstash/redis';
 import { UPSTASH_REDIS_CLIENT } from '@/shared/infrastructure/redis/upstash-redis.module';
@@ -17,6 +20,14 @@ const RUN_LOCK_SECONDS = 30 * 60;
 /** Movies still without full metadata that one run fills in (oldest rows were stored before the full ingest existed). */
 const DEFAULT_BACKFILL_PER_RUN = 40;
 const BACKFILL_BUDGET_MS = 10 * 60 * 1000;
+const JOB_NAME = 'movie-sync';
+const ENV_SCHEDULE = process.env.MOVIE_SYNC_CRON || '*/15 * * * *';
+const SCHEDULES: Record<Exclude<SyncSchedule, 'env'>, string> = {
+  '15m': '*/15 * * * *',
+  '1h': '0 * * * *',
+  '6h': '0 */6 * * *',
+  '1d': '0 3 * * *',
+};
 const TV_TYPES = ['series', 'hoathinh', 'tvshows'];
 
 /**
@@ -25,7 +36,7 @@ const TV_TYPES = ['series', 'hoathinh', 'tvshows'];
  * (2) fills in the full metadata of a batch of stored movies that do not have it yet. Nothing else writes movies.
  */
 @Injectable()
-export class MovieSyncCronService {
+export class MovieSyncCronService implements OnApplicationBootstrap {
   private readonly logger = new Logger(MovieSyncCronService.name);
 
   constructor(
@@ -38,15 +49,36 @@ export class MovieSyncCronService {
     private readonly redis: Redis,
     @Inject(MOVIE_SOURCE) private readonly source: MovieSourcePort,
     @Inject(MOVIE_CATALOG_WRITER) private readonly writer: MovieCatalogWriterPort,
+    private readonly settings: AppSettingsService,
+    private readonly scheduler: SchedulerRegistry,
   ) {}
 
-  // Schedule comes from .env (default: every 15 minutes)
-  @Cron(process.env.MOVIE_SYNC_CRON || '*/15 * * * *')
+  async onApplicationBootstrap() {
+    this.applySchedule(await this.settings.get());
+  }
+
+  @OnEvent(SETTINGS_UPDATED)
+  applySchedule({ movieSyncSchedule }: AppSettings) {
+    const time = movieSyncSchedule === 'env' ? new CronTime(ENV_SCHEDULE) : new CronTime(SCHEDULES[movieSyncSchedule], SCHEDULE_TIMEZONE);
+    this.scheduler.getCronJob(JOB_NAME).setTime(time);
+  }
+
+  // Starts on the .env schedule (default: every 15 minutes); applySchedule() switches to the one chosen in the admin.
+  @Cron(ENV_SCHEDULE, { name: JOB_NAME })
   async syncLatestMovies() {
     if (this.configService.get<string>('ENABLE_CRON_JOBS') !== 'true') {
       this.logger.debug('⏳ [CronJob] Skipping movie sync (Cron Jobs are disabled).');
       return;
     }
+    if (!(await this.settings.get()).movieSyncEnabled) {
+      this.logger.debug('⏳ [CronJob] Skipping movie sync (turned off in the admin settings).');
+      return;
+    }
+    return this.runSync();
+  }
+
+  /** One sync run, also used by the admin button, which works while the schedule is off. Undefined when a run is already in progress. */
+  async runSync() {
 
     const lockKey = 'lock:movie:sync_cron';
     const locked = await this.redis.set(lockKey, '1', { nx: true, ex: RUN_LOCK_SECONDS });

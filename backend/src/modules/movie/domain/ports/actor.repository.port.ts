@@ -45,6 +45,8 @@ export interface IActorRepository {
   upsertByExternalId(input: ActorUpsertInput): Promise<ActorRecord>;
   /** Replaces the actor's linked movies with exactly these movie ids. */
   setMovies(actorId: string, movieIds: string[]): Promise<void>;
+  /** Deletes every actor and its movie links (movies stay). Returns the number of actors deleted. */
+  deleteAll(): Promise<number>;
 }
 
 export interface ActorUpsertInput {

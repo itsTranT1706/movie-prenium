@@ -4,15 +4,16 @@ jest.mock('@/shared/infrastructure/redis/upstash-redis.module', () => ({ UPSTASH
 import { PrismaWatchHistoryRepository } from './prisma-watch-history.repository';
 
 describe('PrismaWatchHistoryRepository.addOrUpdate', () => {
-  const mk = (found: any) => {
+  const mk = (found: any, history: any = null) => {
+    const viewEvents: any = { record: jest.fn(async () => undefined) };
     const prisma: any = {
       movie: { findFirst: jest.fn(async () => found), create: jest.fn(), findUnique: jest.fn() },
       watchHistory: {
-        findUnique: jest.fn(async () => null),
+        findUnique: jest.fn(async () => history),
         upsert: jest.fn(async ({ create }: any) => ({ id: 'h1', ...create, completed: false })),
       },
     };
-    return { prisma, repo: new PrismaWatchHistoryRepository(prisma) };
+    return { prisma, viewEvents, repo: new PrismaWatchHistoryRepository(prisma, undefined, viewEvents) };
   };
 
   beforeEach(() => jest.spyOn(console, 'log').mockImplementation(() => undefined));
@@ -23,6 +24,16 @@ describe('PrismaWatchHistoryRepository.addOrUpdate', () => {
     await expect(repo.addOrUpdate('u1', 'ghost', 1, 's', { title: 'Ghost' })).rejects.toThrow('not found');
     expect(prisma.movie.create).not.toHaveBeenCalled();
     expect(prisma.watchHistory.upsert).not.toHaveBeenCalled();
+  });
+
+  it('records a view event for a new view, not for the episode already being watched', async () => {
+    const first = mk({ id: 'real-id' });
+    await first.repo.addOrUpdate('u1', 'oak', 2, 's', undefined, undefined, 'app');
+    expect(first.viewEvents.record).toHaveBeenCalledWith({ userId: 'u1', movieId: 'real-id', episodeNumber: 2, platform: 'app' });
+
+    const again = mk({ id: 'real-id' }, { episodeNumber: 2 });
+    await again.repo.addOrUpdate('u1', 'oak', 2, 's');
+    expect(again.viewEvents.record).not.toHaveBeenCalled();
   });
 
   it('records history against the existing movie id', async () => {

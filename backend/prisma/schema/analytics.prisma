@@ -1,0 +1,20 @@
+/// One row per counted view (same rule as movies."viewCount"). Source of the admin analytics screen.
+model ViewEvent {
+  id              String   @id @default(uuid())
+  userId          String
+  movieId         String
+  episodeNumber   Int?
+  platform        String   @default("unknown") // app | web_mobile | web_desktop | tv | unknown
+  watchedSeconds  Int      @default(0) // furthest playback position reached
+  durationSeconds Int      @default(0)
+  createdAt       DateTime @default(now())
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  movie Movie @relation(fields: [movieId], references: [id], onDelete: Cascade)
+
+  @@index([createdAt])
+  @@index([userId, movieId, createdAt])
+  @@index([movieId])
+  @@map("view_events")
+  @@schema("public")
+}

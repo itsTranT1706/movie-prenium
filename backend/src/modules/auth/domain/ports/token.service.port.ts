@@ -3,7 +3,7 @@
  */
 export interface TokenServicePort {
   generateAccessToken(payload: TokenPayload): string;
-  generateRefreshToken(payload: TokenPayload): string;
+  generateRefreshToken(payload: TokenPayload, days: number): string;
   verifyAccessToken(token: string): TokenPayload | null;
   verifyRefreshToken(token: string): TokenPayload | null;
   /** @deprecated use verifyAccessToken */

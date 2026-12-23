@@ -15,12 +15,12 @@ export class JwtTokenService implements TokenServicePort {
     return this.jwtService.sign(payload);
   }
 
-  generateRefreshToken(payload: TokenPayload): string {
+  generateRefreshToken(payload: TokenPayload, days: number): string {
     const refreshSecret =
       resolveJwtSecret(this.configService, 'JWT_REFRESH_SECRET');
     return this.jwtService.sign(payload, {
       secret: refreshSecret,
-      expiresIn: '30d',
+      expiresIn: `${days}d`,
     });
   }
 

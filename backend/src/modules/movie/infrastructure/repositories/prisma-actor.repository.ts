@@ -98,4 +98,8 @@ export class PrismaActorRepository implements IActorRepository {
       data: { movies: { set: movieIds.map((id) => ({ id })) } },
     });
   }
+
+  async deleteAll(): Promise<number> {
+    return (await this.prisma.actor.deleteMany({})).count;
+  }
 }

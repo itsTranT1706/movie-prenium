@@ -76,3 +76,14 @@ model CronJobLog {
   @@map("cron_job_logs")
   @@schema("public")
 }
+
+/// Admin-editable settings. A missing row means "use the default in app-settings.ts".
+model AppSetting {
+  key       String   @id
+  value     Json
+  updatedBy String?
+  updatedAt DateTime @updatedAt
+
+  @@map("app_settings")
+  @@schema("public")
+}

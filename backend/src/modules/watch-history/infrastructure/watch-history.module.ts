@@ -11,10 +11,11 @@ import {
 import { WatchHistoryController } from './controllers/watch-history.controller';
 import { WatchProgressFlushCron } from './crons/watch-progress-flush.cron';
 
+import { AnalyticsModule } from '@/modules/analytics/analytics.module';
 import { UpstashRedisModule } from '@/shared/infrastructure/redis/upstash-redis.module';
 
 @Module({
-  imports: [PrismaModule, UpstashRedisModule],
+  imports: [PrismaModule, UpstashRedisModule, AnalyticsModule],
   controllers: [WatchHistoryController],
   providers: [
     {

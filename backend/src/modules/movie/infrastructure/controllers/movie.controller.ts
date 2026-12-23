@@ -93,7 +93,8 @@ export class MovieController {
   @Roles('ADMIN')
   async forceSyncMovies() {
     try {
-      const result = await this.movieSyncCronService.syncLatestMovies();
+      const result = await this.movieSyncCronService.runSync();
+      if (!result) return { success: false, error: 'Đang có một lượt đồng bộ khác chạy, thử lại sau' };
       return {
         success: true,
         message: 'Sync triggered successfully!',

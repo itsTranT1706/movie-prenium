@@ -1,3 +1,4 @@
+import { ClientPlatform } from '@/modules/analytics/client-platform';
 import { WatchHistory } from '../entities/watch-history.entity';
 
 export interface WatchHistoryRepository {
@@ -8,6 +9,7 @@ export interface WatchHistoryRepository {
     serverName?: string,
     movieData?: any,
     serverDisplayName?: string,
+    platform?: ClientPlatform,
   ): Promise<WatchHistory>;
 
   getContinueWatching(userId: string, limit?: number): Promise<any[]>;

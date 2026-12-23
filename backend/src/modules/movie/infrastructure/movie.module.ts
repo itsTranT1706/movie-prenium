@@ -48,17 +48,19 @@ import { KkphimMovieSource } from './adapters/kkphim-movie-source';
 import { TmdbMovieEnricher } from './adapters/tmdb-movie-enricher';
 import { MovieViewJob } from './services/movie-view.job';
 import { ActorSyncService } from './services/actor-sync.service';
+import { ActorSyncJob } from './services/actor-sync.job';
 import { BilingualCacheService } from './services/bilingual-cache.service';
 import { MovieCacheService } from './services/movie-cache.service';
 import { GeminiEmbeddingService } from './services/gemini-embedding.service';
 import { QdrantService } from './services/qdrant.service';
-import { MovieController, MovieReactionController } from './controllers';
+import { AdminActorController, MovieController, MovieReactionController } from './controllers';
 
 @Module({
   imports: [HttpModule, ImageModule],
   controllers: [
     MovieController,
     MovieReactionController,
+    AdminActorController,
   ],
 
   providers: [
@@ -114,6 +116,7 @@ import { MovieController, MovieReactionController } from './controllers';
 
     // Actor Sync Service
     ActorSyncService,
+    ActorSyncJob,
 
     // Movie catalog behind ports: swap the `useExisting` targets to move the store (e.g. to Directus) or a source.
     PrismaMovieCatalog,

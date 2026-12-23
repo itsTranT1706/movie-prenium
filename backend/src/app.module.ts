@@ -43,6 +43,9 @@ import { SkipIntroModule } from './modules/skip-intro/infrastructure/skip-intro.
 import { ReportModule } from './modules/report/report.module';
 import { BackupModule } from './modules/backup/backup.module';
 import { SearchHistoryModule } from './modules/search-history/search-history.module';
+import { DashboardModule } from './modules/dashboard/dashboard.module';
+import { AppSettingsModule } from './modules/app-settings/app-settings.module';
+import { AnalyticsModule } from './modules/analytics/analytics.module';
 
 @Module({
   imports: [
@@ -84,6 +87,9 @@ import { SearchHistoryModule } from './modules/search-history/search-history.mod
     ReportModule,
     BackupModule,
     SearchHistoryModule,
+    DashboardModule,
+    AppSettingsModule,
+    AnalyticsModule,
   ],
   controllers: [],
   providers: [{ provide: APP_GUARD, useClass: AppThrottlerGuard }],

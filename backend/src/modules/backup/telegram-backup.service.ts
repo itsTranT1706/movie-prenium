@@ -1,6 +1,10 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Cron, CronExpression } from '@nestjs/schedule';
+import { Cron, CronExpression, SchedulerRegistry } from '@nestjs/schedule';
+import { OnEvent } from '@nestjs/event-emitter';
+import { CronTime } from 'cron';
+import { AppSettings, SCHEDULE_TIMEZONE, SETTINGS_UPDATED } from '@/modules/app-settings/app-settings';
+import { AppSettingsService } from '@/modules/app-settings/app-settings.service';
 import { PrismaService } from '@/shared/infrastructure/prisma/prisma.service';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -13,28 +17,66 @@ import { pipeline } from 'stream/promises';
 
 const execAsync = promisify(exec);
 
+const JOB_NAME = 'database-backup';
+/** 07:00 in Vietnam is 00:00 UTC, the hour the weekly job has always used on the server. */
+const SCHEDULES = { daily: '0 7 * * *', weekly: '0 7 * * 0' };
+
 @Injectable()
-export class TelegramBackupService {
+export class TelegramBackupService implements OnApplicationBootstrap {
   private readonly logger = new Logger(TelegramBackupService.name);
 
   constructor(
     private readonly configService: ConfigService,
     private readonly prisma: PrismaService,
+    private readonly settings: AppSettingsService,
+    private readonly scheduler: SchedulerRegistry,
   ) {}
 
-  /**
-   * Run weekly backup every Sunday at 3:00 AM
-   */
-  @Cron(CronExpression.EVERY_WEEK)
-  async handleWeeklyBackup() {
-    this.logger.log('Starting scheduled weekly Telegram database backup...');
-    await this.performBackup('Weekly Scheduled Backup');
+  async onApplicationBootstrap() {
+    this.applySchedule(await this.settings.get());
+  }
+
+  @OnEvent(SETTINGS_UPDATED)
+  applySchedule({ backupSchedule }: AppSettings) {
+    // "off" keeps the timer and is checked when it fires.
+    const expression = SCHEDULES[backupSchedule === 'off' ? 'weekly' : backupSchedule];
+    this.scheduler.getCronJob(JOB_NAME).setTime(new CronTime(expression, SCHEDULE_TIMEZONE));
+  }
+
+  @Cron(CronExpression.EVERY_WEEK, { name: JOB_NAME })
+  async handleScheduledBackup() {
+    if ((await this.settings.get()).backupSchedule === 'off') return;
+    this.logger.log('Starting scheduled Telegram database backup...');
+    await this.performBackup('Scheduled Backup');
+  }
+
+  /** Runs a backup and records it in cron_job_logs, where the admin screens read the last result. */
+  async performBackup(triggerSource: string = 'Manual Trigger'): Promise<boolean> {
+    const startedAt = Date.now();
+    const log = await this.prisma.cronJobLog
+      .create({ data: { jobName: 'DatabaseBackup', status: 'RUNNING' } })
+      .catch(() => null);
+    const success = await this.runBackup(triggerSource);
+    if (log) {
+      await this.prisma.cronJobLog
+        .update({
+          where: { id: log.id },
+          data: {
+            status: success ? 'SUCCESS' : 'FAILED',
+            completedAt: new Date(),
+            durationMs: Date.now() - startedAt,
+            errorMessage: success ? null : 'Sao lưu thất bại hoặc chưa cấu hình Telegram. Xem log server để biết chi tiết.',
+          },
+        })
+        .catch((e) => this.logger.warn(`Could not update the backup log: ${e.message}`));
+    }
+    return success;
   }
 
   /**
    * Perform database backup and upload to Telegram
    */
-  async performBackup(triggerSource: string = 'Manual Trigger'): Promise<boolean> {
+  private async runBackup(triggerSource: string): Promise<boolean> {
     const botToken =
       this.configService.get<string>('TELEGRAM_BOT_TOKEN') ||
       process.env.TELEGRAM_BOT_TOKEN;
@@ -116,7 +158,8 @@ export class TelegramBackupService {
 
       // 4. Upload to Telegram Bot API using Streams
       // 4. Upload to Telegram Bot API
-      const maxTelegramSize = 45 * 1024 * 1024; // 45 MB to be safe
+      const { backupChunkMb } = await this.settings.get();
+      const maxTelegramSize = backupChunkMb * 1024 * 1024;
       const stat = fs.statSync(gzPath);
       
       if (stat.size <= maxTelegramSize) {
@@ -143,7 +186,7 @@ export class TelegramBackupService {
         this.logger.log('Database backup successfully sent to Telegram!');
       } else {
         // File is too large, need to split and upload
-        this.logger.log(`File size is ${Math.round(stat.size / 1024 / 1024)}MB. Splitting into 45MB chunks...`);
+        this.logger.log(`File size is ${Math.round(stat.size / 1024 / 1024)}MB. Splitting into ${backupChunkMb}MB chunks...`);
         const totalParts = Math.ceil(stat.size / maxTelegramSize);
         
         for (let i = 0; i < totalParts; i++) {
