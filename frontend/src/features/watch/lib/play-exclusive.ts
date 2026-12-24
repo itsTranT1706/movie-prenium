@@ -1,6 +1,7 @@
 import Hls from 'hls.js';
 import { exclusiveService, type ExclusivePlayback } from '../api/exclusive.service';
 import { DRM_UNSUPPORTED, ExclusiveRecovery, playbackErrorMessage, type PlaybackFailure } from './exclusive-recovery';
+import { openThroughTunnel } from './tunnel';
 
 /** A video on our own servers. */
 export interface ExclusiveSource {
@@ -107,6 +108,7 @@ export function playExclusive({ video, source, startAt, autoplay, onHls, onReady
             enableWorker: true,
             startLevel: -1,
             startPosition: at > 0 ? at : -1,
+            xhrSetup: openThroughTunnel,
             ...(drm && {
                 emeEnabled: true,
                 drmSystems: { [WIDEVINE]: { licenseUrl: drm.licenseUrl } },
