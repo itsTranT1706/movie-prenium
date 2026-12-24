@@ -48,6 +48,7 @@ export default async function SeriesTypeRootPage({ params }: SeriesPageProps) {
         mediaType: movie.mediaType || 'movie',
         lang: movie.lang,
         episodeCurrent: movie.episodeCurrent,
+        isExclusive: movie.isExclusive,
     }));
 
     return (

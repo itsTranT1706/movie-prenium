@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { Home, Search, User, X, Loader2, Users, Plus } from 'lucide-react';
+import { Crown, Home, Search, User, X, Loader2, Users, Plus } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { NavigationLink } from '@/shared/components/ui';
 import { useAuth } from '@/features/auth';
@@ -90,6 +90,12 @@ export function MobileBottomNav() {
             }
         },
         {
+            href: '/exclusive',
+            icon: Crown,
+            label: 'Đặc quyền',
+            isActive: pathname.startsWith('/exclusive') && !isSearchOpen
+        },
+        {
             href: '/watch-together',
             icon: Users,
             label: 'Xem chung',
@@ -119,6 +125,12 @@ export function MobileBottomNav() {
                 setIsSearchOpen(true);
                 setIsMenuOpen(false);
             }
+        },
+        {
+            href: '/exclusive',
+            icon: Crown,
+            label: 'Đặc quyền',
+            isActive: pathname.startsWith('/exclusive') && !isSearchOpen
         },
         {
             href: '/watch-together',

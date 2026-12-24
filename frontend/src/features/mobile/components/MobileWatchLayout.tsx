@@ -4,6 +4,7 @@ import { useState, useRef } from 'react';
 import { Heart, Bell, Users, Pen, Loader2, Flag } from 'lucide-react';
 import { toast } from 'sonner';
 import { MobileWatchPlayer } from './MobileWatchPlayer';
+import type { ExclusiveSource } from '@/features/watch/lib/play-exclusive';
 import { MobileWatchContent } from './MobileWatchContent';
 import { NavigationLink, ExpandableText } from '@/shared/components/ui';
 import { useFavorite } from '@/shared/hooks/use-favorite';
@@ -20,6 +21,7 @@ interface MobileWatchLayoutProps {
     currentEpisodeExternalId?: string;
     videoUrl: string;
     m3u8Url?: string;
+    exclusive?: ExclusiveSource;
     embedUrl?: string;
 }
 
@@ -31,6 +33,7 @@ export function MobileWatchLayout({
     currentEpisodeExternalId,
     videoUrl,
     m3u8Url,
+    exclusive,
     embedUrl,
 }: MobileWatchLayoutProps) {
     // Standard useFavorite hook integration to control Favorites and Notification Bell
@@ -67,6 +70,7 @@ export function MobileWatchLayout({
             <MobileWatchPlayer
                 videoUrl={videoUrl}
                 m3u8Url={m3u8Url}
+                exclusive={exclusive}
                 embedUrl={embedUrl}
                 title={movie.title}
                 posterUrl={movie.backdropUrl || movie.posterUrl}

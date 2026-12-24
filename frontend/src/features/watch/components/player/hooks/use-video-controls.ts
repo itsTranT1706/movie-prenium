@@ -163,7 +163,7 @@ export function useVideoControls({
 
   const togglePip = useCallback(async () => {
     const video = videoRef.current;
-    if (!video) return;
+    if (!video || video.disablePictureInPicture) return;
     try {
       if (document.pictureInPictureElement) {
         await document.exitPictureInPicture();

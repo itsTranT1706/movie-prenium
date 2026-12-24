@@ -49,6 +49,7 @@ export default async function CuratedListPage({ params, searchParams }: CuratedL
             hasComingSoonBadge: currentList.layoutType === 'UPCOMING',
             lang: movie.lang || 'Vietsub',
             episodeCurrent: movie.episodeCurrent,
+            isExclusive: movie.isExclusive,
             quality: movie.quality || 'HD',
         }));
 

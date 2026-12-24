@@ -42,6 +42,7 @@ export default async function GenrePaginationPage({ params }: GenrePaginationPag
         mediaType: movie.mediaType || 'movie',
         lang: movie.lang,
         episodeCurrent: movie.episodeCurrent,
+        isExclusive: movie.isExclusive,
     }));
 
     return (

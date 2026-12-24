@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Play, X, Languages } from 'lucide-react';
 import { HoverPreviewCard, type MoviePreviewData } from './hover-preview-card';
 import { CinematicFallback } from './cinematic-fallback';
+import { ExclusiveBadge } from './exclusive-badge';
 import { getRandomImage, optimizeImageUrl } from '@/shared/lib/utils/image-utils';
 import { useMediaQuery } from '@/shared/hooks/use-media-query';
 import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
@@ -38,6 +39,8 @@ export interface Movie {
     lang?: string;
     provider?: string;
     isBilingual?: boolean;
+    /** We host a copy of it ourselves. */
+    isExclusive?: boolean;
 }
 
 interface MovieCardProps {
@@ -205,6 +208,7 @@ export default function MovieCard({ movie, enablePreview = true, priority = fals
                                 </span>
                             )
                         )}
+                        {movie.isExclusive && <ExclusiveBadge className="mt-1 rounded-l-none" />}
                     </div>
 
                     {/* Active playing indicator (Bottom-left corner wave animation) */}

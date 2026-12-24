@@ -1,5 +1,6 @@
 import { serverApi } from '@/shared/lib/api/server';
 import { WatchPageClient } from '@/features/watch';
+import { buildWatchServers } from '@/features/watch/lib/exclusive-sources';
 import { SplashIntro } from '@/features/home/components/splash-intro';
 import { notFound } from 'next/navigation';
 import { isNumericId, parseWatchUrlId } from '@/shared/lib/utils/movie-url';
@@ -37,25 +38,10 @@ export default async function WatchPage({
         notFound();
     }
 
-    // Build servers and episodes from movie sources data
-    // Each source represents a different streaming server (VIP #1, VIP #2, etc.)
-    const seasons = [];
-    if (movie.sources && movie.sources.length > 0) {
-        movie.sources.forEach((source: any, sourceIndex: number) => {
-            if (source.episodes && source.episodes.length > 0) {
-                seasons.push({
-                    id: `server${sourceIndex + 1}`,
-                    number: sourceIndex + 1,
-                    name: source.serverName || `Server ${sourceIndex + 1}`,
-                    episodes: source.episodes.map((ep: any) => ({
-                        id: `e${ep.episodeNumber}`,
-                        number: ep.episodeNumber,
-                        title: ep.title || `Tập ${ep.episodeNumber}`,
-                    })),
-                });
-            }
-        });
-    }
+    // Our own servers come first, then the third-party ones. The player reads movie.sources by the index of its season.
+    const exclusive = movie.isExclusive ? await serverApi.getExclusiveEpisodes(slug) : null;
+    const { sources, seasons, exclusiveCount } = buildWatchServers(movie.sources, exclusive);
+    movie = { ...movie, sources };
 
     // Fallback if no sources
     if (seasons.length === 0) {
@@ -72,7 +58,7 @@ export default async function WatchPage({
     }
 
     // Validation: ensure the requested server exists, or default to the first one
-    const requestedServerId = server || 'server1';
+    const requestedServerId = server || seasons[0].id;
     const serverExists = seasons.some(s => s.id === requestedServerId);
     const finalServerId = serverExists ? requestedServerId : seasons[0].id;
 
@@ -126,6 +112,7 @@ export default async function WatchPage({
             <WatchPageClient
                 movie={movie}
                 seasons={seasons}
+                exclusiveCount={exclusiveCount}
                 comments={comments}
                 topWeeklyMovies={topWeeklyMovies}
                 currentServerId={finalServerId}

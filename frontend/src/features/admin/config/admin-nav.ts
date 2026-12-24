@@ -3,6 +3,7 @@ import {
     BarChart3,
     BellRing,
     Clapperboard,
+    Crown,
     FileText,
     Flag,
     FolderTree,
@@ -40,6 +41,7 @@ export const adminNavGroups: AdminNavGroup[] = [
         label: 'Quản lý phim',
         items: [
             { label: 'Danh sách phim', href: '/admin/curated', icon: Clapperboard },
+            { label: 'Phim đặc quyền', href: '/admin/exclusive', icon: Crown },
             { label: 'Banner chính', href: '/admin/banners', icon: Images },
             { label: 'Phụ đề', href: '/admin/subtitles', icon: Subtitles },
             { label: 'Đồng bộ diễn viên', href: '/admin/actor-sync', icon: UserRoundSearch },

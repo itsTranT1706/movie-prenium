@@ -11,11 +11,14 @@ import { useMobileFullscreen } from './mobile-watch/use-mobile-fullscreen';
 import { EmbedControlsOverlay } from './mobile-watch/embed-controls-overlay';
 import { FullscreenEpisodeDrawer } from './mobile-watch/fullscreen-episode-drawer';
 
+import type { ExclusiveSource } from '@/features/watch/lib/play-exclusive';
 import { PlayerActions } from '@/features/watch/components/hls-video-player';
 
 interface MobileWatchPlayerProps {
     videoUrl: string;
     m3u8Url?: string;
+    /** A video on our own servers; played instead of m3u8Url. */
+    exclusive?: ExclusiveSource;
     embedUrl?: string;
     title: string;
     posterUrl?: string;
@@ -29,6 +32,7 @@ interface MobileWatchPlayerProps {
 export function MobileWatchPlayer({
     videoUrl,
     m3u8Url,
+    exclusive,
     embedUrl,
     title,
     posterUrl,
@@ -62,7 +66,7 @@ export function MobileWatchPlayer({
     const activeEpisodes = activeSeason?.episodes || [];
     const currentEpisodeIndex = activeEpisodes.findIndex((ep: any) => ep.id === currentEpisodeId);
 
-    useEffect(() => { setUseEmbed(false); }, [m3u8Url]);
+    useEffect(() => { setUseEmbed(false); }, [m3u8Url, exclusive?.sourceId]);
     useEffect(() => { if (currentServerId) setSelectedSeasonId(currentServerId); }, [currentServerId]);
     useEffect(() => {
         if (isDrawerOpen && activeFullscreen) {
@@ -126,10 +130,11 @@ export function MobileWatchPlayer({
                 onTouchStart={() => setShowControls(true)}
             >
                 <div className="video-content-holder relative w-full aspect-[16/10] overflow-hidden shadow-2xl origin-top">
-                    {!useEmbed && m3u8Url ? (
+                    {!useEmbed && (m3u8Url || exclusive) ? (
                         <HlsVideoPlayer
-                            key={`${currentEpisodeId}_${m3u8Url}`}
-                            m3u8Url={m3u8Url}
+                            key={`${currentEpisodeId}_${exclusive?.sourceId ?? m3u8Url}`}
+                            m3u8Url={m3u8Url || ''}
+                            exclusive={exclusive}
                             fallbackEmbedUrl={embedUrl}
                             title={title}
                             posterUrl={posterUrl}
@@ -146,7 +151,7 @@ export function MobileWatchPlayer({
                                 const nextEp = activeEpisodes[currentEpisodeIndex + 1];
                                 handleEpisodeClick(currentServerId, nextEp.id);
                             }}
-                            onSwitchToEmbed={() => setUseEmbed(true)}
+                            onSwitchToEmbed={exclusive ? undefined : () => setUseEmbed(true)}
                             isMobile={true}
                             episodes={activeEpisodes}
                             moviePosterUrl={posterUrl}
@@ -177,7 +182,7 @@ export function MobileWatchPlayer({
                     <div className="absolute inset-0 z-30 pointer-events-none" />
 
                     {/* Embed/fallback controls */}
-                    {(useEmbed || !m3u8Url) && (
+                    {(useEmbed || !(m3u8Url || exclusive)) && (
                         <EmbedControlsOverlay
                             showControls={showControls}
                             activeFullscreen={activeFullscreen}

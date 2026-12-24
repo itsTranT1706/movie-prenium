@@ -32,6 +32,8 @@ import { BottomControlBar } from './player/ui/bottom-control-bar';
 import { PlayerMobileControls } from './player/ui/player-mobile-controls';
 import { PlayerErrorState } from './player/ui/player-error-state';
 import { PlayerOverlayHeader } from './player/ui/player-overlay-header';
+import { AccountWatermark } from './player/ui/account-watermark';
+import type { ExclusiveSource } from '../lib/play-exclusive';
 import { PlayerBufferingSpinner } from './player/ui/player-buffering-spinner';
 
 export interface PlayerActions {
@@ -44,6 +46,8 @@ export interface PlayerActions {
 interface HlsVideoPlayerProps {
   playerActions?: React.MutableRefObject<PlayerActions | null>;
   m3u8Url: string;
+  /** A video on our own servers; played instead of m3u8Url. */
+  exclusive?: ExclusiveSource;
   fallbackEmbedUrl?: string;
   title: string;
   episodeName?: string;
@@ -80,6 +84,7 @@ interface HlsVideoPlayerProps {
 
 export function HlsVideoPlayer({
   m3u8Url,
+  exclusive,
   fallbackEmbedUrl,
   title,
   episodeName,
@@ -147,6 +152,13 @@ export function HlsVideoPlayer({
   const [showEpisodePanel, setShowEpisodePanel] = useState(false);
   const [hasError, setHasError] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [attempt, setAttempt] = useState(0);
+  const [watermark, setWatermark] = useState<string | null>(null);
+
+  // A picture-in-picture window would show the video without the account code.
+  useEffect(() => {
+    if (videoRef.current) videoRef.current.disablePictureInPicture = !!watermark;
+  }, [watermark]);
 
   const { isIOS, useNativeApplePlayer, setUseNativeApplePlayer } = useDeviceDetect({ videoRef, isMobile });
 
@@ -175,6 +187,9 @@ export function HlsVideoPlayer({
     videoRef,
     hlsRef,
     m3u8Url,
+    exclusive,
+    attempt,
+    setWatermark,
     episodeNumber,
     episodeId,
     movieId,
@@ -527,6 +542,8 @@ export function HlsVideoPlayer({
           )}
         </AnimatePresence>
 
+        <AccountWatermark code={watermark} />
+
         {/* Error State */}
         <PlayerErrorState
           hasError={hasError}
@@ -536,6 +553,7 @@ export function HlsVideoPlayer({
           videoRef={videoRef}
           hlsRef={hlsRef}
           m3u8Url={m3u8Url}
+          onRetry={exclusive ? () => setAttempt((n) => n + 1) : undefined}
         />
 
         {/* Resume Watch Progress Overlay */}

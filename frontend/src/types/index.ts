@@ -12,6 +12,8 @@ export interface User {
     createdAt?: string;
     tier?: UserTier;
     isActivated?: boolean;
+    /** Code shown over protected videos; only in the admin list, once the account has played one. */
+    watermarkCode?: string | null;
 }
 
 export interface AuthResponse {
@@ -46,6 +48,8 @@ export interface Movie {
     ageRating?: string;
     provider?: string;
     year?: number;
+    /** We host a copy of it ourselves. */
+    isExclusive?: boolean;
 }
 
 export interface MovieWithSources extends Movie {

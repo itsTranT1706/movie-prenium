@@ -2,9 +2,12 @@
 
 import { useRef, useState, useEffect } from 'react';
 import { HlsVideoPlayer } from './hls-video-player';
+import type { ExclusiveSource } from '../lib/play-exclusive';
 
 interface CurvedVideoPlayerProps {
     m3u8Url?: string;
+    /** A video on our own servers; played instead of m3u8Url. */
+    exclusive?: ExclusiveSource;
     embedUrl?: string;
     title: string;
     episodeName?: string;
@@ -37,6 +40,7 @@ interface CurvedVideoPlayerProps {
 
 export function CurvedVideoPlayer({
     m3u8Url,
+    exclusive,
     embedUrl,
     title,
     episodeName,
@@ -68,12 +72,12 @@ export function CurvedVideoPlayer({
 }: CurvedVideoPlayerProps) {
     const containerRef = useRef<HTMLDivElement>(null);
     const iframeRef = useRef<HTMLIFrameElement>(null);
-    const [useEmbed, setUseEmbed] = useState(!m3u8Url && !!embedUrl);
+    const [useEmbed, setUseEmbed] = useState(!m3u8Url && !exclusive && !!embedUrl);
 
     // Reset fallback when stream changes
     useEffect(() => {
         setUseEmbed(false);
-    }, [m3u8Url]);
+    }, [m3u8Url, exclusive?.sourceId]);
 
     return (
         <div ref={containerRef} className="relative w-full flex justify-center">
@@ -86,9 +90,10 @@ export function CurvedVideoPlayer({
             )}
 
             <div className="relative z-10 w-full flex flex-col px-4 md:px-12">
-                {!useEmbed && m3u8Url ? (
+                {!useEmbed && (m3u8Url || exclusive) ? (
                     <HlsVideoPlayer
-                        m3u8Url={m3u8Url}
+                        m3u8Url={m3u8Url || ''}
+                        exclusive={exclusive}
                         fallbackEmbedUrl={embedUrl}
                         title={title}
                         episodeName={episodeName}
@@ -102,7 +107,7 @@ export function CurvedVideoPlayer({
                         hasNextEpisode={hasNextEpisode}
                         onPrevEpisode={onPrevEpisode}
                         onNextEpisode={onNextEpisode}
-                        onSwitchToEmbed={() => setUseEmbed(true)}
+                        onSwitchToEmbed={exclusive ? undefined : () => setUseEmbed(true)}
                         isMobile={false}
                         logoUrl={logoUrl}
                         genres={genres}

@@ -52,6 +52,7 @@ export default async function MoviesPage({ searchParams }: { searchParams: Promi
         mediaType: movie.mediaType || 'movie',
         lang: movie.lang,
         episodeCurrent: movie.episodeCurrent,
+        isExclusive: movie.isExclusive,
     }));
 
     return (

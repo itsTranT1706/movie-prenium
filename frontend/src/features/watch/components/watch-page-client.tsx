@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { Heart, Plus, Star, Calendar, Clock, Users, Loader2, Check } from 'lucide-react';
 import { NavigationLink, ExpandableText, MovieMetaBadges, GenreTags, AddToWatchlistButton, PhePhimTooltip, MovieStatusBadge } from '@/shared/components/ui';
@@ -26,6 +26,8 @@ import { useMediaQuery } from '@/shared/hooks/use-media-query';
 interface WatchPageClientProps {
     movie: any;
     seasons: any[];
+    /** How many of the first seasons are our own servers. */
+    exclusiveCount?: number;
     comments: any[];
     topWeeklyMovies: any[];
     currentServerId?: string;
@@ -36,6 +38,7 @@ interface WatchPageClientProps {
 export function WatchPageClient({
     movie,
     seasons,
+    exclusiveCount = 0,
     comments,
     topWeeklyMovies,
     currentServerId = 'server1',
@@ -130,8 +133,13 @@ export function WatchPageClient({
             'Available:', selectedSource.episodes.map((e: any) => e.episodeNumber)
         );
     }
-    const m3u8Url = episodeData?.streamUrl || movie.sources?.[sourceIndex]?.episodes?.[0]?.streamUrl || '';
-    const embedUrl = episodeData?.embedUrl || movie.sources?.[sourceIndex]?.episodes?.[0]?.embedUrl || 
+    const exclusiveSourceId = episodeData?.exclusiveSourceId;
+    const exclusive = useMemo(() => (exclusiveSourceId ? { slug: movie.slug, sourceId: exclusiveSourceId } : undefined), [movie.slug, exclusiveSourceId]);
+    // A room plays the third-party servers only, and its index counts just those.
+    const roomServerIndex = Math.max(0, sourceIndex - exclusiveCount);
+    const canWatchTogether = seasons.length > exclusiveCount;
+    const m3u8Url = exclusive ? '' : episodeData?.streamUrl || movie.sources?.[sourceIndex]?.episodes?.[0]?.streamUrl || '';
+    const embedUrl = exclusive ? '' : episodeData?.embedUrl || movie.sources?.[sourceIndex]?.episodes?.[0]?.embedUrl || 
         'https://media.giphy.com/media/v1.Y2lkPTc5MGI3NjExcGhidWR2ODF5bzl5M2VrMHZxZ2NseXZtcGRjYzA1NXFlcGtsOGJnMiZlcD12MV9naWZzX3NlYXJjaCZjdD1n/WmtTa52BN4zTdDdyV7/giphy.gif';
     const videoUrl = embedUrl;
 
@@ -260,6 +268,7 @@ export function WatchPageClient({
                         currentEpisodeExternalId={currentEpisodeId}
                         videoUrl={videoUrl}
                         m3u8Url={m3u8Url}
+                        exclusive={exclusive}
                         embedUrl={embedUrl}
                     />
                 </div>
@@ -278,6 +287,7 @@ export function WatchPageClient({
                             {/* Curved Video Player */}
                             <CurvedVideoPlayer
                                 m3u8Url={isDesktop ? m3u8Url : ''}
+                                exclusive={exclusive}
                                 embedUrl={isDesktop ? embedUrl : ''}
                                 title={movie.title}
                                 episodeName={episodeName}
@@ -390,6 +400,7 @@ export function WatchPageClient({
                                         duration={movie.duration}
                                         quality={movie.quality || 'HD'}
                                         isBilingual={movie.isBilingual}
+                                        isExclusive={movie.isExclusive}
                                         className="mb-4"
                                     />
 
@@ -419,13 +430,13 @@ export function WatchPageClient({
                                                     backdropUrl={movie.backdropUrl}
                                                     duration={movie.duration}
                                                     episodeNumber={episodeNumber}
-                                                    serverIndex={sourceIndex}
+                                                    serverIndex={roomServerIndex}
                                                     trigger={<button id="open-room-creation" />}
                                                 />
                                             </div>
                                         )}
 
-                                        <PhePhimTooltip text="Xem chung cùng bạn bè" widthClass="w-max whitespace-nowrap">
+                                        {canWatchTogether && <PhePhimTooltip text="Xem chung cùng bạn bè" widthClass="w-max whitespace-nowrap">
                                             {user ? (
                                                 <RoomCreationModal
                                                     movieId={getWatchUrlId(movie) || movie.slug || movie.id}
@@ -434,7 +445,7 @@ export function WatchPageClient({
                                                     backdropUrl={movie.backdropUrl}
                                                     duration={movie.duration}
                                                     episodeNumber={episodeNumber}
-                                                    serverIndex={sourceIndex}
+                                                    serverIndex={roomServerIndex}
                                                     trigger={
                                                         <button className="w-10 h-10 flex items-center justify-center border-2 border-gray-500 hover:border-white bg-white/10 hover:bg-white/20 text-white rounded-full transition-all">
                                                             <WatchTogetherIcon size={24} />
@@ -449,7 +460,7 @@ export function WatchPageClient({
                                                     <WatchTogetherIcon size={24} />
                                                 </button>
                                             )}
-                                        </PhePhimTooltip>
+                                        </PhePhimTooltip>}
 
                                         <PhePhimTooltip text={isFavorite ? "Bỏ yêu thích" : "Yêu thích"} widthClass="w-max whitespace-nowrap">
                                             <button
@@ -542,6 +553,7 @@ function MovieCollectionSuspended({ promise, activeMovieId }: { promise: Promise
         rating: m.rating,
         lang: m.lang,
         episodeCurrent: m.episodeCurrent,
+        isExclusive: m.isExclusive,
     }));
 
     return (

@@ -41,6 +41,7 @@ export default async function CountryPage({ params }: CountryPageProps) {
         mediaType: movie.mediaType || 'movie',
         lang: movie.lang,
         episodeCurrent: movie.episodeCurrent,
+        isExclusive: movie.isExclusive,
     }));
 
     return (

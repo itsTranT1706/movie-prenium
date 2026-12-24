@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import { PrismaMovieCatalog } from '@/modules/movie/infrastructure/adapters/prisma-movie-catalog';
 import { CmsMovie, CmsUnavailableError } from './cms-video.port';
@@ -136,8 +136,8 @@ withDb('exclusive movies', () => {
 
     it('says so when the CMS is down', async () => {
       down = true;
-      await expect(admin.listCmsMovies({})).rejects.toBeInstanceOf(ServiceUnavailableException);
-      await expect(admin.link({ cmsMovieId: `${tag}-a` }, 'x')).rejects.toBeInstanceOf(ServiceUnavailableException);
+      await expect(admin.listCmsMovies({})).rejects.toMatchObject({ status: 503, response: { code: 'EXCLUSIVE_UNAVAILABLE' } });
+      await expect(admin.link({ cmsMovieId: `${tag}-a` }, 'x')).rejects.toMatchObject({ status: 503, response: { code: 'EXCLUSIVE_UNAVAILABLE' } });
     });
   });
 
@@ -196,7 +196,7 @@ withDb('exclusive movies', () => {
       await admin.link({ cmsMovieId: `${tag}-a` }, 'x');
       await prisma.user.update({ where: { id: userId }, data: { watermarkCode: null } });
       const noSecret = new ExclusivePlaybackService(prisma as any, cms as any, new WatermarkService(prisma as any, { get: () => undefined } as any));
-      await expect(noSecret.playback(`${tag}-a`, 'src-a', viewer())).rejects.toBeInstanceOf(ServiceUnavailableException);
+      await expect(noSecret.playback(`${tag}-a`, 'src-a', viewer())).rejects.toMatchObject({ status: 503, response: { code: 'EXCLUSIVE_UNAVAILABLE' } });
     });
 
     it('forgets records after 90 days', async () => {
