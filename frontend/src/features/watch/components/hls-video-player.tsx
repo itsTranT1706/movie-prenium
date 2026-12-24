@@ -34,6 +34,8 @@ import { PlayerErrorState } from './player/ui/player-error-state';
 import { PlayerOverlayHeader } from './player/ui/player-overlay-header';
 import { AccountWatermark } from './player/ui/account-watermark';
 import type { ExclusiveSource } from '../lib/play-exclusive';
+import { UNAVAILABLE_SOURCE } from '../lib/exclusive-sources';
+import { useRouter } from 'next/navigation';
 import { PlayerBufferingSpinner } from './player/ui/player-buffering-spinner';
 
 export interface PlayerActions {
@@ -153,6 +155,12 @@ export function HlsVideoPlayer({
   const [hasError, setHasError] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [attempt, setAttempt] = useState(0);
+  const router = useRouter();
+  const retryExclusive = () => {
+    setAttempt((n) => n + 1);
+    // The page was made while the CMS was off, so it does not know the videos yet.
+    if (exclusive?.sourceId === UNAVAILABLE_SOURCE) router.refresh();
+  };
   const [watermark, setWatermark] = useState<string | null>(null);
 
   // A picture-in-picture window would show the video without the account code.
@@ -553,7 +561,7 @@ export function HlsVideoPlayer({
           videoRef={videoRef}
           hlsRef={hlsRef}
           m3u8Url={m3u8Url}
-          onRetry={exclusive ? () => setAttempt((n) => n + 1) : undefined}
+          onRetry={exclusive ? retryExclusive : undefined}
         />
 
         {/* Resume Watch Progress Overlay */}

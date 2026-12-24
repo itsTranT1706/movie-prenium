@@ -3,6 +3,7 @@ import { Play, Plus, Star, Clock, Calendar, ArrowLeft } from 'lucide-react';
 import { MovieRow, MovieDetailClient } from '@/features/movies';
 import { EpisodeSelector } from '@/features/watch';
 import { CommentSection } from '@/features/comments';
+import { buildWatchServers } from '@/features/watch/lib/exclusive-sources';
 import { serverApi } from '@/shared/lib/api/server';
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
@@ -93,24 +94,9 @@ export default async function MovieDetailPage({ params }: { params: Promise<{ id
         notFound();
     }
 
-    // Build servers and episodes from movie sources data
-    const seasons: any[] = [];
-    if (movie.sources && movie.sources.length > 0) {
-        movie.sources.forEach((source: any, sourceIndex: number) => {
-            if (source.episodes && source.episodes.length > 0) {
-                seasons.push({
-                    id: `server${sourceIndex + 1}`,
-                    number: sourceIndex + 1,
-                    name: source.serverName || `Server ${sourceIndex + 1}`,
-                    episodes: source.episodes.map((ep: any) => ({
-                        id: `e${ep.episodeNumber}`,
-                        number: ep.episodeNumber,
-                        title: ep.title || `Tập ${ep.episodeNumber}`,
-                    })),
-                });
-            }
-        });
-    }
+    // Same servers, in the same order, as on the watch page
+    const exclusive = movie.isExclusive ? await serverApi.getExclusiveEpisodes(movie.slug) : null;
+    const { seasons } = buildWatchServers(movie.sources, exclusive);
 
     // Sample comments data
     const comments = [

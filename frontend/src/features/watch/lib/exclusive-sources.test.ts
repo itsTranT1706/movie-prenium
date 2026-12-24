@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildWatchServers } from './exclusive-sources.ts';
+import { buildWatchServers, UNAVAILABLE_SOURCE } from './exclusive-sources.ts';
 
 const third = [{ serverName: '#Hà Nội (Vietsub)', episodes: [{ episodeNumber: 1, title: 'Tập 1', streamUrl: 'https://x/1.m3u8' }] }];
 const src = (id: string, serverName = 'PhePhim') => ({ id, serverName, protection: 'drm' as const });
@@ -42,4 +42,16 @@ test('an ordinary movie is unchanged, and a server without episodes does not shi
     assert.deepEqual(r.seasons.map((s) => s.id), ['server2']);
     assert.equal(r.sources[0], third[0]);
     assert.deepEqual(buildWatchServers(undefined, null).seasons, []);
+});
+
+test('an unavailable movie keeps the episode the viewer asked for', () => {
+    const r = buildWatchServers([], { status: 'unavailable' }, 5);
+    assert.equal(r.seasons[0].episodes[0].id, 'e5');
+    assert.equal(r.sources[0].episodes[0].exclusiveSourceId, UNAVAILABLE_SOURCE);
+});
+
+test('an episode without a number never takes the number of another one', () => {
+    const ep = (id: string, number: number | null) => ({ id, name: id, number, sources: [src(id)] });
+    const r = buildWatchServers([], { status: 'ok', episodes: [ep('a', 2), ep('b', null), ep('c', 3), ep('d', null)] });
+    assert.deepEqual(r.sources[0].episodes.map((e) => e.episodeNumber), [2, 4, 3, 5]);
 });

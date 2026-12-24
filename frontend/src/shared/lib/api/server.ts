@@ -83,7 +83,7 @@ async function mayUseServerKey(endpoint: string): Promise<boolean> {
 /**
  * Server-side fetch with error handling
  */
-async function serverFetch<T>(endpoint: string, options?: { revalidate?: number | false }): Promise<ApiResponse<T>> {
+async function serverFetch<T>(endpoint: string, options?: { revalidate?: number | false; timeoutMs?: number }): Promise<ApiResponse<T>> {
     // Outside the try: Next signals "this page is per-request" by throwing from cookies().
     if (!(await mayUseServerKey(endpoint))) return { success: false, error: 'HTTP 404: Not Found' };
 
@@ -94,6 +94,7 @@ async function serverFetch<T>(endpoint: string, options?: { revalidate?: number 
         const response = await fetch(url, {
             next: revalidate === false ? undefined : { revalidate },
             cache: revalidate === false ? 'no-store' : undefined,
+            signal: options?.timeoutMs ? AbortSignal.timeout(options.timeoutMs) : undefined,
             headers: {
                 'Content-Type': 'application/json',
                 'x-server-api-key': SERVER_API_KEY,
@@ -240,7 +241,7 @@ export const serverApi = {
 
     /** Episodes we host ourselves, without any playback address. Null when the movie has none (any more). */
     async getExclusiveEpisodes(slug: string): Promise<ExclusiveEpisodes | null> {
-        const result = await serverFetch<{ episodes: ExclusiveEpisode[] }>(`/movies/${encodeURIComponent(slug)}/exclusive`, { revalidate: false });
+        const result = await serverFetch<{ episodes: ExclusiveEpisode[] }>(`/movies/${encodeURIComponent(slug)}/exclusive`, { revalidate: false, timeoutMs: 4000 });
         if (result.data) return { status: 'ok', episodes: result.data.episodes };
         return result.error?.startsWith('HTTP 404') ? null : { status: 'unavailable' };
     },

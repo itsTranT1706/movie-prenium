@@ -17,13 +17,13 @@ interface Options {
     onHls(hls: Hls | null): void;
     onReady(): void;
     onError(message: string): void;
+    /** The video is about to be unloaded: where it was, so a retry or another server can go on from there. */
+    onSuspend(at: number, playing: boolean): void;
     /** The account code to show over the picture; null for a video without DRM. */
     onWatermark(code: string | null): void;
 }
 
 const WIDEVINE = 'com.widevine.alpha';
-/** Playback this long without an error counts as recovered. */
-const HEALTHY_AFTER_MS = 30_000;
 const TOKEN_MARGIN_MS = 15_000;
 
 async function supportsWidevine(): Promise<boolean> {
@@ -48,35 +48,41 @@ const kindOf = (type: string): PlaybackFailure['kind'] => {
  * Plays a self-hosted video. The link and the DRM token are asked for right before playing and again when they expire,
  * continuing from the same second. There is no ad filter: these playlists have no ads. Returns a function that stops.
  */
-export function playExclusive({ video, source, startAt, autoplay, onHls, onReady, onError, onWatermark }: Options): () => void {
+export function playExclusive({ video, source, startAt, autoplay, onHls, onReady, onError, onSuspend, onWatermark }: Options): () => void {
     const recovery = new ExclusiveRecovery();
     let stopped = false;
     let hls: Hls | null = null;
-    let healthyTimer: ReturnType<typeof setTimeout> | undefined;
-    let onVideoError: (() => void) | undefined;
+    let listeners = new AbortController();
+    // The element forgets both when hls.js is destroyed.
+    let at = startAt;
+    let playing = autoplay;
 
     const release = () => {
-        clearTimeout(healthyTimer);
-        if (onVideoError) video.removeEventListener('error', onVideoError);
-        onVideoError = undefined;
+        if (video.currentTime > 0) {
+            at = video.currentTime;
+            playing = !video.paused;
+        }
+        listeners.abort();
+        listeners = new AbortController();
         hls?.destroy();
         hls = null;
         onHls(null);
     };
 
     const fail = (message: string) => {
+        if (stopped) return;
         release();
-        if (!stopped) onError(message);
+        onSuspend(at, playing);
+        onError(message);
     };
 
     const refresh = () => {
-        const at = video.currentTime || startAt;
-        const playing = !video.paused;
         release();
-        void load(at, playing);
+        onSuspend(at, playing);
+        void load();
     };
 
-    async function load(at: number, play: boolean) {
+    async function load() {
         const response = await exclusiveService.getPlayback(source.slug, source.sourceId);
         if (stopped) return;
         if (!response.success || !response.data) return fail(playbackErrorMessage(response.status));
@@ -87,15 +93,15 @@ export function playExclusive({ video, source, startAt, autoplay, onHls, onReady
         onWatermark(data.watermark);
         const ready = () => {
             onReady();
-            if (play) video.play().catch(() => { /* the browser wants a click first */ });
+            if (playing) video.play().catch(() => { /* the browser wants a click first */ });
         };
 
-        if (Hls.isSupported()) startHls(data, at, ready);
-        else startNative(data, at, ready);
-        healthyTimer = setTimeout(() => recovery.healthy(), HEALTHY_AFTER_MS);
+        video.addEventListener('timeupdate', () => recovery.played(video.currentTime), { signal: listeners.signal });
+        if (Hls.isSupported()) startHls(data, ready);
+        else startNative(data, ready);
     }
 
-    function startHls(data: ExclusivePlayback, at: number, ready: () => void) {
+    function startHls(data: ExclusivePlayback, ready: () => void) {
         let drm = data.drm;
         const player = new Hls({
             enableWorker: true,
@@ -134,28 +140,26 @@ export function playExclusive({ video, source, startAt, autoplay, onHls, onReady
             handle({ fatal: error.fatal, kind, status: error.response?.code || undefined });
         });
         // hls.js reports a segment the browser cannot read as a minor error, though the video element is dead by then.
-        onVideoError = () => handle({ fatal: true, kind: 'media' });
-        video.addEventListener('error', onVideoError);
+        video.addEventListener('error', () => handle({ fatal: true, kind: 'media' }), { signal: listeners.signal });
         player.loadSource(data.url);
         player.attachMedia(video);
     }
 
     /** iPhone: Safari plays the AES-128 playlist itself. */
-    function startNative(data: ExclusivePlayback, at: number, ready: () => void) {
+    function startNative(data: ExclusivePlayback, ready: () => void) {
         video.src = data.url;
         video.addEventListener('loadedmetadata', () => {
             if (at > 0) video.currentTime = at;
             ready();
-        }, { once: true });
-        onVideoError = () => {
+        }, { once: true, signal: listeners.signal });
+        video.addEventListener('error', () => {
             // Safari does not say why; an expired link is the likely reason.
             if (recovery.next({ fatal: true, kind: 'network', status: 403 }) === 'refresh') refresh();
             else fail('Không phát được video này');
-        };
-        video.addEventListener('error', onVideoError);
+        }, { signal: listeners.signal });
     }
 
-    void load(startAt, autoplay);
+    void load();
     return () => {
         stopped = true;
         release();

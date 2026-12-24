@@ -106,6 +106,9 @@ export const useHlsPlayer = ({
       setIsBuffering(true);
       adSegmentsRef.current = [];
       adMovieTypeRef.current = 'none';
+      currentFragIsAdRef.current = false;
+      currentFragAdEndTimeRef.current = null;
+      setIsAdActive(false);
       stopExclusive = playExclusive({
         video,
         source: exclusive,
@@ -117,8 +120,14 @@ export const useHlsPlayer = ({
           preservedTimeRef.current = 0;
           wasPlayingRef.current = false;
         },
+        onSuspend: (at, playing) => {
+          preservedTimeRef.current = at;
+          wasPlayingRef.current = playing;
+          setIsBuffering(true);
+        },
         onError: (message) => {
           setIsBuffering(false);
+          setIsPlaying(false); // unloading a video sends no pause event
           setErrorMessage(message);
           setHasError(true);
         },

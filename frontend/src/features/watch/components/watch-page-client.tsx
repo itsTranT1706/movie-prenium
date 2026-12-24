@@ -1,5 +1,6 @@
 'use client';
 
+import { UNAVAILABLE_SOURCE } from '../lib/exclusive-sources';
 import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { Heart, Plus, Star, Calendar, Clock, Users, Loader2, Check } from 'lucide-react';
@@ -203,7 +204,8 @@ export function WatchPageClient({
     // Track watch history
     useEffect(() => {
         const trackHistory = async () => {
-            if (isAuthenticated && movie?.id) {
+            // Nothing plays while the source is unavailable: keep the episode saved earlier.
+            if (isAuthenticated && movie?.id && exclusiveSourceId !== UNAVAILABLE_SOURCE) {
                 try {
                     // Send movie data to ensure it exists in database
                     const movieData = {
@@ -233,7 +235,7 @@ export function WatchPageClient({
         };
 
         trackHistory();
-    }, [isAuthenticated, movie?.id, episodeNumber, user]);
+    }, [isAuthenticated, movie?.id, episodeNumber, user, exclusiveSourceId]);
 
 
 

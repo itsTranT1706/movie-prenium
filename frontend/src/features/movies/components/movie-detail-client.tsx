@@ -774,7 +774,7 @@ export function MovieDetailClient({
                                             slug={movie.slug}
                                             provider={movie.provider}
                                             seasons={seasons}
-                                            currentSeasonId="server1"
+                                            currentSeasonId={seasons[0].id}
                                             currentEpisodeId="e1"
                                             showSubtitleToggle={true}
                                             showAutoPlay={false}

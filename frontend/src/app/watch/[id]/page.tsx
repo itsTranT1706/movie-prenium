@@ -40,7 +40,12 @@ export default async function WatchPage({
 
     // Our own servers come first, then the third-party ones. The player reads movie.sources by the index of its season.
     const exclusive = movie.isExclusive ? await serverApi.getExclusiveEpisodes(slug) : null;
-    const { sources, seasons, exclusiveCount } = buildWatchServers(movie.sources, exclusive);
+    const { sources, seasons, exclusiveCount } = buildWatchServers(
+        movie.sources,
+        // Unlinked a moment ago: the player says there is no source, unless another server has the movie.
+        exclusive ?? (movie.isExclusive ? { status: 'unavailable' } : null),
+        Number(episode?.match(/^e(\d+)$/)?.[1]) || 1,
+    );
     movie = { ...movie, sources };
 
     // Fallback if no sources

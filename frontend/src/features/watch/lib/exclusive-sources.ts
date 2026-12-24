@@ -29,10 +29,17 @@ export interface WatchSeason {
     episodes: { id: string; number: number; title: string }[];
 }
 
-/** No such source: the backend answers why (CMS down or video gone) and the player shows it. */
-const UNKNOWN_SOURCE = 'unavailable';
+/** Stands for a video we could not look up: the backend answers why (CMS down or video gone) and the player shows it. */
+export const UNAVAILABLE_SOURCE = 'unavailable';
+
+/** CMS episodes may lack a number; those get numbers no other episode has. */
+function numbersOf(episodes: ExclusiveEpisode[]): number[] {
+    let last = Math.max(0, ...episodes.map((e) => e.number ?? 0));
+    return episodes.map((e) => e.number ?? ++last);
+}
 
 function ownServers(episodes: ExclusiveEpisode[]): WatchSource[] {
+    const numbers = numbersOf(episodes);
     const servers = new Map<string, WatchSource & { label: string }>();
     episodes.forEach((episode, index) => {
         const seen = new Map<string, number>();
@@ -42,7 +49,7 @@ function ownServers(episodes: ExclusiveEpisode[]): WatchSource[] {
             const key = `${source.serverName}#${nth}`;
             const label = nth > 1 ? `${source.serverName} ${nth}` : source.serverName;
             if (!servers.has(key)) servers.set(key, { label, episodes: [] });
-            servers.get(key)!.episodes.push({ episodeNumber: episode.number ?? index + 1, title: episode.name, exclusiveSourceId: source.id });
+            servers.get(key)!.episodes.push({ episodeNumber: numbers[index], title: episode.name, exclusiveSourceId: source.id });
         }
     });
     const list = [...servers.values()];
@@ -53,12 +60,12 @@ function ownServers(episodes: ExclusiveEpisode[]): WatchSource[] {
  * Servers of the watch page, ours first. `seasons[i]` always describes `sources[i]`. Third-party servers keep the
  * `serverN` ids they had before, because watch history stores them.
  */
-export function buildWatchServers(thirdParty: WatchSource[] | undefined, exclusive: ExclusiveEpisodes | null) {
+export function buildWatchServers(thirdParty: WatchSource[] | undefined, exclusive: ExclusiveEpisodes | null, requestedEpisode = 1) {
     const others = (thirdParty ?? []).map((source, index) => ({ source, id: `server${index + 1}`, number: index + 1 })).filter((s) => s.source.episodes?.length);
 
     let own: WatchSource[] = [];
     if (exclusive?.status === 'ok') own = ownServers(exclusive.episodes);
-    else if (exclusive && !others.length) own = [{ serverName: 'PhePhim', episodes: [{ episodeNumber: 1, exclusiveSourceId: UNKNOWN_SOURCE }] }];
+    else if (exclusive && !others.length) own = [{ serverName: 'PhePhim', episodes: [{ episodeNumber: requestedEpisode, exclusiveSourceId: UNAVAILABLE_SOURCE }] }];
 
     const all = [...own.map((source, index) => ({ source, id: `phephim${index + 1}`, number: index + 1 })), ...others];
     const seasons: WatchSeason[] = all.map(({ source, id, number }) => ({

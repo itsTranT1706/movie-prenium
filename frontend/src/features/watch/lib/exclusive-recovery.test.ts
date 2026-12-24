@@ -17,11 +17,30 @@ test('a rejected license is replaced once', () => {
     assert.equal(r.next({ fatal: true, kind: 'key' }), 'fail');
 });
 
-test('after a stretch of good playback a later expiry is handled again', () => {
+/** Plays from one second to another the way `timeupdate` reports it. */
+const play = (r: ExclusiveRecovery, from: number, to: number) => { for (let t = from; t <= to; t += 0.5) r.played(t); };
+
+test('after 30 seconds of real playback a later expiry is handled again', () => {
     const r = new ExclusiveRecovery();
     r.next(net(403));
-    r.healthy();
+    play(r, 100, 131);
     assert.equal(r.next(net(403)), 'refresh');
+});
+
+test('waiting, seeking or a few seconds of playback do not count as recovered', () => {
+    const r = new ExclusiveRecovery();
+    r.next(net(403));
+    for (let i = 0; i < 200; i++) r.played(100);
+    r.played(5000);
+    play(r, 5000, 5010);
+    assert.equal(r.next(net(403)), 'fail');
+});
+
+test('a video whose segments never load ends with an error instead of trying forever', () => {
+    const r = new ExclusiveRecovery();
+    const steps = [];
+    for (let i = 0; i < 20; i++) { r.played(0); steps.push(r.next(net(502))); }
+    assert.ok(steps.indexOf('fail') <= 4);
 });
 
 test('a dropped network is retried, then the link is renewed, then it gives up', () => {
