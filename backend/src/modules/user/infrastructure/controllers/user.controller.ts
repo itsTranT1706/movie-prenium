@@ -41,7 +41,11 @@ export class UserController {
   @Roles('ADMIN')
   async getAllUsers() {
     console.log('📡 [UserController] Admin fetching all users');
-    const users = await this.getAllUsersUseCase.execute();
+    const [users, coded] = await Promise.all([
+      this.getAllUsersUseCase.execute(),
+      this.prisma.user.findMany({ where: { watermarkCode: { not: null } }, select: { id: true, watermarkCode: true } }),
+    ]);
+    const codeOf = new Map(coded.map((u) => [u.id, u.watermarkCode]));
     return {
       success: true,
       data: users.map((user) => ({
@@ -51,6 +55,8 @@ export class UserController {
         avatar: user.avatar,
         role: user.role,
         tier: user.tier,
+        // The code shown over DRM videos: finds the account behind a leaked recording.
+        watermarkCode: codeOf.get(user.id) ?? null,
       })),
     };
   }

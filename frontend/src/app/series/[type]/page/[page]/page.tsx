@@ -49,6 +49,7 @@ export default async function SeriesPaginationPage({ params }: SeriesPaginationP
         mediaType: movie.mediaType || 'movie',
         lang: movie.lang,
         episodeCurrent: movie.episodeCurrent,
+        isExclusive: movie.isExclusive,
     }));
 
     return (

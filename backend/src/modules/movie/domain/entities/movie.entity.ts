@@ -31,6 +31,8 @@ export interface MovieProps {
   /** Total views counted so far. */
   viewCount?: number;
   isBilingual?: boolean;
+  /** We host this movie ourselves ("Đặc quyền"). */
+  isExclusive?: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -168,6 +170,10 @@ export class Movie extends BaseEntity<string> {
 
   get isBilingual(): boolean {
     return this.props.isBilingual ?? false;
+  }
+
+  get isExclusive(): boolean {
+    return this.props.isExclusive ?? false;
   }
 
   public getProps(): MovieProps {

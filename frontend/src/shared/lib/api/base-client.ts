@@ -2,6 +2,12 @@ interface ApiResponse<T> {
     success: boolean;
     data?: T;
     error?: string;
+    /** HTTP status of a failed request; missing when the server could not be reached. */
+    status?: number;
+    /** Machine-readable reason of a failed request, e.g. MOVIE_EXISTS. */
+    code?: string;
+    /** Whole body of a failed request. */
+    body?: any;
     pagination?: {
         total: number;
         page: number;
@@ -131,7 +137,7 @@ class BaseApiClient {
                 if (typeof window !== 'undefined') {
                     window.dispatchEvent(new CustomEvent('api-unauthorized'));
                 }
-                return { success: false, error: 'Session expired. Please log in again.' };
+                return { success: false, status: 401, error: 'Session expired. Please log in again.' };
             }
 
             const data = await response.json();
@@ -139,6 +145,9 @@ class BaseApiClient {
             if (!response.ok) {
                 return {
                     success: false,
+                    status: response.status,
+                    code: data.code,
+                    body: data,
                     error: data.error || data.message || 'Request failed',
                 };
             }

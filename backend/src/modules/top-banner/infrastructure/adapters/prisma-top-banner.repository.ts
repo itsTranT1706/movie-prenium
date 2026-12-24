@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '@/shared/infrastructure/prisma';
 import { TopBannerRepository, TopBanner } from '../../domain';
+import { POINTS_AT_VISIBLE_MOVIE } from '@/shared/infrastructure/prisma/visible-movie';
 import { dropTmdbImageFields } from '@/shared/infrastructure/cdn/cdn.util';
 
 @Injectable()
@@ -50,8 +51,9 @@ export class PrismaTopBannerRepository implements TopBannerRepository {
     },
   };
 
-  async findAll(): Promise<TopBanner[]> {
+  async findAll(options: { visibleOnly?: boolean } = {}): Promise<TopBanner[]> {
     const banners = await this.prisma.topBanner.findMany({
+      where: options.visibleOnly ? POINTS_AT_VISIBLE_MOVIE : {},
       orderBy: { order: 'asc' },
       include: this.include,
     });

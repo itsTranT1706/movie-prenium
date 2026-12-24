@@ -15,7 +15,7 @@ describe('toMovieSummary', () => {
   it('keeps exactly the summary fields and drops heavy columns', () => {
     const out = toMovieSummary(row)!;
     expect(Object.keys(out).sort()).toEqual(
-      ['backdropUrl', 'description', 'duration', 'externalId', 'genres', 'id', 'mediaType', 'posterUrl', 'rating', 'releaseDate', 'slug', 'title'].sort(),
+      ['backdropUrl', 'description', 'duration', 'externalId', 'genres', 'id', 'isExclusive', 'mediaType', 'posterUrl', 'rating', 'releaseDate', 'slug', 'title'].sort(),
     );
     expect(out).not.toHaveProperty('backdrops');
     expect(out).not.toHaveProperty('cast');

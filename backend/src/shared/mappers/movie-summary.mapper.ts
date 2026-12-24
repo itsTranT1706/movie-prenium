@@ -1,3 +1,5 @@
+import { isExclusiveRow } from '@/shared/infrastructure/prisma/visible-movie';
+
 /** The movie fields lists of saved titles (favourites, watchlists) send to clients. One definition, used everywhere. */
 export interface MovieSummary {
   id: string;
@@ -12,6 +14,7 @@ export interface MovieSummary {
   rating: number | null;
   genres: string[];
   slug: string | null;
+  isExclusive: boolean;
 }
 
 export function toMovieSummary(movie: any | null | undefined): MovieSummary | null {
@@ -29,5 +32,6 @@ export function toMovieSummary(movie: any | null | undefined): MovieSummary | nu
     rating: movie.rating,
     genres: movie.genres,
     slug: movie.slug,
+    isExclusive: isExclusiveRow(movie),
   };
 }

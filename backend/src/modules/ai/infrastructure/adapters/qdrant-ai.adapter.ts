@@ -47,7 +47,8 @@ export class QdrantAIAdapter implements AIRecommendationPort {
       // 3. Fetch full movie details from PostgreSQL
       const movies = await this.prisma.movie.findMany({
         where: {
-          id: { in: movieIds }
+          id: { in: movieIds },
+          exclusiveOnly: false,
         }
       });
 

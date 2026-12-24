@@ -316,6 +316,7 @@ export function MovieDetailClient({
                                 duration={movie.duration}
                                 quality={movie.quality}
                                 isBilingual={movie.isBilingual}
+                                isExclusive={movie.isExclusive}
                                 className="flex-nowrap md:flex-wrap justify-center md:justify-start overflow-x-auto pb-2 md:pb-0 scrollbar-hide mb-4"
                             />
 
@@ -773,7 +774,7 @@ export function MovieDetailClient({
                                             slug={movie.slug}
                                             provider={movie.provider}
                                             seasons={seasons}
-                                            currentSeasonId="server1"
+                                            currentSeasonId={seasons[0].id}
                                             currentEpisodeId="e1"
                                             showSubtitleToggle={true}
                                             showAutoPlay={false}
@@ -993,6 +994,7 @@ function MovieCollectionSuspended({ promise, activeMovieId }: { promise: Promise
         rating: m.rating,
         lang: m.lang,
         episodeCurrent: m.episodeCurrent,
+        isExclusive: m.isExclusive,
     }));
 
     return (

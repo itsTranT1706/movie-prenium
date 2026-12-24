@@ -3,7 +3,8 @@ import { TopBanner } from './top-banner.entity';
 export const TOP_BANNER_REPOSITORY = Symbol('TOP_BANNER_REPOSITORY');
 
 export interface TopBannerRepository {
-  findAll(): Promise<TopBanner[]>;
+  /** [visibleOnly] leaves out banners of a CMS-only movie that is switched off. */
+  findAll(options?: { visibleOnly?: boolean }): Promise<TopBanner[]>;
   findById(id: string): Promise<TopBanner | null>;
   findByExternalId(externalId: string): Promise<TopBanner | null>;
   create(

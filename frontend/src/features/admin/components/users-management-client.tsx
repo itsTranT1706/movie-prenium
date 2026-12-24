@@ -133,7 +133,8 @@ export function UsersManagementClient() {
         const matchesSearch = 
             user.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
             user.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            user.id.toLowerCase().includes(searchTerm.toLowerCase());
+            user.id.toLowerCase().includes(searchTerm.toLowerCase()) ||
+            !!user.watermarkCode?.toLowerCase().includes(searchTerm.trim().toLowerCase());
         
         const matchesTier = 
             selectedTier === 'ALL' || 
@@ -172,6 +173,11 @@ export function UsersManagementClient() {
             accessorKey: 'email',
             header: ({ column }) => <SortableHeader column={column} title="Email" />,
             cell: ({ row }) => <span className="text-ad-muted-foreground">{row.original.email}</span>,
+        },
+        {
+            accessorKey: 'watermarkCode',
+            header: 'Mã trên video',
+            cell: ({ row }) => <span className="font-admin-mono text-xs text-ad-muted-foreground">{row.original.watermarkCode || '—'}</span>,
         },
         {
             accessorKey: 'role',
@@ -246,7 +252,7 @@ export function UsersManagementClient() {
                         <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-ad-muted-foreground" />
                         <Input
                             type="text"
-                            placeholder="Tìm theo tên, email hoặc ID"
+                            placeholder="Tìm theo tên, email, ID hoặc mã trên video"
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
                             className="pl-8"

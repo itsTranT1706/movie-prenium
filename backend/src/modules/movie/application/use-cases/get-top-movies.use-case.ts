@@ -33,6 +33,7 @@ export interface MovieCardDto {
   genres: string[];
   viewCount: number;
   isBilingual?: boolean;
+  isExclusive?: boolean;
 }
 
 const toCard = (m: Movie): MovieCardDto => ({
@@ -54,6 +55,7 @@ const toCard = (m: Movie): MovieCardDto => ({
   genres: m.genres,
   viewCount: m.viewCount,
   isBilingual: m.isBilingual,
+  isExclusive: m.isExclusive,
 });
 
 @Injectable()

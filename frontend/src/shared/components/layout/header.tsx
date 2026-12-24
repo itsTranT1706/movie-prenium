@@ -67,6 +67,7 @@ export default function Header() {
         { href: '/', label: 'Trang chủ' },
         { href: '/topics', label: 'Chủ đề' },
         { href: '/movies', label: 'Duyệt tìm' },
+        { href: '/exclusive', label: 'Đặc quyền' },
         { href: '/cast-crew', label: 'Diễn viên' },
     ];
 

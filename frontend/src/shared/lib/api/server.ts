@@ -4,6 +4,7 @@
  */
 import { parseWatchUrlId } from '@/shared/lib/utils/movie-url';
 import { CuratedMovie } from '@/types';
+import type { ExclusiveEpisode, ExclusiveEpisodes } from '@/features/watch/lib/exclusive-sources';
 import { getServerSession } from '@/shared/lib/auth/get-server-session';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
@@ -46,6 +47,7 @@ interface Movie {
     lang?: string;
     provider?: string;
     subtitle?: string;
+    isExclusive?: boolean;
 }
 
 interface TopBanner {
@@ -81,7 +83,7 @@ async function mayUseServerKey(endpoint: string): Promise<boolean> {
 /**
  * Server-side fetch with error handling
  */
-async function serverFetch<T>(endpoint: string, options?: { revalidate?: number | false }): Promise<ApiResponse<T>> {
+async function serverFetch<T>(endpoint: string, options?: { revalidate?: number | false; timeoutMs?: number }): Promise<ApiResponse<T>> {
     // Outside the try: Next signals "this page is per-request" by throwing from cookies().
     if (!(await mayUseServerKey(endpoint))) return { success: false, error: 'HTTP 404: Not Found' };
 
@@ -92,6 +94,7 @@ async function serverFetch<T>(endpoint: string, options?: { revalidate?: number 
         const response = await fetch(url, {
             next: revalidate === false ? undefined : { revalidate },
             cache: revalidate === false ? 'no-store' : undefined,
+            signal: options?.timeoutMs ? AbortSignal.timeout(options.timeoutMs) : undefined,
             headers: {
                 'Content-Type': 'application/json',
                 'x-server-api-key': SERVER_API_KEY,
@@ -228,6 +231,19 @@ export const serverApi = {
             page: result.pagination?.page || 1,
             totalPages: result.pagination?.totalPages || 0
         };
+    },
+
+    /** Movies we host ourselves ("Đặc quyền"), newest link first. */
+    async getExclusiveMovies(page: number = 1): Promise<{ movies: Movie[], totalPages: number, page: number, total: number }> {
+        const result = await serverFetch<Movie[]>(`/movies/exclusive?page=${page}`, { revalidate: false });
+        return { movies: result.data || [], totalPages: result.pagination?.totalPages || 1, page: result.pagination?.page || page, total: result.pagination?.total || 0 };
+    },
+
+    /** Episodes we host ourselves, without any playback address. Null when the movie has none (any more). */
+    async getExclusiveEpisodes(slug: string): Promise<ExclusiveEpisodes | null> {
+        const result = await serverFetch<{ episodes: ExclusiveEpisode[] }>(`/movies/${encodeURIComponent(slug)}/exclusive`, { revalidate: false, timeoutMs: 4000 });
+        if (result.data) return { status: 'ok', episodes: result.data.episodes };
+        return result.error?.startsWith('HTTP 404') ? null : { status: 'unavailable' };
     },
 
     /**

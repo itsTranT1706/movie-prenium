@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { MediaType, Prisma } from '@prisma/client';
 import { v4 as uuidv4 } from 'uuid';
 import { PrismaService } from '@/shared/infrastructure/prisma';
+import { EXCLUSIVE_SELECT, VISIBLE_MOVIE } from '@/shared/infrastructure/prisma/visible-movie';
 import {
   CastMember,
   CatalogPage,
@@ -31,11 +32,17 @@ const LANGUAGE_CONDITIONS: Record<string, Prisma.Sql> = {
   'long-tieng': Prisma.sql`public.f_unaccent(lang) ILIKE '%long tieng%'`,
 };
 
-const COLUMNS = Prisma.raw(MOVIE_CARD_COLUMNS.map((c) => `"${c}"`).join(', '));
+const HOSTED = Prisma.sql`EXISTS (SELECT 1 FROM public.exclusive_movies x WHERE x."movieId" = movies.id AND x."isActive")`;
+/** Ordinary lists: a movie only our CMS has is left out. */
+const BROWSABLE = Prisma.sql`NOT "exclusiveOnly"`;
+/** Search and lookups: such a movie counts while its link is active. */
+const VISIBLE = Prisma.sql`(NOT "exclusiveOnly" OR ${HOSTED})`;
+
+const COLUMNS = Prisma.sql`${Prisma.raw(MOVIE_CARD_COLUMNS.map((c) => `"${c}"`).join(', '))}, ${HOSTED} AS "isExclusive"`;
 
 /** Prisma `select` for the columns of a list; the embedding vectors of the table are never loaded. */
 const selectOf = (cols: readonly string[]) => Object.fromEntries(cols.map((c) => [c, true]));
-const DETAIL_SELECT = selectOf(MOVIE_READ_COLUMNS);
+const DETAIL_SELECT = { ...selectOf(MOVIE_READ_COLUMNS), ...EXCLUSIVE_SELECT };
 /** Everything rowToRecord reads. */
 const RECORD_SELECT = selectOf([
   'id', 'slug', 'externalId', 'imdbId', 'title', 'originalTitle', 'mediaType', 'kkType', 'description', 'year', 'releaseDate',
@@ -74,7 +81,7 @@ export class PrismaMovieCatalog implements MovieCatalogReaderPort, MovieCatalogW
     const id = identifier?.trim();
     if (!id) return null;
     const row = await this.prisma.movie.findFirst({
-      where: isDigits(id) ? { externalId: id, slug: { not: null } } : { slug: id },
+      where: { ...(isDigits(id) ? { externalId: id, slug: { not: null } } : { slug: id }), ...VISIBLE_MOVIE },
       select: DETAIL_SELECT,
     });
     return row ? rowToMovie(row) : null;
@@ -82,13 +89,17 @@ export class PrismaMovieCatalog implements MovieCatalogReaderPort, MovieCatalogW
 
   async findById(id: string): Promise<Movie | null> {
     if (isBlank(id)) return null;
-    const row = await this.prisma.movie.findUnique({ where: { id }, select: DETAIL_SELECT });
+    const row = await this.prisma.movie.findUnique({ where: { id, ...VISIBLE_MOVIE }, select: DETAIL_SELECT });
     return row ? rowToMovie(row) : null;
   }
 
   async findByExternalId(externalId: string): Promise<Movie | null> {
     if (isBlank(externalId)) return null;
-    const row = await this.prisma.movie.findFirst({ where: { externalId }, select: DETAIL_SELECT });
+    const row = await this.prisma.movie.findFirst({
+      where: { externalId, ...VISIBLE_MOVIE },
+      orderBy: { exclusiveOnly: 'asc' },
+      select: DETAIL_SELECT,
+    });
     return row ? rowToMovie(row) : null;
   }
 
@@ -133,17 +144,29 @@ export class PrismaMovieCatalog implements MovieCatalogReaderPort, MovieCatalogW
     return { items: rows.map(rowToMovie), total, page, totalPages: Math.max(1, Math.ceil(total / limit)) };
   }
 
+  async listExclusive(page: number, limit: number): Promise<CatalogPage<Movie>> {
+    const where = { isActive: true, movie: { slug: { not: null } } };
+    const [links, total] = await Promise.all([
+      this.prisma.exclusiveMovie.findMany({
+        where, orderBy: [{ createdAt: 'desc' }, { id: 'asc' }], skip: (page - 1) * limit, take: limit, select: { movieId: true },
+      }),
+      this.prisma.exclusiveMovie.count({ where }),
+    ]);
+    const items = await this.findByIds(links.map((l) => l.movieId), { includeExclusive: true });
+    return { items, total, page, totalPages: Math.max(1, Math.ceil(total / limit)) };
+  }
+
   async listTop(limit: number): Promise<Movie[]> {
     const rows = await this.prisma.$queryRaw<any[]>(Prisma.sql`
-      SELECT ${COLUMNS} FROM public.movies
+      SELECT ${COLUMNS} FROM public.movies WHERE ${BROWSABLE}
       ORDER BY "viewCount" DESC, "createdAt" DESC LIMIT ${limit}`);
     return rows.map(rowToMovie);
   }
 
-  async findByIds(ids: string[]): Promise<Movie[]> {
+  async findByIds(ids: string[], options: { includeExclusive?: boolean } = {}): Promise<Movie[]> {
     if (!ids?.length) return [];
     const rows = await this.prisma.$queryRaw<any[]>(Prisma.sql`
-      SELECT ${COLUMNS} FROM public.movies WHERE id IN (${Prisma.join(ids)})`);
+      SELECT ${COLUMNS} FROM public.movies WHERE id IN (${Prisma.join(ids)}) AND ${options.includeExclusive ? VISIBLE : BROWSABLE}`);
     const byId = new Map(rows.map((r) => [r.id as string, rowToMovie(r)]));
     return ids.map((id) => byId.get(id)).filter((m): m is Movie => !!m);
   }
@@ -152,7 +175,7 @@ export class PrismaMovieCatalog implements MovieCatalogReaderPort, MovieCatalogW
     const id = identifier?.trim();
     if (!id) return [];
     const row = await this.prisma.movie.findFirst({
-      where: isDigits(id) ? { externalId: id, slug: { not: null } } : { slug: id },
+      where: { ...(isDigits(id) ? { externalId: id, slug: { not: null } } : { slug: id }), ...VISIBLE_MOVIE },
       select: { castDetails: true, castNames: true },
     });
     if (!row) return [];
@@ -178,9 +201,9 @@ export class PrismaMovieCatalog implements MovieCatalogReaderPort, MovieCatalogW
   }
 
   private conditions(q: CatalogQuery): Prisma.Sql {
-    const parts: Prisma.Sql[] = [Prisma.sql`slug IS NOT NULL`];
-
     const text = q.text?.trim();
+    const parts: Prisma.Sql[] = [Prisma.sql`slug IS NOT NULL`, text ? VISIBLE : BROWSABLE];
+
     if (text) {
       const like = `%${likeLiteral(text)}%`;
       parts.push(Prisma.sql`(public.f_unaccent(title) ILIKE public.f_unaccent(${like}) OR public.f_unaccent("originalTitle") ILIKE public.f_unaccent(${like}) OR slug ILIKE ${like})`);
@@ -207,7 +230,8 @@ export class PrismaMovieCatalog implements MovieCatalogReaderPort, MovieCatalogW
 
   async upsert(record: MovieRecord): Promise<{ id: string; created: boolean }> {
     const existing = await this.prisma.movie.findFirst({ where: { slug: record.slug }, select: { id: true } });
-    const data = this.recordToColumns(record);
+    // This record comes from KKPhim, so the movie is no longer one that only our CMS has.
+    const data = { ...this.recordToColumns(record), exclusiveOnly: false };
 
     let id: string;
     if (existing) {
@@ -219,6 +243,12 @@ export class PrismaMovieCatalog implements MovieCatalogReaderPort, MovieCatalogW
     }
     await this.linkActors(id, record.cast);
     return { id, created: !existing };
+  }
+
+  async createExclusive(record: MovieRecord): Promise<string> {
+    const id = uuidv4();
+    await this.prisma.movie.create({ data: { id, ...this.recordToColumns(record), exclusiveOnly: true } as any });
+    return id;
   }
 
   async findUnsynced(limit: number): Promise<{ id: string; slug: string }[]> {

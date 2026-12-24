@@ -1,0 +1,33 @@
+/// Links a catalog movie to the movie of our own CMS that holds its self-hosted videos.
+model ExclusiveMovie {
+  id         String   @id @default(uuid())
+  movieId    String   @unique
+  cmsMovieId String   @unique
+  isActive   Boolean  @default(true)
+  linkedBy   String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  movie      Movie    @relation(fields: [movieId], references: [id], onDelete: Cascade)
+
+  @@index([isActive, createdAt])
+  @@map("exclusive_movies")
+  @@schema("public")
+}
+
+/// Who was given playback or download data for a self-hosted video. Kept 90 days.
+model ExclusivePlayback {
+  id        String   @id @default(uuid())
+  userId    String
+  movieId   String
+  sourceId  String
+  kind      String   @default("stream") // stream | offline
+  ip        String?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  movie     Movie    @relation(fields: [movieId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([createdAt])
+  @@map("exclusive_playbacks")
+  @@schema("public")
+}

@@ -18,10 +18,15 @@ export interface MovieCatalogReaderPort {
   /** Id of the movie with this slug, or null. */
   findIdBySlug(slug: string): Promise<string | null>;
   list(query: CatalogQuery): Promise<CatalogPage<Movie>>;
+  /** The movies we host ourselves ("Đặc quyền"), newest link first. */
+  listExclusive(page: number, limit: number): Promise<CatalogPage<Movie>>;
   /** The most viewed movies of all time, most viewed first. */
   listTop(limit: number): Promise<Movie[]>;
-  /** The movies with these ids, in the SAME order as [ids]; unknown ids are skipped. */
-  findByIds(ids: string[]): Promise<Movie[]>;
+  /**
+   * The movies with these ids, in the SAME order as [ids]; unknown ids are skipped, and so are movies only our CMS has
+   * unless [includeExclusive] is set (search results, not rankings or suggestions).
+   */
+  findByIds(ids: string[], options?: { includeExclusive?: boolean }): Promise<Movie[]>;
   /** The stored cast of a movie (slug or TMDB id); empty when unknown. Falls back to plain names when no detailed cast is stored. */
   getCast(identifier: string): Promise<CastMember[]>;
 }

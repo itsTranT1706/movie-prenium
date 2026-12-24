@@ -41,6 +41,10 @@ model Movie {
   movieReports        MovieReport[]
   userEvents          UserEvent[]
   viewEvents          ViewEvent[]
+  /// Only our own CMS has this movie, so it stays out of the ordinary lists. Not derived from `provider`: the KKPhim cron overwrites that.
+  exclusiveOnly       Boolean             @default(false)
+  exclusive           ExclusiveMovie?
+  exclusivePlaybacks  ExclusivePlayback[]
   viewCount           Int                 @default(0)
   // Full metadata written by the sync cron (the only ingestion path); readers never fetch from KKPhim.
   castNames           String[]            @default([])

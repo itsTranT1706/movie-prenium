@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '@/shared/infrastructure/prisma';
+import { VISIBLE_MOVIE } from '@/shared/infrastructure/prisma/visible-movie';
 import { Watchlist, WatchlistRepositoryPort } from '../../domain';
 import { MOVIE_CARD_SELECT } from '../../../../shared/infrastructure/prisma/movie-card.select';
 
@@ -12,6 +13,7 @@ export class PrismaWatchlistRepository implements WatchlistRepositoryPort {
       where: { id },
       include: {
         movies: {
+          where: { movie: VISIBLE_MOVIE },
           include: {
             movie: { select: MOVIE_CARD_SELECT },
           },
@@ -26,6 +28,7 @@ export class PrismaWatchlistRepository implements WatchlistRepositoryPort {
     const lists = await this.prisma.watchlist.findMany({
       include: {
         movies: {
+          where: { movie: VISIBLE_MOVIE },
           include: {
             movie: { select: MOVIE_CARD_SELECT },
           },
@@ -47,6 +50,7 @@ export class PrismaWatchlistRepository implements WatchlistRepositoryPort {
       orderBy: { createdAt: 'desc' },
       include: {
         movies: {
+          where: { movie: VISIBLE_MOVIE },
           include: {
             movie: { select: MOVIE_CARD_SELECT },
           },
@@ -67,6 +71,7 @@ export class PrismaWatchlistRepository implements WatchlistRepositoryPort {
       where: { id, userId },
       include: {
         movies: {
+          where: { movie: VISIBLE_MOVIE },
           include: {
             movie: { select: MOVIE_CARD_SELECT },
           },
@@ -82,6 +87,7 @@ export class PrismaWatchlistRepository implements WatchlistRepositoryPort {
       where: { id, isPublic: true },
       include: {
         movies: {
+          where: { movie: VISIBLE_MOVIE },
           include: {
             movie: { select: MOVIE_CARD_SELECT },
           },
@@ -111,6 +117,7 @@ export class PrismaWatchlistRepository implements WatchlistRepositoryPort {
       },
       include: {
         movies: {
+          where: { movie: VISIBLE_MOVIE },
           include: {
             movie: { select: MOVIE_CARD_SELECT },
           },
@@ -174,7 +181,7 @@ export class PrismaWatchlistRepository implements WatchlistRepositoryPort {
 
   async countMoviesInWatchlist(watchlistId: string): Promise<number> {
     return this.prisma.watchlistMovie.count({
-      where: { watchlistId },
+      where: { watchlistId, movie: VISIBLE_MOVIE },
     });
   }
 
@@ -184,7 +191,7 @@ export class PrismaWatchlistRepository implements WatchlistRepositoryPort {
     take?: number,
   ): Promise<any[]> {
     const movies = await this.prisma.watchlistMovie.findMany({
-      where: { watchlistId },
+      where: { watchlistId, movie: VISIBLE_MOVIE },
       skip,
       take,
       orderBy: { addedAt: 'desc' },

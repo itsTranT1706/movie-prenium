@@ -1,4 +1,5 @@
 import { Prisma } from '@prisma/client';
+import { EXCLUSIVE_SELECT } from './visible-movie';
 
 /**
  * Columns a movie card needs. Anything joined onto a favourite / watchlist row should use this instead of
@@ -23,4 +24,5 @@ export const MOVIE_CARD_SELECT = {
   quality: true,
   lang: true,
   episodeCurrent: true,
+  ...EXCLUSIVE_SELECT,
 } satisfies Prisma.MovieSelect;

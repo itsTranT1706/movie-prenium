@@ -3,6 +3,7 @@ jest.mock('uuid', () => ({ v4: () => 'new-uuid' }));
 
 import { PrismaMovieCatalog } from './prisma-movie-catalog';
 import { MovieRecord } from '../../domain';
+import { VISIBLE_MOVIE } from '@/shared/infrastructure/prisma/visible-movie';
 
 const row = {
   id: 'm1', externalId: '99', slug: 's', title: 'T', mediaType: 'TV', genres: ['Hành Động', 'Hình Sự'], genreSlugs: ['hanh-dong', 'hinh-su'],
@@ -111,10 +112,10 @@ describe('PrismaMovieCatalog reader', () => {
     const { cat, prisma } = mk();
     prisma.movie.findFirst.mockResolvedValue(row);
     expect(await cat.find('99')).toMatchObject({ id: 'm1' });
-    expect(prisma.movie.findFirst).toHaveBeenLastCalledWith({ where: { externalId: '99', slug: { not: null } }, select: expect.any(Object) });
+    expect(prisma.movie.findFirst).toHaveBeenLastCalledWith({ where: { externalId: '99', slug: { not: null }, ...VISIBLE_MOVIE }, select: expect.any(Object) });
     await cat.find('s');
     const call = prisma.movie.findFirst.mock.calls.at(-1)[0];
-    expect(call.where).toEqual({ slug: 's' });
+    expect(call.where).toEqual({ slug: 's', ...VISIBLE_MOVIE });
     // never loads the embedding vectors
     expect(call.select).toMatchObject({ id: true, description: true, streamUrl: true });
     expect(Object.keys(call.select).some((k) => /embedding/i.test(k))).toBe(false);
@@ -127,7 +128,7 @@ describe('PrismaMovieCatalog reader', () => {
     prisma.movie.findUnique.mockResolvedValueOnce(row);
     expect(await cat.findById('m1')).toMatchObject({ id: 'm1' });
     const call = prisma.movie.findUnique.mock.calls[0][0];
-    expect(call.where).toEqual({ id: 'm1' });
+    expect(call.where).toEqual({ id: 'm1', ...VISIBLE_MOVIE });
     expect(call.select).toMatchObject({ id: true, description: true, streamUrl: true });
     prisma.movie.findUnique.mockResolvedValueOnce(null);
     expect(await cat.findById('zz')).toBeNull();
@@ -140,7 +141,7 @@ describe('PrismaMovieCatalog reader', () => {
     const { cat, prisma } = mk();
     prisma.movie.findFirst.mockResolvedValueOnce(row);
     expect(await cat.findByExternalId('99')).toMatchObject({ id: 'm1' });
-    expect(prisma.movie.findFirst.mock.calls[0][0].where).toEqual({ externalId: '99' });
+    expect(prisma.movie.findFirst.mock.calls[0][0].where).toEqual({ externalId: '99', ...VISIBLE_MOVIE });
     prisma.movie.findFirst.mockResolvedValueOnce(null);
     expect(await cat.findByExternalId('1')).toBeNull();
     prisma.movie.findFirst.mockClear();

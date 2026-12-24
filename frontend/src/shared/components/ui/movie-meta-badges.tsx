@@ -1,4 +1,5 @@
 import { Calendar, Clock, Languages } from 'lucide-react';
+import { ExclusiveBadge } from './exclusive-badge';
 
 interface MovieMetaBadgesProps {
     rating?: number;
@@ -6,12 +7,14 @@ interface MovieMetaBadgesProps {
     duration?: number;
     quality?: string;
     isBilingual?: boolean;
+    isExclusive?: boolean;
     className?: string;
 }
 
-export function MovieMetaBadges({ rating, releaseDate, duration, quality, isBilingual, className = '' }: MovieMetaBadgesProps) {
+export function MovieMetaBadges({ rating, releaseDate, duration, quality, isBilingual, isExclusive, className = '' }: MovieMetaBadgesProps) {
     return (
         <div className={`flex flex-wrap items-center gap-2 md:gap-3 ${className}`}>
+            {isExclusive && <ExclusiveBadge className="text-xs" />}
             {rating && (
                 <span className="flex items-center gap-1.5 px-2 py-0.5 border border-yellow-500/60 rounded text-sm font-bold bg-black/40 text-white shadow-sm">
                     <span className="text-[#f5c518]">IMDb</span>

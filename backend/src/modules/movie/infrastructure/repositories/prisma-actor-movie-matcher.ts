@@ -20,7 +20,7 @@ export class PrismaActorMovieMatcher implements ActorMovieMatcherPort {
   async findByOriginalTitles(titles: string[]): Promise<MovieTitleCandidate[]> {
     if (titles.length === 0) return [];
     return this.prisma.movie.findMany({
-      where: { originalTitle: { in: titles, mode: 'insensitive' } },
+      where: { originalTitle: { in: titles, mode: 'insensitive' }, exclusiveOnly: false },
       select: { id: true, originalTitle: true, releaseDate: true },
     });
   }

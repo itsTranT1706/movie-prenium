@@ -1,10 +1,16 @@
 import { useEffect, useCallback } from 'react';
 import Hls from 'hls.js';
+import { playExclusive, type ExclusiveSource } from '../../../lib/play-exclusive';
 
 interface UseHlsPlayerProps {
   videoRef: React.RefObject<HTMLVideoElement | null>;
   hlsRef: React.MutableRefObject<Hls | null>;
   m3u8Url?: string;
+  /** A video on our own servers; played instead of m3u8Url. */
+  exclusive?: ExclusiveSource;
+  /** Change it to start over after an error. */
+  attempt?: number;
+  setWatermark?: (code: string | null) => void;
   episodeNumber?: number;
   episodeId?: string;
   movieId?: string;
@@ -34,6 +40,9 @@ export const useHlsPlayer = ({
   videoRef,
   hlsRef,
   m3u8Url,
+  exclusive,
+  attempt,
+  setWatermark,
   episodeNumber,
   episodeId,
   movieId,
@@ -92,7 +101,39 @@ export const useHlsPlayer = ({
       hlsRef.current = null;
     }
 
-    if (Hls.isSupported()) {
+    let stopExclusive: (() => void) | undefined;
+    if (exclusive) {
+      setIsBuffering(true);
+      adSegmentsRef.current = [];
+      adMovieTypeRef.current = 'none';
+      currentFragIsAdRef.current = false;
+      currentFragAdEndTimeRef.current = null;
+      setIsAdActive(false);
+      stopExclusive = playExclusive({
+        video,
+        source: exclusive,
+        startAt: preservedTimeRef.current,
+        autoplay: isMobile || wasPlayingRef.current,
+        onHls: (hls) => { hlsRef.current = hls; },
+        onReady: () => {
+          setIsBuffering(false);
+          preservedTimeRef.current = 0;
+          wasPlayingRef.current = false;
+        },
+        onSuspend: (at, playing) => {
+          preservedTimeRef.current = at;
+          wasPlayingRef.current = playing;
+          setIsBuffering(true);
+        },
+        onError: (message) => {
+          setIsBuffering(false);
+          setIsPlaying(false); // unloading a video sends no pause event
+          setErrorMessage(message);
+          setHasError(true);
+        },
+        onWatermark: (code) => setWatermark?.(code),
+      });
+    } else if (Hls.isSupported()) {
       const hlsConfig: any = {
         enableWorker: true,
         startLevel: -1,
@@ -268,12 +309,13 @@ export const useHlsPlayer = ({
 
         localStorage.setItem(`phephim_progress_${movieId}_ep${episodeNumber || '1'}`, video.currentTime.toString());
       }
+      stopExclusive?.();
       if (hlsRef.current) {
         hlsRef.current.destroy();
         hlsRef.current = null;
       }
     };
-  }, [m3u8Url, isMobile, movieId, episodeId, episodeNumber]);
+  }, [m3u8Url, exclusive?.slug, exclusive?.sourceId, attempt, isMobile, movieId, episodeId, episodeNumber]);
 
   const handleSkipAd = useCallback((e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
