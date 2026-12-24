@@ -163,6 +163,9 @@ import { AdminActorController, MovieController, MovieReactionController } from '
     MovieSyncService,
     MOVIE_SYNC_PORT,
     MOVIE_CATALOG_READER,
+    MOVIE_CATALOG_WRITER,
+    MovieCacheService,
+    GeminiEmbeddingService,
     QdrantService,
   ],
 })

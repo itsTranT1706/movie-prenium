@@ -1,4 +1,5 @@
 import { MediaType } from '@prisma/client';
+import { isExclusiveRow } from '@/shared/infrastructure/prisma/visible-movie';
 import { Movie } from '../../domain';
 
 /** Columns a list/detail read needs. Never `SELECT *`: the two embedding vectors are tens of KB per row. */
@@ -49,6 +50,7 @@ export function rowToMovie(raw: any): Movie {
     status: raw.status || undefined,
     viewCount: raw.viewCount ?? 0,
     isBilingual: raw.isBilingual ?? false,
+    isExclusive: raw.isExclusive ?? isExclusiveRow(raw),
     createdAt: raw.createdAt,
     updatedAt: raw.updatedAt,
   });

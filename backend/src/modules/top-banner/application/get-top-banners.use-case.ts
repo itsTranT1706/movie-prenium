@@ -22,7 +22,7 @@ export class GetTopBannersUseCase {
     error?: { message: string };
   }> {
     try {
-      const banners = await this.topBannerRepository.findAll();
+      const banners = await this.topBannerRepository.findAll({ visibleOnly: input.activeOnly !== false });
 
       let result = banners;
       if (input.activeOnly !== false) {

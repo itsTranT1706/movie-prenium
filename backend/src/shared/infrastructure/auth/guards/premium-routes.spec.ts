@@ -14,6 +14,7 @@ import { StreamingController } from '@/modules/streaming/infrastructure/controll
 import { WatchTogetherController } from '@/modules/watch-together/infrastructure/controllers/watch-together.controller';
 import { CommentController } from '@/modules/comment/infrastructure/controllers/comment.controller';
 import { MovieReactionController } from '@/modules/movie/infrastructure/controllers/movie-reaction.controller';
+import { ExclusiveController } from '@/modules/exclusive/exclusive.controller';
 
 type Handler = (...args: unknown[]) => unknown;
 
@@ -45,6 +46,7 @@ describe('premium catalog routes are enforced by the backend', () => {
     WatchTogetherController,
     CommentController,
     MovieReactionController,
+    ExclusiveController,
   ];
 
   describe.each(controllers.map((c) => [c.name, c] as const))('%s', (_name, controller) => {

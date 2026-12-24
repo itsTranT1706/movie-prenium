@@ -150,6 +150,18 @@ export class MovieController {
     }
   }
 
+  /** Must stay above `:id`, which would otherwise take this path. */
+  @Get('exclusive')
+  async getExclusiveMovies(@Query('page') page = 1, @Query('limit') limit = 24) {
+    const size = clampInt(limit, 24, 60);
+    const result = await this.catalogReader.listExclusive(clampInt(page, 1, 100000), size);
+    return {
+      success: true,
+      data: result.items.map((m) => this.toMovieCardResponse(m)),
+      pagination: { total: result.total, page: result.page, totalPages: result.totalPages, limit: size },
+    };
+  }
+
   @Get('search/local')
   async searchLocalMovies(
     @Query('q') query: string,
@@ -416,7 +428,7 @@ export class MovieController {
       }
 
       const ids = results.map((r) => r.id);
-      const movies = await this.catalogReader.findByIds(ids);
+      const movies = await this.catalogReader.findByIds(ids, { includeExclusive: true });
 
       const movieMap = new Map(movies.map((m) => [m.id, m]));
       const items = results
@@ -978,6 +990,7 @@ export class MovieController {
       duration: movie.duration,
       genres: movie.genres || [],
       viewCount: movie.viewCount || 0,
+      isExclusive: movie.isExclusive ?? false,
       isBilingual: movie.slug
         ? this.bilingualCacheService.isBilingual(movie.slug)
         : false,
@@ -1016,6 +1029,7 @@ export class MovieController {
       lang: movie.lang || '',
       episodeCurrent: movie.episodeCurrent || '',
       provider: movie.provider,
+      isExclusive: movie.isExclusive ?? false,
       isBilingual: movie.slug
         ? this.bilingualCacheService.isBilingual(movie.slug)
         : false,

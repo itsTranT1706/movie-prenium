@@ -196,7 +196,7 @@ export class ProcessMovieForCollectionUseCase {
           ? new Date(part.release_date).getFullYear()
           : null;
         let localMovie = await this.prisma.movie.findFirst({
-          where: { externalId: String(part.id), mediaType: 'MOVIE' },
+          where: { externalId: String(part.id), mediaType: 'MOVIE', exclusiveOnly: false },
           select: { id: true },
         });
 
@@ -204,6 +204,7 @@ export class ProcessMovieForCollectionUseCase {
           localMovie = await this.prisma.movie.findFirst({
             where: {
               originalTitle: part.original_title,
+              exclusiveOnly: false,
               releaseDate: {
                 gte: new Date(`${releaseYear - 1}-07-01`),
                 lt: new Date(`${releaseYear + 2}-01-01`),

@@ -24,7 +24,7 @@ describe('PrismaActorMovieMatcher', () => {
     expect(await m.findByOriginalTitles([])).toEqual([]);
     await m.findByOriginalTitles(['a']);
     expect(prisma.movie.findMany).toHaveBeenCalledWith({
-      where: { originalTitle: { in: ['a'], mode: 'insensitive' } },
+      where: { originalTitle: { in: ['a'], mode: 'insensitive' }, exclusiveOnly: false },
       select: { id: true, originalTitle: true, releaseDate: true },
     });
   });

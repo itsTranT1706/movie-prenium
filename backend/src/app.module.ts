@@ -45,6 +45,7 @@ import { BackupModule } from './modules/backup/backup.module';
 import { SearchHistoryModule } from './modules/search-history/search-history.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { AppSettingsModule } from './modules/app-settings/app-settings.module';
+import { ExclusiveModule } from './modules/exclusive/exclusive.module';
 import { AnalyticsModule } from './modules/analytics/analytics.module';
 
 @Module({
@@ -90,6 +91,7 @@ import { AnalyticsModule } from './modules/analytics/analytics.module';
     DashboardModule,
     AppSettingsModule,
     AnalyticsModule,
+    ExclusiveModule,
   ],
   controllers: [],
   providers: [{ provide: APP_GUARD, useClass: AppThrottlerGuard }],

@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '@/shared/infrastructure/prisma';
+import { EXCLUSIVE_SELECT, POINTS_AT_VISIBLE_MOVIE, isExclusiveRow } from '@/shared/infrastructure/prisma/visible-movie';
 import { imageForStorage, dropTmdbImageFields } from '@/shared/infrastructure/cdn/cdn.util';
 import {
   ICuratedMovieRepository,
@@ -34,6 +35,7 @@ export class PrismaCuratedMovieRepository implements ICuratedMovieRepository {
         logoUrl: true,
         backdrops: true,
         posters: true,
+        ...EXCLUSIVE_SELECT,
       },
     },
   };
@@ -93,7 +95,7 @@ export class PrismaCuratedMovieRepository implements ICuratedMovieRepository {
           equals: listKey.trim(),
           mode: 'insensitive',
         },
-        ...(activeOnly && { isActive: true }),
+        ...(activeOnly && { isActive: true, ...POINTS_AT_VISIBLE_MOVIE }),
       },
       orderBy: { createdAt: 'desc' },
       include: this.include,
@@ -112,7 +114,7 @@ export class PrismaCuratedMovieRepository implements ICuratedMovieRepository {
         equals: listKey.trim(),
         mode: 'insensitive' as const,
       },
-      ...(activeOnly && { isActive: true }),
+      ...(activeOnly && { isActive: true, ...POINTS_AT_VISIBLE_MOVIE }),
     };
 
     const args: any = {
@@ -247,7 +249,7 @@ export class PrismaCuratedMovieRepository implements ICuratedMovieRepository {
       id: row.id,
       externalId: row.externalId,
       movieId: row.movieId,
-      movie: row.movie || undefined,
+      movie: row.movie ? { ...row.movie, isExclusive: isExclusiveRow(row.movie) } : undefined,
       order: row.order,
       listKey: row.listKey,
       isActive: row.isActive,

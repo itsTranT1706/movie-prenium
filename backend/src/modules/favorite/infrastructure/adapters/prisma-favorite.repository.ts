@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '@/shared/infrastructure/prisma';
+import { VISIBLE_MOVIE } from '@/shared/infrastructure/prisma/visible-movie';
 import { Favorite, FavoriteRepositoryPort } from '../../domain';
 import { MOVIE_CARD_SELECT } from '../../../../shared/infrastructure/prisma/movie-card.select';
 
@@ -20,7 +21,7 @@ export class PrismaFavoriteRepository implements FavoriteRepositoryPort {
 
   async findByUserId(userId: string): Promise<Favorite[]> {
     const favs = await this.prisma.favorite.findMany({
-      where: { userId },
+      where: { userId, movie: VISIBLE_MOVIE },
       include: { movie: { select: MOVIE_CARD_SELECT } },
     });
     return favs.map((fav) => {

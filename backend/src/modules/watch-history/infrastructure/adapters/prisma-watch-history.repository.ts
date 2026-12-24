@@ -1,5 +1,6 @@
 import { Injectable, Inject, Optional } from '@nestjs/common';
 import { PrismaService } from '@/shared/infrastructure/prisma/prisma.service';
+import { EXCLUSIVE_SELECT, VISIBLE_MOVIE } from '@/shared/infrastructure/prisma/visible-movie';
 import { WatchHistory, WatchHistoryRepository } from '../../domain';
 import { Redis } from '@upstash/redis';
 import { UPSTASH_REDIS_CLIENT } from '@/shared/infrastructure/redis/upstash-redis.module';
@@ -201,6 +202,7 @@ export class PrismaWatchHistoryRepository implements WatchHistoryRepository {
       where: {
         userId,
         completed: false,
+        movie: VISIBLE_MOVIE,
       },
       select: {
         id: true,
@@ -220,6 +222,7 @@ export class PrismaWatchHistoryRepository implements WatchHistoryRepository {
             mediaType: true,
             slug: true,
             provider: true,
+            ...EXCLUSIVE_SELECT,
           },
         },
       },
@@ -236,9 +239,10 @@ export class PrismaWatchHistoryRepository implements WatchHistoryRepository {
     const data = await this.prisma.watchHistory.findMany({
       where: {
         userId,
+        movie: VISIBLE_MOVIE,
       },
       include: {
-        movie: true,
+        movie: { include: EXCLUSIVE_SELECT },
       },
       orderBy: {
         lastWatchedAt: 'desc',
