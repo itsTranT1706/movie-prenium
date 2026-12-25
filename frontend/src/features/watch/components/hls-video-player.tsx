@@ -550,7 +550,7 @@ export function HlsVideoPlayer({
           )}
         </AnimatePresence>
 
-        <AccountWatermark code={watermark} />
+        <AccountWatermark code={watermark} videoRef={videoRef} />
 
         {/* Error State */}
         <PlayerErrorState
