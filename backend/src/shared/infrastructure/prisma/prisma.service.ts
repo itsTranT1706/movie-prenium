@@ -1,52 +1,27 @@
-import { Injectable, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
-import { PrismaClient } from '@prisma/client';
-import { Pool } from 'pg';
-import { PrismaPg } from '@prisma/adapter-pg';
+import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { PrismaPg } from '@prisma/adapter-pg';
+import { PrismaClient } from '@prisma/client';
 
+/** Provided once, by the global PrismaModule. The adapter owns its connection pool and closes it on disconnect. */
 @Injectable()
-export class PrismaService
-  extends PrismaClient
-  implements OnModuleInit, OnModuleDestroy
-{
-  private static pool: Pool;
-
-  // Explicitly define properties to help TS in some environments
-  public get watchHistory() {
-    return (this as any).watchHistory;
-  }
-
-  public get notification() {
-    return (this as any).notification;
-  }
-
-  constructor(configService: ConfigService) {
-    let pool = PrismaService.pool;
-    if (!pool) {
-      pool = new Pool({
-        connectionString: configService.get<string>('database.url'),
-        max: configService.get<number>('database.maxConnections'),
-        idleTimeoutMillis: configService.get<number>('database.idleTimeout'),
-        connectionTimeoutMillis: configService.get<number>(
-          'database.connectionTimeout',
-        ),
-      });
-      PrismaService.pool = pool;
-    }
-
+export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
+  constructor(config: ConfigService) {
     super({
-      adapter: new PrismaPg(pool),
+      adapter: new PrismaPg({
+        connectionString: config.get<string>('database.url'),
+        max: config.get<number>('database.maxConnections'),
+        idleTimeoutMillis: config.get<number>('database.idleTimeout'),
+        connectionTimeoutMillis: config.get<number>('database.connectionTimeout'),
+      }),
     });
   }
 
-  async onModuleInit() {
+  async onModuleInit(): Promise<void> {
     await this.$connect();
   }
 
-  async onModuleDestroy() {
+  async onModuleDestroy(): Promise<void> {
     await this.$disconnect();
-    if (PrismaService.pool) {
-      await PrismaService.pool.end();
-    }
   }
 }

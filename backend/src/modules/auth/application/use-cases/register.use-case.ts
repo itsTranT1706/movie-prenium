@@ -1,122 +1,44 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { v4 as uuidv4 } from 'uuid';
-import { Redis } from '@upstash/redis';
-import { UPSTASH_REDIS_CLIENT } from '@/shared/infrastructure/redis/upstash-redis.module';
+import { randomUUID } from 'crypto';
+import { AppSettingsService } from '@/modules/app-settings/application';
+import { User, USER_REPOSITORY, UserRepositoryPort } from '@/modules/user/domain';
 import { Result } from '@/shared/domain';
-import { SESSION_TTL_SECONDS } from '../../domain';
-import {
-  User,
-  UserRole,
-  UserTier,
-  USER_REPOSITORY,
-  UserRepositoryPort,
-} from '@/modules/user/domain';
-import {
-  TOKEN_SERVICE,
-  TokenServicePort,
-  PASSWORD_SERVICE,
-  PasswordServicePort,
-} from '../../domain';
-import { AppSettingsService } from '@/modules/app-settings/app-settings.service';
-import { PrismaService } from '@/shared/infrastructure/prisma/prisma.service';
-import { RegisterDto } from '../dto';
-
-export interface RegisterResult {
-  user: User;
-  accessToken: string;
-  refreshToken: string;
-}
+import { PASSWORD_SERVICE, PasswordServicePort } from '@/shared/ports/password.port';
+import { RegisterDto } from '../dto/register.dto';
+import { SignIn, SignInService } from '../services/sign-in.service';
 
 @Injectable()
 export class RegisterUseCase {
   constructor(
-    @Inject(USER_REPOSITORY)
-    private readonly userRepository: UserRepositoryPort,
-    @Inject(TOKEN_SERVICE)
-    private readonly tokenService: TokenServicePort,
-    @Inject(PASSWORD_SERVICE)
-    private readonly passwordService: PasswordServicePort,
-    @Inject(UPSTASH_REDIS_CLIENT)
-    private readonly redis: Redis,
-    private readonly prisma: PrismaService,
-    private readonly configService: ConfigService,
+    @Inject(USER_REPOSITORY) private readonly users: UserRepositoryPort,
+    @Inject(PASSWORD_SERVICE) private readonly passwords: PasswordServicePort,
+    private readonly signIn: SignInService,
     private readonly settings: AppSettingsService,
+    private readonly config: ConfigService,
   ) {}
 
-  async execute(dto: RegisterDto): Promise<Result<RegisterResult>> {
-    const { allowSignup, sessionDays } = await this.settings.get();
-    if (!allowSignup) {
+  async execute(dto: RegisterDto): Promise<Result<SignIn & { user: User }>> {
+    if (!(await this.settings.get()).allowSignup) {
       return Result.fail(new Error('Hệ thống đang tạm dừng đăng ký tài khoản mới'));
     }
+    if (await this.users.findByEmail(dto.email)) return Result.fail(new Error('Email already registered'));
 
-    // Check if user already exists
-    const existingUser = await this.userRepository.findByEmail(dto.email);
-    if (existingUser) {
-      return Result.fail(new Error('Email already registered'));
-    }
-
-    // Hash password
-    const hashedPassword = await this.passwordService.hash(dto.password);
-
-    // Generate user ID
-    const userId = uuidv4();
-    const avatarFallback = this.configService.get<string>(
-      'app.avatarFallbackUrl',
-    );
-    const avatarUrl = `${avatarFallback}?u=${userId}`;
-
-    // Create user entity
-    const user = User.create(userId, {
+    const id = randomUUID();
+    const now = new Date();
+    const user = User.create(id, {
       email: dto.email,
-      password: hashedPassword,
+      password: await this.passwords.hash(dto.password),
       name: dto.name,
-      avatar: avatarUrl,
-      role: UserRole.USER,
-      tier: UserTier.FREE,
-      createdAt: new Date(),
-      updatedAt: new Date(),
+      avatar: `${this.config.get<string>('app.avatarFallbackUrl')}?u=${id}`,
+      role: 'USER',
+      tier: 'FREE',
+      createdAt: now,
+      updatedAt: now,
     });
+    await this.users.create(user);
 
-    // Save user
-    await this.userRepository.save(user);
-
-    const sessionId = uuidv4();
-    const payload = {
-      userId: user.id,
-      email: user.email,
-      sessionId,
-      rememberMe: false,
-    };
-
-    // Save session in Upstash Redis (TTL = SESSION_TTL_SECONDS, 1 hour, same as the access token)
-    await this.redis.set(
-      `session:${sessionId}`,
-      JSON.stringify({
-        userId: user.id,
-        email: user.email,
-        role: user.role,
-        tier: 'FREE',
-      }),
-      { ex: SESSION_TTL_SECONDS },
-    );
-
-    // Generate tokens
-    const accessToken = this.tokenService.generateAccessToken(payload);
-    const refreshToken = this.tokenService.generateRefreshToken(payload, sessionDays);
-
-    // Store refresh token
-    const expiresAt = new Date();
-    expiresAt.setDate(expiresAt.getDate() + sessionDays);
-
-    await this.prisma.refreshToken.create({
-      data: {
-        token: refreshToken,
-        userId: user.id,
-        expiresAt,
-      },
-    });
-
-    return Result.ok({ user, accessToken, refreshToken });
+    const tokens = await this.signIn.open({ userId: id, email: user.email, role: user.role, tier: user.tier }, false);
+    return Result.ok({ user, ...tokens });
   }
 }

@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { Result } from '@/shared/domain';
 import { User, USER_REPOSITORY, UserRepositoryPort } from '../../domain';
 import { UpdateUserDto } from '../dto/update-user.dto';
-import { toStoredImagePath } from '@/shared/infrastructure/cdn/cdn.util';
+import { toStoredImagePath } from '@/shared/utils/image-path';
 
 export interface UpdateUserProfileInput {
   userId: string;

@@ -1,76 +1,39 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { Result } from '@/shared/domain';
-import { TMDBMovieProvider } from '../../infrastructure/adapters';
-import { ActorProfileDTO } from '../dtos/actor-profile.dto';
-import { ACTOR_REPOSITORY, IActorRepository } from '../../domain';
-import { ImageService } from '@/modules/image/image.service';
-import { actorMovieToDomain } from './actor-movie.mapper';
+import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { ACTOR_REPOSITORY, ActorProfile, IActorRepository, MOVIE_METADATA, MovieMetadataPort } from '../../domain';
+
+const OUR_MOVIES = { provider: 'kkphim', newestFirst: true } as const;
 
 @Injectable()
 export class GetActorProfileUseCase {
   constructor(
-    private readonly tmdbProvider: TMDBMovieProvider,
-    @Inject(ACTOR_REPOSITORY)
-    private readonly actorRepository: IActorRepository,
-    private readonly imageService: ImageService,
+    @Inject(MOVIE_METADATA) private readonly metadata: MovieMetadataPort,
+    @Inject(ACTOR_REPOSITORY) private readonly actors: IActorRepository,
   ) {}
 
-  async execute(actorId: string): Promise<Result<ActorProfileDTO>> {
-    try {
-      if (!this.tmdbProvider.getActorProfile) {
-        return Result.fail(
-          new Error('Provider does not support fetching actor profile'),
-        );
-      }
+  /** The person from TMDB (or what we know when it does not answer), with the films of ours they play in. */
+  async execute(actorId: string): Promise<ActorProfile> {
+    const [person, actor] = await Promise.all([
+      this.metadata.getActorProfile(actorId),
+      this.actors.findByExternalIdWithMovies(actorId, OUR_MOVIES),
+    ]);
+    if (!person && !actor) throw new NotFoundException('Actor not found');
+    return new ActorProfile({
+      ...(person ?? {
+        id: Number(actorId) || 0,
+        biography: '',
+        birthday: null,
+        deathday: null,
+        placeOfBirth: null,
+        profileUrl: actor!.profileUrl,
+        knownForDepartment: actor!.knownForDepartment ?? 'Acting',
+      }),
+      name: actor?.name ?? person!.name,
+      movies: actor?.movies ?? [],
+    });
+  }
 
-      // 1. Run TMDB + DB queries in parallel so DB is never blocked by TMDB slowness.
-      //    TMDB already has a 5-second AbortController timeout inside TMDBApiClient.get()
-      const [tmdbResult, actor] = await Promise.all([
-        this.tmdbProvider.getActorProfile(actorId, 'vi-VN').catch(() => null),
-        this.actorRepository.findByExternalIdWithMovies(actorId, {
-          provider: 'kkphim',
-          newestFirst: true,
-        }),
-      ]);
-
-      let profile: ActorProfileDTO | null = null;
-      if (tmdbResult) {
-        tmdbResult.profileUrl =
-          (await this.imageService.normalizeStoredUrl(tmdbResult.profileUrl)) ??
-          null;
-        profile = tmdbResult;
-      }
-
-      // 2. If TMDB failed or timed out, build a fallback profile from local DB
-      if (!profile) {
-        if (!actor) {
-          return Result.fail(new Error('Actor not found'));
-        }
-        profile = new ActorProfileDTO({
-          id: Number(actor.externalId) || 0,
-          name: actor.name,
-          biography: '',
-          birthday: null,
-          deathday: null,
-          placeOfBirth: null,
-          profileUrl:
-            (await this.imageService.normalizeStoredUrl(actor.profileUrl)) ?? null,
-          knownForDepartment: actor.knownForDepartment || 'Acting',
-          movies: [],
-        });
-      }
-
-      // 3. Always set movies list to local DB data (source of truth for playable links) and use local name
-      if (actor) {
-        profile.name = actor.name;
-        profile.movies = actor.movies.map(actorMovieToDomain);
-      } else {
-        profile.movies = [];
-      }
-
-      return Result.ok(profile);
-    } catch (error) {
-      return Result.fail(error as Error);
-    }
+  async movies(actorId: string) {
+    const actor = await this.actors.findByExternalIdWithMovies(actorId, OUR_MOVIES);
+    return actor?.movies ?? [];
   }
 }

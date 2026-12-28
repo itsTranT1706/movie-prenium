@@ -12,4 +12,5 @@ export const POINTS_AT_VISIBLE_MOVIE = { OR: [{ movieId: null }, { movie: VISIBL
 export const EXCLUSIVE_SELECT = { exclusive: { select: { isActive: true } } } satisfies Prisma.MovieSelect;
 
 /** True when we host this movie ourselves (the "Đặc quyền" badge). */
-export const isExclusiveRow = (row: { exclusive?: { isActive: boolean } | null } | null | undefined): boolean => row?.exclusive?.isActive ?? false;
+export const isExclusiveRow = (row: { exclusive?: { isActive: boolean } | null } | null | undefined): boolean =>
+  row?.exclusive?.isActive ?? false;

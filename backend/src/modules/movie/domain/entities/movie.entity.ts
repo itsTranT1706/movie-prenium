@@ -26,7 +26,6 @@ export interface MovieProps {
   imdbId?: string;
   originalLanguage?: string;
   provider: string;
-  streamUrl?: string;
   status?: string;
   /** Total views counted so far. */
   viewCount?: number;
@@ -104,20 +103,8 @@ export class Movie extends BaseEntity<string> {
     return this.props.provider;
   }
 
-  get streamUrl(): string | undefined {
-    return this.props.streamUrl;
-  }
-
   get trailerUrl(): string | undefined {
     return this.props.trailerUrl;
-  }
-
-  get createdAt(): Date {
-    return this.props.createdAt;
-  }
-
-  get updatedAt(): Date {
-    return this.props.updatedAt;
   }
 
   get slug(): string | undefined {
@@ -158,10 +145,6 @@ export class Movie extends BaseEntity<string> {
 
   get originalLanguage(): string | undefined {
     return this.props.originalLanguage;
-  }
-
-  get status(): string | undefined {
-    return this.props.status;
   }
 
   get viewCount(): number {

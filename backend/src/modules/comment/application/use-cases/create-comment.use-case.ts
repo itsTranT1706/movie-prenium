@@ -1,83 +1,26 @@
-import {
-  Injectable,
-  Inject,
-  BadRequestException,
-  ConflictException,
-  HttpStatus,
-} from '@nestjs/common';
-import {
-  ICommentRepository,
-  COMMENT_REPOSITORY,
-} from '../../domain/ports/comment.repository.port';
-import {
-  ISpamDetector,
-  SPAM_DETECTOR,
-} from '../../domain/ports/spam-detector.port';
-import { Comment } from '../../domain/entities';
-import { toStoredImagePath } from '@/shared/infrastructure/cdn/cdn.util';
-
-export interface CreateCommentInput {
-  userId: string;
-  movieId: string;
-  content: string;
-  imageUrl?: string;
-  isSpoiler?: boolean;
-}
+import { Inject, Injectable } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { MOVIE_LOCATOR, MovieLocatorPort } from '@/modules/movie/domain';
+import { USER_EVENT_CREATED, UserEventType, userEventPayload } from '@/modules/user-event/domain';
+import { Comment, COMMENT_REPOSITORY, CommentRepositoryPort } from '../../domain';
+import { CreateCommentDto } from '../dto/comment.dto';
+import { CommentDraftService } from '../services/comment-draft.service';
 
 @Injectable()
 export class CreateCommentUseCase {
   constructor(
-    @Inject(COMMENT_REPOSITORY)
-    private readonly commentRepository: ICommentRepository,
-    @Inject(SPAM_DETECTOR)
-    private readonly spamDetector: ISpamDetector,
+    @Inject(COMMENT_REPOSITORY) private readonly comments: CommentRepositoryPort,
+    @Inject(MOVIE_LOCATOR) private readonly movies: MovieLocatorPort,
+    private readonly drafts: CommentDraftService,
+    private readonly events: EventEmitter2,
   ) {}
 
-  async execute(input: CreateCommentInput): Promise<Comment> {
-    // Validate content
-    const trimmedContent = input.content.trim();
-    if (!trimmedContent) {
-      throw new BadRequestException('Content cannot be empty');
-    }
-
-    if (trimmedContent.length > 1000) {
-      throw new BadRequestException('Content cannot exceed 1000 characters');
-    }
-
-    // Note: Movie existence is validated by database foreign key constraint
-    // If movie doesn't exist, Prisma will throw a foreign key error
-
-    // Check rate limit
-    const rateLimitCheck = await this.spamDetector.checkRateLimit(input.userId);
-    if (!rateLimitCheck.allowed) {
-      throw new ConflictException({
-        statusCode: HttpStatus.TOO_MANY_REQUESTS,
-        message: `Rate limit exceeded. Please wait ${rateLimitCheck.waitTime} seconds before commenting again.`,
-        error: 'Too Many Requests',
-      });
-    }
-
-    // Check duplicate
-    const isDuplicate = await this.spamDetector.checkDuplicate(
-      input.userId,
-      trimmedContent,
-    );
-    if (isDuplicate) {
-      throw new ConflictException(
-        'Duplicate comment detected. Please wait before posting the same content again.',
-      );
-    }
-
-    // Create parent comment
-    const comment = await this.commentRepository.create({
-      userId: input.userId,
-      movieId: input.movieId,
-      content: trimmedContent,
-      imageUrl: toStoredImagePath(input.imageUrl),
-      isSpoiler: input.isSpoiler ?? false,
-      parentId: null,
-    });
-
+  async execute(userId: string, dto: CreateCommentDto): Promise<Comment> {
+    const draft = await this.drafts.prepare(userId, dto);
+    // The website also has pages for movies we do not have yet. Their comments keep the id the page has.
+    const movie = await this.movies.find(dto.movieId, dto.movieSlug);
+    const comment = await this.comments.create({ ...draft, movieId: movie?.id ?? dto.movieId });
+    if (movie) this.events.emit(USER_EVENT_CREATED, userEventPayload(userId, movie.id, UserEventType.COMMENT_POST));
     return comment;
   }
 }

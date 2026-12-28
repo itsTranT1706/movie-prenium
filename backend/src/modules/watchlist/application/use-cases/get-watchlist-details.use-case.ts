@@ -1,60 +1,25 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Result } from '@/shared/domain';
-import {
-  Watchlist,
-  WATCHLIST_REPOSITORY,
-  WatchlistRepositoryPort,
-} from '../../domain';
+import { Watchlist, WATCHLIST_REPOSITORY, WatchlistEntry, WatchlistRepositoryPort } from '../../domain';
 
-export interface GetWatchlistDetailsInput {
-  id: string;
-  userId?: string; // Optional (e.g. if viewing public lists)
-  page?: number;
-  limit?: number;
-}
-
-export interface GetWatchlistDetailsResult {
+export interface WatchlistDetails {
   watchlist: Watchlist;
-  movies: any[];
-  totalMovies: number;
+  entries: WatchlistEntry[];
+  total: number;
 }
 
+/** Readable by its owner, and by everyone when it is public. */
 @Injectable()
 export class GetWatchlistDetailsUseCase {
-  constructor(
-    @Inject(WATCHLIST_REPOSITORY)
-    private readonly watchlistRepository: WatchlistRepositoryPort,
-  ) {}
+  constructor(@Inject(WATCHLIST_REPOSITORY) private readonly watchlists: WatchlistRepositoryPort) {}
 
-  async execute(
-    input: GetWatchlistDetailsInput,
-  ): Promise<Result<GetWatchlistDetailsResult>> {
-    const watchlist = await this.watchlistRepository.findById(input.id);
-    if (!watchlist) {
-      return Result.fail(new Error('Không tìm thấy danh sách xem phim.'));
+  /** [userId] is null for a reader who gives no name. */
+  async execute(id: string, userId: string | null, page: number, limit: number): Promise<Result<WatchlistDetails>> {
+    const watchlist = await this.watchlists.findById(id);
+    if (!watchlist) return Result.fail(new Error('Không tìm thấy danh sách xem phim.'));
+    if (!watchlist.isPublic && watchlist.userId !== userId) {
+      return Result.fail(new Error('Danh sách này ở chế độ riêng tư và bạn không có quyền xem.'));
     }
-
-    // Access check: must be public, or requesting user must own it
-    const isOwner = input.userId === watchlist.userId;
-    if (!watchlist.isPublic && !isOwner) {
-      return Result.fail(
-        new Error('Danh sách này ở chế độ riêng tư và bạn không có quyền xem.'),
-      );
-    }
-
-    const page = input.page && input.page > 0 ? input.page : 1;
-    const limit = input.limit && input.limit > 0 ? input.limit : 20;
-    const skip = (page - 1) * limit;
-
-    const [movies, totalMovies] = await Promise.all([
-      this.watchlistRepository.getMoviesInWatchlist(watchlist.id, skip, limit),
-      this.watchlistRepository.countMoviesInWatchlist(watchlist.id),
-    ]);
-
-    return Result.ok({
-      watchlist,
-      movies,
-      totalMovies,
-    });
+    return Result.ok({ watchlist, ...(await this.watchlists.findEntries(id, page, limit)) });
   }
 }

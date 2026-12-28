@@ -1,14 +1,4 @@
-import { BaseEntity, hasPremiumAccess } from '@/shared/domain';
-
-export enum UserRole {
-  USER = 'USER',
-  ADMIN = 'ADMIN',
-}
-
-export enum UserTier {
-  FREE = 'FREE',
-  PRO = 'PRO',
-}
+import { BaseEntity, hasPremiumAccess, SessionUser } from '@/shared/domain';
 
 export interface UserProps {
   email: string;
@@ -18,15 +8,12 @@ export interface UserProps {
   backdrop?: string;
   bio?: string;
   gender?: string;
-  role: UserRole;
-  tier: UserTier;
+  role: SessionUser['role'];
+  tier: SessionUser['tier'];
   createdAt: Date;
   updatedAt: Date;
 }
 
-/**
- * User Entity - Framework-agnostic domain entity
- */
 export class User extends BaseEntity<string> {
   private props: UserProps;
 
@@ -63,11 +50,11 @@ export class User extends BaseEntity<string> {
     return this.props.gender;
   }
 
-  get role(): UserRole {
+  get role(): SessionUser['role'] {
     return this.props.role;
   }
 
-  get tier(): UserTier {
+  get tier(): SessionUser['tier'] {
     return this.props.tier;
   }
 
@@ -78,10 +65,6 @@ export class User extends BaseEntity<string> {
 
   get createdAt(): Date {
     return this.props.createdAt;
-  }
-
-  get updatedAt(): Date {
-    return this.props.updatedAt;
   }
 
   public static create(id: string, props: UserProps): User {

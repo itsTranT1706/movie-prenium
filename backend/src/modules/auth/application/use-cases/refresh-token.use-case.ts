@@ -1,141 +1,49 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { v4 as uuidv4 } from 'uuid';
-import { Redis } from '@upstash/redis';
-import { UPSTASH_REDIS_CLIENT } from '@/shared/infrastructure/redis/upstash-redis.module';
+import { Inject, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { Result } from '@/shared/domain';
-import { SESSION_TTL_SECONDS, TOKEN_SERVICE, TokenServicePort } from '../../domain';
-import { AppSettingsService } from '@/modules/app-settings/app-settings.service';
-import { SessionRevocationService } from '@/shared/infrastructure/auth/session-revocation.service';
-import { PrismaService } from '@/shared/infrastructure/prisma/prisma.service';
+import { SESSIONS, SessionsPort } from '@/shared/ports';
+import { REFRESH_TOKEN_REPOSITORY, RefreshTokenRepositoryPort, TOKEN_SERVICE, TokenServicePort } from '../../domain';
+import { SignIn, SignInService } from '../services/sign-in.service';
 
-export interface RefreshTokenResult {
-  accessToken: string;
-  refreshToken: string;
+/** Two tabs may refresh with the same token at once. Within this time that is not treated as theft. */
+const CONCURRENT_MS = 60_000;
+
+/** The cookie must be left alone: another tab has just replaced it with a good one. */
+export class ConcurrentRefreshError extends Error {
+  constructor() {
+    super('Concurrent refresh request rejected');
+  }
 }
 
+/** Swaps a refresh token for a new pair. Each token works once; a used one that comes back ends every session. */
 @Injectable()
 export class RefreshTokenUseCase {
+  private readonly logger = new Logger(RefreshTokenUseCase.name);
+
   constructor(
-    @Inject(TOKEN_SERVICE)
-    private readonly tokenService: TokenServicePort,
-    @Inject(UPSTASH_REDIS_CLIENT)
-    private readonly redis: Redis,
-    private readonly prisma: PrismaService,
-    private readonly settings: AppSettingsService,
-    private readonly sessions: SessionRevocationService,
+    @Inject(TOKEN_SERVICE) private readonly tokens: TokenServicePort,
+    @Inject(REFRESH_TOKEN_REPOSITORY) private readonly refreshTokens: RefreshTokenRepositoryPort,
+    @Inject(SESSIONS) private readonly sessions: SessionsPort,
+    private readonly signIn: SignInService,
   ) {}
 
-  async execute(
-    incomingRefreshToken: string,
-  ): Promise<Result<RefreshTokenResult>> {
-    // Verify JWT signature first
-    const payload = this.tokenService.verifyRefreshToken(incomingRefreshToken);
-    if (!payload) {
-      return Result.fail(new Error('Invalid refresh token'));
-    }
+  async execute(token: string): Promise<Result<SignIn & { rememberMe: boolean }>> {
+    const payload = this.tokens.verifyRefreshToken(token);
+    if (!payload) throw new UnauthorizedException('Invalid refresh token');
 
-    // Check DB: token must exist and not be revoked
-    const storedToken = await this.prisma.refreshToken.findUnique({
-      where: { token: incomingRefreshToken },
-    });
+    const stored = await this.refreshTokens.find(token);
+    if (!stored || stored.expiresAt < new Date()) return Result.fail(new Error('Refresh token revoked or expired'));
+    const { userId } = stored.user;
 
-    if (!storedToken || storedToken.expiresAt < new Date()) {
-      return Result.fail(new Error('Refresh token revoked or expired'));
-    }
-
-    if (storedToken.isRevoked) {
-      // 30-second Grace Period for concurrent tab refreshes
-      const now = new Date();
-      const sixtySecondsAgo = new Date(now.getTime() - 60 * 1000);
-
-      if (storedToken.updatedAt > sixtySecondsAgo) {
-        // Token was revoked very recently. This is a concurrent refresh from another tab.
-        // We deny the request but DO NOT log the user out everywhere.
-        // The frontend API client's retry logic/deduplication will naturally handle this.
-        return Result.fail(new Error('Concurrent refresh request rejected'));
-      }
-
-      console.warn(
-        `❌ [RefreshTokenUseCase] Malicious reuse detected for user ${payload.userId}. Token revoked at ${storedToken.updatedAt.toISOString()}, current time ${now.toISOString()}. Diff: ${now.getTime() - storedToken.updatedAt.getTime()}ms`,
-      );
-
-      // Possible malicious token reuse: end every session of this user, access tokens included.
-      await this.sessions.revokeAll(payload.userId);
-
+    if (stored.isRevoked && Date.now() - stored.updatedAt.getTime() >= CONCURRENT_MS) {
+      this.logger.warn(`Refresh token reuse for user ${userId}: ending every session`);
+      await this.sessions.endAll(userId);
       return Result.fail(new Error('Refresh token reused maliciously'));
     }
+    if (!(await this.refreshTokens.revoke(token))) return Result.fail(new ConcurrentRefreshError());
 
-    // Fetch latest user info from Database to sync role/tier
-    const user = await this.prisma.user.findUnique({
-      where: { id: payload.userId },
-    });
-    if (!user) {
-      return Result.fail(new Error('User not found'));
-    }
-
-    // Revoke old Redis session
-    if (payload.sessionId) {
-      await this.redis.del(`session:${payload.sessionId}`);
-    }
-
-    // Generate new Redis session
-    const newSessionId = uuidv4();
-    await this.redis.set(
-      `session:${newSessionId}`,
-      JSON.stringify({
-        userId: user.id,
-        email: user.email,
-        role: user.role,
-        tier: user.tier,
-      }),
-      { ex: SESSION_TTL_SECONDS },
-    );
-
-    const tokenPayload = {
-      userId: user.id,
-      email: user.email,
-      sessionId: newSessionId,
-      rememberMe: !!payload.rememberMe,
-    };
-
-    // Token rotation: revoke old, issue new
-    const { sessionDays } = await this.settings.get();
-    const accessToken = this.tokenService.generateAccessToken(tokenPayload);
-    const newRefreshToken =
-      this.tokenService.generateRefreshToken(tokenPayload, sessionDays);
-
-    const expiresAt = new Date();
-    expiresAt.setDate(expiresAt.getDate() + sessionDays);
-
-    const sevenDaysAgo = new Date();
-    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
-
-    await this.prisma.$transaction([
-      // 1. Clean up old tokens to prevent DB bloat
-      this.prisma.refreshToken.deleteMany({
-        where: {
-          userId: payload.userId,
-          OR: [
-            { expiresAt: { lt: new Date() } },
-            { isRevoked: true, updatedAt: { lt: sevenDaysAgo } },
-          ],
-        },
-      }),
-      // 2. Revoke the token just used
-      this.prisma.refreshToken.update({
-        where: { id: storedToken.id },
-        data: { isRevoked: true },
-      }),
-      // 3. Issue the new token
-      this.prisma.refreshToken.create({
-        data: {
-          token: newRefreshToken,
-          userId: payload.userId,
-          expiresAt,
-        },
-      }),
-    ]);
-
-    return Result.ok({ accessToken, refreshToken: newRefreshToken });
+    const rememberMe = !!payload.rememberMe;
+    const fresh = await this.signIn.open(stored.user, rememberMe);
+    await this.sessions.replace(userId, payload.sessionId, fresh.sessionId);
+    return Result.ok({ ...fresh, rememberMe });
   }
 }

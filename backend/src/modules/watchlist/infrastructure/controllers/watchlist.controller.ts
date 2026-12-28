@@ -1,364 +1,155 @@
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { USER_EVENT_CREATED, UserEventType, userEventPayload } from '@/modules/user-event/domain';
+import { Result, toMovieSummary } from '@/shared/domain';
+import type { AuthenticatedUser } from '@/shared/infrastructure/auth/authenticated-user';
+import { CurrentUser } from '@/shared/infrastructure/auth/decorators';
 import {
-  Controller,
-  Get,
-  Post,
-  Param,
-  Req,
-  Delete,
-  Body,
-  Patch,
-  UseGuards,
-  Query,
-  HttpCode,
-  HttpStatus,
-} from '@nestjs/common';
-
-import {
+  AddMovieDto,
+  AddMovieToWatchlistUseCase,
+  CreateWatchlistDto,
   CreateWatchlistUseCase,
-  UpdateWatchlistUseCase,
   DeleteWatchlistUseCase,
   GetUserWatchlistsUseCase,
-  AddMovieToWatchlistUseCase,
-  RemoveMovieFromWatchlistUseCase,
   GetWatchlistDetailsUseCase,
   GetWatchlistsContainingMovieUseCase,
+  RemoveMovieFromWatchlistUseCase,
+  UpdateWatchlistDto,
+  UpdateWatchlistUseCase,
+  WatchlistMoviesQuery,
+  WatchlistsQuery,
 } from '../../application';
-import { EventEmitter2 } from '@nestjs/event-emitter';
-import { UserEventType, USER_EVENT_CREATED, userEventPayload } from '@/modules/user-event/constants';
-import { toMovieSummary } from '@/shared/mappers/movie-summary.mapper';
+import type { Watchlist } from '../../domain';
+
+const failed = ({ error }: Result<unknown>) => ({ success: false, error: error.message });
+
+const summary = ({ id, name, description, isPublic, coverImage }: Watchlist) => ({
+  id,
+  name,
+  description,
+  isPublic,
+  coverImage,
+});
 
 @Controller('watchlists')
 export class WatchlistController {
   constructor(
-    private readonly createWatchlistUseCase: CreateWatchlistUseCase,
-    private readonly updateWatchlistUseCase: UpdateWatchlistUseCase,
-    private readonly deleteWatchlistUseCase: DeleteWatchlistUseCase,
-    private readonly getUserWatchlistsUseCase: GetUserWatchlistsUseCase,
-    private readonly addMovieToWatchlistUseCase: AddMovieToWatchlistUseCase,
-    private readonly removeMovieFromWatchlistUseCase: RemoveMovieFromWatchlistUseCase,
-    private readonly getWatchlistDetailsUseCase: GetWatchlistDetailsUseCase,
-    private readonly getWatchlistsContainingMovieUseCase: GetWatchlistsContainingMovieUseCase,
-    private readonly eventEmitter: EventEmitter2,
+    private readonly getWatchlists: GetUserWatchlistsUseCase,
+    private readonly getDetails: GetWatchlistDetailsUseCase,
+    private readonly getContaining: GetWatchlistsContainingMovieUseCase,
+    private readonly createWatchlist: CreateWatchlistUseCase,
+    private readonly updateWatchlist: UpdateWatchlistUseCase,
+    private readonly deleteWatchlist: DeleteWatchlistUseCase,
+    private readonly addToWatchlist: AddMovieToWatchlistUseCase,
+    private readonly removeFromWatchlist: RemoveMovieFromWatchlistUseCase,
+    private readonly events: EventEmitter2,
   ) {}
 
   @Get()
-  async getUserWatchlists(
-    @Req() req: any,
-    @Query('page') page?: string,
-    @Query('limit') limit?: string,
-  ) {
-    const pageNum = page ? parseInt(page, 10) : 1;
-    const limitNum = limit ? parseInt(limit, 10) : 10;
-
-    const result = await this.getUserWatchlistsUseCase.execute({
-      userId: req.user.userId,
-      page: pageNum,
-      limit: limitNum,
-    });
-
-    if (result.isFailure) {
-      return { success: false, error: result.error.message };
-    }
-
-    const { watchlists, totalCount } = result.value;
-
+  async mine(@CurrentUser() { userId }: AuthenticatedUser, @Query() { page, limit }: WatchlistsQuery) {
+    const { lists, total: totalCount } = await this.getWatchlists.execute(userId, page, limit);
     return {
       success: true,
       data: {
-        watchlists: watchlists.map((w) => ({
-          id: w.id,
-          name: w.name,
-          description: w.description,
-          isPublic: w.isPublic,
-          coverImage: w.coverImage,
-          createdAt: w.createdAt,
-          updatedAt: w.updatedAt,
-          movieCount: w.movies.length,
-          previewMovies: w.movies
-            .slice(0, 3)
-            .map((m: any) => m.movie?.posterUrl)
-            .filter(Boolean),
+        watchlists: lists.map((list) => ({
+          ...summary(list),
+          createdAt: list.createdAt,
+          updatedAt: list.updatedAt,
+          movieCount: list.movieCount,
+          previewMovies: list.previewPosters,
         })),
         totalCount,
-        page: pageNum,
-        limit: limitNum,
+        page,
+        limit,
       },
     };
   }
 
   @Post()
-  async createWatchlist(
-    @Req() req: any,
-    @Body()
-    body: {
-      name: string;
-      description?: string;
-      isPublic?: boolean;
-      coverImage?: string;
-    },
-  ) {
-    const result = await this.createWatchlistUseCase.execute({
-      userId: req.user.userId,
-      name: body.name,
-      description: body.description,
-      isPublic: body.isPublic,
-      coverImage: body.coverImage,
-    });
-
-    if (result.isFailure) {
-      return { success: false, error: result.error.message };
-    }
-
-    const w = result.value;
+  async create(@CurrentUser() { userId }: AuthenticatedUser, @Body() dto: CreateWatchlistDto) {
+    const result = await this.createWatchlist.execute(userId, dto);
+    if (result.isFailure) return failed(result);
     return {
       success: true,
-      data: {
-        id: w.id,
-        name: w.name,
-        description: w.description,
-        isPublic: w.isPublic,
-        coverImage: w.coverImage,
-        createdAt: w.createdAt,
-      },
+      data: { ...summary(result.value), createdAt: result.value.createdAt },
       message: 'Tạo danh sách xem phim thành công.',
     };
   }
 
   @Patch(':id')
-  async updateWatchlist(
-    @Req() req: any,
-    @Param('id') id: string,
-    @Body()
-    body: {
-      name?: string;
-      description?: string;
-      isPublic?: boolean;
-      coverImage?: string;
-    },
-  ) {
-    const result = await this.updateWatchlistUseCase.execute({
-      id,
-      userId: req.user.userId,
-      name: body.name,
-      description: body.description,
-      isPublic: body.isPublic,
-      coverImage: body.coverImage,
-    });
-
-    if (result.isFailure) {
-      return { success: false, error: result.error.message };
-    }
-
-    const w = result.value;
+  async update(@CurrentUser() { userId }: AuthenticatedUser, @Param('id') id: string, @Body() dto: UpdateWatchlistDto) {
+    const result = await this.updateWatchlist.execute(userId, id, dto);
+    if (result.isFailure) return failed(result);
     return {
       success: true,
-      data: {
-        id: w.id,
-        name: w.name,
-        description: w.description,
-        isPublic: w.isPublic,
-        coverImage: w.coverImage,
-        updatedAt: w.updatedAt,
-      },
+      data: { ...summary(result.value), updatedAt: result.value.updatedAt },
       message: 'Cập nhật danh sách xem phim thành công.',
     };
   }
 
   @Delete(':id')
-  async deleteWatchlist(@Req() req: any, @Param('id') id: string) {
-    const result = await this.deleteWatchlistUseCase.execute({
-      id,
-      userId: req.user.userId,
-    });
-
-    if (result.isFailure) {
-      return { success: false, error: result.error.message };
-    }
-
-    return {
-      success: true,
-      message: 'Xóa danh sách xem phim thành công.',
-    };
+  async remove(@CurrentUser() { userId }: AuthenticatedUser, @Param('id') id: string) {
+    const result = await this.deleteWatchlist.execute(userId, id);
+    return result.isFailure ? failed(result) : { success: true, message: 'Xóa danh sách xem phim thành công.' };
   }
 
   @Get('containing-movie/:movieId')
-  async getWatchlistsContainingMovie(
-    @Req() req: any,
-    @Param('movieId') movieId: string,
-  ) {
-    const result = await this.getWatchlistsContainingMovieUseCase.execute({
-      userId: req.user.userId,
-      movieId,
-    });
-
-    if (result.isFailure) {
-      return { success: false, error: result.error.message };
-    }
-
-    return {
-      success: true,
-      data: result.value,
-    };
-  }
-
-  @Get(':id')
-  async getWatchlistDetails(
-    @Req() req: any,
-    @Param('id') id: string,
-    @Query('page') page?: string,
-    @Query('limit') limit?: string,
-  ) {
-    const pageNum = page ? parseInt(page, 10) : 1;
-    const limitNum = limit ? parseInt(limit, 10) : 20;
-
-    const result = await this.getWatchlistDetailsUseCase.execute({
-      id,
-      userId: req.user.userId,
-      page: pageNum,
-      limit: limitNum,
-    });
-
-    if (result.isFailure) {
-      return { success: false, error: result.error.message };
-    }
-
-    const { watchlist, movies, totalMovies } = result.value;
-
-    return {
-      success: true,
-      data: {
-        watchlist: {
-          id: watchlist.id,
-          name: watchlist.name,
-          description: watchlist.description,
-          isPublic: watchlist.isPublic,
-          coverImage: watchlist.coverImage,
-          userId: watchlist.userId,
-          createdAt: watchlist.createdAt,
-        },
-        movies: movies.map((m) => ({
-          id: m.id,
-          addedAt: m.addedAt,
-          note: m.note,
-          movie: toMovieSummary(m.movie),
-        })),
-        totalMovies,
-        page: pageNum,
-        limit: limitNum,
-      },
-    };
+  async containing(@CurrentUser() { userId }: AuthenticatedUser, @Param('movieId') movieId: string) {
+    return { success: true, data: await this.getContaining.execute(userId, movieId) };
   }
 
   @Get('public/:id')
-  async getPublicWatchlist(
+  async readPublic(@Param('id') id: string, @Query() { page, limit }: WatchlistMoviesQuery) {
+    return this.read(id, null, page, limit);
+  }
+
+  @Get(':id')
+  async readOne(
+    @CurrentUser() { userId }: AuthenticatedUser,
     @Param('id') id: string,
-    @Query('page') page?: string,
-    @Query('limit') limit?: string,
+    @Query() { page, limit }: WatchlistMoviesQuery,
   ) {
-    const pageNum = page ? parseInt(page, 10) : 1;
-    const limitNum = limit ? parseInt(limit, 10) : 20;
-
-    const result = await this.getWatchlistDetailsUseCase.execute({
-      id,
-      page: pageNum,
-      limit: limitNum,
-    });
-
-    if (result.isFailure) {
-      return { success: false, error: result.error.message };
-    }
-
-    const { watchlist, movies, totalMovies } = result.value;
-
-    if (!watchlist.isPublic) {
-      return { success: false, error: 'Danh sách này ở chế độ riêng tư.' };
-    }
-
-    return {
-      success: true,
-      data: {
-        watchlist: {
-          id: watchlist.id,
-          name: watchlist.name,
-          description: watchlist.description,
-          isPublic: watchlist.isPublic,
-          coverImage: watchlist.coverImage,
-          userId: watchlist.userId,
-          createdAt: watchlist.createdAt,
-        },
-        movies: movies.map((m) => ({
-          id: m.id,
-          addedAt: m.addedAt,
-          note: m.note,
-          movie: toMovieSummary(m.movie),
-        })),
-        totalMovies,
-        page: pageNum,
-        limit: limitNum,
-      },
-    };
+    return this.read(id, userId, page, limit);
   }
 
   @Post(':id/movies')
-  async addMovie(
-    @Req() req: any,
-    @Param('id') id: string,
-    @Body()
-    body: {
-      movieId: string;
-      externalId?: string;
-      movieData?: any;
-      note?: string;
-    },
-  ) {
-    const result = await this.addMovieToWatchlistUseCase.execute({
-      watchlistId: id,
-      userId: req.user.userId,
-      movieId: body.movieId,
-      externalId: body.externalId,
-      movieData: body.movieData,
-      note: body.note,
-    });
-
-    if (result.isFailure) {
-      return { success: false, error: result.error.message };
-    }
-
-    this.eventEmitter.emit(
-      USER_EVENT_CREATED,
-      userEventPayload(req.user.userId, result.value.movieId, UserEventType.WATCHLIST_ADD),
-    );
-
-    return {
-      success: true,
-      message: 'Thêm phim vào danh sách thành công.',
-    };
+  async addMovie(@CurrentUser() { userId }: AuthenticatedUser, @Param('id') id: string, @Body() dto: AddMovieDto) {
+    const result = await this.addToWatchlist.execute(userId, id, dto);
+    if (result.isFailure) return failed(result);
+    this.events.emit(USER_EVENT_CREATED, userEventPayload(userId, result.value, UserEventType.WATCHLIST_ADD));
+    return { success: true, message: 'Thêm phim vào danh sách thành công.' };
   }
 
   @Delete(':id/movies/:movieId')
   async removeMovie(
-    @Req() req: any,
+    @CurrentUser() { userId }: AuthenticatedUser,
     @Param('id') id: string,
     @Param('movieId') movieId: string,
   ) {
-    const result = await this.removeMovieFromWatchlistUseCase.execute({
-      watchlistId: id,
-      userId: req.user.userId,
-      movieId,
-    });
+    const result = await this.removeFromWatchlist.execute(userId, id, movieId);
+    if (result.isFailure) return failed(result);
+    this.events.emit(USER_EVENT_CREATED, userEventPayload(userId, result.value, UserEventType.WATCHLIST_REMOVE));
+    return { success: true, message: 'Xóa phim khỏi danh sách thành công.' };
+  }
 
-    if (result.isFailure) {
-      return { success: false, error: result.error.message };
-    }
-
-    this.eventEmitter.emit(
-      USER_EVENT_CREATED,
-      userEventPayload(req.user.userId, result.value, UserEventType.WATCHLIST_REMOVE),
-    );
-
+  private async read(id: string, userId: string | null, page: number, limit: number) {
+    const result = await this.getDetails.execute(id, userId, page, limit);
+    if (result.isFailure) return failed(result);
+    const { watchlist, entries, total: totalMovies } = result.value;
     return {
       success: true,
-      message: 'Xóa phim khỏi danh sách thành công.',
+      data: {
+        watchlist: { ...summary(watchlist), userId: watchlist.userId, createdAt: watchlist.createdAt },
+        movies: entries.map(({ id: entryId, addedAt, note, movie }) => ({
+          id: entryId,
+          addedAt,
+          note,
+          movie: toMovieSummary(movie),
+        })),
+        totalMovies,
+        page,
+        limit,
+      },
     };
   }
 }

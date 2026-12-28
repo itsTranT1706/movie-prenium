@@ -13,6 +13,8 @@ describe('ErrorWindow (circuit breaker)', () => {
   });
   it('does not trip on a window that is not full yet', () => {
     const w = new ErrorWindow(10, 4);
-    expect(w.record(false)).toBe(false); expect(w.record(false)).toBe(false); expect(w.record(false)).toBe(false);
+    expect(w.record(false)).toBe(false);
+    expect(w.record(false)).toBe(false);
+    expect(w.record(false)).toBe(false);
   });
 });

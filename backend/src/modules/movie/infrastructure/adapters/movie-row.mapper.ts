@@ -1,57 +1,100 @@
-import { MediaType } from '@prisma/client';
-import { isExclusiveRow } from '@/shared/infrastructure/prisma/visible-movie';
-import { Movie } from '../../domain';
+import { Movie as MovieModel, Prisma } from '@prisma/client';
+import { EXCLUSIVE_SELECT, isExclusiveRow } from '@/shared/infrastructure/prisma/visible-movie';
+import { CastMember, Movie } from '../../domain';
 
-/** Columns a list/detail read needs. Never `SELECT *`: the two embedding vectors are tens of KB per row. */
-export const MOVIE_READ_COLUMNS = [
-  'id', 'externalId', 'slug', 'title', 'originalTitle', 'mediaType', 'description', 'posterUrl', 'backdropUrl', 'logoUrl',
-  'backdrops', 'posters', 'trailerUrl', 'releaseDate', 'duration', 'rating', 'genres', 'castNames', 'directors', 'countries',
-  'quality', 'lang', 'episodeCurrent', 'imdbId', 'originalLanguage', 'provider', 'streamUrl', 'status', 'viewCount', 'isBilingual', 'createdAt', 'updatedAt',
-] as const;
-
-/**
- * Columns a card (list, top, by-ids) needs: exactly what toMovieCardResponse / get-top-movies' toCard read, plus
- * provider and the timestamps the entity requires. No description, backdrops, posters, cast, directors, trailer, imdbId, stream.
- */
+/** What a card shows. Lists read only these: `backdrops`, `cast` and the like are tens of KB for a page. */
 export const MOVIE_CARD_COLUMNS = [
-  'id', 'externalId', 'slug', 'title', 'originalTitle', 'mediaType', 'posterUrl', 'backdropUrl', 'logoUrl', 'releaseDate',
-  'duration', 'rating', 'genres', 'quality', 'lang', 'episodeCurrent', 'provider', 'viewCount', 'isBilingual', 'createdAt', 'updatedAt',
-] as const;
+  'id',
+  'externalId',
+  'slug',
+  'title',
+  'originalTitle',
+  'mediaType',
+  'posterUrl',
+  'backdropUrl',
+  'logoUrl',
+  'releaseDate',
+  'duration',
+  'rating',
+  'genres',
+  'quality',
+  'lang',
+  'episodeCurrent',
+  'provider',
+  'viewCount',
+  'isBilingual',
+  'createdAt',
+  'updatedAt',
+] as const satisfies (keyof MovieModel)[];
+type CardColumn = (typeof MOVIE_CARD_COLUMNS)[number];
 
-/** A `movies` row (Prisma model or raw query result) as the domain entity; the cron stored every field, so nothing is fetched live. */
-export function rowToMovie(raw: any): Movie {
-  return Movie.create(raw.id, {
-    externalId: raw.externalId ?? undefined,
-    slug: raw.slug || undefined,
-    title: raw.title,
-    originalTitle: raw.originalTitle ?? undefined,
-    mediaType: raw.mediaType === MediaType.TV ? 'tv' : 'movie',
-    description: raw.description ?? undefined,
-    posterUrl: raw.posterUrl ?? undefined,
-    backdropUrl: raw.backdropUrl ?? undefined,
-    logoUrl: raw.logoUrl || undefined,
-    backdrops: raw.backdrops ?? [],
-    posters: raw.posters ?? [],
-    trailerUrl: raw.trailerUrl ?? undefined,
-    releaseDate: raw.releaseDate ?? undefined,
-    duration: raw.duration ?? undefined,
-    rating: raw.rating ?? undefined,
-    genres: raw.genres ?? [],
-    cast: raw.castNames ?? [],
-    director: raw.directors ?? [],
-    country: raw.countries ?? [],
-    quality: raw.quality ?? undefined,
-    lang: raw.lang ?? undefined,
-    episodeCurrent: raw.episodeCurrent ?? undefined,
-    imdbId: raw.imdbId ?? undefined,
-    originalLanguage: raw.originalLanguage ?? undefined,
-    provider: raw.provider,
-    streamUrl: raw.streamUrl ?? undefined,
-    status: raw.status || undefined,
-    viewCount: raw.viewCount ?? 0,
-    isBilingual: raw.isBilingual ?? false,
-    isExclusive: raw.isExclusive ?? isExclusiveRow(raw),
-    createdAt: raw.createdAt,
-    updatedAt: raw.updatedAt,
+/** A card and all the rest of a page. Never every column: the two embedding vectors are tens of KB per row. */
+export const DETAIL_SELECT = {
+  ...(Object.fromEntries(MOVIE_CARD_COLUMNS.map((column) => [column, true])) as Record<CardColumn, true>),
+  description: true,
+  backdrops: true,
+  posters: true,
+  trailerUrl: true,
+  castNames: true,
+  directors: true,
+  countries: true,
+  imdbId: true,
+  originalLanguage: true,
+  status: true,
+  ...EXCLUSIVE_SELECT,
+} satisfies Prisma.MovieSelect;
+
+/** A `movies` row, from Prisma or from a raw query: a card at least. */
+export type MovieRow = Pick<MovieModel, CardColumn> &
+  Partial<MovieModel> & { isExclusive?: boolean; exclusive?: { isActive: boolean } | null };
+
+export const orUndefined = <T>(value: T | null | undefined): T | undefined => value ?? undefined;
+
+export function rowToMovie(row: MovieRow): Movie {
+  return Movie.create(row.id, {
+    externalId: orUndefined(row.externalId),
+    slug: row.slug || undefined,
+    title: row.title,
+    originalTitle: orUndefined(row.originalTitle),
+    mediaType: row.mediaType === 'TV' ? 'tv' : 'movie',
+    description: orUndefined(row.description),
+    posterUrl: orUndefined(row.posterUrl),
+    backdropUrl: orUndefined(row.backdropUrl),
+    logoUrl: row.logoUrl || undefined,
+    backdrops: row.backdrops ?? [],
+    posters: row.posters ?? [],
+    trailerUrl: orUndefined(row.trailerUrl),
+    releaseDate: orUndefined(row.releaseDate),
+    duration: orUndefined(row.duration),
+    rating: orUndefined(row.rating),
+    genres: row.genres ?? [],
+    cast: row.castNames ?? [],
+    director: row.directors ?? [],
+    country: row.countries ?? [],
+    quality: orUndefined(row.quality),
+    lang: orUndefined(row.lang),
+    episodeCurrent: orUndefined(row.episodeCurrent),
+    imdbId: orUndefined(row.imdbId),
+    originalLanguage: orUndefined(row.originalLanguage),
+    provider: row.provider,
+    status: row.status || undefined,
+    viewCount: row.viewCount ?? 0,
+    isBilingual: row.isBilingual ?? false,
+    isExclusive: row.isExclusive ?? isExclusiveRow(row),
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
   });
+}
+
+/** The cast as stored in the `castDetails` column; empty when only names are known. */
+export function toCast(stored: unknown): CastMember[] {
+  if (!Array.isArray(stored)) return [];
+  return (stored as (Pick<CastMember, 'id' | 'name'> & Partial<CastMember>)[]).map((member, i) => ({
+    id: member.id,
+    name: member.name,
+    originalName: member.originalName ?? member.name,
+    character: member.character ?? '',
+    profileUrl: member.profileUrl ?? null,
+    order: member.order ?? i,
+  }));
 }

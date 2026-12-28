@@ -1,49 +1,18 @@
-import { BaseEntity } from '@/shared/domain';
+import type { MovieCard } from '@/shared/domain';
 
-export type AvailabilityStatus = 'PENDING' | 'NOTIFIED' | 'DISMISSED';
+/** A favourite can also ask for alerts. Each alert is switched on its own. */
+export type Alert = 'notifyOnNewEpisode' | 'notifyWhenAvailable';
 
-export interface FavoriteProps {
+export interface Favorite {
+  id: string;
   userId: string;
   movieId: string;
+  notifyOnNewEpisode: boolean;
+  notifyWhenAvailable: boolean;
+  /** How far the wait for a release has come. */
+  availabilityStatus: 'PENDING' | 'NOTIFIED' | 'DISMISSED';
   createdAt: Date;
-  notifyOnNewEpisode?: boolean;
-  notifyWhenAvailable?: boolean;
-  availabilityStatus?: AvailabilityStatus;
 }
 
-export class Favorite extends BaseEntity<string> {
-  private props: FavoriteProps;
-
-  private constructor(id: string, props: FavoriteProps) {
-    super(id);
-    this.props = props;
-  }
-
-  get userId(): string {
-    return this.props.userId;
-  }
-
-  get movieId(): string {
-    return this.props.movieId;
-  }
-
-  get createdAt(): Date {
-    return this.props.createdAt;
-  }
-
-  get notifyOnNewEpisode(): boolean {
-    return this.props.notifyOnNewEpisode ?? false;
-  }
-
-  get notifyWhenAvailable(): boolean {
-    return this.props.notifyWhenAvailable ?? false;
-  }
-
-  get availabilityStatus(): AvailabilityStatus {
-    return this.props.availabilityStatus ?? 'PENDING';
-  }
-
-  public static create(id: string, props: FavoriteProps): Favorite {
-    return new Favorite(id, props);
-  }
-}
+export type FavoriteWithMovie = Favorite & { movie: MovieCard };
+export type FavoriteChanges = Partial<Pick<Favorite, Alert | 'availabilityStatus'>>;

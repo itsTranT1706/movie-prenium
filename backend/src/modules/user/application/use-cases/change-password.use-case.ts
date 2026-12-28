@@ -1,11 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Result } from '@/shared/domain';
-import { User, USER_REPOSITORY, UserRepositoryPort } from '../../domain';
-import {
-  PASSWORD_SERVICE,
-  PasswordServicePort,
-} from '@/modules/auth/domain/ports';
-import { SessionRevocationService } from '@/shared/infrastructure/auth/session-revocation.service';
+import { PASSWORD_SERVICE, PasswordServicePort, SESSIONS, SessionsPort } from '@/shared/ports';
+import { USER_REPOSITORY, UserRepositoryPort } from '../../domain';
 
 export interface ChangePasswordInput {
   userId: string;
@@ -15,49 +11,29 @@ export interface ChangePasswordInput {
   currentSessionId?: string;
 }
 
-/**
- * Change Password Use Case
- * Application layer orchestrates domain operations for changing user password
- */
 @Injectable()
 export class ChangePasswordUseCase {
   constructor(
-    @Inject(USER_REPOSITORY)
-    private readonly userRepository: UserRepositoryPort,
-    @Inject(PASSWORD_SERVICE)
-    private readonly passwordService: PasswordServicePort,
-    private readonly sessions: SessionRevocationService,
+    @Inject(USER_REPOSITORY) private readonly users: UserRepositoryPort,
+    @Inject(PASSWORD_SERVICE) private readonly passwords: PasswordServicePort,
+    @Inject(SESSIONS) private readonly sessions: SessionsPort,
   ) {}
 
-  async execute(input: ChangePasswordInput): Promise<Result<void>> {
-    const user = await this.userRepository.findById(input.userId);
-
-    if (!user) {
-      return Result.fail(new Error('User not found'));
-    }
-
-    // Verify current password
-    const isPasswordValid = await this.passwordService.compare(
-      input.currentPassword,
-      user.password,
-    );
-
-    if (!isPasswordValid) {
+  async execute({
+    userId,
+    currentPassword,
+    newPassword,
+    currentSessionId,
+  }: ChangePasswordInput): Promise<Result<void>> {
+    const user = await this.users.findById(userId);
+    if (!user) return Result.fail(new Error('User not found'));
+    if (!(await this.passwords.compare(currentPassword, user.password))) {
       return Result.fail(new Error('Current password is incorrect'));
     }
-
-    // Hash new password
-    const hashedPassword = await this.passwordService.hash(input.newPassword);
-
-    // Update user password
-    user.updatePassword(hashedPassword);
-
-    // Persist changes via repository
-    await this.userRepository.update(user);
-
+    user.updatePassword(await this.passwords.hash(newPassword));
+    await this.users.update(user);
     // Whoever knew the old password must not keep a live session.
-    await this.sessions.revokeAll(input.userId, input.currentSessionId);
-
-    return Result.ok(undefined);
+    await this.sessions.endAll(userId, currentSessionId);
+    return Result.ok();
   }
 }

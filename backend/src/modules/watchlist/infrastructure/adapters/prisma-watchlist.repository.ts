@@ -1,244 +1,95 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '@/shared/infrastructure/prisma';
+import { MOVIE_CARD_SELECT, toMovieCard } from '@/shared/infrastructure/prisma/movie-card.select';
 import { VISIBLE_MOVIE } from '@/shared/infrastructure/prisma/visible-movie';
-import { Watchlist, WatchlistRepositoryPort } from '../../domain';
-import { MOVIE_CARD_SELECT } from '../../../../shared/infrastructure/prisma/movie-card.select';
+import { NewWatchlist, Watchlist, WatchlistChanges, WatchlistRepositoryPort } from '../../domain';
+
+const PREVIEWS = 3;
+const SEEN = { movie: VISIBLE_MOVIE };
 
 @Injectable()
 export class PrismaWatchlistRepository implements WatchlistRepositoryPort {
   constructor(private readonly prisma: PrismaService) {}
 
-  async findById(id: string): Promise<Watchlist | null> {
-    const list = await this.prisma.watchlist.findUnique({
-      where: { id },
-      include: {
-        movies: {
-          where: { movie: VISIBLE_MOVIE },
-          include: {
-            movie: { select: MOVIE_CARD_SELECT },
-          },
+  async findByUser(userId: string, page: number, limit: number) {
+    const [rows, total] = await Promise.all([
+      this.prisma.watchlist.findMany({
+        where: { userId },
+        skip: (page - 1) * limit,
+        take: limit,
+        orderBy: { createdAt: 'desc' },
+        include: {
+          _count: { select: { movies: { where: SEEN } } },
+          movies: { where: SEEN, take: PREVIEWS, include: { movie: { select: { posterUrl: true } } } },
         },
-      },
-    });
-    if (!list) return null;
-    return this.toDomain(list);
+      }),
+      this.countByUser(userId),
+    ]);
+    const lists = rows.map(({ _count, movies, ...list }) => ({
+      ...list,
+      movieCount: _count.movies,
+      previewPosters: movies.flatMap(({ movie }) => movie.posterUrl ?? []),
+    }));
+    return { lists, total };
   }
 
-  async findAll(): Promise<Watchlist[]> {
-    const lists = await this.prisma.watchlist.findMany({
-      include: {
-        movies: {
-          where: { movie: VISIBLE_MOVIE },
-          include: {
-            movie: { select: MOVIE_CARD_SELECT },
-          },
-        },
-      },
-    });
-    return lists.map((list) => this.toDomain(list));
+  findById(id: string): Promise<Watchlist | null> {
+    return this.prisma.watchlist.findUnique({ where: { id } });
   }
 
-  async findByUserId(
-    userId: string,
-    skip?: number,
-    take?: number,
-  ): Promise<Watchlist[]> {
-    const lists = await this.prisma.watchlist.findMany({
-      where: { userId },
-      skip,
-      take,
-      orderBy: { createdAt: 'desc' },
-      include: {
-        movies: {
-          where: { movie: VISIBLE_MOVIE },
-          include: {
-            movie: { select: MOVIE_CARD_SELECT },
-          },
-        },
-      },
-    });
-    return lists.map((list) => this.toDomain(list));
+  countByUser(userId: string): Promise<number> {
+    return this.prisma.watchlist.count({ where: { userId } });
   }
 
-  async countByUserId(userId: string): Promise<number> {
-    return this.prisma.watchlist.count({
-      where: { userId },
-    });
+  async isOwner(userId: string, id: string): Promise<boolean> {
+    return (await this.prisma.watchlist.count({ where: { id, userId } })) > 0;
   }
 
-  async findByIdAndUser(id: string, userId: string): Promise<Watchlist | null> {
-    const list = await this.prisma.watchlist.findFirst({
-      where: { id, userId },
-      include: {
-        movies: {
-          where: { movie: VISIBLE_MOVIE },
-          include: {
-            movie: { select: MOVIE_CARD_SELECT },
-          },
-        },
-      },
-    });
-    if (!list) return null;
-    return this.toDomain(list);
+  create(data: NewWatchlist): Promise<Watchlist> {
+    return this.prisma.watchlist.create({ data });
   }
 
-  async findPublicById(id: string): Promise<Watchlist | null> {
-    const list = await this.prisma.watchlist.findFirst({
-      where: { id, isPublic: true },
-      include: {
-        movies: {
-          where: { movie: VISIBLE_MOVIE },
-          include: {
-            movie: { select: MOVIE_CARD_SELECT },
-          },
-        },
-      },
-    });
-    if (!list) return null;
-    return this.toDomain(list);
+  update(id: string, data: WatchlistChanges): Promise<Watchlist> {
+    return this.prisma.watchlist.update({ where: { id }, data });
   }
 
-  async save(entity: Watchlist): Promise<Watchlist> {
-    const list = await this.prisma.watchlist.upsert({
-      where: { id: entity.id },
-      update: {
-        name: entity.name,
-        description: entity.description,
-        isPublic: entity.isPublic,
-        coverImage: entity.coverImage,
-      },
-      create: {
-        id: entity.id,
-        userId: entity.userId,
-        name: entity.name,
-        description: entity.description,
-        isPublic: entity.isPublic,
-        coverImage: entity.coverImage,
-      },
-      include: {
-        movies: {
-          where: { movie: VISIBLE_MOVIE },
-          include: {
-            movie: { select: MOVIE_CARD_SELECT },
-          },
-        },
-      },
-    });
-    return this.toDomain(list);
+  async delete(userId: string, id: string): Promise<boolean> {
+    return (await this.prisma.watchlist.deleteMany({ where: { id, userId } })).count > 0;
   }
 
-  async delete(id: string): Promise<void> {
-    await this.prisma.watchlist.delete({
-      where: { id },
-    });
+  async findEntries(watchlistId: string, page: number, limit: number) {
+    const where = { watchlistId, ...SEEN };
+    const [rows, total] = await Promise.all([
+      this.prisma.watchlistMovie.findMany({
+        where,
+        skip: (page - 1) * limit,
+        take: limit,
+        orderBy: { addedAt: 'desc' },
+        include: { movie: { select: MOVIE_CARD_SELECT } },
+      }),
+      this.prisma.watchlistMovie.count({ where }),
+    ]);
+    return { entries: rows.map(({ movie, ...entry }) => ({ ...entry, movie: toMovieCard(movie) })), total };
   }
 
-  async exists(id: string): Promise<boolean> {
-    const count = await this.prisma.watchlist.count({
-      where: { id },
-    });
-    return count > 0;
+  countMovies(watchlistId: string): Promise<number> {
+    return this.prisma.watchlistMovie.count({ where: { watchlistId } });
   }
 
-  // Movie operations
-  async addMovie(
-    watchlistId: string,
-    movieId: string,
-    note?: string,
-  ): Promise<void> {
-    await this.prisma.watchlistMovie.create({
-      data: {
-        watchlistId,
-        movieId,
-        note,
-      },
-    });
+  async addMovie(watchlistId: string, movieId: string, note?: string): Promise<boolean> {
+    const data = { watchlistId, movieId, note };
+    return (await this.prisma.watchlistMovie.createMany({ data, skipDuplicates: true })).count > 0;
   }
 
-  async removeMovie(watchlistId: string, movieId: string): Promise<void> {
-    await this.prisma.watchlistMovie.delete({
-      where: {
-        watchlistId_movieId: {
-          watchlistId,
-          movieId,
-        },
-      },
-    });
+  async removeMovie(watchlistId: string, movieId: string): Promise<boolean> {
+    return (await this.prisma.watchlistMovie.deleteMany({ where: { watchlistId, movieId } })).count > 0;
   }
 
-  async isMovieInWatchlist(
-    watchlistId: string,
-    movieId: string,
-  ): Promise<boolean> {
-    const count = await this.prisma.watchlistMovie.count({
-      where: {
-        watchlistId,
-        movieId,
-      },
+  async findIdsContaining(userId: string, movieId: string): Promise<string[]> {
+    const rows = await this.prisma.watchlistMovie.findMany({
+      where: { movieId, watchlist: { userId } },
+      select: { watchlistId: true },
     });
-    return count > 0;
-  }
-
-  async countMoviesInWatchlist(watchlistId: string): Promise<number> {
-    return this.prisma.watchlistMovie.count({
-      where: { watchlistId, movie: VISIBLE_MOVIE },
-    });
-  }
-
-  async getMoviesInWatchlist(
-    watchlistId: string,
-    skip?: number,
-    take?: number,
-  ): Promise<any[]> {
-    const movies = await this.prisma.watchlistMovie.findMany({
-      where: { watchlistId, movie: VISIBLE_MOVIE },
-      skip,
-      take,
-      orderBy: { addedAt: 'desc' },
-      include: {
-        movie: { select: MOVIE_CARD_SELECT },
-      },
-    });
-    return movies;
-  }
-
-  async findWatchlistsContainingMovie(
-    userId: string,
-    movieId: string,
-  ): Promise<string[]> {
-    const records = await this.prisma.watchlistMovie.findMany({
-      where: {
-        movieId,
-        watchlist: {
-          userId,
-        },
-      },
-      select: {
-        watchlistId: true,
-      },
-    });
-    return records.map((r) => r.watchlistId);
-  }
-
-  private toDomain(raw: any): Watchlist {
-    return Watchlist.create(raw.id, {
-      userId: raw.userId,
-      name: raw.name,
-      description: raw.description,
-      isPublic: raw.isPublic,
-      coverImage: raw.coverImage,
-      createdAt: raw.createdAt,
-      updatedAt: raw.updatedAt,
-      movies: raw.movies
-        ? raw.movies.map((m: any) => ({
-            id: m.id,
-            watchlistId: m.watchlistId,
-            movieId: m.movieId,
-            note: m.note,
-            addedAt: m.addedAt,
-            movie: m.movie,
-          }))
-        : [],
-    });
+    return rows.map((row) => row.watchlistId);
   }
 }

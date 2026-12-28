@@ -1,35 +1,30 @@
-import { RepositoryPort } from '@/shared/ports';
-import { Watchlist } from '../entities/watchlist.entity';
-
-export interface WatchlistRepositoryPort extends RepositoryPort<
+import type {
+  NewWatchlist,
   Watchlist,
-  string
-> {
-  findByUserId(
-    userId: string,
-    skip?: number,
-    take?: number,
-  ): Promise<Watchlist[]>;
-  countByUserId(userId: string): Promise<number>;
-  findByIdAndUser(id: string, userId: string): Promise<Watchlist | null>;
-  findPublicById(id: string): Promise<Watchlist | null>;
+  WatchlistChanges,
+  WatchlistEntry,
+  WatchlistOverview,
+} from '../entities/watchlist.entity';
 
-  // Movie operations
-  addMovie(watchlistId: string, movieId: string, note?: string): Promise<void>;
-  removeMovie(watchlistId: string, movieId: string): Promise<void>;
-  isMovieInWatchlist(watchlistId: string, movieId: string): Promise<boolean>;
-  countMoviesInWatchlist(watchlistId: string): Promise<number>;
-  getMoviesInWatchlist(
-    watchlistId: string,
-    skip?: number,
-    take?: number,
-  ): Promise<any[]>;
+/** Counts and entries leave out movies users may not open. */
+export interface WatchlistRepositoryPort {
+  findByUser(userId: string, page: number, limit: number): Promise<{ lists: WatchlistOverview[]; total: number }>;
+  findById(id: string): Promise<Watchlist | null>;
+  countByUser(userId: string): Promise<number>;
+  isOwner(userId: string, id: string): Promise<boolean>;
+  create(list: NewWatchlist): Promise<Watchlist>;
+  update(id: string, changes: WatchlistChanges): Promise<Watchlist>;
+  /** False when [userId] has no such list. */
+  delete(userId: string, id: string): Promise<boolean>;
 
-  // Find ids of watchlists owned by user that contain a specific movie
-  findWatchlistsContainingMovie(
-    userId: string,
-    movieId: string,
-  ): Promise<string[]>;
+  findEntries(id: string, page: number, limit: number): Promise<{ entries: WatchlistEntry[]; total: number }>;
+  countMovies(id: string): Promise<number>;
+  /** False when the list already had the movie. */
+  addMovie(id: string, movieId: string, note?: string): Promise<boolean>;
+  /** False when the list did not have the movie. */
+  removeMovie(id: string, movieId: string): Promise<boolean>;
+  /** Ids of the user's lists that hold a movie. */
+  findIdsContaining(userId: string, movieId: string): Promise<string[]>;
 }
 
 export const WATCHLIST_REPOSITORY = Symbol('WATCHLIST_REPOSITORY');

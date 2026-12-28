@@ -1,69 +1,30 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { Result } from '@/shared/domain';
-import { PrismaService } from '@/shared/infrastructure/prisma';
+import { SKIP_INTRO_REPOSITORY, SkipIntro, SkipIntroRepositoryPort } from '../../domain';
+import { DuplicateSkipIntroDto } from '../dto/skip-intro.dto';
 
+/** Gives other episodes of a show the same times: most openings are alike all season. */
 @Injectable()
 export class DuplicateSkipIntroUseCase {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(@Inject(SKIP_INTRO_REPOSITORY) private readonly entries: SkipIntroRepositoryPort) {}
 
-  async execute(
-    id: string,
-    body: { episodeNumber?: number; episodeNumbers?: number[] },
-  ): Promise<Result<any>> {
-    const original = await this.prisma.skipIntro.findUnique({
-      where: { id },
-    });
-
-    if (!original) {
-      return Result.fail(new Error('Không tìm thấy bản ghi skip-intro gốc'));
+  async execute(id: string, { episodeNumber, episodeNumbers }: DuplicateSkipIntroDto): Promise<Result<SkipIntro[]>> {
+    const original = await this.entries.findById(id);
+    if (!original) return Result.fail(new Error('Không tìm thấy bản ghi skip-intro gốc'));
+    const { movieId, introStart, introEnd, contributorId } = original;
+    const episodes = episodeNumbers?.length ? new Set(episodeNumbers) : [episodeNumber ?? original.episodeNumber];
+    const copies: SkipIntro[] = [];
+    for (const episode of episodes) {
+      const copy = {
+        movieId,
+        episodeNumber: episode,
+        introStart,
+        introEnd,
+        contributorId,
+        status: 'APPROVED',
+      } as const;
+      copies.push(await this.entries.replace(copy));
     }
-
-    const episodes =
-      body.episodeNumbers && body.episodeNumbers.length > 0
-        ? body.episodeNumbers
-        : body.episodeNumber !== undefined
-        ? [body.episodeNumber]
-        : [original.episodeNumber];
-
-    const results: any[] = [];
-
-    for (const ep of episodes) {
-      // Find if duplicate already exists for this movie and episode to avoid conflicts
-      const existing = await this.prisma.skipIntro.findFirst({
-        where: {
-          movieId: original.movieId,
-          episodeNumber: ep,
-        },
-      });
-
-      if (existing) {
-        // If it exists, we update it with the new intro times
-        const updated = await this.prisma.skipIntro.update({
-          where: { id: existing.id },
-          data: {
-            introStart: original.introStart,
-            introEnd: original.introEnd,
-            status: 'APPROVED', // Auto-approve duplicated ones by admin
-          },
-        });
-        results.push(updated);
-      } else {
-        // Create new
-        const created = await this.prisma.skipIntro.create({
-          data: {
-            movieId: original.movieId,
-            episodeNumber: ep,
-            introStart: original.introStart,
-            introEnd: original.introEnd,
-            status: 'APPROVED',
-            contributorId: original.contributorId,
-            voteCount: 0,
-          },
-        });
-        results.push(created);
-      }
-    }
-
-    return Result.ok(results);
+    return Result.ok(copies);
   }
 }

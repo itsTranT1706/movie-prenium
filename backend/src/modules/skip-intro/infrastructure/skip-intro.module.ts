@@ -1,32 +1,35 @@
 import { Module } from '@nestjs/common';
-import { SKIP_INTRO_REPOSITORY } from '../domain';
+import { MovieModule } from '@/modules/movie/infrastructure/movie.module';
 import {
-  SubmitSkipIntroUseCase,
-  VoteSkipIntroUseCase,
-  ApproveSkipIntroUseCase,
-  RejectSkipIntroUseCase,
-  AdminUpsertSkipIntroUseCase,
   DeleteSkipIntroUseCase,
   DuplicateSkipIntroUseCase,
+  GetSkipIntroListUseCase,
+  GetSkipIntroUseCase,
+  ReviewSkipIntroUseCase,
+  SaveSkipIntroUseCase,
+  SkipIntroTimesService,
+  SubmitSkipIntroUseCase,
+  VoteSkipIntroUseCase,
 } from '../application';
-import { PrismaSkipIntroRepository } from './adapters';
-import { SkipIntroController } from './controllers';
+import { SKIP_INTRO_REPOSITORY } from '../domain';
+import { PrismaSkipIntroRepository } from './adapters/prisma-skip-intro.repository';
+import { AdminSkipIntroController } from './controllers/admin-skip-intro.controller';
+import { SkipIntroController } from './controllers/skip-intro.controller';
 
 @Module({
-  controllers: [SkipIntroController],
+  imports: [MovieModule],
+  controllers: [SkipIntroController, AdminSkipIntroController],
   providers: [
+    GetSkipIntroUseCase,
+    GetSkipIntroListUseCase,
     SubmitSkipIntroUseCase,
     VoteSkipIntroUseCase,
-    ApproveSkipIntroUseCase,
-    RejectSkipIntroUseCase,
-    AdminUpsertSkipIntroUseCase,
+    ReviewSkipIntroUseCase,
+    SaveSkipIntroUseCase,
     DeleteSkipIntroUseCase,
     DuplicateSkipIntroUseCase,
-    {
-      provide: SKIP_INTRO_REPOSITORY,
-      useClass: PrismaSkipIntroRepository,
-    },
+    SkipIntroTimesService,
+    { provide: SKIP_INTRO_REPOSITORY, useClass: PrismaSkipIntroRepository },
   ],
-  exports: [SKIP_INTRO_REPOSITORY],
 })
 export class SkipIntroModule {}

@@ -1,14 +1,14 @@
-import { RepositoryPort } from '@/shared/ports';
-import { Favorite } from '../entities/favorite.entity';
+import type { Alert, Favorite, FavoriteChanges, FavoriteWithMovie } from '../entities/favorite.entity';
 
-export interface FavoriteRepositoryPort extends RepositoryPort<
-  Favorite,
-  string
-> {
-  findByUserId(userId: string): Promise<Favorite[]>;
+export interface FavoriteRepositoryPort {
+  /** Without movies the user may not open. */
+  findByUser(userId: string): Promise<FavoriteWithMovie[]>;
   findByUserAndMovie(userId: string, movieId: string): Promise<Favorite | null>;
-  deleteByUserAndMovie(userId: string, movieId: string): Promise<void>;
-  findPendingAvailabilityByMovieId(movieId: string): Promise<Favorite[]>;
+  /** Null when the movie already is a favourite. */
+  create(userId: string, movieId: string, alert?: Alert): Promise<Favorite | null>;
+  update(id: string, changes: FavoriteChanges): Promise<void>;
+  /** False when it was not a favourite. */
+  delete(userId: string, movieId: string): Promise<boolean>;
 }
 
 export const FAVORITE_REPOSITORY = Symbol('FAVORITE_REPOSITORY');

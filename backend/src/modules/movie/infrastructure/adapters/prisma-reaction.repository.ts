@@ -1,11 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../../shared/infrastructure/prisma/prisma.service';
-import { ReactionRepositoryPort } from '../../domain/ports/reaction.repository.port';
-import {
-  MovieReaction,
-  ReactionType,
-  ReactionStats,
-} from '../../domain/entities/reaction.entity';
+import { ReactionRepositoryPort, MovieReaction, ReactionType, ReactionStats } from '../../domain';
 
 @Injectable()
 export class PrismaReactionRepository implements ReactionRepositoryPort {
@@ -50,10 +45,7 @@ export class PrismaReactionRepository implements ReactionRepositoryPort {
     );
   }
 
-  async getUserReaction(
-    userId: string,
-    movieId: string,
-  ): Promise<MovieReaction | null> {
+  async getUserReaction(userId: string, movieId: string): Promise<MovieReaction | null> {
     const result = await this.prisma.movieReaction.findUnique({
       where: {
         userId_movieId: {
@@ -109,9 +101,7 @@ export class PrismaReactionRepository implements ReactionRepositoryPort {
     );
 
     const positiveCount =
-      (counts[ReactionType.MASTERPIECE] || 0) +
-      (counts[ReactionType.LOVE] || 0) +
-      (counts[ReactionType.GOOD] || 0);
+      (counts[ReactionType.MASTERPIECE] || 0) + (counts[ReactionType.LOVE] || 0) + (counts[ReactionType.GOOD] || 0);
     const mixedCount = counts[ReactionType.MEH] || 0;
 
     // Calculate distribution percentages

@@ -1,21 +1,16 @@
-/** Store-neutral row shapes: extra columns pass through untouched. */
-export interface CatalogMovieRecord {
-  id: string;
-  [key: string]: any;
-}
+import type { LinkedMovie } from '../entities/linked-movie.entity';
 
 export interface ActorRecord {
   id: string;
   externalId: string;
   name: string;
-  profileUrl?: string | null;
-  knownForDepartment?: string | null;
-  alternativeNames?: string[];
-  [key: string]: any;
+  profileUrl: string | null;
+  knownForDepartment: string | null;
+  alternativeNames: string[];
 }
 
 export interface ActorWithMovies extends ActorRecord {
-  movies: CatalogMovieRecord[];
+  movies: LinkedMovie[];
 }
 
 export interface ActorMoviesOptions {
@@ -35,10 +30,7 @@ export interface IActorRepository {
   /** Total number of actors. */
   countAll(): Promise<number>;
   /** Actor by external (TMDB) id, with linked movies. */
-  findByExternalIdWithMovies(
-    externalId: string,
-    options?: ActorMoviesOptions,
-  ): Promise<ActorWithMovies | null>;
+  findByExternalIdWithMovies(externalId: string, options?: ActorMoviesOptions): Promise<ActorWithMovies | null>;
   /** Actor by external (TMDB) id, without movies. */
   findByExternalId(externalId: string): Promise<ActorRecord | null>;
   /** Creates the actor or updates name/department (and the photo only when a non-null one is given). */

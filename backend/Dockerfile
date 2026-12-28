@@ -1,45 +1,30 @@
 FROM node:26-alpine AS base
-
-# Install dependencies only when needed
-FROM base AS deps
 WORKDIR /app
 
-# Copy package files
+FROM base AS deps
 COPY package*.json ./
-COPY prisma ./prisma/
-
-# Install dependencies
+COPY prisma ./prisma
 RUN npm ci
 
-# Build the application
 FROM base AS builder
-WORKDIR /app
-
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
+RUN ./node_modules/.bin/prisma generate && npm run build
 
-RUN ./node_modules/.bin/prisma generate
-
-# Build the NestJS application
-RUN npm run build
-
-# Production image
 FROM base AS runner
-WORKDIR /app
-
-# Install postgresql-client for pg_dump backups
+# pg_dump, for the database backups.
 RUN apk add --no-cache postgresql-client
-
 ENV NODE_ENV=production
 
-# Copy necessary files
-COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/node_modules ./node_modules
-COPY --from=builder /app/package*.json ./
+COPY --from=builder /app/package*.json /app/prisma.config.ts ./
 COPY --from=builder /app/prisma ./prisma
+COPY --from=builder /app/dist ./dist
 
-# Expose port
+# A flaw in the server must not make anyone root of the container.
+USER node
 EXPOSE 3001
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s \
+  CMD wget -qO- "http://127.0.0.1:${PORT:-3001}/health" || exit 1
 
-# Start the application with Prisma migration
-CMD ["sh", "-c", "./node_modules/.bin/prisma migrate deploy && node dist/src/main.js"]
+CMD ["sh", "-c", "./node_modules/.bin/prisma migrate deploy && exec node dist/src/main.js"]

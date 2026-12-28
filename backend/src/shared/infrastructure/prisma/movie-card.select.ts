@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
-import { EXCLUSIVE_SELECT } from './visible-movie';
+import type { MovieCard } from '@/shared/domain';
+import { EXCLUSIVE_SELECT, isExclusiveRow } from './visible-movie';
 
 /**
  * Columns a movie card needs. Anything joined onto a favourite / watchlist row should use this instead of
@@ -26,3 +27,10 @@ export const MOVIE_CARD_SELECT = {
   episodeCurrent: true,
   ...EXCLUSIVE_SELECT,
 } satisfies Prisma.MovieSelect;
+
+type Selected = Prisma.MovieGetPayload<{ select: typeof MOVIE_CARD_SELECT }>;
+
+/** Turns a row read with MOVIE_CARD_SELECT (and maybe more columns) into the card the application works with. */
+export function toMovieCard<T extends Selected>({ exclusive, ...movie }: T): Omit<T, 'exclusive'> & MovieCard {
+  return { ...movie, isExclusive: isExclusiveRow({ exclusive }) };
+}

@@ -1,44 +1,25 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
-export interface TMDBConfig {
-  apiKey: string;
-  baseUrl: string;
-  imageBaseUrl: string;
-}
-
 @Injectable()
 export class TMDBConfigService {
-  constructor(private readonly configService: ConfigService) {}
+  constructor(private readonly config: ConfigService) {}
 
   get apiKey(): string {
-    return this.configService.get<string>('tmdb.apiKey') || '';
+    return this.config.get<string>('tmdb.apiKey', '');
   }
 
   get baseUrl(): string {
-    return (
-      this.configService.get<string>('tmdb.baseUrl') ||
-      'https://api.themoviedb.org/3'
-    );
+    return this.config.get<string>('tmdb.baseUrl', 'https://api.themoviedb.org/3');
   }
 
-  get imageBaseUrl(): string {
-    return (
-      this.configService.get<string>('tmdb.imageBaseUrl') ||
-      'https://image.tmdb.org/t/p'
-    );
-  }
-
-  /**
-   * Get full image URL from TMDB path
-   */
-  getImageUrl(
-    path: string | null | undefined,
-    size = 'w500',
-  ): string | undefined {
+  /** Address of a picture on TMDB, which the caller must re-host before storing. */
+  getImageUrl(path: string | null | undefined, size = 'w500'): string | undefined {
     if (!path) return undefined;
-    // Safeguard: Strip any trailing size (like /w500 or /original) from the base URL to prevent double prefixes
-    const cleanBaseUrl = this.imageBaseUrl.replace(/\/w\d+|\/original$/, '');
-    return `${cleanBaseUrl}/${size}${path}`;
+    // The setting may already end in a size ("/w500"); two sizes in a row would be a broken address.
+    const base = this.config
+      .get<string>('tmdb.imageBaseUrl', 'https://image.tmdb.org/t/p')
+      .replace(/\/(w\d+|original)\/?$/, '');
+    return `${base}/${size}${path}`;
   }
 }

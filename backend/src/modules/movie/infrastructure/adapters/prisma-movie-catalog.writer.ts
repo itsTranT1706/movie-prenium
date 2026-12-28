@@ -1,0 +1,89 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { randomUUID } from 'crypto';
+import { PrismaService } from '@/shared/infrastructure/prisma';
+import { CastMember, MovieCatalogWriterPort, MovieRecord } from '../../domain';
+import { RECORD_SELECT, recordToColumns, rowToRecord } from './movie-record.mapper';
+
+@Injectable()
+export class PrismaMovieCatalogWriter implements MovieCatalogWriterPort {
+  private readonly logger = new Logger(PrismaMovieCatalogWriter.name);
+
+  constructor(private readonly prisma: PrismaService) {}
+
+  async findBySlug(slug: string): Promise<MovieRecord | null> {
+    if (!slug.trim()) return null;
+    const row = await this.prisma.movie.findFirst({ where: { slug }, select: RECORD_SELECT });
+    return row && rowToRecord(row);
+  }
+
+  async upsert(record: MovieRecord): Promise<{ id: string; created: boolean }> {
+    const existing = await this.prisma.movie.findFirst({ where: { slug: record.slug }, select: { id: true } });
+    // This record comes from KKPhim, so the movie is no longer one that only our CMS has.
+    const data = { ...recordToColumns(record), exclusiveOnly: false };
+
+    let id: string;
+    if (existing) {
+      await this.prisma.movie.update({ where: { id: existing.id }, data });
+      id = existing.id;
+    } else {
+      id = randomUUID();
+      await this.prisma.movie.create({ data: { id, ...data } });
+    }
+    await this.linkActors(id, record.cast);
+    return { id, created: !existing };
+  }
+
+  async createExclusive(record: MovieRecord): Promise<string> {
+    const id = randomUUID();
+    await this.prisma.movie.create({ data: { id, ...recordToColumns(record), exclusiveOnly: true } });
+    return id;
+  }
+
+  async findUnsynced(limit: number): Promise<{ id: string; slug: string }[]> {
+    const rows = await this.prisma.movie.findMany({
+      where: { provider: 'kkphim', slug: { not: null }, syncedAt: null },
+      orderBy: { modifiedAt: { sort: 'desc', nulls: 'last' } },
+      take: limit,
+      select: { id: true, slug: true },
+    });
+    return rows.map((r) => ({ id: r.id, slug: r.slug! }));
+  }
+
+  async markSynced(id: string, at: Date = new Date()): Promise<void> {
+    await this.prisma.movie.update({ where: { id }, data: { syncedAt: at } });
+  }
+
+  async assignSlug(id: string, slug: string): Promise<void> {
+    await this.prisma.movie.update({ where: { id }, data: { slug, updatedAt: new Date() } });
+  }
+
+  /** Links the Actor profiles of the cast to the movie. Best effort: a failure is logged and never fails the upsert. */
+  private async linkActors(movieId: string, cast: CastMember[]): Promise<void> {
+    const members = cast.flatMap((m) => (m.actorName?.trim() ? [{ ...m, actorName: m.actorName }] : []));
+    if (!members.length) return;
+    try {
+      const actors = await this.prisma.$transaction(
+        members.map((m) =>
+          this.prisma.actor.upsert({
+            where: { externalId: String(m.id) },
+            // a missing photo must not wipe one the actor already has
+            update: { name: m.actorName, ...(m.profileUrl ? { profileUrl: m.profileUrl } : {}) },
+            create: {
+              externalId: String(m.id),
+              name: m.actorName,
+              profileUrl: m.profileUrl,
+              alternativeNames: [],
+            },
+            select: { id: true },
+          }),
+        ),
+      );
+      await this.prisma.movie.update({
+        where: { id: movieId },
+        data: { actors: { set: actors.map(({ id }) => ({ id })) } },
+      });
+    } catch (error) {
+      this.logger.error(`Linking actors failed for movie ${movieId}: ${(error as Error).message}`);
+    }
+  }
+}

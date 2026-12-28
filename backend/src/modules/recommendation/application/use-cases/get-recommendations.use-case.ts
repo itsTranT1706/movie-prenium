@@ -1,29 +1,28 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { Result } from '@/shared/domain';
-import { Movie } from '@/modules/movie/domain';
-import { RECOMMENDATION_ENGINE, RecommendationEnginePort } from '../../domain';
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { MOVIE_VECTORS, MovieVectorsPort } from '@/modules/movie/domain';
+import { RecommendedMovie, TASTE_REPOSITORY, TasteRepositoryPort } from '../../domain';
 
-export interface GetRecommendationsInput {
-  userId: string;
-  limit?: number;
-}
-
+/** Movies closest in meaning to what a user watched and liked (see UserEmbeddingService). */
 @Injectable()
 export class GetRecommendationsUseCase {
+  private readonly logger = new Logger(GetRecommendationsUseCase.name);
+
   constructor(
-    @Inject(RECOMMENDATION_ENGINE)
-    private readonly recommendationEngine: RecommendationEnginePort,
+    @Inject(TASTE_REPOSITORY) private readonly tastes: TasteRepositoryPort,
+    @Inject(MOVIE_VECTORS) private readonly vectors: MovieVectorsPort,
   ) {}
 
-  async execute(input: GetRecommendationsInput): Promise<Result<Movie[]>> {
+  /** Empty for a new user or while the vector store is down: the clients then hide the row. */
+  async execute(userId: string, limit: number): Promise<RecommendedMovie[]> {
     try {
-      const movies = await this.recommendationEngine.getRecommendationsForUser(
-        input.userId,
-        input.limit || 10,
-      );
-      return Result.ok(movies);
+      const taste = await this.tastes.findTaste(userId);
+      const matches = taste ? await this.vectors.search(taste, limit) : [];
+      if (!matches.length) return [];
+      const movies = new Map((await this.tastes.findMovies(matches.map((m) => m.id))).map((m) => [m.id, m]));
+      return matches.flatMap(({ id }) => movies.get(id) ?? []);
     } catch (error) {
-      return Result.fail(error as Error);
+      this.logger.error(`No recommendations for ${userId}`, (error as Error).stack);
+      return [];
     }
   }
 }

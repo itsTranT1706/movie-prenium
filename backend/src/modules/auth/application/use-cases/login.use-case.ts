@@ -1,112 +1,41 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { v4 as uuidv4 } from 'uuid';
-import { Redis } from '@upstash/redis';
-import { UPSTASH_REDIS_CLIENT } from '@/shared/infrastructure/redis/upstash-redis.module';
-import { Result } from '@/shared/domain';
-import { SESSION_TTL_SECONDS } from '../../domain';
-import {
-  User,
-  USER_REPOSITORY,
-  UserRepositoryPort,
-} from '@/modules/user/domain';
-import {
-  TOKEN_SERVICE,
-  TokenServicePort,
-  PASSWORD_SERVICE,
-  PasswordServicePort,
-} from '../../domain';
-import { AppSettingsService } from '@/modules/app-settings/app-settings.service';
-import { PrismaService } from '@/shared/infrastructure/prisma/prisma.service';
-import { LoginDto } from '../dto';
+import { createHash } from 'crypto';
+import { User, USER_REPOSITORY, UserRepositoryPort } from '@/modules/user/domain';
+import { RateLimitedError, Result } from '@/shared/domain';
+import { PASSWORD_SERVICE, PasswordServicePort, RATE_LIMITER, RateLimiterPort } from '@/shared/ports';
+import { LoginDto } from '../dto/login.dto';
+import { SignIn, SignInService } from '../services/sign-in.service';
 
-export interface LoginResult {
-  user: User;
-  accessToken: string;
-  refreshToken: string;
-}
+/** Per account, on top of the per-address limit of the route. The right password clears it. */
+const ATTEMPTS = { limit: 10, windowSec: 15 * 60 };
+
+/** bcrypt of a random value: checked when the email is unknown, so both answers take equally long. */
+const NOBODY = '$2b$10$m31SL2hSSftV11LKMXyasuDAST38YDEoYyiVNDAvSokOufZGViPFG';
 
 @Injectable()
 export class LoginUseCase {
   constructor(
-    @Inject(USER_REPOSITORY)
-    private readonly userRepository: UserRepositoryPort,
-    @Inject(TOKEN_SERVICE)
-    private readonly tokenService: TokenServicePort,
-    @Inject(PASSWORD_SERVICE)
-    private readonly passwordService: PasswordServicePort,
-    @Inject(UPSTASH_REDIS_CLIENT)
-    private readonly redis: Redis,
-    private readonly prisma: PrismaService,
-    private readonly settings: AppSettingsService,
+    @Inject(USER_REPOSITORY) private readonly users: UserRepositoryPort,
+    @Inject(PASSWORD_SERVICE) private readonly passwords: PasswordServicePort,
+    private readonly signIn: SignInService,
+    @Inject(RATE_LIMITER) private readonly limiter: RateLimiterPort,
   ) {}
 
-  async execute(dto: LoginDto): Promise<Result<LoginResult>> {
-    // Find user by email
-    const user = await this.userRepository.findByEmail(dto.email);
-    if (!user) {
-      return Result.fail(new Error('Invalid credentials'));
-    }
+  async execute(dto: LoginDto): Promise<Result<SignIn & { user: User }>> {
+    // Counted before the check: parallel guesses must not all pass while the first one is still being compared.
+    const subject = createHash('sha256').update(dto.email.toLowerCase()).digest('hex');
+    const wait = await this.limiter.consume('login', subject, ATTEMPTS);
+    if (wait > 0) throw new RateLimitedError(wait, 'Bạn đăng nhập sai quá nhiều lần, hãy thử lại sau ít phút');
 
-    // Verify password
-    const isPasswordValid = await this.passwordService.compare(
-      dto.password,
-      user.password,
+    const user = await this.users.findByEmail(dto.email);
+    const matches = await this.passwords.compare(dto.password, user?.password ?? NOBODY);
+    if (!user || !matches) return Result.fail(new Error('Invalid credentials'));
+
+    await this.limiter.reset('login', subject, ATTEMPTS);
+    const tokens = await this.signIn.open(
+      { userId: user.id, email: user.email, role: user.role, tier: user.tier },
+      !!dto.rememberMe,
     );
-    if (!isPasswordValid) {
-      return Result.fail(new Error('Invalid credentials'));
-    }
-
-    const sessionId = uuidv4();
-    const payload = {
-      userId: user.id,
-      email: user.email,
-      sessionId,
-      rememberMe: !!dto.rememberMe,
-    };
-
-    // Save session in Upstash Redis (TTL = SESSION_TTL_SECONDS, 1 hour, same as the access token)
-    await this.redis.set(
-      `session:${sessionId}`,
-      JSON.stringify({
-        userId: user.id,
-        email: user.email,
-        role: user.role,
-        tier: user.tier,
-      }),
-      { ex: SESSION_TTL_SECONDS },
-    );
-
-    // Generate tokens
-    const { sessionDays } = await this.settings.get();
-    const accessToken = this.tokenService.generateAccessToken(payload);
-    const refreshToken = this.tokenService.generateRefreshToken(payload, sessionDays);
-
-    // Store refresh token in DB (allows multiple active sessions across devices)
-    const expiresAt = new Date();
-    expiresAt.setDate(expiresAt.getDate() + sessionDays);
-
-    const sevenDaysAgo = new Date();
-    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
-
-    // Clean up old tokens first to prevent database bloat
-    await this.prisma.refreshToken.deleteMany({
-      where: {
-        userId: user.id,
-        OR: [
-          { expiresAt: { lt: new Date() } },
-          { isRevoked: true, updatedAt: { lt: sevenDaysAgo } },
-        ],
-      },
-    });
-
-    await this.prisma.refreshToken.create({
-      data: {
-        token: refreshToken,
-        userId: user.id,
-        expiresAt,
-      },
-    });
-
-    return Result.ok({ user, accessToken, refreshToken });
+    return Result.ok({ user, ...tokens });
   }
 }

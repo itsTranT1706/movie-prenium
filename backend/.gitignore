@@ -1,5 +1,14 @@
 node_modules
-# Keep environment variables out of version control
-.env
+dist
+coverage
+*.tsbuildinfo
 
-/generated/prisma
+# Never commit real settings
+.env
+.env.*
+!.env.example
+
+# Local database dumps
+/data
+
+.DS_Store

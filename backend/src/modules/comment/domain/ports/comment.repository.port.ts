@@ -1,36 +1,24 @@
-import {
-  Comment,
-  CreateCommentData,
-  UpdateCommentData,
-} from '../entities/comment.entity';
-import { CommentVote, CreateVoteData } from '../entities/comment-vote.entity';
+import type { Comment, NewComment, RecentComment, VoteType } from '../entities/comment.entity';
 
-export interface ICommentRepository {
-  // Comment CRUD operations
-  create(data: CreateCommentData): Promise<Comment>;
+export interface CommentRepositoryPort {
   findById(id: string): Promise<Comment | null>;
-  findByMovieId(movieId: string): Promise<Comment[]>;
-  findRecent(limit: number): Promise<Comment[]>;
-  update(id: string, data: UpdateCommentData): Promise<Comment>;
+  /** The newest [limit] comments of a movie, which old rows name by any of [movieIds], with their replies. */
+  findByMovie(movieIds: string[], limit: number): Promise<Comment[]>;
+  countByMovie(movieIds: string[]): Promise<number>;
+  /** Replies included. */
+  findRecent(limit: number): Promise<RecentComment[]>;
+  hasPosted(userId: string, content: string, since: Date): Promise<boolean>;
+  /** Whether someone wrote the comment [threadId] or a reply to it. */
+  isInThread(userId: string, threadId: string): Promise<boolean>;
+  create(comment: NewComment): Promise<Comment>;
+  update(id: string, changes: { content?: string; isSpoiler?: boolean }): Promise<Comment>;
+  /** Replies go with it. */
   delete(id: string): Promise<void>;
-  countByMovieId(movieId: string): Promise<number>;
-
-  // Vote operations
-  createVote(data: CreateVoteData): Promise<CommentVote>;
-  findVote(userId: string, commentId: string): Promise<CommentVote | null>;
-  deleteVote(id: string): Promise<void>;
-  updateVoteCounts(commentId: string): Promise<void>;
-
-  // Spam detection queries
-  countUserCommentsInTimeWindow(
-    userId: string,
-    minutes: number,
-  ): Promise<number>;
-  findDuplicateComment(
-    userId: string,
-    content: string,
-    minutes: number,
-  ): Promise<Comment | null>;
+  /**
+   * Casts a vote, changes it, or takes it back when it is the same again. Returns the comment with its new counts, and
+   * the votes of the user before and after.
+   */
+  vote(id: string, userId: string, vote: VoteType): Promise<{ comment: Comment; before?: VoteType; after?: VoteType }>;
 }
 
 export const COMMENT_REPOSITORY = Symbol('COMMENT_REPOSITORY');

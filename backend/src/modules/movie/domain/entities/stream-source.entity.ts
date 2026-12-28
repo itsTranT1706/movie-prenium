@@ -1,7 +1,7 @@
 import { Episode } from './episode.entity';
 
 export interface StreamSourceProps {
-  provider: 'kkphim' | 'nguonc' | string;
+  provider: string;
   serverName: string; // "Vietsub #1", "Lồng Tiếng #1"
   quality: string; // "FHD", "HD"
   language: string; // "Vietsub", "Thuyết Minh", "Lồng Tiếng"

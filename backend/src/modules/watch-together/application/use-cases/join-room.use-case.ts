@@ -1,132 +1,58 @@
+import { Inject, Injectable } from '@nestjs/common';
 import {
-  Injectable,
-  Inject,
-  UnauthorizedException,
-  ForbiddenException,
-  NotFoundException,
-} from '@nestjs/common';
-import { JoinRoomDto } from '../dto/join-room.dto';
-import { Room } from '../../domain/entities/room.entity';
-import { Participant } from '../../domain/entities/participant.entity';
-import {
-  IRoomRepository,
+  Room,
   ROOM_REPOSITORY,
-} from '../../domain/ports/room.repository.port';
-import {
-  IAgoraTokenService,
-  AGORA_TOKEN_SERVICE,
-  AgoraRole,
-} from '../../domain/ports/agora-token.service.port';
-import {
-  SyncState,
-  RoomStatus,
-  RoomVisibility,
-} from '../../domain/entities/room.entity';
-import { ParticipantRole } from '@prisma/client';
-import {
-  PASSWORD_SERVICE,
-  PasswordServicePort,
-} from '@/shared/ports/password.port';
+  RoomError,
+  RoomMessage,
+  RoomParticipant,
+  RoomRepositoryPort,
+  VOICE_TOKENS,
+  VoiceTokensPort,
+} from '../../domain';
+import { RoomAccessService } from '../services/room-access.service';
 
-export interface JoinRoomResponse {
+const RECENT_MESSAGES = 50;
+
+export interface JoinedRoom {
   room: Room;
-  participant: Participant;
-  agoraToken: string;
+  participant: RoomParticipant;
+  messages: RoomMessage[];
   agoraUid: number;
-  syncState: SyncState;
-  messages: any[]; // Include previous messages here
+  agoraToken: string;
 }
 
+/** Lets someone in, or throws a RoomError saying why not. */
 @Injectable()
 export class JoinRoomUseCase {
   constructor(
-    @Inject(ROOM_REPOSITORY)
-    private readonly roomRepository: IRoomRepository,
-    @Inject(AGORA_TOKEN_SERVICE)
-    private readonly agoraTokenService: IAgoraTokenService,
-    @Inject(PASSWORD_SERVICE)
-    private readonly passwordService: PasswordServicePort,
+    @Inject(ROOM_REPOSITORY) private readonly rooms: RoomRepositoryPort,
+    @Inject(VOICE_TOKENS) private readonly voice: VoiceTokensPort,
+    private readonly access: RoomAccessService,
   ) {}
 
-  async execute(
-    userId: string,
-    dto: JoinRoomDto,
-    socketId: string,
-  ): Promise<JoinRoomResponse> {
-    const room = await this.roomRepository.findById(dto.roomId);
-    if (!room) {
-      throw new NotFoundException('Room not found');
-    }
+  async execute(roomId: string, userId: string, socketId: string, password?: string): Promise<JoinedRoom> {
+    const room = await this.rooms.find({ id: roomId });
+    if (!room) throw new RoomError('ROOM_NOT_FOUND');
+    if (room.status === 'ENDED') throw new RoomError('ROOM_ENDED');
 
-    if (room.status === RoomStatus.ENDED) {
-      throw new ForbiddenException('Room has ended');
-    }
+    const isOwner = room.ownerId === userId;
+    const seat = room.participants?.find((p) => p.userId === userId);
+    // Someone who sits in the room has given the password before.
+    if (!isOwner && !seat) await this.access.check(room, userId, password);
 
-    // Check capacity
-    if (room.currentParticipants >= room.maxParticipants) {
-      throw new ForbiddenException('Room is full');
-    }
-
-    // Owner always bypasses password
-    if (room.ownerId !== userId) {
-      if (room.visibility === RoomVisibility.PRIVATE && room.password) {
-        if (!dto.password) {
-          throw new UnauthorizedException('Password is required for this room');
-        }
-
-        const isValidPassword = await this.passwordService.compare(
-          dto.password,
-          room.password,
-        );
-        if (!isValidPassword) {
-          throw new UnauthorizedException('Invalid password');
-        }
-      }
-    }
-
-    // Generate unique Agora UID (simple timestamp based or random)
-    const agoraUid = Math.floor(Math.random() * 1000000) + 1;
-
-    // Determine role (simplified: if owner joins, become owner/moderator)
-    const role =
-      room.ownerId === userId ? ParticipantRole.OWNER : ParticipantRole.VIEWER;
-
-    // Add or update participant (repository handles upsert)
-    const participant = await this.roomRepository.addParticipant({
-      userId,
-      roomId: room.id,
-      role,
-      socketId,
-      agoraUid,
-    });
-
-    // Generate Token
-    const agoraToken = await this.agoraTokenService.generateRtcToken(
-      room.agoraChannelName,
-      agoraUid,
-      AgoraRole.PUBLISHER, // Everyone can publish for now
-    );
-
-    // Refetch room to get updated participant list
-    const updatedRoom = await this.roomRepository.findById(room.id);
-
-    if (!updatedRoom) {
-      throw new NotFoundException('Room not found after join');
-    }
-
-    // Get recent chat messages (limit 50)
-    const messages = await this.roomRepository.findMessagesByRoomId(
-      room.id,
-      50,
-    );
-
+    const role = isOwner ? 'OWNER' : (seat?.role ?? 'VIEWER');
+    const participant = await this.rooms.seat({ roomId, userId, socketId, role });
+    const [entered, messages] = await Promise.all([
+      this.rooms.find({ id: roomId }),
+      this.rooms.messages(roomId, RECENT_MESSAGES),
+    ]);
+    if (!entered) throw new RoomError('ROOM_NOT_FOUND');
     return {
-      room: updatedRoom,
+      room: entered,
       participant,
-      agoraToken,
-      agoraUid,
-      syncState: updatedRoom.syncState,
-      messages: messages.reverse(), // Send chronological order
+      messages,
+      agoraUid: participant.agoraUid,
+      agoraToken: this.voice.tokenFor(room.agoraChannelName, participant.agoraUid),
     };
   }
 }

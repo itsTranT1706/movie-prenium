@@ -1,53 +1,34 @@
-import { Injectable, Inject, Logger } from '@nestjs/common';
-import { Result } from '@/shared/domain';
+import { Inject, Injectable } from '@nestjs/common';
 import {
-  MovieDetailResult,
+  Movie,
   MOVIE_CATALOG_READER,
   MovieCatalogReaderPort,
+  STREAM_SOURCE,
   StreamSource,
+  StreamSourcePort,
 } from '../../domain';
-import { StreamingProviderRegistry } from '../../infrastructure/adapters';
-
-/** The movie is not in the catalog (yet): the sync cron has not stored it. */
-export const MOVIE_NOT_FOUND = 'Movie not found';
 
 /**
- * Get Movie Details Use Case
- *
- * Database only: the sync cron stores every field of a movie (KKPhim detail, TMDB enrichment, re-hosted images, cast), so
- * nothing about the movie is fetched or written here. Only the stream sources are read live from KKPhim, because the
- * episode list changes without the movie row changing.
+ * Movies come from the database only: the sync cron stores every field, so nothing is fetched or written here. The
+ * stream sources are read live, because the episode list changes without the movie row changing.
  */
 @Injectable()
 export class GetMovieDetailsUseCase {
-  private readonly logger = new Logger(GetMovieDetailsUseCase.name);
-
   constructor(
-    @Inject(MOVIE_CATALOG_READER)
-    private readonly reader: MovieCatalogReaderPort,
-    private readonly streamingRegistry: StreamingProviderRegistry,
+    @Inject(MOVIE_CATALOG_READER) private readonly catalog: MovieCatalogReaderPort,
+    @Inject(STREAM_SOURCE) private readonly streams: StreamSourcePort,
   ) {}
 
-  /** [identifier] is a KKPhim slug, or a TMDB id (all digits). */
-  async execute(
-    identifier: string,
-    options: { preview?: boolean } = {},
-  ): Promise<Result<MovieDetailResult | null>> {
-    try {
-      const movie = await this.reader.find(identifier);
-      if (!movie?.slug) return Result.fail(new Error(MOVIE_NOT_FOUND));
+  /** Null when the catalog does not have the movie yet. [identifier] is a slug, or a TMDB id (all digits). */
+  async movie(identifier: string): Promise<(Movie & { slug: string }) | null> {
+    const movie = await this.catalog.find(identifier);
+    return movie?.slug ? (movie as Movie & { slug: string }) : null;
+  }
 
-      let sources: StreamSource[] = [];
-      if (!options.preview) {
-        sources = await this.streamingRegistry.getMovieStreams(movie.slug, movie.mediaType).catch((e) => {
-          this.logger.warn(`Stream sources failed for ${movie.slug}: ${e.message}`);
-          return [];
-        });
-      }
-      return Result.ok({ movie, sources });
-    } catch (error) {
-      this.logger.error(`Failed to load movie ${identifier}: ${(error as Error).message}`);
-      return Result.fail(error as Error);
-    }
+  /** Sources of a stored movie, or of one known by its TMDB id only (reached through an actor's filmography). */
+  async sources(identifier: string): Promise<StreamSource[]> {
+    const movie = await this.movie(identifier);
+    if (movie) return this.streams.bySlug(movie.slug);
+    return /^\d+$/.test(identifier) ? this.streams.byTmdbId(identifier) : [];
   }
 }

@@ -1,66 +1,52 @@
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Query } from '@nestjs/common';
+import type { AuthenticatedUser } from '@/shared/infrastructure/auth/authenticated-user';
+import { CurrentUser } from '@/shared/infrastructure/auth/decorators';
+import { UserRateLimit } from '@/shared/infrastructure/rate-limit';
 import {
-  Controller,
-  Get,
-  Post,
-  Delete,
-  Body,
-  Query,
-  Param,
-  UseGuards,
-  HttpCode,
-  HttpStatus,
-  Req,
-} from '@nestjs/common';
-import { EventEmitter2 } from '@nestjs/event-emitter';
-import { JwtAuthGuard } from '@/modules/auth/infrastructure/guards/jwt-auth.guard';
-import { SearchHistoryService } from '../../application/services/search-history.service';
-import { SaveSearchHistoryDto } from '../../application/dtos/save-search-history.dto';
-import { Request } from 'express';
+  ClearSearchHistoryUseCase,
+  GetSearchHistoryUseCase,
+  GetSearchSuggestionsUseCase,
+  SaveSearchHistoryDto,
+  SaveSearchUseCase,
+  SuggestionsQuery,
+} from '../../application';
 
 @Controller('search-history')
 export class SearchHistoryController {
   constructor(
-    private readonly searchHistoryService: SearchHistoryService,
-    private readonly eventEmitter: EventEmitter2,
+    private readonly getSuggestions: GetSearchSuggestionsUseCase,
+    private readonly getHistory: GetSearchHistoryUseCase,
+    private readonly saveSearch: SaveSearchUseCase,
+    private readonly clearHistory: ClearSearchHistoryUseCase,
   ) {}
 
   @Get('suggestions')
-  async getSuggestions(@Query('q') keyword: string) {
-    return this.searchHistoryService.getSuggestions(keyword);
+  suggestions(@Query() { q }: SuggestionsQuery) {
+    return this.getSuggestions.execute(q);
   }
 
-  @UseGuards(JwtAuthGuard)
   @Get()
-  async getPersonalHistory(@Req() req: Request & { user: any }) {
-    return this.searchHistoryService.getPersonalHistory(req.user.userId);
+  list(@CurrentUser() { userId }: AuthenticatedUser) {
+    return this.getHistory.execute(userId);
   }
 
-  @UseGuards(JwtAuthGuard)
   @Post()
   @HttpCode(HttpStatus.ACCEPTED)
-  async saveSearchHistory(@Req() req: Request & { user: any }, @Body() dto: SaveSearchHistoryDto) {
-    if (dto.query && dto.query.trim()) {
-      // Bắn event để xử lý bất đồng bộ, không block API response
-      this.eventEmitter.emit('search.performed', {
-        userId: req.user.userId,
-        query: dto.query.trim(),
-        mode: dto.mode || 'normal',
-      });
-    }
+  @UserRateLimit('save-search', { limit: 30, windowSec: 60 })
+  async save(@CurrentUser() { userId }: AuthenticatedUser, @Body() dto: SaveSearchHistoryDto) {
+    await this.saveSearch.execute(userId, dto);
     return { success: true, message: 'Search event triggered' };
   }
 
-  @UseGuards(JwtAuthGuard)
   @Delete()
-  async clearAllHistory(@Req() req: Request & { user: any }) {
-    await this.searchHistoryService.clearAllHistory(req.user.userId);
+  async clear(@CurrentUser() { userId }: AuthenticatedUser) {
+    await this.clearHistory.execute(userId);
     return { success: true };
   }
 
-  @UseGuards(JwtAuthGuard)
   @Delete(':id')
-  async deleteHistoryItem(@Req() req: Request & { user: any }, @Param('id') id: string) {
-    await this.searchHistoryService.deleteHistoryItem(req.user.userId, id);
+  async remove(@CurrentUser() { userId }: AuthenticatedUser, @Param('id') id: string) {
+    await this.clearHistory.execute(userId, id);
     return { success: true };
   }
 }

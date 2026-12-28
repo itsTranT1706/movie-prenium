@@ -1,113 +1,37 @@
-import {
-  Injectable,
-  Inject,
-  BadRequestException,
-  NotFoundException,
-  ConflictException,
-  HttpStatus,
-} from '@nestjs/common';
-import {
-  ICommentRepository,
-  COMMENT_REPOSITORY,
-} from '../../domain/ports/comment.repository.port';
-import {
-  ISpamDetector,
-  SPAM_DETECTOR,
-} from '../../domain/ports/spam-detector.port';
-import { Comment } from '../../domain/entities';
-
-export interface CreateReplyInput {
-  userId: string;
-  parentId: string;
-  content: string;
-  imageUrl?: string;
-  isSpoiler?: boolean;
-  repliedToUserId?: string;
-  movieSlug?: string;
-}
-
+import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { toStoredImagePath } from '@/shared/infrastructure/cdn/cdn.util';
+import { COMMENT_REPLIED, CommentReplied } from '@/shared/domain/events/comment.events';
+import { Comment, COMMENT_REPOSITORY, CommentRepositoryPort } from '../../domain';
+import { CreateReplyDto } from '../dto/comment.dto';
+import { CommentDraftService } from '../services/comment-draft.service';
 
 @Injectable()
 export class CreateReplyUseCase {
   constructor(
-    @Inject(COMMENT_REPOSITORY)
-    private readonly commentRepository: ICommentRepository,
-    @Inject(SPAM_DETECTOR)
-    private readonly spamDetector: ISpamDetector,
-    private readonly eventEmitter: EventEmitter2,
+    @Inject(COMMENT_REPOSITORY) private readonly comments: CommentRepositoryPort,
+    private readonly drafts: CommentDraftService,
+    private readonly events: EventEmitter2,
   ) {}
 
-  async execute(input: CreateReplyInput): Promise<Comment> {
-    // Validate content
-    const trimmedContent = input.content.trim();
-    if (!trimmedContent) {
-      throw new BadRequestException('Content cannot be empty');
+  async execute(userId: string, parentId: string, dto: CreateReplyDto): Promise<Comment> {
+    const parent = await this.comments.findById(parentId);
+    if (!parent) throw new NotFoundException('Parent comment not found');
+    if (parent.parentId) {
+      throw new BadRequestException('Cannot reply to a reply. Only two levels of comments are allowed.');
     }
-
-    if (trimmedContent.length > 1000) {
-      throw new BadRequestException('Content cannot exceed 1000 characters');
-    }
-
-    // Validate parent exists
-    const parentComment = await this.commentRepository.findById(input.parentId);
-    if (!parentComment) {
-      throw new NotFoundException('Parent comment not found');
-    }
-
-    // Validate parent is not a reply (two-level constraint)
-    if (parentComment.parentId !== null) {
-      throw new BadRequestException(
-        'Cannot reply to a reply. Only two levels of comments are allowed.',
-      );
-    }
-
-    // Check rate limit
-    const rateLimitCheck = await this.spamDetector.checkRateLimit(input.userId);
-    if (!rateLimitCheck.allowed) {
-      throw new ConflictException({
-        statusCode: HttpStatus.TOO_MANY_REQUESTS,
-        message: `Rate limit exceeded. Please wait ${rateLimitCheck.waitTime} seconds before commenting again.`,
-        error: 'Too Many Requests',
-      });
-    }
-
-    // Check duplicate
-    const isDuplicate = await this.spamDetector.checkDuplicate(
-      input.userId,
-      trimmedContent,
-    );
-    if (isDuplicate) {
-      throw new ConflictException(
-        'Duplicate comment detected. Please wait before posting the same content again.',
-      );
-    }
-
-    // Create reply
-    const reply = await this.commentRepository.create({
-      userId: input.userId,
-      movieId: parentComment.movieId,
-      content: trimmedContent,
-      imageUrl: toStoredImagePath(input.imageUrl),
-      isSpoiler: input.isSpoiler ?? false,
-      parentId: input.parentId,
-      repliedToUserId: input.repliedToUserId,
-    });
-
-    // Emit event for notifications (only if not replying to self)
-    if (parentComment.userId !== input.userId) {
-      this.eventEmitter.emit('comment.reply_created', {
-        parentAuthorId: parentComment.userId,
-        replierId: input.userId,
-        movieId: parentComment.movieId,
-        content: trimmedContent,
-        repliedToUserId: input.repliedToUserId,
-        commentId: reply.id,
-        movieSlug: input.movieSlug,
-      });
-    }
-
+    const draft = await this.drafts.prepare(userId, dto);
+    // Only people of this thread can be named: a name brings a notification, which must not reach just anyone.
+    const named = dto.repliedToUserId;
+    const repliedToUserId = named && (await this.comments.isInThread(named, parentId)) ? named : undefined;
+    const reply = await this.comments.create({ ...draft, movieId: parent.movieId, parentId, repliedToUserId });
+    this.events.emit(COMMENT_REPLIED, {
+      commentId: reply.id,
+      movieId: parent.movieId,
+      content: reply.content,
+      replierId: userId,
+      parentAuthorId: parent.userId,
+      repliedToUserId,
+    } satisfies CommentReplied);
     return reply;
   }
 }

@@ -18,7 +18,7 @@ describe('parseMinutes', () => {
     expect(parseMinutes('90')).toBe(90);
   });
   it('returns null for junk and never 0', () => {
-    for (const j of ['Đang cập nhật', '?', '', null, undefined, '0 phút', 'N/A']) expect(parseMinutes(j as any)).toBeNull();
+    for (const j of ['Đang cập nhật', '?', '', null, undefined, '0 phút', 'N/A']) expect(parseMinutes(j)).toBeNull();
   });
 });
 

@@ -1,69 +1,56 @@
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
-import { PassportModule } from '@nestjs/passport';
-import { ConfigModule, ConfigService } from '@nestjs/config';
+import { ConfigService } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
-import { TOKEN_SERVICE, PASSWORD_SERVICE } from '../domain';
-import {
-  RegisterUseCase,
-  LoginUseCase,
-  RefreshTokenUseCase,
-  LogoutUseCase,
-  GetMeUseCase,
-  GetSessionUseCase,
-} from '../application';
-import { JwtTokenService } from './adapters';
-import { JwtStrategy, JwtRefreshStrategy } from './strategies';
-import { JwtAuthGuard } from './guards';
-import { RolesGuard } from '@/shared/infrastructure/auth/guards';
-import { AuthController } from './controllers';
+import { JwtModule, JwtSignOptions } from '@nestjs/jwt';
+import { PassportModule } from '@nestjs/passport';
 import { UserModule } from '@/modules/user/infrastructure/user.module';
-import { PrismaModule } from '@/shared/infrastructure/prisma/prisma.module';
-import { resolveJwtSecret } from '@/shared/infrastructure/auth/jwt-secrets';
+import { RolesGuard } from '@/shared/infrastructure/auth/guards';
+import { JWT_ALGORITHM, resolveJwtSecret } from '@/shared/infrastructure/auth/jwt-secrets';
+import {
+  GetSessionUseCase,
+  LoginUseCase,
+  LogoutUseCase,
+  RefreshTokenUseCase,
+  RegisterUseCase,
+  SignInService,
+} from '../application';
+import { REFRESH_TOKEN_REPOSITORY, TOKEN_SERVICE } from '../domain';
+import { PrismaRefreshTokenRepository } from './adapters/prisma-refresh-token.repository';
+import { JwtTokenService } from './adapters/jwt-token.service';
+import { AuthController } from './controllers/auth.controller';
+import { JwtAuthGuard } from './guards/jwt-auth.guard';
+import { JwtStrategy } from './strategies/jwt.strategy';
 
 @Module({
   imports: [
     UserModule,
-    PrismaModule,
     PassportModule.register({ defaultStrategy: 'jwt' }),
     JwtModule.registerAsync({
-      imports: [ConfigModule],
       inject: [ConfigService],
-      useFactory: (configService: ConfigService) => ({
-        secret: resolveJwtSecret(configService, 'JWT_SECRET'),
+      useFactory: (config: ConfigService) => ({
+        secret: resolveJwtSecret(config, 'JWT_SECRET'),
         signOptions: {
-          expiresIn: configService.get<string>('JWT_EXPIRES_IN', '15m') as any,
+          algorithm: JWT_ALGORITHM,
+          expiresIn: config.get<string>('JWT_EXPIRES_IN', '1h') as JwtSignOptions['expiresIn'],
         },
       }),
     }),
   ],
   controllers: [AuthController],
   providers: [
-    // Use Cases
+    SignInService,
     RegisterUseCase,
     LoginUseCase,
     RefreshTokenUseCase,
     LogoutUseCase,
-    GetMeUseCase,
     GetSessionUseCase,
-    // Strategies
     JwtStrategy,
-    JwtRefreshStrategy,
-    // Service bindings (Port -> Adapter)
-    {
-      provide: TOKEN_SERVICE,
-      useClass: JwtTokenService,
-    },
-    // Global JWT guard — all routes protected by default; use @Public() to opt out
-    {
-      provide: APP_GUARD,
-      useClass: JwtAuthGuard,
-    },
-    {
-      provide: APP_GUARD,
-      useClass: RolesGuard,
-    },
+    { provide: TOKEN_SERVICE, useClass: JwtTokenService },
+    { provide: REFRESH_TOKEN_REPOSITORY, useClass: PrismaRefreshTokenRepository },
+    // Every route needs a session unless it is marked @Public(); roles are checked after that.
+    { provide: APP_GUARD, useClass: JwtAuthGuard },
+    { provide: APP_GUARD, useClass: RolesGuard },
   ],
-  exports: [TOKEN_SERVICE, JwtStrategy],
+  exports: [TOKEN_SERVICE],
 })
 export class AuthModule {}

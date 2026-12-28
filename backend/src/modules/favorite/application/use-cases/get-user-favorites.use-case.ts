@@ -1,24 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { Result } from '@/shared/domain';
-import {
-  Favorite,
-  FAVORITE_REPOSITORY,
-  FavoriteRepositoryPort,
-} from '../../domain';
-
-export interface GetUserFavoritesInput {
-  userId: string;
-}
+import { FAVORITE_REPOSITORY, FavoriteRepositoryPort, FavoriteWithMovie } from '../../domain';
 
 @Injectable()
 export class GetUserFavoritesUseCase {
-  constructor(
-    @Inject(FAVORITE_REPOSITORY)
-    private readonly favoriteRepository: FavoriteRepositoryPort,
-  ) {}
+  constructor(@Inject(FAVORITE_REPOSITORY) private readonly favorites: FavoriteRepositoryPort) {}
 
-  async execute(input: GetUserFavoritesInput): Promise<Result<Favorite[]>> {
-    const favorites = await this.favoriteRepository.findByUserId(input.userId);
-    return Result.ok(favorites);
+  execute(userId: string): Promise<FavoriteWithMovie[]> {
+    return this.favorites.findByUser(userId);
   }
 }

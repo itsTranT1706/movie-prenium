@@ -1,2 +1,2 @@
-export * from './curated-movie.entity';
-export * from './curated-movie.repository.port';
+export * from './entities/curated-movie.entity';
+export * from './ports/curated-movie.repository.port';

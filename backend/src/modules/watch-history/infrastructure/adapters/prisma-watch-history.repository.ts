@@ -1,209 +1,43 @@
-import { Injectable, Inject, Optional } from '@nestjs/common';
-import { PrismaService } from '@/shared/infrastructure/prisma/prisma.service';
-import { EXCLUSIVE_SELECT, VISIBLE_MOVIE } from '@/shared/infrastructure/prisma/visible-movie';
-import { WatchHistory, WatchHistoryRepository } from '../../domain';
-import { Redis } from '@upstash/redis';
-import { UPSTASH_REDIS_CLIENT } from '@/shared/infrastructure/redis/upstash-redis.module';
-import { ViewEventService } from '@/modules/analytics/view-event.service';
-import { ClientPlatform } from '@/modules/analytics/client-platform';
-import * as dayjs from 'dayjs';
-import * as isoWeek from 'dayjs/plugin/isoWeek';
-
-dayjs.extend(isoWeek);
+import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { randomUUID } from 'crypto';
+import { PrismaService } from '@/shared/infrastructure/prisma';
+import { MOVIE_CARD_SELECT, toMovieCard } from '@/shared/infrastructure/prisma/movie-card.select';
+import { EXCLUSIVE_SELECT, isExclusiveRow, VISIBLE_MOVIE } from '@/shared/infrastructure/prisma/visible-movie';
+import {
+  AbandonedMovie,
+  HistoryEntry,
+  MovieState,
+  OpenedEpisode,
+  Progress,
+  UnfinishedEntry,
+  WatchEntry,
+  WatchHistoryRepositoryPort,
+} from '../../domain';
 
 @Injectable()
-export class PrismaWatchHistoryRepository implements WatchHistoryRepository {
-  constructor(
-    private readonly prisma: PrismaService,
-    @Optional() @Inject(UPSTASH_REDIS_CLIENT) private readonly redis?: Redis,
-    @Optional() private readonly viewEvents?: ViewEventService,
-  ) {}
+export class PrismaWatchHistoryRepository implements WatchHistoryRepositoryPort {
+  constructor(private readonly prisma: PrismaService) {}
 
-  async addOrUpdate(
-    userId: string,
-    movieId: string,
-    episodeNumber?: number,
-    serverName?: string,
-    movieData?: any,
-    serverDisplayName?: string,
-    platform: ClientPlatform = 'unknown',
-  ): Promise<WatchHistory> {
-    const episodeNum = episodeNumber !== undefined ? episodeNumber : null;
-
-    console.log('💾 [Repository] Upserting watch history:', {
-      userId,
-      movieId,
-      episodeNumber: episodeNum,
-      serverName,
-      serverDisplayName,
-      hasMovieData: !!movieData,
-    });
-
-    try {
-      let cleanSlug = movieId;
-      if (movieId.includes('.tmdb.')) {
-        cleanSlug = movieId.split('.tmdb.')[0];
-      } else if (movieId.includes('.')) {
-        cleanSlug = movieId.split('.')[0];
-      }
-
-      // Check if movie exists (resilient lookup to prevent duplicates)
-      const movieExists = await this.prisma.movie.findFirst({
-        where: {
-          OR: [
-            { id: movieId },
-            { slug: movieId },
-            { externalId: movieId },
-            { slug: cleanSlug },
-            { externalId: cleanSlug },
-          ],
-        },
-      });
-
-      if (!movieExists) {
-        console.error(
-          '❌ [Repository] Movie still not found after all attempts:',
-          {
-            movieId,
-            hadMovieData: !!movieData,
-            externalId: movieData?.externalId,
-          },
-        );
-        throw new Error(`Movie ${movieId} not found`);
-      }
-
-      // Movie rows are written by the sync cron only; never create one from client-supplied movieData.
-      const actualMovieId = movieExists.id;
-      console.log('✅ [Repository] Using movie id:', actualMovieId);
-
-      // Check if this is the first time the user watches this movie
-      const existingHistory = await this.prisma.watchHistory.findUnique({
-        where: {
-          userId_movieId: {
-            userId,
-            movieId: actualMovieId,
-          },
-        },
-      });
-
-      let data;
-      try {
-        data = await this.prisma.watchHistory.upsert({
-          where: {
-            userId_movieId: {
-              userId,
-              movieId: actualMovieId,
-            },
-          },
-          update: {
-            episodeNumber: episodeNum as any,
-            lastWatchedAt: new Date(),
-            completed: false,
-            serverName: serverName || undefined,
-            serverDisplayName: serverDisplayName || undefined,
-          },
-          create: {
-            userId,
-            movieId: actualMovieId,
-            episodeNumber: episodeNum as any,
-            lastWatchedAt: new Date(),
-            firstWatchedAt: new Date(),
-            completed: false,
-            serverName: serverName || null,
-            serverDisplayName: serverDisplayName || null,
-          },
-          include: {
-            movie: true,
-          },
-        });
-      } catch (error: any) {
-        if (error?.code === 'P2002') {
-          console.warn(
-            '⚠️ [Repository] Upsert hit unique constraint race condition. Retrying with update.',
-          );
-          data = await this.prisma.watchHistory.update({
-            where: {
-              userId_movieId: {
-                userId,
-                movieId: actualMovieId,
-              },
-            },
-            data: {
-              episodeNumber: episodeNum as any,
-              lastWatchedAt: new Date(),
-              completed: false,
-              serverName: serverName || undefined,
-              serverDisplayName: serverDisplayName || undefined,
-            },
-            include: {
-              movie: true,
-            },
-          });
-        } else {
-          throw error;
-        }
-      }
-
-      // If it's a new history record, OR a different episode is being watched, increment view in Redis
-      const isNewView =
-        !existingHistory ||
-        existingHistory.episodeNumber !== (episodeNum as any);
-      if (isNewView) {
-        await this.viewEvents?.record({ userId, movieId: actualMovieId, episodeNumber: episodeNum, platform });
-      }
-      if (isNewView && this.redis) {
-        try {
-          // Increment total view count buffer
-          await this.redis.incr(`movie:views:${actualMovieId}`);
-
-          // Leaderboard logic using ZSET
-          const now = dayjs();
-          const dailyKey = `leaderboard:daily:${now.format('YYYY-MM-DD')}`;
-          const weeklyKey = `leaderboard:weekly:${now.format('YYYY-[W]WW')}`;
-          const monthlyKey = `leaderboard:monthly:${now.format('YYYY-MM')}`;
-
-          const pipeline = this.redis.pipeline();
-
-          // Increment scores in ZSETs
-          pipeline.zincrby(dailyKey, 1, actualMovieId);
-          pipeline.zincrby(weeklyKey, 1, actualMovieId);
-          pipeline.zincrby(monthlyKey, 1, actualMovieId);
-
-          // Set expiry so Redis doesn't grow infinitely
-          // Daily expires in 7 days (604800s)
-          // Weekly expires in 4 weeks (2419200s)
-          // Monthly expires in 12 weeks (~3 months, 7257600s)
-          pipeline.expire(dailyKey, 604800);
-          pipeline.expire(weeklyKey, 2419200);
-          pipeline.expire(monthlyKey, 7257600);
-
-          await pipeline.exec();
-
-          console.log(
-            `👁️ [Repository] Incremented view for movie ${actualMovieId} and updated leaderboards`,
-          );
-        } catch (redisError) {
-          console.error(
-            `❌ [Repository] Failed to increment view in Redis for movie ${actualMovieId}:`,
-            redisError,
-          );
-        }
-      }
-
-      return this.toDomain(data);
-    } catch (error) {
-      console.error('❌ [Repository] addOrUpdate error:', error);
-      throw error;
-    }
+  async findEpisode(userId: string, movieId: string): Promise<number | null | undefined> {
+    const where = { userId_movieId: { userId, movieId } };
+    return (await this.prisma.watchHistory.findUnique({ where, select: { episodeNumber: true } }))?.episodeNumber;
   }
 
-  async getContinueWatching(userId: string, limit = 20): Promise<any[]> {
-    const data = await this.prisma.watchHistory.findMany({
-      where: {
-        userId,
-        completed: false,
-        movie: VISIBLE_MOVIE,
-      },
+  open({ userId, movieId, ...opened }: OpenedEpisode): Promise<WatchEntry> {
+    const watched = { ...opened, lastWatchedAt: new Date(), completed: false };
+    return this.prisma.watchHistory.upsert({
+      where: { userId_movieId: { userId, movieId } },
+      update: watched,
+      create: { userId, movieId, ...watched },
+    });
+  }
+
+  async findUnfinished(userId: string, take: number): Promise<UnfinishedEntry[]> {
+    const rows = await this.prisma.watchHistory.findMany({
+      where: { userId, completed: false, movie: VISIBLE_MOVIE },
+      orderBy: { lastWatchedAt: 'desc' },
+      take,
       select: {
         id: true,
         episodeNumber: true,
@@ -226,73 +60,97 @@ export class PrismaWatchHistoryRepository implements WatchHistoryRepository {
           },
         },
       },
-      orderBy: {
-        lastWatchedAt: 'desc',
-      },
-      take: limit,
     });
-
-    return data;
+    return rows.map(({ movie: { exclusive, ...movie }, ...entry }) => ({
+      ...entry,
+      movie: { ...movie, isExclusive: isExclusiveRow({ exclusive }) },
+    }));
   }
 
-  async getHistory(userId: string, limit = 20, offset = 0): Promise<any[]> {
-    const data = await this.prisma.watchHistory.findMany({
-      where: {
-        userId,
-        movie: VISIBLE_MOVIE,
-      },
+  async findByUser(userId: string, take: number, skip: number): Promise<HistoryEntry[]> {
+    const rows = await this.prisma.watchHistory.findMany({
+      where: { userId, movie: VISIBLE_MOVIE },
+      orderBy: { lastWatchedAt: 'desc' },
+      take,
+      skip,
       include: {
-        movie: { include: EXCLUSIVE_SELECT },
+        movie: { select: { ...MOVIE_CARD_SELECT, provider: true, status: true, viewCount: true, year: true } },
       },
-      orderBy: {
-        lastWatchedAt: 'desc',
-      },
-      take: limit,
-      skip: offset,
     });
-
-    // Return raw data with movie included
-    return data;
+    return rows.map(({ movie, ...entry }) => ({ ...entry, movie: toMovieCard(movie) }));
   }
 
-  async remove(
-    userId: string,
-    movieId: string,
-    episodeNumber?: number,
-  ): Promise<void> {
-    // If no episodeNumber specified, remove ALL episodes for this movie
-    if (episodeNumber === undefined) {
-      await this.prisma.watchHistory.deleteMany({
-        where: {
-          userId,
-          movieId,
-        },
-      });
-    } else {
-      // Remove specific episode only - since we only store one record per movie,
-      // we delete by userId_movieId if it matches the episodeNumber
-      await this.prisma.watchHistory.deleteMany({
-        where: {
-          userId,
-          movieId,
-          episodeNumber,
-        },
-      });
-    }
+  async findEpisodes(userId: string, movieId: string, episodeNumber?: number): Promise<(number | null)[]> {
+    const where = { userId, movieId, episodeNumber };
+    const entries = await this.prisma.watchHistory.findMany({ where, select: { episodeNumber: true } });
+    return entries.map((entry) => entry.episodeNumber);
   }
 
-  private toDomain(data: any): WatchHistory {
-    return WatchHistory.create(data.id, {
-      userId: data.userId,
-      movieId: data.movieId,
-      episodeNumber: data.episodeNumber ?? undefined,
-      serverName: data.serverName ?? undefined,
-      serverDisplayName: data.serverDisplayName ?? undefined,
-      firstWatchedAt: data.firstWatchedAt,
-      lastWatchedAt: data.lastWatchedAt,
-      completed: data.completed,
-      watchedTime: data.watchedTime ?? 0,
-      duration: data.duration ?? 0,
+  async delete(userId: string, movieId: string, episodeNumber?: number): Promise<void> {
+    await this.prisma.watchHistory.deleteMany({ where: { userId, movieId, episodeNumber } });
+  }
+
+  async findMovieStates(movieIds: string[]): Promise<Map<string, MovieState>> {
+    if (!movieIds.length) return new Map();
+    const movies = await this.prisma.movie.findMany({
+      where: { id: { in: movieIds } },
+      select: { id: true, slug: true, mediaType: true, status: true },
     });
+    const shows = movies.flatMap(({ mediaType, slug }) => (mediaType === 'TV' && slug ? [slug] : []));
+    const states = shows.length
+      ? await this.prisma.movieSyncState.findMany({
+          where: { movieSlug: { in: shows } },
+          select: { movieSlug: true, latestEpisode: true },
+        })
+      : [];
+    const latest = new Map(states.map((s) => [s.movieSlug, s.latestEpisode]));
+    return new Map(
+      movies.map(({ id, slug, mediaType, status }) => [
+        id,
+        { mediaType, status, latestEpisode: (slug && latest.get(slug)) || null },
+      ]),
+    );
+  }
+
+  async saveProgress(items: (Progress & { completed: boolean })[]): Promise<void> {
+    const rows = items.map(
+      (item) =>
+        Prisma.sql`(${randomUUID()}::text, ${item.userId}::text, ${item.movieId}::text, ${item.episodeNumber}::int, ${item.completed}::boolean, ${item.watchedTime}::float8, ${item.duration}::float8, ${new Date(item.lastWatchedAt)}::timestamp, ${item.serverName}::text, ${item.serverDisplayName}::text)`,
+    );
+    // Without the joins the foreign key of one deleted account or movie would refuse the whole statement, and with it
+    // the progress of everyone else in the batch.
+    await this.prisma.$executeRaw`
+      INSERT INTO public.watch_history
+        ("id", "userId", "movieId", "episodeNumber", "completed", "watchedTime", "duration", "firstWatchedAt", "lastWatchedAt", "serverName", "serverDisplayName")
+      SELECT v.id, v.user_id, v.movie_id, v.episode, v.completed, v.watched, v.duration, v.at, v.at, v.server, v.server_label
+      FROM (VALUES ${Prisma.join(rows)})
+        AS v (id, user_id, movie_id, episode, completed, watched, duration, at, server, server_label)
+      JOIN public.users u ON u.id = v.user_id
+      JOIN public.movies m ON m.id = v.movie_id
+      ON CONFLICT ("userId", "movieId") DO UPDATE SET
+        "episodeNumber" = EXCLUDED."episodeNumber",
+        "watchedTime" = EXCLUDED."watchedTime",
+        "duration" = EXCLUDED."duration",
+        "completed" = EXCLUDED."completed",
+        "lastWatchedAt" = EXCLUDED."lastWatchedAt",
+        "serverName" = COALESCE(EXCLUDED."serverName", watch_history."serverName"),
+        "serverDisplayName" = COALESCE(EXCLUDED."serverDisplayName", watch_history."serverDisplayName")`;
+  }
+
+  async findAbandoned(from: Date, to: Date): Promise<AbandonedMovie[]> {
+    const [unfinished, reminders] = await Promise.all([
+      this.prisma.watchHistory.findMany({
+        where: { completed: false, lastWatchedAt: { gte: from, lt: to } },
+        select: { userId: true, movieId: true, movie: { select: { title: true, slug: true } } },
+      }),
+      this.prisma.notification.findMany({
+        where: { type: 'WATCH_REMINDER', createdAt: { gte: from } },
+        select: { userId: true, data: true },
+      }),
+    ]);
+    const reminded = new Set(reminders.map((r) => `${r.userId}:${(r.data as { movieId?: string } | null)?.movieId}`));
+    return unfinished
+      .filter(({ userId, movieId }) => !reminded.has(`${userId}:${movieId}`))
+      .map(({ userId, movieId, movie }) => ({ userId, movieId, ...movie }));
   }
 }

@@ -1,248 +1,145 @@
 import { Injectable } from '@nestjs/common';
-import { PrismaService } from '@/shared/infrastructure/prisma/prisma.service';
-import { ReviewRepositoryPort } from '../../domain/ports/review.repository.port';
-import { ReviewPost } from '../../domain/entities/review-post.entity';
-import { ReviewCategory } from '../../domain/entities/review-category.entity';
-import { ReviewSection } from '../../domain/entities/review-section.entity';
+import { Prisma } from '@prisma/client';
+import { AppError } from '@/shared/domain';
+import { PrismaService } from '@/shared/infrastructure/prisma';
+import {
+  NewReviewCategory,
+  NewReviewPost,
+  NewReviewSection,
+  ReviewCategory,
+  ReviewCategoryChanges,
+  ReviewPostChanges,
+  ReviewPostDetails,
+  ReviewRepositoryPort,
+  ReviewSection,
+  ReviewSectionChanges,
+} from '../../domain';
+
+const DETAILS = { categories: true, section: true } satisfies Prisma.ReviewPostInclude;
+const NEWEST_FIRST = { createdAt: 'desc' } as const;
+const PUBLISHED_POSTS = { posts: { where: { status: 'PUBLISHED' }, orderBy: NEWEST_FIRST } } as const;
 
 @Injectable()
 export class PrismaReviewRepository implements ReviewRepositoryPort {
   constructor(private readonly prisma: PrismaService) {}
 
-  async findById(id: string): Promise<ReviewPost | null> {
-    const post = await this.prisma.reviewPost.findUnique({
-      where: { id },
-      include: { categories: true, section: true },
-    });
-    return post ? ReviewPost.create(post.id, post) : null;
+  findPosts(): Promise<ReviewPostDetails[]> {
+    return this.prisma.reviewPost.findMany({ include: DETAILS, orderBy: NEWEST_FIRST });
   }
 
-  async findBySlug(slug: string): Promise<ReviewPost | null> {
-    const post = await this.prisma.reviewPost.findUnique({
-      where: { slug },
-      include: { categories: true, section: true },
-    });
-    return post ? ReviewPost.create(post.id, post) : null;
-  }
-
-  async findAll(): Promise<ReviewPost[]> {
-    const posts = await this.prisma.reviewPost.findMany({
-      include: { categories: true, section: true },
-      orderBy: { createdAt: 'desc' },
-    });
-    return posts.map((post) => ReviewPost.create(post.id, post));
-  }
-
-  async findByCategory(
-    categorySlug: string,
-    options: { page: number; limit: number },
-  ): Promise<{ posts: ReviewPost[]; total: number }> {
-    const { page, limit } = options;
-    const skip = (page - 1) * limit;
-
+  async findPublishedByCategory(slug: string, page: number, limit: number) {
+    const where = { categories: { some: { slug } }, status: 'PUBLISHED' } satisfies Prisma.ReviewPostWhereInput;
     const [posts, total] = await Promise.all([
       this.prisma.reviewPost.findMany({
-        where: {
-          categories: {
-            some: { slug: categorySlug },
-          },
-          status: 'PUBLISHED',
-        },
-        include: { categories: true, section: true },
-        orderBy: { createdAt: 'desc' },
-        skip,
+        where,
+        include: DETAILS,
+        orderBy: NEWEST_FIRST,
+        skip: (page - 1) * limit,
         take: limit,
       }),
-      this.prisma.reviewPost.count({
-        where: {
-          categories: {
-            some: { slug: categorySlug },
-          },
-          status: 'PUBLISHED',
-        },
-      }),
+      this.prisma.reviewPost.count({ where }),
     ]);
-
-    return {
-      posts: posts.map((post) => ReviewPost.create(post.id, post)),
-      total,
-    };
+    return { posts, total };
   }
 
-  async findFeatured(limit: number): Promise<ReviewPost[]> {
-    const posts = await this.prisma.reviewPost.findMany({
-      where: { isFeatured: true, status: 'PUBLISHED' },
-      include: { categories: true, section: true },
-      orderBy: { createdAt: 'desc' },
-      take: limit,
+  findPublishedBySlug(slug: string): Promise<ReviewPostDetails | null> {
+    return this.prisma.reviewPost.findUnique({ where: { slug, status: 'PUBLISHED' }, include: DETAILS });
+  }
+
+  async isPostSlugTaken(slug: string, exceptId?: string): Promise<boolean> {
+    return (await this.prisma.reviewPost.count({ where: { slug, id: { not: exceptId } } })) > 0;
+  }
+
+  createPost({ categoryIds = [], ...post }: NewReviewPost): Promise<ReviewPostDetails> {
+    const categories = { connect: categoryIds.map((id) => ({ id })) };
+    return explained(this.prisma.reviewPost.create({ data: { ...post, categories }, include: DETAILS }));
+  }
+
+  updatePost(id: string, { categoryIds, ...changes }: ReviewPostChanges): Promise<ReviewPostDetails | null> {
+    const categories = categoryIds && { set: categoryIds.map((categoryId) => ({ id: categoryId })) };
+    const data = { ...changes, categories };
+    return orNull(this.prisma.reviewPost.update({ where: { id }, data, include: DETAILS }));
+  }
+
+  findCategories(): Promise<ReviewCategory[]> {
+    return this.prisma.reviewCategory.findMany({ orderBy: { order: 'asc' } });
+  }
+
+  findCategoryBySlug(slug: string): Promise<ReviewCategory | null> {
+    return this.prisma.reviewCategory.findUnique({ where: { slug } });
+  }
+
+  createCategory(data: NewReviewCategory): Promise<ReviewCategory> {
+    return explained(this.prisma.reviewCategory.create({ data }));
+  }
+
+  updateCategory(id: string, data: ReviewCategoryChanges): Promise<ReviewCategory | null> {
+    return orNull(this.prisma.reviewCategory.update({ where: { id }, data }));
+  }
+
+  async deleteCategory(id: string): Promise<boolean> {
+    return (await this.prisma.reviewCategory.deleteMany({ where: { id } })).count > 0;
+  }
+
+  findSections(
+    categorySlug: string | undefined,
+    { publishedOnly }: { publishedOnly: boolean },
+  ): Promise<ReviewSection[]> {
+    const where = { category: { slug: categorySlug } };
+    const orderBy = { order: 'asc' } as const;
+    return publishedOnly
+      ? this.prisma.reviewSection.findMany({ where: { ...where, isActive: true }, include: PUBLISHED_POSTS, orderBy })
+      : this.prisma.reviewSection.findMany({
+          where,
+          include: { category: true, posts: { orderBy: NEWEST_FIRST } },
+          orderBy,
+        });
+  }
+
+  findSection(idOrSlug: string): Promise<ReviewSection | null> {
+    return this.prisma.reviewSection.findFirst({
+      where: { OR: [{ id: idOrSlug }, { slug: idOrSlug }] },
+      include: PUBLISHED_POSTS,
     });
-    return posts.map((post) => ReviewPost.create(post.id, post));
   }
 
-  async save(entity: ReviewPost, categoryIds?: string[]): Promise<ReviewPost> {
-    const { createdAt, updatedAt, ...data } = entity.getProps();
-    const post = await this.prisma.reviewPost.upsert({
-      where: { id: entity.id },
-      update: {
-        ...data,
-        categories: categoryIds
-          ? {
-              set: categoryIds.map((id) => ({ id })),
-            }
-          : undefined,
-      } as any,
-      create: {
-        ...data,
-        id: entity.id,
-        categories: categoryIds
-          ? {
-              connect: categoryIds.map((id) => ({ id })),
-            }
-          : undefined,
-      } as any,
-      include: { categories: true, section: true },
-    });
-    return ReviewPost.create(post.id, post);
+  createSection(data: NewReviewSection): Promise<ReviewSection> {
+    return explained(this.prisma.reviewSection.create({ data }));
   }
 
-  async delete(id: string): Promise<void> {
-    await this.prisma.reviewPost.delete({ where: { id } });
+  updateSection(id: string, data: ReviewSectionChanges): Promise<ReviewSection | null> {
+    return orNull(this.prisma.reviewSection.update({ where: { id }, data }));
   }
 
-  async exists(id: string): Promise<boolean> {
-    const count = await this.prisma.reviewPost.count({ where: { id } });
-    return count > 0;
+  async deleteSection(id: string): Promise<boolean> {
+    return (await this.prisma.reviewSection.deleteMany({ where: { id } })).count > 0;
   }
 
-  // Category Implementations
-  async findAllCategories(): Promise<ReviewCategory[]> {
-    const categories = await this.prisma.reviewCategory.findMany({
-      orderBy: { order: 'asc' },
-    });
-    return categories.map((cat) => ReviewCategory.create(cat.id, cat));
-  }
-
-  async findCategoryBySlug(slug: string): Promise<ReviewCategory | null> {
-    const cat = await this.prisma.reviewCategory.findUnique({
-      where: { slug },
-    });
-    return cat ? ReviewCategory.create(cat.id, cat) : null;
-  }
-
-  async saveCategory(category: ReviewCategory): Promise<ReviewCategory> {
-    const { createdAt, updatedAt, ...data } = category.getProps();
-    const cat = await this.prisma.reviewCategory.upsert({
-      where: { id: category.id },
-      update: data as any,
-      create: {
-        ...data,
-        id: category.id,
-      } as any,
-    });
-    return ReviewCategory.create(cat.id, cat);
-  }
-
-  async deleteCategory(id: string): Promise<void> {
-    await this.prisma.reviewCategory.delete({ where: { id } });
-  }
-
-  // Section Implementations
-  async findAllSections(categorySlug?: string): Promise<ReviewSection[]> {
-    const sections = await this.prisma.reviewSection.findMany({
-      where: categorySlug ? { category: { slug: categorySlug } } : undefined,
-      orderBy: { order: 'asc' },
-      include: {
-        category: true,
-        posts: {
-          orderBy: { createdAt: 'desc' },
-        },
-      },
-    });
-    return sections.map((s) => ReviewSection.create(s.id, s));
-  }
-
-  async findSectionBySlug(
-    categoryId: string,
-    slug: string,
-  ): Promise<ReviewSection | null> {
-    if (!categoryId) {
-      const section = await this.prisma.reviewSection.findFirst({
-        where: { slug },
-        include: {
-          posts: {
-            where: { status: 'PUBLISHED' },
-            orderBy: { createdAt: 'desc' },
-          },
-        },
-      });
-      return section ? ReviewSection.create(section.id, section) : null;
-    }
-    const section = await this.prisma.reviewSection.findUnique({
-      where: { categoryId_slug: { categoryId, slug } },
-      include: {
-        posts: {
-          where: { status: 'PUBLISHED' },
-          orderBy: { createdAt: 'desc' },
-        },
-      },
-    });
-    return section ? ReviewSection.create(section.id, section) : null;
-  }
-
-  async findSectionById(id: string): Promise<ReviewSection | null> {
-    const section = await this.prisma.reviewSection.findUnique({
-      where: { id },
-      include: {
-        posts: {
-          where: { status: 'PUBLISHED' },
-          orderBy: { createdAt: 'desc' },
-        },
-      },
-    });
-    return section ? ReviewSection.create(section.id, section) : null;
-  }
-
-  async saveSection(section: ReviewSection): Promise<ReviewSection> {
-    const { createdAt, updatedAt, ...data } = section.getProps();
-    const s = await this.prisma.reviewSection.upsert({
-      where: { id: section.id },
-      update: data as any,
-      create: { ...data, id: section.id } as any,
-    });
-    return ReviewSection.create(s.id, s);
-  }
-
-  async deleteSection(id: string): Promise<void> {
-    await this.prisma.reviewSection.delete({ where: { id } });
-  }
-
-  async updateSectionsOrder(
-    orders: { id: string; order: number }[],
-  ): Promise<void> {
+  async updateSectionsOrder(orders: { id: string; order: number }[]): Promise<void> {
     await this.prisma.$transaction(
-      orders.map((o) =>
-        this.prisma.reviewSection.update({
-          where: { id: o.id },
-          data: { order: o.order },
-        }),
-      ),
+      orders.map(({ id, order }) => this.prisma.reviewSection.updateMany({ where: { id }, data: { order } })),
     );
   }
+}
 
-  async findSectionsWithPosts(categorySlug: string): Promise<ReviewSection[]> {
-    const sections = await this.prisma.reviewSection.findMany({
-      where: {
-        category: { slug: categorySlug },
-        isActive: true,
-      },
-      include: {
-        posts: {
-          where: { status: 'PUBLISHED' },
-          orderBy: { createdAt: 'desc' },
-        },
-      },
-      orderBy: { order: 'asc' },
-    });
-    return sections.map((s) => ReviewSection.create(s.id, s));
+const codeOf = (error: unknown) => (error as { code?: string }).code;
+
+async function explained<T>(write: Promise<T>): Promise<T> {
+  try {
+    return await write;
+  } catch (error) {
+    if (codeOf(error) === 'P2002') throw new AppError(400, 'NAME_TAKEN', 'Tên này đã được dùng');
+    if (codeOf(error) === 'P2025') throw new AppError(400, 'CATEGORY_NOT_FOUND', 'Chuyên mục không tồn tại');
+    throw error;
+  }
+}
+
+/** Null when the row itself is missing. */
+async function orNull<T>(write: Promise<T>): Promise<T | null> {
+  try {
+    return await explained(write);
+  } catch (error) {
+    if (error instanceof AppError && error.code === 'CATEGORY_NOT_FOUND') return null;
+    throw error;
   }
 }

@@ -1,17 +1,12 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { Result } from '@/shared/domain';
-import { PrismaService } from '@/shared/infrastructure/prisma';
+import { SKIP_INTRO_REPOSITORY, SkipIntroRepositoryPort } from '../../domain';
 
 @Injectable()
 export class DeleteSkipIntroUseCase {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(@Inject(SKIP_INTRO_REPOSITORY) private readonly entries: SkipIntroRepositoryPort) {}
 
   async execute(id: string): Promise<Result<void>> {
-    const existing = await this.prisma.skipIntro.findUnique({ where: { id } });
-    if (!existing) {
-      return Result.fail(new Error('Không tìm thấy'));
-    }
-    await this.prisma.skipIntro.delete({ where: { id } });
-    return Result.ok(undefined);
+    return (await this.entries.delete(id)) ? Result.ok() : Result.fail(new Error('Không tìm thấy'));
   }
 }

@@ -1,4 +1,10 @@
-export interface FetchOpts { retries?: number; timeoutMs?: number; baseDelayMs?: number; fetchImpl?: typeof fetch; sleep?: (ms: number) => Promise<void> }
+export interface FetchOpts {
+  retries?: number;
+  timeoutMs?: number;
+  baseDelayMs?: number;
+  fetchImpl?: typeof fetch;
+  sleep?: (ms: number) => Promise<void>;
+}
 const defaultSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 export async function fetchJson<T>(url: string, o: FetchOpts = {}): Promise<T | null> {
@@ -7,7 +13,10 @@ export async function fetchJson<T>(url: string, o: FetchOpts = {}): Promise<T | 
   for (let attempt = 0; attempt <= retries; attempt++) {
     let delay = baseDelayMs * 2 ** attempt;
     try {
-      const r = await fetchImpl(url, { signal: AbortSignal.timeout(timeoutMs), headers: { accept: 'application/json' } });
+      const r = await fetchImpl(url, {
+        signal: AbortSignal.timeout(timeoutMs),
+        headers: { accept: 'application/json' },
+      });
       if (r.status === 404) return null;
       if (r.ok) return (await r.json()) as T;
       if (r.status === 429 || r.status >= 500) {
@@ -28,7 +37,11 @@ export async function fetchJson<T>(url: string, o: FetchOpts = {}): Promise<T | 
 
 export class RateLimiter {
   private next = 0;
-  constructor(private readonly ratePerSec: number, private readonly now: () => number = Date.now, private readonly sleep: (ms: number) => Promise<void> = defaultSleep) {}
+  constructor(
+    private readonly ratePerSec: number,
+    private readonly now: () => number = Date.now,
+    private readonly sleep: (ms: number) => Promise<void> = defaultSleep,
+  ) {}
   async wait(): Promise<void> {
     const gap = 1000 / this.ratePerSec;
     const t = this.now();

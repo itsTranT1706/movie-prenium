@@ -1,38 +1,39 @@
 import { Module } from '@nestjs/common';
-import { PrismaModule } from '@/shared/infrastructure/prisma/prisma.module';
-import { WATCH_HISTORY_REPOSITORY } from '../domain';
-import { PrismaWatchHistoryRepository } from './adapters/prisma-watch-history.repository';
+import { AnalyticsModule } from '@/modules/analytics/infrastructure/analytics.module';
+import { MovieModule } from '@/modules/movie/infrastructure/movie.module';
 import {
-  AddWatchHistoryUseCase,
+  FlushProgressUseCase,
   GetContinueWatchingUseCase,
   GetUserHistoryUseCase,
   RemoveWatchHistoryUseCase,
+  ReportProgressUseCase,
+  SaveProgressUseCase,
+  SendWatchRemindersUseCase,
+  StartWatchingUseCase,
 } from '../application';
+import { PROGRESS_STORE, WATCH_HISTORY_REPOSITORY } from '../domain';
+import { PrismaWatchHistoryRepository } from './adapters/prisma-watch-history.repository';
+import { RedisProgressStore } from './adapters/redis-progress-store';
 import { WatchHistoryController } from './controllers/watch-history.controller';
-import { WatchProgressFlushCron } from './crons/watch-progress-flush.cron';
-
-import { AnalyticsModule } from '@/modules/analytics/analytics.module';
-import { UpstashRedisModule } from '@/shared/infrastructure/redis/upstash-redis.module';
+import { FlushProgressJob } from './jobs/flush-progress.job';
+import { WatchReminderJob } from './jobs/watch-reminder.job';
 
 @Module({
-  imports: [PrismaModule, UpstashRedisModule, AnalyticsModule],
+  imports: [AnalyticsModule, MovieModule],
   controllers: [WatchHistoryController],
   providers: [
-    {
-      provide: WATCH_HISTORY_REPOSITORY,
-      useClass: PrismaWatchHistoryRepository,
-    },
-    AddWatchHistoryUseCase,
+    StartWatchingUseCase,
+    ReportProgressUseCase,
+    SaveProgressUseCase,
+    FlushProgressUseCase,
     GetContinueWatchingUseCase,
     GetUserHistoryUseCase,
     RemoveWatchHistoryUseCase,
-    WatchProgressFlushCron,
-  ],
-  exports: [
-    AddWatchHistoryUseCase,
-    GetContinueWatchingUseCase,
-    GetUserHistoryUseCase,
-    RemoveWatchHistoryUseCase,
+    SendWatchRemindersUseCase,
+    FlushProgressJob,
+    WatchReminderJob,
+    { provide: WATCH_HISTORY_REPOSITORY, useClass: PrismaWatchHistoryRepository },
+    { provide: PROGRESS_STORE, useClass: RedisProgressStore },
   ],
 })
 export class WatchHistoryModule {}

@@ -1,41 +1,35 @@
-import {
-  Controller,
-  Post,
-  Get,
-  Body,
-  Req,
-  Res,
-  HttpCode,
-  HttpStatus,
-  UnauthorizedException,
-} from '@nestjs/common';
-import { Request, Response } from 'express';
-import {
-  RegisterUseCase,
-  LoginUseCase,
-  RefreshTokenUseCase,
-  LogoutUseCase,
-  GetMeUseCase,
-  GetSessionUseCase,
-  RegisterDto,
-  LoginDto,
-} from '../../application';
-import { JwtRefreshGuard } from '../guards';
-import { Public } from '@/shared/infrastructure/auth/decorators';
-import { UseGuards } from '@nestjs/common';
-import { TokenPayload } from '../../domain';
-import { AppSettingsService } from '@/modules/app-settings/app-settings.service';
+import { Body, Controller, Get, HttpCode, HttpStatus, Post, Req, Res, UnauthorizedException } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
+import type { CookieOptions, Request, Response } from 'express';
+import { AppSettingsService } from '@/modules/app-settings/application';
+import { GetUserByIdUseCase } from '@/modules/user/application';
+import { toAccount } from '@/modules/user/infrastructure/controllers/user.presenter';
+import type { AuthenticatedUser } from '@/shared/infrastructure/auth/authenticated-user';
+import { CurrentUser, Public } from '@/shared/infrastructure/auth/decorators';
+import {
+  ConcurrentRefreshError,
+  GetSessionUseCase,
+  LoginDto,
+  LoginUseCase,
+  LogoutUseCase,
+  RefreshTokenUseCase,
+  RegisterDto,
+  RegisterUseCase,
+} from '../../application';
 
-const REFRESH_COOKIE_NAME = 'refreshToken';
-const COOKIE_OPTIONS = {
+const COOKIE = 'refreshToken';
+const isProduction = process.env.NODE_ENV === 'production';
+const COOKIE_OPTIONS: CookieOptions = {
   httpOnly: true,
-  secure: process.env.NODE_ENV === 'production',
-  sameSite:
-    process.env.NODE_ENV === 'production'
-      ? ('none' as const)
-      : ('lax' as const),
+  secure: isProduction,
+  // The website calls the API from another origin.
+  sameSite: isProduction ? 'none' : 'lax',
   path: '/',
+};
+
+const refreshTokenOf = (req: Request): string | undefined => {
+  const value = (req.cookies as Record<string, unknown> | undefined)?.[COOKIE];
+  return typeof value === 'string' && value ? value : undefined;
 };
 
 @Controller('auth')
@@ -45,179 +39,83 @@ export class AuthController {
     private readonly loginUseCase: LoginUseCase,
     private readonly refreshTokenUseCase: RefreshTokenUseCase,
     private readonly logoutUseCase: LogoutUseCase,
-    private readonly getMeUseCase: GetMeUseCase,
-    private readonly settings: AppSettingsService,
     private readonly getSessionUseCase: GetSessionUseCase,
+    private readonly getUserById: GetUserByIdUseCase,
+    private readonly settings: AppSettingsService,
   ) {}
-
-  /** `persistent` false gives a session cookie, gone when the browser closes. */
-  private async refreshCookieOptions(persistent: boolean) {
-    if (!persistent) return COOKIE_OPTIONS;
-    const { sessionDays } = await this.settings.get();
-    return { ...COOKIE_OPTIONS, maxAge: sessionDays * 24 * 60 * 60 * 1000 };
-  }
 
   @Public()
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('register')
-  async register(
-    @Body() dto: RegisterDto,
-    @Res({ passthrough: true }) res: Response,
-  ) {
+  async register(@Body() dto: RegisterDto, @Res({ passthrough: true }) res: Response) {
     const result = await this.registerUseCase.execute(dto);
-
-    if (result.isFailure) {
-      return { success: false, error: result.error.message };
-    }
-
+    if (result.isFailure) return { success: false, error: result.error.message };
     const { user, accessToken, refreshToken } = result.value;
-    res.cookie(REFRESH_COOKIE_NAME, refreshToken, await this.refreshCookieOptions(true));
-
-    return {
-      success: true,
-      data: {
-        user: {
-          id: user.id,
-          email: user.email,
-          name: user.name,
-          avatar: user.avatar,
-          backdrop: user.backdrop,
-          bio: user.bio,
-          gender: user.gender,
-          role: user.role,
-          tier: user.tier,
-          isActivated: user.isActivated,
-          createdAt: user.createdAt,
-        },
-        accessToken,
-      },
-    };
+    await this.setCookie(res, refreshToken, true);
+    return { success: true, data: { user: toAccount(user), accessToken } };
   }
 
   @Public()
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('login')
   @HttpCode(HttpStatus.OK)
-  async login(
-    @Body() dto: LoginDto,
-    @Res({ passthrough: true }) res: Response,
-  ) {
+  async login(@Body() dto: LoginDto, @Res({ passthrough: true }) res: Response) {
     const result = await this.loginUseCase.execute(dto);
-
-    if (result.isFailure) {
-      return { success: false, error: result.error.message };
-    }
-
+    if (result.isFailure) return { success: false, error: result.error.message };
     const { user, accessToken, refreshToken } = result.value;
-
-    res.cookie(REFRESH_COOKIE_NAME, refreshToken, await this.refreshCookieOptions(!!dto.rememberMe));
-
-    return {
-      success: true,
-      data: {
-        user: {
-          id: user.id,
-          email: user.email,
-          name: user.name,
-          avatar: user.avatar,
-          backdrop: user.backdrop,
-          bio: user.bio,
-          gender: user.gender,
-          role: user.role,
-          tier: user.tier,
-          isActivated: user.isActivated,
-          createdAt: user.createdAt,
-        },
-        accessToken,
-      },
-    };
+    await this.setCookie(res, refreshToken, !!dto.rememberMe);
+    return { success: true, data: { user: toAccount(user), accessToken } };
   }
 
   @Public()
-  @UseGuards(JwtRefreshGuard)
   @Throttle({ default: { limit: 60, ttl: 60_000 } })
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
-  async refresh(
-    @Req() req: Request,
-    @Res({ passthrough: true }) res: Response,
-  ) {
-    const incomingRefreshToken = req.cookies?.[REFRESH_COOKIE_NAME];
-    if (!incomingRefreshToken) {
-      throw new UnauthorizedException('No refresh token');
-    }
-
-    const result = await this.refreshTokenUseCase.execute(incomingRefreshToken);
-
+  async refresh(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const token = refreshTokenOf(req);
+    if (!token) throw new UnauthorizedException('No refresh token');
+    const result = await this.refreshTokenUseCase.execute(token);
     if (result.isFailure) {
-      // Don't clear the cookie if it's a concurrent refresh, another tab might have succeeded
-      if (!result.error.message.includes('Concurrent')) {
-        res.clearCookie(REFRESH_COOKIE_NAME, { path: '/' });
-      }
+      if (!(result.error instanceof ConcurrentRefreshError)) res.clearCookie(COOKIE, COOKIE_OPTIONS);
       return { success: false, error: result.error.message };
     }
-
-    const { accessToken, refreshToken: newRefreshToken } = result.value;
-
-    // Preserve cookie persistence if original login was "Remember Me"
-    const rememberMe = !!(req.user as any)?.rememberMe;
-
-    console.log(
-      `🔄 [AuthController] Refreshing token. RememberMe: ${rememberMe}`,
-    );
-
-    res.cookie(REFRESH_COOKIE_NAME, newRefreshToken, await this.refreshCookieOptions(rememberMe));
-
+    const { accessToken, refreshToken, rememberMe } = result.value;
+    await this.setCookie(res, refreshToken, rememberMe);
     return { success: true, data: { accessToken } };
   }
 
   @Post('logout')
   @HttpCode(HttpStatus.OK)
-  async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
-    const refreshToken = req.cookies?.[REFRESH_COOKIE_NAME];
-    await this.logoutUseCase.execute(refreshToken);
-    res.clearCookie(REFRESH_COOKIE_NAME, { path: '/' });
+  async logout(@CurrentUser() user: AuthenticatedUser, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    await this.logoutUseCase.execute(user.userId, user.sessionId, refreshTokenOf(req));
+    res.clearCookie(COOKIE, COOKIE_OPTIONS);
     return { success: true };
   }
 
   /**
-   * Server-to-server check for the web server: is the refresh cookie a live session, and is it premium? The browser
-   * is never asked. 401 for anything else, and the cookie is left alone (this is not a refresh).
+   * Server-to-server check for the web server: is the refresh cookie a live session, and is it premium? The browser is
+   * never asked. 401 for anything else, and the cookie is left alone (this is not a refresh).
    */
   @Public()
   @Throttle({ default: { limit: 120, ttl: 60_000 } })
   @Get('session')
   async getSession(@Req() req: Request) {
-    const result = await this.getSessionUseCase.execute(req.cookies?.[REFRESH_COOKIE_NAME]);
+    const result = await this.getSessionUseCase.execute(refreshTokenOf(req));
     if (result.isFailure) throw new UnauthorizedException('No active session');
     const { isActivated, role, tier } = result.value;
     return { success: true, data: { isActivated, role, tier } };
   }
 
   @Get('me')
-  async getMe(@Req() req: Request & { user: TokenPayload }) {
-    const result = await this.getMeUseCase.execute(req.user);
+  async getMe(@CurrentUser() { userId }: AuthenticatedUser) {
+    const result = await this.getUserById.execute({ userId });
+    if (result.isFailure) throw new UnauthorizedException('User not found');
+    return { success: true, data: toAccount(result.value) };
+  }
 
-    if (result.isFailure) {
-      throw new UnauthorizedException('User not found');
-    }
-
-    const user = result.value;
-    return {
-      success: true,
-      data: {
-        id: user.id,
-        email: user.email,
-        name: user.name,
-        avatar: user.avatar,
-        backdrop: user.backdrop,
-        bio: user.bio,
-        gender: user.gender,
-        role: user.role,
-        tier: user.tier,
-        isActivated: user.isActivated,
-        createdAt: user.createdAt,
-      },
-    };
+  /** `persistent` false gives a session cookie, gone when the browser closes. */
+  private async setCookie(res: Response, token: string, persistent: boolean): Promise<void> {
+    const { sessionDays } = await this.settings.get();
+    res.cookie(COOKIE, token, persistent ? { ...COOKIE_OPTIONS, maxAge: sessionDays * 86_400_000 } : COOKIE_OPTIONS);
   }
 }

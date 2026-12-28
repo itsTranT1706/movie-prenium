@@ -1,21 +1,32 @@
+import type { AuthenticatedUser } from '@/shared/infrastructure/auth/authenticated-user';
 import { UserController } from './user.controller';
 
-const target = { id: 'u1', email: 'secret@x.y', name: 'N', role: 'ADMIN', avatar: null, createdAt: new Date() };
+const target = { id: 'u1', email: 'secret@example.test', name: 'N', role: 'ADMIN' };
 const controller = new UserController(
-  { execute: async () => ({ isFailure: false, value: target }) } as any,
-  null as any, null as any, null as any, null as any, null as any, null as any,
+  { execute: () => Promise.resolve({ isFailure: false, value: target }) } as never,
+  null as never,
+  null as never,
+  null as never,
+  null as never,
 );
+const viewer = (userId: string, role: 'USER' | 'ADMIN'): AuthenticatedUser => ({
+  userId,
+  role,
+  email: '',
+  tier: 'FREE',
+  sessionId: 's',
+});
 
 describe('GET /users/:id', () => {
-  it('hides email and role from other users', async () => {
-    const res: any = await controller.getUserById({ user: { userId: 'u2', role: 'USER' } }, 'u1');
-    expect(res.data.name).toBe('N');
-    expect(res.data).not.toHaveProperty('email');
-    expect(res.data).not.toHaveProperty('role');
+  it.each([viewer('u2', 'USER'), undefined])('hides email and role from others: %j', async (who) => {
+    const { data } = await controller.getUserById(who, 'u1');
+    expect(data).toMatchObject({ name: 'N' });
+    expect(data).not.toHaveProperty('email');
+    expect(data).not.toHaveProperty('role');
   });
 
-  it.each([{ userId: 'u1', role: 'USER' }, { userId: 'u9', role: 'ADMIN' }])('shows them to %o', async (user) => {
-    const res: any = await controller.getUserById({ user }, 'u1');
-    expect(res.data).toMatchObject({ email: 'secret@x.y', role: 'ADMIN' });
+  it.each([viewer('u1', 'USER'), viewer('u9', 'ADMIN')])('shows them to $role $userId', async (who) => {
+    const { data } = await controller.getUserById(who, 'u1');
+    expect(data).toMatchObject({ email: 'secret@example.test', role: 'ADMIN' });
   });
 });

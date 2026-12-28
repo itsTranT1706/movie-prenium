@@ -1,75 +1,36 @@
-import { Controller, Get, Param, Logger, Query, UseGuards } from '@nestjs/common';
-import { PrismaCollectionRepository } from '../adapters/prisma-collection.repository';
+import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
 import { TierGuard } from '@/shared/infrastructure/auth/guards';
+import { CollectionsQuery, GetCollectionsUseCase, GetCollectionUseCase } from '../../application';
+import type { CollectionWithMovies } from '../../domain';
+
+/** `collectionMovies` says the same as `movies` in the shape the API had first. */
+const toView = (collection: CollectionWithMovies) => ({
+  ...collection,
+  collectionMovies: collection.movies.map(({ order, ...movie }) => ({ movieId: movie.id, order, movie })),
+});
 
 @UseGuards(TierGuard)
 @Controller('collections')
 export class CollectionController {
-  private readonly logger = new Logger(CollectionController.name);
-
-  constructor(private readonly collectionRepo: PrismaCollectionRepository) {}
+  constructor(
+    private readonly getCollections: GetCollectionsUseCase,
+    private readonly getCollection: GetCollectionUseCase,
+  ) {}
 
   @Get()
-  async getCollections(
-    @Query('page') page: string = '1',
-    @Query('limit') limit: string = '20',
-  ) {
-    try {
-      const pageNum = parseInt(page) || 1;
-      const limitNum = parseInt(limit) || 20;
-      const result = await this.collectionRepo.findMany(pageNum, limitNum);
-      return {
-        success: true,
-        data: result.data,
-        meta: result.meta,
-      };
-    } catch (error) {
-      this.logger.error('Failed to get collections', error);
-      return {
-        success: false,
-        error: 'Failed to fetch collections',
-      };
-    }
-  }
-
-  @Get(':slug')
-  async getCollectionBySlug(@Param('slug') slug: string) {
-    try {
-      const collection = await this.collectionRepo.findBySlug(slug);
-      if (!collection) {
-        return {
-          success: false,
-          error: 'Collection not found',
-        };
-      }
-      return {
-        success: true,
-        data: collection,
-      };
-    } catch (error) {
-      this.logger.error(`Failed to get collection ${slug}`, error);
-      return {
-        success: false,
-        error: 'Failed to fetch collection details',
-      };
-    }
+  async list(@Query() { page, limit }: CollectionsQuery) {
+    return { success: true, ...(await this.getCollections.execute(page, limit)) };
   }
 
   @Get('movie/:movieId')
-  async getCollectionForMovie(@Param('movieId') movieId: string) {
-    try {
-      const collection =
-        await this.collectionRepo.getCollectionForMovie(movieId);
-      return {
-        success: true,
-        data: collection,
-      };
-    } catch (error) {
-      this.logger.error(`Failed to get collection for movie ${movieId}`, error);
-      return {
-        success: false,
-        error: 'Failed to get collection',
-      };
-    }
+  async ofMovie(@Param('movieId') movieId: string) {
+    const collection = await this.getCollection.byMovie(movieId);
+    return { success: true, data: collection && toView(collection) };
+  }
+
+  @Get(':slug')
+  async bySlug(@Param('slug') slug: string) {
+    const data = await this.getCollection.bySlug(slug);
+    return data ? { success: true, data: toView(data) } : { success: false, error: 'Collection not found' };
   }
 }

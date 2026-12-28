@@ -1,27 +1,10 @@
-import { Injectable, Inject } from '@nestjs/common';
-import { Result } from '@/shared/domain';
-import {
-  REVIEW_REPOSITORY,
-  ReviewRepositoryPort,
-} from '../../domain/ports/review.repository.port';
-
-interface ReorderSectionsRequest {
-  orders: { id: string; order: number }[];
-}
-
+import { Inject, Injectable } from '@nestjs/common';
+import { REVIEW_REPOSITORY, ReviewRepositoryPort } from '../../domain';
 @Injectable()
 export class ReorderSectionsUseCase {
-  constructor(
-    @Inject(REVIEW_REPOSITORY)
-    private readonly reviewRepository: ReviewRepositoryPort,
-  ) {}
+  constructor(@Inject(REVIEW_REPOSITORY) private readonly reviews: ReviewRepositoryPort) {}
 
-  async execute(request: ReorderSectionsRequest): Promise<Result<void>> {
-    try {
-      await this.reviewRepository.updateSectionsOrder(request.orders);
-      return Result.ok();
-    } catch (error) {
-      return Result.fail(error as Error);
-    }
+  execute(orders: { id: string; order: number }[]): Promise<void> {
+    return this.reviews.updateSectionsOrder(orders);
   }
 }

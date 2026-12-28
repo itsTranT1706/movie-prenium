@@ -1,32 +1,26 @@
 import { Global, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Redis } from '@upstash/redis';
+import { CACHE } from '@/shared/ports';
+import { RedisCache } from './redis-cache';
+import { UPSTASH_REDIS_CLIENT } from './upstash-redis.token';
 
-export const UPSTASH_REDIS_CLIENT = 'UPSTASH_REDIS_CLIENT';
+export * from './upstash-redis.token';
 
 @Global()
 @Module({
   providers: [
     {
       provide: UPSTASH_REDIS_CLIENT,
-      useFactory: (configService: ConfigService) => {
-        const url = configService.get<string>('UPSTASH_REDIS_REST_URL');
-        const token = configService.get<string>('UPSTASH_REDIS_REST_TOKEN');
-
-        if (!url || !token) {
-          throw new Error(
-            'Upstash Redis credentials are not configured in environment variables',
-          );
-        }
-
-        return new Redis({
-          url,
-          token,
-        });
-      },
+      useFactory: (config: ConfigService) =>
+        new Redis({
+          url: config.getOrThrow<string>('UPSTASH_REDIS_REST_URL'),
+          token: config.getOrThrow<string>('UPSTASH_REDIS_REST_TOKEN'),
+        }),
       inject: [ConfigService],
     },
+    { provide: CACHE, useClass: RedisCache },
   ],
-  exports: [UPSTASH_REDIS_CLIENT],
+  exports: [UPSTASH_REDIS_CLIENT, CACHE],
 })
 export class UpstashRedisModule {}

@@ -1,8 +1,30 @@
 import { normalizeTitle } from './text';
 
-export interface KkRef { type: 'tv' | 'movie' | null; tmdbId: string | null; imdbId: string | null; originName: string; year: number; actors: string[] }
-export interface TmdbRef { id: number; type: 'movie' | 'tv'; titles: string[]; year: number; seasonYears: number[]; imdbId: string | null }
-export interface TmdbSearchHit { id: number; title?: string; name?: string; original_title?: string; original_name?: string; release_date?: string; first_air_date?: string }
+export interface KkRef {
+  type: 'tv' | 'movie' | null;
+  tmdbId: string | null;
+  imdbId: string | null;
+  originName: string;
+  year: number;
+  actors: string[];
+}
+export interface TmdbRef {
+  id: number;
+  type: 'movie' | 'tv';
+  titles: string[];
+  year: number;
+  seasonYears: number[];
+  imdbId: string | null;
+}
+export interface TmdbSearchHit {
+  id: number;
+  title?: string;
+  name?: string;
+  original_title?: string;
+  original_name?: string;
+  release_date?: string;
+  first_air_date?: string;
+}
 
 const titleMatches = (originName: string, titles: string[]) => {
   const o = normalizeTitle(originName.replace(/\(\s*(season|phan|phần)[^)]*\)/gi, ''));
@@ -26,10 +48,15 @@ const yearOf = (h: TmdbSearchHit) => +(h.release_date || h.first_air_date || '0'
 export function selectByName(originName: string, year: number, type: 'movie' | 'tv', hits: TmdbSearchHit[]) {
   const q = normalizeTitle(originName);
   const ids = hits
-    .filter((h) => q !== '' && [h.title, h.name, h.original_title, h.original_name].some((n) => normalizeTitle(n) === q))
+    .filter(
+      (h) => q !== '' && [h.title, h.name, h.original_title, h.original_name].some((n) => normalizeTitle(n) === q),
+    )
     .filter((h) => !year || Math.abs(yearOf(h) - year) <= 1 || (type === 'tv' && yearOf(h) > 0 && yearOf(h) <= year))
     .map((h) => h.id);
-  return { status: (ids.length === 1 ? 'unique' : ids.length === 0 ? 'none' : 'ambiguous') as 'unique' | 'ambiguous' | 'none', ids };
+  return {
+    status: ids.length === 1 ? 'unique' : ids.length === 0 ? 'none' : 'ambiguous',
+    ids,
+  };
 }
 
 export function castOverlap(kkActors: string[], tmdbCast: string[]): number {
