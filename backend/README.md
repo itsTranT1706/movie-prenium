@@ -1,98 +1,75 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# Phê Phim: máy chủ API
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+NestJS 11, Prisma 6 trên PostgreSQL 17 (pgvector), Redis (Upstash), Qdrant, Backblaze B2. Phục vụ trang web và app Android.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+## Chạy trên máy
 
-## Description
-
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
-
-## Project setup
+Cần Node 22 trở lên và Docker.
 
 ```bash
-$ npm install
+npm ci
+cp .env.example .env.local
+npm run services:up        # Postgres, Redis, Qdrant, MinIO trong Docker
+npm run db:migrate:local
+npm run start:local        # http://localhost:3001/api/v1
 ```
 
-## Compile and run the project
+`.env.example` không có khóa thật nào và giữ đủ mọi tên biến. Đừng xóa dòng để trống: Prisma tự đọc `.env` và sẽ điền giá trị thật vào biến còn thiếu. `start:local` từ chối khởi động khi thiếu tên biến, hoặc khi cơ sở dữ liệu, Redis, Qdrant hay kho tệp không nằm trên máy này.
+
+## Kiểm tra
+
+| Lệnh | Việc |
+|---|---|
+| `npm run typecheck` | TypeScript `strict` |
+| `npm run lint` | ESLint, gồm luật phân lớp |
+| `npm run check:dead` | mã, thư viện không ai dùng |
+| `npm test` | test đơn vị và test khung thư mục, không cần dịch vụ |
+| `npm run test:db`, `npm run test:e2e` | cần `services:up`, không bao giờ chạm dịch vụ thật |
+| `npm run test:e2e -- --testPathPatterns security-cases` | 43 ca tấn công thử của báo cáo. Đặt `CASES_OUT=<thư mục>` để lưu bảng kết quả |
+| `npm run check` | tất cả các lệnh trên |
+
+## Kiến trúc
+
+Mọi module trong `src/modules` có cùng một khung:
+
+```text
+<module>/
+├── domain/          # entities, ports, rules: không biết NestJS, Prisma hay SDK nào
+├── application/     # dto, use-cases, services: chỉ gọi port
+└── infrastructure/  # adapters, controllers, gateways, jobs, listeners, <module>.module.ts
+```
+
+Phụ thuộc chỉ đi vào trong: `infrastructure` biết `application`, `application` biết `domain`. Module khác dùng `domain` và `application` của một module, không dùng adapter của nó. ESLint và `test/architecture.spec.ts` chặn vi phạm.
+
+`src/shared` là phần dùng chung: `domain` (lỗi có mã, `Result`), `ports` (phiên, hạn mức, kho tệp, bộ nhớ đệm), `infrastructure` (bản cài đặt của chúng), `utils` (hàm thuần).
+
+## Bảo mật
+
+| Tính năng | Ở đâu |
+|---|---|
+| Phiên trên máy chủ, đăng xuất có hiệu lực ngay | `shared/infrastructure/auth/session.service.ts` |
+| Token làm mới dùng một lần, phát hiện dùng lại | `auth/application/use-cases/refresh-token.use-case.ts` |
+| Hạn mức chung giữa các tiến trình | `shared/infrastructure/rate-limit` |
+| Tải ảnh: byte đầu tệp, vẽ lại bằng sharp, thư mục cho phép | `image` |
+| Link phim đặc quyền ký và hết hạn, watermark, tra cứu rò rỉ | `exclusive` |
+| Tìm kiếm thông minh, lọc câu chèn lệnh | `movie/application/services/search-query.guard.ts` |
+| Xem chung: JWT khi bắt tay, dò mật khẩu, quyền điều khiển | `watch-together` |
+| Sao lưu mã hóa trong luồng, không có bản rõ trên đĩa | `backup` |
+| Ai được gọi đường dẫn nào | `test/route-policy.e2e-spec.ts` |
+
+Đặc tả, danh sách lỗi đã sửa và bằng chứng: `specs/001-security-refactor`.
+
+## Triển khai
+
+`Dockerfile` chạy migration rồi khởi động bằng người dùng `node`. Ở `NODE_ENV=production` máy chủ từ chối khởi động khi thiếu cấu hình bắt buộc, và nêu đủ tên biến thiếu. `JWT_SECRET`, `JWT_REFRESH_SECRET`, `WATERMARK_SECRET` phải dài từ 32 ký tự và khác nhau.
+
+Mở một bản sao lưu:
 
 ```bash
-# development
-$ npm run start
-
-# watch mode
-$ npm run start:dev
-
-# production mode
-$ npm run start:prod
+openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass env:BACKUP_ENCRYPTION_KEY -in X.sql.gz.enc | gunzip > X.sql
 ```
 
-## Run tests
+## Công cụ
 
-```bash
-# unit tests
-$ npm run test
-
-# e2e tests
-$ npm run test:e2e
-
-# test coverage
-$ npm run test:cov
-```
-
-## Deployment
-
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
-
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
-
-```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
-```
-
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
-
-## Resources
-
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+- `npm run backfill -- --audit`: đếm dữ liệu phim còn thiếu. `--dry-run` xem trước việc bù từ TMDB, `--apply` ghi thật, hoàn tác bằng `backfill:rollback`.
+- `npm run seed:reviews`: dữ liệu mẫu cho phần bài review.

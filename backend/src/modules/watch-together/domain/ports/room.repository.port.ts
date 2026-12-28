@@ -1,56 +1,46 @@
-import { Room, CreateRoomData, SyncState } from '../entities/room.entity';
-import {
-  Participant,
-  CreateParticipantData,
-} from '../entities/participant.entity';
-import {
+import type {
+  NewParticipant,
+  NewRoom,
+  ParticipantRole,
+  Room,
   RoomMessage,
-  CreateMessageData,
-} from '../entities/room-message.entity';
-import { ParticipantRole, RoomVisibility } from '@prisma/client';
+  RoomParticipant,
+  Timeline,
+} from '../entities/room.entity';
 
-export interface IRoomRepository {
-  // Room operations
-  create(data: CreateRoomData): Promise<Room>;
-  findById(id: string): Promise<Room | null>;
-  findByPublicCode(publicCode: string): Promise<Room | null>;
-  findPublicRooms(limit: number, offset: number): Promise<Room[]>;
-  findByOwnerId(ownerId: string): Promise<Room[]>;
-  findRoomsByOwner(
-    ownerId: string,
-    limit: number,
-    offset: number,
-  ): Promise<Room[]>;
-  update(id: string, data: Partial<Room>): Promise<Room>;
-  delete(id: string): Promise<void>;
-  /** Deletes rooms with no participants created before `olderThan`; returns how many. */
-  deleteStaleEmptyRooms(olderThan: Date): Promise<number>;
-  updateSyncState(roomId: string, syncState: SyncState): Promise<void>;
-  updateEpisode(
-    roomId: string,
-    currentEpisode: number,
-    serverIndex: number,
-    videoTime?: number,
+export interface RoomRepositoryPort {
+  /** Gives the room a code to type and a voice channel nobody can guess. */
+  create(room: NewRoom): Promise<Room>;
+  find(where: { id: string } | { publicCode: string }): Promise<Room | null>;
+  /** Public rooms with someone in them, and new ones whose host has not come in yet. Newest first. */
+  listPublic(limit: number): Promise<Room[]>;
+  listOwned(ownerId: string, limit: number): Promise<Room[]>;
+  /** False when it was already gone. */
+  delete(id: string): Promise<boolean>;
+  deleteEmptyBefore(createdBefore: Date): Promise<number>;
+
+  /**
+   * Seats someone, or gives a person who is already in the room their new connection. Throws a RoomError when the room
+   * is gone or full; two people never get the last seat.
+   */
+  seat(participant: NewParticipant): Promise<RoomParticipant>;
+  /** Points a seat at another connection of the same person. Null when they have no seat any more. */
+  reseat(roomId: string, userId: string, socketId: string): Promise<RoomParticipant | null>;
+  /** With [socketId] the seat is given up only if that connection still holds it. Returns whether it was. */
+  unseat(roomId: string, userId: string, socketId?: string): Promise<boolean>;
+  roleOf(roomId: string, userId: string): Promise<ParticipantRole | undefined>;
+
+  timeline(id: string): Promise<(Timeline & { currentEpisode: number }) | null>;
+  /** Does nothing for a room that is gone. */
+  saveTimeline(
+    id: string,
+    timeline: Timeline,
+    episode?: { currentEpisode: number; serverIndex: number },
   ): Promise<void>;
-  findSyncStateById(roomId: string): Promise<SyncState | null>;
 
-  // Participant operations
-  addParticipant(data: CreateParticipantData): Promise<Participant>;
-  removeParticipant(userId: string, roomId: string): Promise<void>;
-  findParticipantsByRoomId(roomId: string): Promise<Participant[]>;
-  findParticipantByUserAndRoom(
-    userId: string,
-    roomId: string,
-  ): Promise<Participant | null>;
-  updateParticipantRole(
-    userId: string,
-    roomId: string,
-    role: ParticipantRole,
-  ): Promise<Participant>;
-
-  // Message operations
-  createMessage(data: CreateMessageData): Promise<RoomMessage>;
-  findMessagesByRoomId(roomId: string, limit: number): Promise<RoomMessage[]>;
+  addMessage(roomId: string, userId: string, content: string): Promise<RoomMessage>;
+  /** The latest messages, oldest first. */
+  messages(roomId: string, limit: number): Promise<RoomMessage[]>;
 }
 
 export const ROOM_REPOSITORY = Symbol('ROOM_REPOSITORY');

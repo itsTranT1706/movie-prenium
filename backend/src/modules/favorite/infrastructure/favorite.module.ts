@@ -1,26 +1,24 @@
 import { Module } from '@nestjs/common';
-import { FAVORITE_REPOSITORY } from '../domain';
+import { MovieModule } from '@/modules/movie/infrastructure/movie.module';
 import {
   AddFavoriteUseCase,
   GetUserFavoritesUseCase,
   RemoveFavoriteUseCase,
+  ToggleFavoriteAlertUseCase,
 } from '../application';
-import { PrismaFavoriteRepository } from './adapters';
-import { FavoriteController } from './controllers';
-import { MovieModule } from '@/modules/movie/infrastructure/movie.module';
+import { FAVORITE_REPOSITORY } from '../domain';
+import { PrismaFavoriteRepository } from './adapters/prisma-favorite.repository';
+import { FavoriteController } from './controllers/favorite.controller';
 
 @Module({
   imports: [MovieModule],
   controllers: [FavoriteController],
   providers: [
-    AddFavoriteUseCase,
     GetUserFavoritesUseCase,
+    AddFavoriteUseCase,
     RemoveFavoriteUseCase,
-    {
-      provide: FAVORITE_REPOSITORY,
-      useClass: PrismaFavoriteRepository,
-    },
+    ToggleFavoriteAlertUseCase,
+    { provide: FAVORITE_REPOSITORY, useClass: PrismaFavoriteRepository },
   ],
-  exports: [FAVORITE_REPOSITORY],
 })
 export class FavoriteModule {}

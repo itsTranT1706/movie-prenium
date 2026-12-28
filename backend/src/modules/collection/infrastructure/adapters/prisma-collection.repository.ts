@@ -1,225 +1,135 @@
 import { Injectable } from '@nestjs/common';
-import { PrismaService } from '../../../../shared/infrastructure/prisma/prisma.service';
-import type { CollectionEntity } from '../../domain/entities/collection.entity';
-import type { CollectionRepositoryPort } from '../../domain/ports/collection.repository.port';
-import { dropTmdbImageFields } from '@/shared/infrastructure/cdn/cdn.util';
+import { Prisma } from '@prisma/client';
+import { PrismaService } from '@/shared/infrastructure/prisma';
+import { VISIBLE_MOVIE } from '@/shared/infrastructure/prisma/visible-movie';
+import { dropTmdbImageFields } from '@/shared/utils/image-path';
+import { Collection, CollectionRepositoryPort, CollectionWithMovies, MovieToFile, NewCollection } from '../../domain';
 
-/** Movie fields shown for each title inside a collection. */
-const COLLECTION_MOVIE_SELECT = {
+const COLLECTED = {
+  collectionMovies: {
+    where: { movie: VISIBLE_MOVIE },
+    orderBy: { order: 'asc' },
+    select: {
+      order: true,
+      movie: {
+        select: {
+          id: true,
+          title: true,
+          originalTitle: true,
+          posterUrl: true,
+          backdropUrl: true,
+          backdrops: true,
+          slug: true,
+          releaseDate: true,
+          quality: true,
+          provider: true,
+          rating: true,
+          lang: true,
+          episodeCurrent: true,
+          externalId: true,
+        },
+      },
+    },
+  },
+} satisfies Prisma.CollectionInclude;
+type Row = Prisma.CollectionGetPayload<{ include: typeof COLLECTED }>;
+
+const TO_FILE = {
   id: true,
+  externalId: true,
   title: true,
   originalTitle: true,
+  mediaType: true,
   posterUrl: true,
   backdropUrl: true,
-  backdrops: true,
-  slug: true,
+  description: true,
   releaseDate: true,
-  quality: true,
-  provider: true,
-  rating: true,
-  lang: true,
-  episodeCurrent: true,
-  externalId: true,
-} as const;
+} satisfies Prisma.MovieSelect;
+
+const toEntity = ({ collectionMovies, ...collection }: Row): CollectionWithMovies => ({
+  ...collection,
+  movies: collectionMovies.map(({ movie, order }) => ({ ...movie, order })),
+});
 
 @Injectable()
 export class PrismaCollectionRepository implements CollectionRepositoryPort {
   constructor(private readonly prisma: PrismaService) {}
 
-  async findByTmdbId(tmdbId: string): Promise<CollectionEntity | null> {
-    const collection = await this.prisma.collection.findUnique({
-      where: { tmdbId },
-    });
-    return collection;
-  }
-
-  async findByName(name: string): Promise<CollectionEntity | null> {
-    const collection = await this.prisma.collection.findFirst({
-      where: { name },
-    });
-    return collection;
-  }
-
-  async findBySlug(slug: string) {
-    const collection = await this.prisma.collection.findUnique({
-      where: { slug },
-      include: {
-        collectionMovies: {
-          include: {
-            movie: { select: COLLECTION_MOVIE_SELECT },
-          },
-          orderBy: { order: 'asc' },
-        },
-      },
-    });
-
-    if (!collection) return null;
-
-    return {
-      ...collection,
-      movies: collection.collectionMovies.map((cm) => ({
-        ...cm.movie,
-        order: cm.order,
-      })),
-    };
-  }
-
-  async findMany(page: number = 1, limit: number = 20) {
-    const skip = (page - 1) * limit;
-    const [data, total] = await Promise.all([
-      this.prisma.collection.findMany({
-        skip,
-        take: limit,
-        orderBy: { createdAt: 'desc' },
-      }),
+  async findPage(page: number, limit: number): Promise<{ collections: Collection[]; total: number }> {
+    const [collections, total] = await Promise.all([
+      this.prisma.collection.findMany({ skip: (page - 1) * limit, take: limit, orderBy: { createdAt: 'desc' } }),
       this.prisma.collection.count(),
     ]);
-
-    return {
-      data,
-      meta: {
-        total,
-        page,
-        limit,
-        totalPages: Math.ceil(total / limit),
-      },
-    };
+    return { collections, total };
   }
 
-  async upsert(
-    collection: Partial<CollectionEntity>,
-  ): Promise<CollectionEntity> {
-    const targetSlug =
-      collection.slug || this.generateSlug(collection.name || '');
-    // The database stores our own image paths only: a TMDB link is dropped (the column is left untouched).
-    const images = dropTmdbImageFields(
-      { posterUrl: collection.posterUrl, backdropUrl: collection.backdropUrl },
-      ['posterUrl', 'backdropUrl'],
-    );
+  async findBySlug(slug: string): Promise<CollectionWithMovies | null> {
+    const row = await this.prisma.collection.findUnique({ where: { slug }, include: COLLECTED });
+    return row && toEntity(row);
+  }
 
-    // 1. Cố gắng upsert bằng tmdbId trước (nếu có)
-    if (collection.tmdbId) {
-      try {
-        return await this.prisma.collection.upsert({
-          where: { tmdbId: collection.tmdbId },
-          update: {
-            // Không nên update lại slug hay name nếu đã tồn tại, chỉ update các thông tin phụ
-            ...images,
-          },
-          create: {
-            name: collection.name || '',
-            slug: targetSlug,
-            tmdbId: collection.tmdbId,
-            ...images,
-            description: collection.description,
-          },
-        });
-      } catch (error: any) {
-        // Lỗi P2002 ở đây thường do: TmdbId chưa tồn tại (nhảy vào create),
-        // nhưng slug (tên gốc) thì đã bị Worker khác tạo trước đó với một tmdbId khác (hoặc ko có tmdbId).
-        if (error.code === 'P2002') {
-          const existingBySlug = await this.prisma.collection.findUnique({
-            where: { slug: targetSlug },
-          });
-          if (existingBySlug) {
-            // Collection đã tồn tại theo slug, ta cứ trả về cái này
-            return existingBySlug;
-          }
-        }
-        throw error;
-      }
-    }
+  async findByMovie(movieId: string): Promise<CollectionWithMovies | null> {
+    const where = { collectionMovies: { some: { movieId } } };
+    const row = await this.prisma.collection.findFirst({ where, include: COLLECTED });
+    return row && toEntity(row);
+  }
 
-    // 2. Nếu không có tmdbId, gộp bằng slug (vì slug là unique)
+  findByName(name: string): Promise<Collection | null> {
+    return this.prisma.collection.findFirst({ where: { name } });
+  }
+
+  async upsert({ posterUrl, backdropUrl, ...collection }: NewCollection): Promise<Collection> {
+    const { slug, tmdbId } = collection;
+    // The name and the address stay as they are: people have links to them.
+    const update = dropTmdbImageFields({ posterUrl, backdropUrl }, ['posterUrl', 'backdropUrl']);
     try {
       return await this.prisma.collection.upsert({
-        where: { slug: targetSlug },
-        update: {
-          ...images,
-        },
-        create: {
-          name: collection.name || '',
-          slug: targetSlug,
-          ...images,
-          description: collection.description,
-        },
+        where: tmdbId ? { tmdbId } : { slug },
+        update,
+        create: { ...collection, ...update },
       });
-    } catch (error: any) {
-      // Bắt lỗi Race Condition: Nếu 2 request cùng upsert sinh ra lỗi P2002
-      if (error.code === 'P2002') {
-        const existing = await this.prisma.collection.findUnique({
-          where: { slug: targetSlug },
-        });
-        if (existing) {
-          return existing;
-        }
-      }
-      throw error;
+    } catch (error) {
+      if ((error as { code?: string }).code !== 'P2002') throw error;
+      // Another worker was faster, or a collection without a TMDB id has the address: that one is it.
+      return this.prisma.collection.findUniqueOrThrow({ where: { slug } });
     }
   }
 
-  async addMovieToCollection(
-    collectionId: string,
-    movieId: string,
-    order: number,
-  ): Promise<void> {
+  async addMovie(collectionId: string, movieId: string, order: number): Promise<void> {
     await this.prisma.collectionMovie.upsert({
-      where: {
-        collectionId_movieId: {
-          collectionId,
-          movieId,
-        },
-      },
+      where: { collectionId_movieId: { collectionId, movieId } },
       update: { order },
-      create: {
-        collectionId,
-        movieId,
-        order,
-      },
+      create: { collectionId, movieId, order },
     });
   }
 
-  async getCollectionForMovie(movieId: string) {
-    const collection = await this.prisma.collection.findFirst({
+  findMovieToFile(id: string): Promise<MovieToFile | null> {
+    return this.prisma.movie.findUnique({ where: { id }, select: TO_FILE });
+  }
+
+  async findFilm({
+    tmdbId,
+    originalTitle,
+    year,
+  }: {
+    tmdbId: string;
+    originalTitle: string | null;
+    year: number | null;
+  }) {
+    const select = { id: true };
+    const byId = await this.prisma.movie.findFirst({
+      where: { externalId: tmdbId, mediaType: 'MOVIE', exclusiveOnly: false },
+      select,
+    });
+    if (byId || !originalTitle || !year) return byId?.id ?? null;
+    const byTitle = await this.prisma.movie.findFirst({
       where: {
-        collectionMovies: {
-          some: { movieId },
-        },
+        originalTitle,
+        exclusiveOnly: false,
+        releaseDate: { gte: new Date(`${year - 1}-07-01`), lt: new Date(`${year + 2}-01-01`) },
       },
-      include: {
-        collectionMovies: {
-          select: {
-            id: true,
-            movieId: true,
-            order: true,
-            movie: { select: COLLECTION_MOVIE_SELECT },
-          },
-          orderBy: {
-            order: 'asc',
-          },
-        },
-      },
+      select,
     });
-
-    if (!collection) return null;
-
-    // Transform the data structure
-    return {
-      ...collection,
-      movies: collection.collectionMovies.map((cm) => ({
-        ...cm.movie,
-        order: cm.order,
-      })),
-    };
-  }
-
-  private generateSlug(name: string): string {
-    return name
-      .toLowerCase()
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/[^\w\s-]/g, '')
-      .replace(/\s+/g, '-')
-      .trim();
+    return byTitle?.id ?? null;
   }
 }

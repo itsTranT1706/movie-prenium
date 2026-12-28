@@ -1,36 +1,32 @@
 import { Module } from '@nestjs/common';
-import { WATCHLIST_REPOSITORY } from '../domain';
+import { MovieModule } from '@/modules/movie/infrastructure/movie.module';
 import {
+  AddMovieToWatchlistUseCase,
   CreateWatchlistUseCase,
-  UpdateWatchlistUseCase,
   DeleteWatchlistUseCase,
   GetUserWatchlistsUseCase,
-  AddMovieToWatchlistUseCase,
-  RemoveMovieFromWatchlistUseCase,
   GetWatchlistDetailsUseCase,
   GetWatchlistsContainingMovieUseCase,
+  RemoveMovieFromWatchlistUseCase,
+  UpdateWatchlistUseCase,
 } from '../application';
-import { PrismaWatchlistRepository } from './adapters';
-import { WatchlistController } from './controllers';
-import { MovieModule } from '@/modules/movie/infrastructure/movie.module';
+import { WATCHLIST_REPOSITORY } from '../domain';
+import { PrismaWatchlistRepository } from './adapters/prisma-watchlist.repository';
+import { WatchlistController } from './controllers/watchlist.controller';
 
 @Module({
   imports: [MovieModule],
   controllers: [WatchlistController],
   providers: [
+    GetUserWatchlistsUseCase,
+    GetWatchlistDetailsUseCase,
+    GetWatchlistsContainingMovieUseCase,
     CreateWatchlistUseCase,
     UpdateWatchlistUseCase,
     DeleteWatchlistUseCase,
-    GetUserWatchlistsUseCase,
     AddMovieToWatchlistUseCase,
     RemoveMovieFromWatchlistUseCase,
-    GetWatchlistDetailsUseCase,
-    GetWatchlistsContainingMovieUseCase,
-    {
-      provide: WATCHLIST_REPOSITORY,
-      useClass: PrismaWatchlistRepository,
-    },
+    { provide: WATCHLIST_REPOSITORY, useClass: PrismaWatchlistRepository },
   ],
-  exports: [WATCHLIST_REPOSITORY],
 })
 export class WatchlistModule {}

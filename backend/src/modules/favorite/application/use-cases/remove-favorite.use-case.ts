@@ -1,79 +1,20 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
+import { MOVIE_LOCATOR, MovieLocatorPort } from '@/modules/movie/domain';
 import { Result } from '@/shared/domain';
 import { FAVORITE_REPOSITORY, FavoriteRepositoryPort } from '../../domain';
-import { MOVIE_CATALOG_READER, MovieCatalogReaderPort } from '@/modules/movie/domain';
-import { isUuid } from '@/shared/utils/movie-id';
-
-export interface RemoveFavoriteInput {
-  userId: string;
-  movieId: string; // Can be internal UUID or externalId
-}
 
 @Injectable()
 export class RemoveFavoriteUseCase {
-  private readonly logger = new Logger(RemoveFavoriteUseCase.name);
-
   constructor(
-    @Inject(FAVORITE_REPOSITORY)
-    private readonly favoriteRepository: FavoriteRepositoryPort,
-    @Inject(MOVIE_CATALOG_READER)
-    private readonly catalog: MovieCatalogReaderPort,
+    @Inject(FAVORITE_REPOSITORY) private readonly favorites: FavoriteRepositoryPort,
+    @Inject(MOVIE_LOCATOR) private readonly movies: MovieLocatorPort,
   ) {}
 
-  async execute(input: RemoveFavoriteInput): Promise<Result<string>> {
-    this.logger.log(
-      `Removing favorite - userId: ${input.userId}, movieId: ${input.movieId}`,
-    );
-
-    let internalMovieId = input.movieId;
-
-    // Try to find movie by externalId first if movieId doesn't look like a UUID
-    const isUUID = isUuid(input.movieId);
-
-    if (!isUUID) {
-      this.logger.log(
-        `MovieId ${input.movieId} is not a UUID, trying to find by externalId`,
-      );
-      // This is likely an externalId (TMDB ID), try to find the movie
-      const movie = await this.catalog.findByExternalId(input.movieId);
-      if (movie) {
-        internalMovieId = movie.id;
-        this.logger.log(
-          `Found movie by externalId: ${movie.id} - ${movie.title}`,
-        );
-      } else {
-        // Movie not found by externalId, maybe it doesn't exist
-        this.logger.warn(`Movie not found by externalId: ${input.movieId}`);
-        return Result.fail(new Error('Movie not found'));
-      }
-    } else {
-      this.logger.log(`MovieId ${input.movieId} is a UUID, using directly`);
-    }
-
-    // Check if favorite exists
-    this.logger.log(
-      `Checking if favorite exists for userId: ${input.userId}, movieId: ${internalMovieId}`,
-    );
-    const existing = await this.favoriteRepository.findByUserAndMovie(
-      input.userId,
-      internalMovieId,
-    );
-
-    if (!existing) {
-      this.logger.warn(
-        `Favorite not found for userId: ${input.userId}, movieId: ${internalMovieId}`,
-      );
-      return Result.fail(new Error('Movie not in favorites'));
-    }
-
-    this.logger.log(`Deleting favorite: ${existing.id}`);
-    await this.favoriteRepository.deleteByUserAndMovie(
-      input.userId,
-      internalMovieId,
-    );
-    this.logger.log(
-      `Successfully removed favorite for movieId: ${internalMovieId}`,
-    );
-    return Result.ok(internalMovieId);
+  /** Returns the internal id of the movie that was removed. */
+  async execute(userId: string, movieId: string): Promise<Result<string>> {
+    const movie = await this.movies.find(movieId);
+    if (!movie) return Result.fail(new Error('Movie not found'));
+    const removed = await this.favorites.delete(userId, movie.id);
+    return removed ? Result.ok(movie.id) : Result.fail(new Error('Movie not in favorites'));
   }
 }

@@ -1,55 +1,12 @@
-import { Injectable, Inject } from '@nestjs/common';
-import { Result } from '@/shared/domain';
-import {
-  REVIEW_REPOSITORY,
-  ReviewRepositoryPort,
-} from '../../domain/ports/review.repository.port';
-import { ReviewCategory } from '../../domain/entities/review-category.entity';
-import { v4 as uuidv4 } from 'uuid';
-
-interface CreateCategoryRequest {
-  name: string;
-  description?: string;
-  order?: number;
-  color?: string;
-  logo?: string;
-}
-
+import { Inject, Injectable } from '@nestjs/common';
+import { slugify } from '@/shared/utils/slugify';
+import { REVIEW_REPOSITORY, ReviewCategory, ReviewRepositoryPort } from '../../domain';
+import { CreateCategoryDto } from '../dto/review.dto';
 @Injectable()
 export class CreateCategoryUseCase {
-  constructor(
-    @Inject(REVIEW_REPOSITORY)
-    private readonly reviewRepository: ReviewRepositoryPort,
-  ) {}
+  constructor(@Inject(REVIEW_REPOSITORY) private readonly reviews: ReviewRepositoryPort) {}
 
-  private slugify(text: string): string {
-    return text
-      .toString()
-      .toLowerCase()
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/\s+/g, '-')
-      .replace(/[^\w\-]+/g, '')
-      .replace(/\-\-+/g, '-')
-      .replace(/^-+/, '')
-      .replace(/-+$/, '');
-  }
-
-  async execute(
-    request: CreateCategoryRequest,
-  ): Promise<Result<ReviewCategory>> {
-    try {
-      const slug = this.slugify(request.name);
-
-      const category = ReviewCategory.create(uuidv4(), {
-        ...request,
-        slug,
-      });
-
-      const savedCategory = await this.reviewRepository.saveCategory(category);
-      return Result.ok(savedCategory);
-    } catch (error) {
-      return Result.fail(error as Error);
-    }
+  execute(dto: CreateCategoryDto): Promise<ReviewCategory> {
+    return this.reviews.createCategory({ ...dto, slug: slugify(dto.name) });
   }
 }

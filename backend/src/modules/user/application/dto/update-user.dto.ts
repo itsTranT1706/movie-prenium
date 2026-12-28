@@ -1,23 +1,9 @@
-import { IsOptional, IsString } from 'class-validator';
+import { IsOptional, IsString, MaxLength } from 'class-validator';
 
 export class UpdateUserDto {
-  @IsOptional()
-  @IsString()
-  name?: string;
-
-  @IsOptional()
-  @IsString()
-  avatar?: string;
-
-  @IsOptional()
-  @IsString()
-  backdrop?: string;
-
-  @IsOptional()
-  @IsString()
-  bio?: string;
-
-  @IsOptional()
-  @IsString()
-  gender?: string;
+  @IsOptional() @IsString() @MaxLength(100) name?: string;
+  @IsOptional() @IsString() @MaxLength(2048) avatar?: string;
+  @IsOptional() @IsString() @MaxLength(2048) backdrop?: string;
+  @IsOptional() @IsString() @MaxLength(1000) bio?: string;
+  @IsOptional() @IsString() @MaxLength(20) gender?: string;
 }

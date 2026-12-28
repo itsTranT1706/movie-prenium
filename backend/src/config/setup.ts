@@ -1,50 +1,45 @@
-import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { NestExpressApplication } from '@nestjs/platform-express';
+import compression from 'compression';
+import cookieParser from 'cookie-parser';
 import { json, urlencoded } from 'express';
-import * as cookieParser from 'cookie-parser';
-import * as compression from 'compression';
 import helmet from 'helmet';
+import { ApiExceptionFilter } from '@/shared/infrastructure/http/api-exception.filter';
 
-export function setupApp(app: INestApplication): void {
-  const configService = app.get(ConfigService);
+const BODY_LIMIT = '1mb';
 
-  // Security headers. The web reads this API from another origin, so resources stay loadable cross-origin.
+/**
+ * How many proxies stand in front of us. It must reach Express as a number: the text "1" means "trust the address
+ * 0.0.0.1", which makes every visitor share the proxy's address, its rate limit and its place in the playback log.
+ */
+export function trustProxy(value = process.env.TRUST_PROXY): number | string {
+  if (!value?.trim()) return 1;
+  return /^\d+$/.test(value.trim()) ? Number(value) : value.trim();
+}
+
+/** Everything main.ts and the end-to-end tests share, so the tests exercise the real thing. */
+export function setupApp(app: NestExpressApplication): void {
+  app.set('trust proxy', trustProxy());
+  // The web reads this API from another origin, so resources stay loadable cross-origin.
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
-
-  // Increase payload limit for image uploads
-  app.use(json({ limit: '10mb' }));
-  app.use(urlencoded({ limit: '10mb', extended: true }));
-
-  // Parse cookies (needed for httpOnly refresh token)
+  app.use(json({ limit: BODY_LIMIT }));
+  app.use(urlencoded({ limit: BODY_LIMIT, extended: true }));
   app.use(cookieParser());
-
-  // Enable gzip compression for HTTP responses
   app.use(compression());
+  app.enableCors({ origin: app.get(ConfigService).get<string[]>('app.corsOrigins'), credentials: true });
 
-  // Global validation pipe
-  app.useGlobalPipes(
-    new ValidationPipe({
-      whitelist: true,
-      transform: true,
-      forbidNonWhitelisted: false, // Allow extra fields but strip them
-    }),
-  );
+  // Unknown fields are dropped, not refused: older clients send some that are no longer used.
+  app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
+  app.useGlobalFilters(new ApiExceptionFilter(app.getHttpAdapter()));
 
-  // Enable CORS for frontend
-  app.enableCors({
-    origin: configService.get<string[]>('app.corsOrigins'),
-    credentials: true,
-  });
-
-  // Health check endpoint (no prefix, for Render wake-up)
-  const httpAdapter = app.getHttpAdapter();
-  httpAdapter.get('/health', (req, res) => {
-    res.status(200).json({ status: 'ok', timestamp: new Date().toISOString() });
-  });
-
-  // API prefix (RESTful versioning)
+  // No prefix: this is the address the host pings to wake the server.
+  app
+    .getHttpAdapter()
+    .getInstance()
+    .get('/health', (_req, res) => {
+      res.json({ status: 'ok', timestamp: new Date().toISOString() });
+    });
   app.setGlobalPrefix('api/v1');
-
-  // Enable shutdown hooks
   app.enableShutdownHooks();
 }

@@ -1,42 +1,36 @@
 import { Module } from '@nestjs/common';
-import { COMMENT_REPOSITORY, SPAM_DETECTOR } from '../domain/ports';
+import { MovieModule } from '@/modules/movie/infrastructure/movie.module';
 import {
+  CommentDraftService,
   CreateCommentUseCase,
   CreateReplyUseCase,
+  DeleteCommentUseCase,
+  GetCommentCountUseCase,
   GetMovieCommentsUseCase,
   GetRecentCommentsUseCase,
+  MovieNamesService,
   UpdateCommentUseCase,
-  DeleteCommentUseCase,
   VoteCommentUseCase,
-  GetCommentCountUseCase,
-} from '../application/use-cases';
+} from '../application';
+import { COMMENT_REPOSITORY } from '../domain';
 import { PrismaCommentRepository } from './adapters/prisma-comment.repository';
-import { RateLimitSpamDetector } from './adapters/rate-limit-spam-detector';
 import { CommentController } from './controllers/comment.controller';
 
 @Module({
+  imports: [MovieModule],
   controllers: [CommentController],
   providers: [
-    // Use cases
     CreateCommentUseCase,
     CreateReplyUseCase,
     GetMovieCommentsUseCase,
     GetRecentCommentsUseCase,
+    GetCommentCountUseCase,
     UpdateCommentUseCase,
     DeleteCommentUseCase,
     VoteCommentUseCase,
-    GetCommentCountUseCase,
-    // Repository
-    {
-      provide: COMMENT_REPOSITORY,
-      useClass: PrismaCommentRepository,
-    },
-    // Spam detector
-    {
-      provide: SPAM_DETECTOR,
-      useClass: RateLimitSpamDetector,
-    },
+    CommentDraftService,
+    MovieNamesService,
+    { provide: COMMENT_REPOSITORY, useClass: PrismaCommentRepository },
   ],
-  exports: [COMMENT_REPOSITORY],
 })
 export class CommentModule {}

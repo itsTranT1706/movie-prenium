@@ -1,42 +1,22 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { PrismaService } from '@/shared/infrastructure/prisma/prisma.service';
-import { Redis } from '@upstash/redis';
-import { UPSTASH_REDIS_CLIENT } from '@/shared/infrastructure/redis/upstash-redis.module';
-import { TOKEN_SERVICE, TokenServicePort } from '../../domain';
-
-export interface LogoutResult {
-  success: boolean;
-}
+import { SESSIONS, SessionsPort } from '@/shared/ports';
+import { REFRESH_TOKEN_REPOSITORY, RefreshTokenRepositoryPort, TOKEN_SERVICE, TokenServicePort } from '../../domain';
 
 @Injectable()
 export class LogoutUseCase {
   constructor(
-    private readonly prisma: PrismaService,
-    @Inject(UPSTASH_REDIS_CLIENT)
-    private readonly redis: Redis,
-    @Inject(TOKEN_SERVICE)
-    private readonly tokenService: TokenServicePort,
+    @Inject(REFRESH_TOKEN_REPOSITORY) private readonly refreshTokens: RefreshTokenRepositoryPort,
+    @Inject(SESSIONS) private readonly sessions: SessionsPort,
+    @Inject(TOKEN_SERVICE) private readonly tokens: TokenServicePort,
   ) {}
 
-  async execute(refreshToken: string): Promise<void> {
-    if (!refreshToken) return;
-
-    try {
-      const payload = this.tokenService.verifyRefreshToken(refreshToken);
-      if (payload && payload.sessionId) {
-        await this.redis.del(`session:${payload.sessionId}`);
-      }
-    } catch (e) {
-      console.error('Failed to revoke Redis session on logout:', e);
+  /** Ends the session of the access token and the one behind the refresh cookie; usually they are the same. */
+  async execute(userId: string, sessionId: string, refreshToken?: string): Promise<void> {
+    const cookie = refreshToken ? this.tokens.verifyRefreshToken(refreshToken) : null;
+    if (refreshToken && cookie) {
+      await this.refreshTokens.revoke(refreshToken);
+      if (cookie.sessionId !== sessionId) await this.sessions.end(cookie.userId, cookie.sessionId);
     }
-
-    try {
-      await this.prisma.refreshToken.update({
-        where: { token: refreshToken },
-        data: { isRevoked: true },
-      });
-    } catch {
-      // Token not found — already logged out or never existed
-    }
+    await this.sessions.end(userId, sessionId);
   }
 }

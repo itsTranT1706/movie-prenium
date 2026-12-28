@@ -1,76 +1,39 @@
-import { BaseEntity } from '@/shared/domain';
+import type { MovieCard } from '@/shared/domain';
 
-export interface WatchHistoryProps {
+/** Where somebody is in a movie. History holds one entry per person and movie. */
+export interface WatchEntry {
+  id: string;
   userId: string;
   movieId: string;
-  episodeNumber?: number;
-  serverName?: string;
-  serverDisplayName?: string;
-  firstWatchedAt: Date;
-  lastWatchedAt: Date;
+  /** Null for a film. */
+  episodeNumber: number | null;
+  serverName: string | null;
+  serverDisplayName: string | null;
   completed: boolean;
   watchedTime: number;
   duration: number;
+  firstWatchedAt: Date;
+  lastWatchedAt: Date;
 }
 
-export class WatchHistory extends BaseEntity<string> {
-  private props: WatchHistoryProps;
+export type WatchedEpisode = Pick<WatchEntry, 'userId' | 'movieId' | 'episodeNumber'>;
+export type OpenedEpisode = WatchedEpisode & { serverName?: string; serverDisplayName?: string };
 
-  private constructor(id: string, props: WatchHistoryProps) {
-    super(id);
-    this.props = props;
-  }
+export type UnfinishedEntry = Omit<WatchEntry, 'userId' | 'movieId' | 'completed' | 'firstWatchedAt'> & {
+  movie: Pick<
+    MovieCard,
+    'id' | 'externalId' | 'title' | 'posterUrl' | 'backdropUrl' | 'mediaType' | 'slug' | 'isExclusive'
+  > & { provider: string };
+};
 
-  get userId(): string {
-    return this.props.userId;
-  }
+export type HistoryEntry = WatchEntry & {
+  movie: MovieCard & { provider: string; status: string | null; viewCount: number; year: number | null };
+};
 
-  get movieId(): string {
-    return this.props.movieId;
-  }
-
-  get episodeNumber(): number | undefined {
-    return this.props.episodeNumber;
-  }
-
-  get serverName(): string | undefined {
-    return this.props.serverName;
-  }
-
-  get serverDisplayName(): string | undefined {
-    return this.props.serverDisplayName;
-  }
-
-  get firstWatchedAt(): Date {
-    return this.props.firstWatchedAt;
-  }
-
-  get lastWatchedAt(): Date {
-    return this.props.lastWatchedAt;
-  }
-
-  get completed(): boolean {
-    return this.props.completed;
-  }
-
-  get watchedTime(): number {
-    return this.props.watchedTime;
-  }
-
-  get duration(): number {
-    return this.props.duration;
-  }
-
-  public static create(id: string, props: WatchHistoryProps): WatchHistory {
-    return new WatchHistory(id, props);
-  }
-
-  public updateLastWatched(): void {
-    this.props.lastWatchedAt = new Date();
-    this.props.completed = false;
-  }
-
-  public markAsCompleted(): void {
-    this.props.completed = true;
-  }
+/** Somebody who stopped in the middle of a movie. */
+export interface AbandonedMovie {
+  userId: string;
+  movieId: string;
+  title: string;
+  slug: string | null;
 }

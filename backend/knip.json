@@ -1,0 +1,9 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": ["src/tools/backfill/{run,rollback}.ts"],
+  "project": ["src/**/*.ts", "test/**/*.ts", "prisma/*.ts"],
+  "jest": { "config": ["jest.config.js"], "entry": ["src/**/*.spec.ts", "test/**/*.{spec,e2e-spec}.ts"] },
+  "ignoreDependencies": ["@types/multer"],
+  "ignoreBinaries": ["pg_dump"],
+  "ignoreExportsUsedInFile": true
+}

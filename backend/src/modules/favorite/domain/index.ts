@@ -1,2 +1,2 @@
-export * from './entities';
-export * from './ports';
+export * from './entities/favorite.entity';
+export * from './ports/favorite.repository.port';

@@ -1,23 +1,10 @@
-import { Injectable, Inject } from '@nestjs/common';
-import { Result } from '@/shared/domain';
-import {
-  REVIEW_REPOSITORY,
-  ReviewRepositoryPort,
-} from '../../domain/ports/review.repository.port';
-
+import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { REVIEW_REPOSITORY, ReviewRepositoryPort } from '../../domain';
 @Injectable()
 export class DeleteSectionUseCase {
-  constructor(
-    @Inject(REVIEW_REPOSITORY)
-    private readonly reviewRepository: ReviewRepositoryPort,
-  ) {}
+  constructor(@Inject(REVIEW_REPOSITORY) private readonly reviews: ReviewRepositoryPort) {}
 
-  async execute(id: string): Promise<Result<void>> {
-    try {
-      await this.reviewRepository.deleteSection(id);
-      return Result.ok();
-    } catch (error) {
-      return Result.fail(error as Error);
-    }
+  async execute(id: string): Promise<void> {
+    if (!(await this.reviews.deleteSection(id))) throw new NotFoundException('Section not found');
   }
 }

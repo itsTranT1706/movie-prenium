@@ -1,2 +1,3 @@
-export * from './entities';
-export * from './ports';
+export * from './entities/watchlist-errors';
+export * from './entities/watchlist.entity';
+export * from './ports/watchlist.repository.port';

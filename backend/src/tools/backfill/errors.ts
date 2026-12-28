@@ -5,7 +5,10 @@
  */
 export class ErrorWindow {
   private readonly results: boolean[] = [];
-  constructor(private readonly size: number, private readonly maxErrors: number) {}
+  constructor(
+    private readonly size: number,
+    private readonly maxErrors: number,
+  ) {}
 
   /** @param ok true for a success, false for an error. Returns true when the breaker has tripped. */
   record(ok: boolean): boolean {

@@ -1,7 +1,12 @@
 import { fetchJson, RateLimiter } from './http';
 
 const res = (status: number, body: unknown = {}, headers: Record<string, string> = {}) =>
-  ({ status, ok: status >= 200 && status < 300, headers: { get: (k: string) => headers[k.toLowerCase()] ?? null }, json: async () => body }) as unknown as Response;
+  ({
+    status,
+    ok: status >= 200 && status < 300,
+    headers: { get: (k: string) => headers[k.toLowerCase()] ?? null },
+    json: async () => body,
+  }) as unknown as Response;
 
 describe('fetchJson', () => {
   const sleep = jest.fn(async (_ms: number) => {});
@@ -13,7 +18,10 @@ describe('fetchJson', () => {
     expect(f).toHaveBeenCalledTimes(1);
   });
   it('retries 429 honouring Retry-After and then succeeds', async () => {
-    const f = jest.fn().mockResolvedValueOnce(res(429, {}, { 'retry-after': '2' })).mockResolvedValueOnce(res(200, { ok: 1 }));
+    const f = jest
+      .fn()
+      .mockResolvedValueOnce(res(429, {}, { 'retry-after': '2' }))
+      .mockResolvedValueOnce(res(200, { ok: 1 }));
     expect(await fetchJson('u', { fetchImpl: f as any, sleep })).toEqual({ ok: 1 });
     expect(sleep).toHaveBeenCalledWith(2000);
   });
@@ -32,9 +40,19 @@ describe('fetchJson', () => {
 
 describe('RateLimiter', () => {
   it('spaces calls by 1/rate seconds', async () => {
-    let t = 0; const waits: number[] = [];
-    const rl = new RateLimiter(10, () => t, async (ms) => { waits.push(ms); t += ms; });
-    await rl.wait(); await rl.wait(); await rl.wait();
+    let t = 0;
+    const waits: number[] = [];
+    const rl = new RateLimiter(
+      10,
+      () => t,
+      async (ms) => {
+        waits.push(ms);
+        t += ms;
+      },
+    );
+    await rl.wait();
+    await rl.wait();
+    await rl.wait();
     expect(waits).toEqual([100, 100]);
   });
 });

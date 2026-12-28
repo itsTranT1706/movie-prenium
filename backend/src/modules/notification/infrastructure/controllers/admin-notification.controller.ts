@@ -1,37 +1,15 @@
-import {
-  Controller,
-  Post,
-  Body,
-  UseGuards,
-  HttpCode,
-  HttpStatus,
-} from '@nestjs/common';
-
+import { Body, Controller, HttpCode, HttpStatus, Post } from '@nestjs/common';
 import { Roles } from '@/shared/infrastructure/auth/guards';
-import { NotificationService } from '../../application/services/notification.service';
-
-interface SendNotificationDto {
-  title: string;
-  message: string;
-  type: string;
-  targetUserId?: string;
-  linkUrl?: string;
-  iconUrl?: string;
-}
+import { SendAdminNotificationUseCase, SendNotificationDto } from '../../application';
 
 @Controller('admin/notifications')
 @Roles('ADMIN')
 export class AdminNotificationController {
-  constructor(private readonly notificationService: NotificationService) {}
+  constructor(private readonly send: SendAdminNotificationUseCase) {}
 
   @Post()
   @HttpCode(HttpStatus.OK)
-  async sendNotification(@Body() dto: SendNotificationDto) {
-    const result = await this.notificationService.sendAdminNotification(dto);
-    return {
-      success: true,
-      data: result,
-      message: 'Thông báo đã được gửi thành công.',
-    };
+  async create(@Body() dto: SendNotificationDto) {
+    return { success: true, data: await this.send.execute(dto), message: 'Thông báo đã được gửi thành công.' };
   }
 }

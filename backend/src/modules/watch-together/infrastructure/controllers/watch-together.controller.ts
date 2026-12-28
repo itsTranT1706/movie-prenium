@@ -1,96 +1,60 @@
-import {
-  Controller,
-  Post,
-  Body,
-  Request,
-  Get,
-  Query,
-  Param,
-  Delete,
-  UseGuards,
-} from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Post, Query, UseGuards } from '@nestjs/common';
+import type { AuthenticatedUser } from '@/shared/infrastructure/auth/authenticated-user';
+import { CurrentUser } from '@/shared/infrastructure/auth/decorators';
 import { TierGuard } from '@/shared/infrastructure/auth/guards';
-import { toSafeRoom } from './safe-room';
-import { CreateRoomUseCase } from '../../application/use-cases/create-room.use-case';
-import { GetRoomUseCase } from '../../application/use-cases/get-room.use-case';
-import { CreateRoomDto } from '../../application/dto/create-room.dto';
-import { PublicRoomResponseDto } from '../../application/dto/public-room-response.dto';
-import { GetRoomByCodeUseCase } from '../../application/use-cases/get-room-by-code.use-case';
-import { User } from '@prisma/client';
-
-import { GetPublicRoomsUseCase } from '../../application/use-cases/get-public-rooms.use-case';
-import { GetMyRoomsUseCase } from '../../application/use-cases/get-my-rooms.use-case';
-import { DeleteRoomUseCase } from '../../application/use-cases/delete-room.use-case';
+import { UserRateLimit } from '@/shared/infrastructure/rate-limit';
+import {
+  CloseRoomUseCase,
+  CreateRoomDto,
+  CreateRoomUseCase,
+  GetMyRoomsUseCase,
+  GetPublicRoomsUseCase,
+  GetRoomUseCase,
+  RoomCodeParam,
+  RoomsQuery,
+} from '../../application';
+import { toRoomCard, toRoomView } from './room.presenter';
 
 @UseGuards(TierGuard)
 @Controller('watch-together')
 export class WatchTogetherController {
   constructor(
-    private readonly createRoomUseCase: CreateRoomUseCase,
-    private readonly getRoomUseCase: GetRoomUseCase,
-    private readonly getRoomByCodeUseCase: GetRoomByCodeUseCase,
-    private readonly getPublicRoomsUseCase: GetPublicRoomsUseCase,
-    private readonly getMyRoomsUseCase: GetMyRoomsUseCase,
-    private readonly deleteRoomUseCase: DeleteRoomUseCase,
+    private readonly createRoom: CreateRoomUseCase,
+    private readonly getPublicRooms: GetPublicRoomsUseCase,
+    private readonly getMyRooms: GetMyRoomsUseCase,
+    private readonly getRoom: GetRoomUseCase,
+    private readonly closeRoom: CloseRoomUseCase,
   ) {}
 
-  @Delete('rooms/:id')
-  async deleteRoom(@Request() req, @Param('id') id: string) {
-    const user = req.user;
-    return this.deleteRoomUseCase.execute(id, user.userId);
-  }
-
-  @Get('my-rooms')
-  async getMyRooms(@Request() req, @Query('limit') limit?: number) {
-    const user = req.user;
-    const rooms = await this.getMyRoomsUseCase.execute(
-      user.userId,
-      limit ? Number(limit) : 20,
-    );
-    return {
-      success: true,
-      data: rooms.map((room) => new PublicRoomResponseDto(room)),
-    };
-  }
-
   @Post('rooms')
-  async createRoom(@Request() req, @Body() dto: CreateRoomDto) {
-    // Force ownerId to be the authenticated user
-    const user = req.user;
-    dto.ownerId = user.userId;
-    const room = await this.createRoomUseCase.execute(dto);
-    return {
-      success: true,
-      data: toSafeRoom(room),
-    };
+  async create(@CurrentUser() { userId }: AuthenticatedUser, @Body() dto: CreateRoomDto) {
+    return { success: true, data: toRoomView(await this.createRoom.execute(userId, dto)) };
   }
 
   @Get('rooms')
-  async getPublicRooms(@Query('limit') limit?: number) {
-    const rooms = await this.getPublicRoomsUseCase.execute(
-      limit ? Number(limit) : 20,
-    );
-    return {
-      success: true,
-      data: rooms.map((room) => new PublicRoomResponseDto(room)),
-    };
+  async listPublic(@Query() { limit }: RoomsQuery) {
+    return { success: true, data: (await this.getPublicRooms.execute(limit)).map(toRoomCard) };
   }
 
+  @Get('my-rooms')
+  async listMine(@CurrentUser() { userId }: AuthenticatedUser, @Query() { limit }: RoomsQuery) {
+    return { success: true, data: (await this.getMyRooms.execute(userId, limit)).map(toRoomCard) };
+  }
+
+  /** A code has six digits: without a limit, all of them could be tried to find private rooms. */
   @Get('rooms/code/:publicCode')
-  async getRoomByCode(@Param('publicCode') publicCode: string) {
-    const room = await this.getRoomByCodeUseCase.execute(publicCode);
-    return {
-      success: true,
-      data: toSafeRoom(room),
-    };
+  @UserRateLimit('room-code', { limit: 20, windowSec: 60 })
+  async getByCode(@Param() { publicCode }: RoomCodeParam) {
+    return { success: true, data: toRoomView(await this.getRoom.execute({ publicCode })) };
   }
 
   @Get('rooms/:id')
-  async getRoom(@Param('id') id: string) {
-    const room = await this.getRoomUseCase.execute(id);
-    return {
-      success: true,
-      data: toSafeRoom(room),
-    };
+  async get(@Param('id') id: string) {
+    return { success: true, data: toRoomView(await this.getRoom.execute({ id })) };
+  }
+
+  @Delete('rooms/:id')
+  async close(@Param('id') id: string, @CurrentUser() { userId }: AuthenticatedUser): Promise<void> {
+    await this.closeRoom.execute(id, userId);
   }
 }

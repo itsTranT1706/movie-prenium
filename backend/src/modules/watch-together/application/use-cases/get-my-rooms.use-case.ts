@@ -1,18 +1,11 @@
-import { Injectable, Inject } from '@nestjs/common';
-import {
-  IRoomRepository,
-  ROOM_REPOSITORY,
-} from '../../domain/ports/room.repository.port';
-import { Room } from '../../domain/entities/room.entity';
+import { Inject, Injectable } from '@nestjs/common';
+import { Room, ROOM_REPOSITORY, RoomRepositoryPort } from '../../domain';
 
 @Injectable()
 export class GetMyRoomsUseCase {
-  constructor(
-    @Inject(ROOM_REPOSITORY)
-    private readonly roomRepository: IRoomRepository,
-  ) {}
+  constructor(@Inject(ROOM_REPOSITORY) private readonly rooms: RoomRepositoryPort) {}
 
-  async execute(userId: string, limit: number = 20): Promise<Room[]> {
-    return this.roomRepository.findRoomsByOwner(userId, limit, 0);
+  execute(ownerId: string, limit: number): Promise<Room[]> {
+    return this.rooms.listOwned(ownerId, limit);
   }
 }

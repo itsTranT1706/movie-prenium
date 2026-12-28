@@ -1,66 +1,28 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Result } from '@/shared/domain';
-import { SKIP_INTRO_REPOSITORY, SkipIntroRepositoryPort } from '../../domain';
-import { PrismaService } from '@/shared/infrastructure/prisma';
+import {
+  SKIP_INTRO_REPOSITORY,
+  SkipIntroRepositoryPort,
+  SkipIntroStatus,
+  VOTES_TO_APPROVE,
+  VoteType,
+} from '../../domain';
 
-export interface VoteSkipIntroInput {
-  skipIntroId: string;
-  userId: string;
-  voteType: 'UPVOTE' | 'DOWNVOTE';
-}
-
-const AUTO_APPROVE_THRESHOLD = 3;
+const fail = (message: string) => Result.fail<never>(new Error(message));
 
 @Injectable()
 export class VoteSkipIntroUseCase {
-  constructor(
-    @Inject(SKIP_INTRO_REPOSITORY)
-    private readonly repo: SkipIntroRepositoryPort,
-    private readonly prisma: PrismaService,
-  ) {}
+  constructor(@Inject(SKIP_INTRO_REPOSITORY) private readonly entries: SkipIntroRepositoryPort) {}
 
-  async execute(
-    input: VoteSkipIntroInput,
-  ): Promise<Result<{ status: string }>> {
-    const existing = await this.prisma.skipIntroVote.findUnique({
-      where: {
-        skipIntroId_userId: {
-          skipIntroId: input.skipIntroId,
-          userId: input.userId,
-        },
-      },
-    });
-
-    if (existing) {
-      return Result.fail(new Error('Bạn đã vote rồi'));
-    }
-
-    const skipIntro = await this.repo.findById(input.skipIntroId);
-    if (!skipIntro) {
-      return Result.fail(new Error('Không tìm thấy đóng góp'));
-    }
-
-    if (skipIntro.status !== 'PENDING') {
-      return Result.fail(new Error('Đóng góp này đã được xử lý'));
-    }
-
-    await this.prisma.skipIntroVote.create({
-      data: {
-        skipIntroId: input.skipIntroId,
-        userId: input.userId,
-        voteType: input.voteType,
-      },
-    });
-
-    await this.repo.incrementVoteCount(input.skipIntroId);
-
-    const voteCount = skipIntro.voteCount + 1;
-
-    if (input.voteType === 'UPVOTE' && voteCount >= AUTO_APPROVE_THRESHOLD) {
-      await this.repo.updateStatus(input.skipIntroId, 'APPROVED');
-      return Result.ok({ status: 'APPROVED' });
-    }
-
-    return Result.ok({ status: skipIntro.status });
+  async execute(id: string, userId: string, vote: VoteType): Promise<Result<{ status: SkipIntroStatus }>> {
+    const entry = await this.entries.findById(id);
+    if (!entry) return fail('Không tìm thấy đóng góp');
+    if (entry.status !== 'PENDING') return fail('Đóng góp này đã được xử lý');
+    if (entry.contributorId === userId) return fail('Bạn không thể vote cho đóng góp của mình');
+    const lead = await this.entries.vote(id, userId, vote);
+    if (lead === null) return fail('Bạn đã vote rồi');
+    if (lead < VOTES_TO_APPROVE) return Result.ok({ status: entry.status });
+    await this.entries.update(id, { status: 'APPROVED' });
+    return Result.ok({ status: 'APPROVED' });
   }
 }

@@ -3,6 +3,9 @@ import { ConfigService } from '@nestjs/config';
 
 const logger = new Logger('JwtSecrets');
 
+/** Named wherever a token is checked: the token itself must not choose how it is verified. */
+export const JWT_ALGORITHM = 'HS256';
+
 /**
  * Returns a signing secret from config. In production a missing secret is a startup error: falling back to a
  * well-known default would let anyone forge tokens. Outside production the fallback is kept for local dev.

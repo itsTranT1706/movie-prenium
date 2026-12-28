@@ -1,3 +1,13 @@
+export const COMMENT_TYPES = ['TEXT', 'IMAGE', 'GIF', 'EMOJI'] as const;
+export type CommentType = (typeof COMMENT_TYPES)[number];
+export type VoteType = 'UPVOTE' | 'DOWNVOTE';
+
+interface Person {
+  id: string;
+  name: string | null;
+}
+
+/** A comment about a movie, or a reply to one. There are no replies to replies. */
 export interface Comment {
   id: string;
   userId: string;
@@ -12,46 +22,27 @@ export interface Comment {
   createdAt: Date;
   updatedAt: Date;
   repliedToUserId: string | null;
-
-  // Relations
-  user?: {
-    id: string;
-    name: string | null;
-    avatar: string | null;
-  };
-  movie?: {
-    id: string;
-    title: string;
-    posterUrl?: string | null;
-    slug?: string;
-    externalId?: string;
-    provider?: string;
-  };
-  parent?: Comment;
+  user?: Person & { avatar: string | null };
+  repliedTo?: Person | null;
   replies?: Comment[];
-  repliedTo?: {
-    id: string;
-    name: string | null;
-  };
-  votes?: Array<{
-    id: string;
-    userId: string;
-    voteType: 'UPVOTE' | 'DOWNVOTE';
-  }>;
+  parent?: Comment | null;
 }
 
-export interface CreateCommentData {
-  userId: string;
-  movieId: string;
-  parentId?: string | null;
-  content: string;
-  type?: string;
-  imageUrl?: string | null;
-  isSpoiler?: boolean;
-  repliedToUserId?: string | null;
+export interface CommentedMovie {
+  id: string;
+  title: string;
+  posterUrl: string | null;
+  slug: string | null;
+  externalId: string | null;
+  provider: string;
 }
 
-export interface UpdateCommentData {
-  content?: string;
+export type RecentComment = Comment & { movie: CommentedMovie };
+
+export type NewComment = Pick<Comment, 'userId' | 'movieId' | 'content'> & {
+  type: CommentType;
+  parentId?: string;
+  imageUrl?: string;
   isSpoiler?: boolean;
-}
+  repliedToUserId?: string;
+};

@@ -1,49 +1,27 @@
-import { Controller, Get, Req, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Query, UseGuards } from '@nestjs/common';
+import { CurrentUser } from '@/shared/infrastructure/auth/decorators';
+import type { AuthenticatedUser } from '@/shared/infrastructure/auth/authenticated-user';
 import { TierGuard } from '@/shared/infrastructure/auth/guards';
-import { GetRecommendationsUseCase } from '../../application';
+import { GetRecommendationsUseCase, RecommendationsQuery } from '../../application';
 
 @UseGuards(TierGuard)
 @Controller('recommendations')
 export class RecommendationController {
-  constructor(
-    private readonly getRecommendationsUseCase: GetRecommendationsUseCase,
-  ) {}
+  constructor(private readonly getMovies: GetRecommendationsUseCase) {}
 
   @Get()
-  async getRecommendations(@Req() req: any, @Query('limit') limit = 10) {
-    const result = await this.getRecommendationsUseCase.execute({
-      userId: req.user.userId,
-      limit: Number(limit),
-    });
-
-    if (result.isFailure) {
-      return { success: false, error: result.error.message };
-    }
-
+  async getRecommendations(@CurrentUser() user: AuthenticatedUser, @Query() { limit }: RecommendationsQuery) {
+    const movies = await this.getMovies.execute(user.userId, limit);
     return {
       success: true,
-      data: result.value.map((m) => {
-        const releaseDateObj = m.releaseDate;
-        return {
-          id: m.id,
-          externalId: m.externalId,
-          slug: m.slug,
-          title: m.title,
-          originalTitle: m.originalTitle,
-          mediaType: m.mediaType,
-          posterUrl: m.posterUrl,
-          backdropUrl: m.backdropUrl,
-          logoUrl: m.logoUrl,
-          rating: m.rating,
-          year: releaseDateObj ? releaseDateObj.getFullYear() : undefined,
-          releaseDate: releaseDateObj ? releaseDateObj.getFullYear().toString() : undefined,
-          quality: m.quality || '',
-          lang: m.lang || '',
-          episodeCurrent: m.episodeCurrent || '',
-          duration: m.duration,
-          genres: m.genres || [],
-        };
-      }),
+      data: movies.map(({ releaseDate, ...movie }) => ({
+        ...movie,
+        year: releaseDate?.getFullYear(),
+        releaseDate: releaseDate?.getFullYear().toString(),
+        quality: movie.quality ?? '',
+        lang: movie.lang ?? '',
+        episodeCurrent: movie.episodeCurrent ?? '',
+      })),
     };
   }
 }

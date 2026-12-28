@@ -1,105 +1,55 @@
 import { Injectable } from '@nestjs/common';
+import { User as Row } from '@prisma/client';
 import { PrismaService } from '@/shared/infrastructure/prisma';
-import { User, UserRole, UserTier, UserRepositoryPort } from '../../domain';
+import { User, UserRepositoryPort, UserSummary } from '../../domain';
 
-/**
- * Prisma User Repository Adapter
- * Infrastructure implements HOW domain operations work using Prisma
- */
+const SUMMARY = { id: true, email: true, name: true, role: true, tier: true } as const;
+
+const toEntity = (row: Row): User =>
+  User.create(row.id, {
+    email: row.email,
+    password: row.password,
+    name: row.name ?? undefined,
+    avatar: row.avatar ?? undefined,
+    backdrop: row.backdrop ?? undefined,
+    bio: row.bio ?? undefined,
+    gender: row.gender ?? undefined,
+    role: row.role,
+    tier: row.tier,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  });
+
 @Injectable()
 export class PrismaUserRepository implements UserRepositoryPort {
   constructor(private readonly prisma: PrismaService) {}
 
   async findById(id: string): Promise<User | null> {
-    const user = await this.prisma.user.findUnique({
-      where: { id },
-    });
-
-    if (!user) return null;
-
-    return this.toDomain(user);
+    const row = await this.prisma.user.findUnique({ where: { id } });
+    return row && toEntity(row);
   }
 
   async findByEmail(email: string): Promise<User | null> {
-    const user = await this.prisma.user.findUnique({
-      where: { email },
-    });
-
-    if (!user) return null;
-
-    return this.toDomain(user);
+    const row = await this.prisma.user.findUnique({ where: { email } });
+    return row && toEntity(row);
   }
 
-  async findAll(): Promise<User[]> {
-    const users = await this.prisma.user.findMany();
-    return users.map(this.toDomain);
-  }
-
-  async save(entity: User): Promise<User> {
-    const data = {
-      email: entity.email,
-      password: entity.password,
-      name: entity.name,
-      avatar: entity.avatar,
-      backdrop: entity.backdrop,
-      bio: entity.bio,
-      gender: entity.gender,
-      role: entity.role,
-      tier: entity.tier,
-    };
-
-    const user = await this.prisma.user.upsert({
-      where: { id: entity.id },
-      update: data,
-      create: { id: entity.id, ...data },
+  async create(user: User): Promise<void> {
+    const { id, email, password, name, avatar, backdrop, bio, gender, role, tier } = user;
+    await this.prisma.user.create({
+      data: { id, email, password, name, avatar, backdrop, bio, gender, role, tier },
+      select: { id: true },
     });
-
-    return this.toDomain(user);
-  }
-
-  async delete(id: string): Promise<void> {
-    await this.prisma.user.delete({
-      where: { id },
-    });
-  }
-
-  async exists(id: string): Promise<boolean> {
-    const count = await this.prisma.user.count({
-      where: { id },
-    });
-    return count > 0;
   }
 
   async update(user: User): Promise<User> {
-    const updated = await this.prisma.user.update({
-      where: { id: user.id },
-      data: {
-        name: user.name,
-        avatar: user.avatar,
-        backdrop: user.backdrop,
-        bio: user.bio,
-        gender: user.gender,
-        password: user.password,
-        updatedAt: new Date(),
-      },
-    });
-
-    return this.toDomain(updated);
+    const { name, avatar, backdrop, bio, gender, password } = user;
+    const data = { name, avatar, backdrop, bio, gender, password };
+    return toEntity(await this.prisma.user.update({ where: { id: user.id }, data }));
   }
 
-  private toDomain(raw: any): User {
-    return User.create(raw.id, {
-      email: raw.email,
-      password: raw.password,
-      name: raw.name,
-      avatar: raw.avatar,
-      backdrop: raw.backdrop,
-      bio: raw.bio,
-      gender: raw.gender,
-      role: raw.role as UserRole,
-      tier: raw.tier as UserTier,
-      createdAt: raw.createdAt,
-      updatedAt: raw.updatedAt,
-    });
+  async updateTier(id: string, tier: 'FREE' | 'PRO'): Promise<UserSummary | null> {
+    const [user] = await this.prisma.user.updateManyAndReturn({ where: { id }, data: { tier }, select: SUMMARY });
+    return user ?? null;
   }
 }

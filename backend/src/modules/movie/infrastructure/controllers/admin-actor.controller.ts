@@ -1,8 +1,8 @@
 import { BadRequestException, Body, Controller, Delete, Get, Post, Query } from '@nestjs/common';
 import { Roles } from '@/shared/infrastructure/auth/guards';
-import { ActorSyncJob } from '../services/actor-sync.job';
+import { SyncActorsDto } from '../../application';
+import { ActorSyncJob } from '../jobs/actor-sync.job';
 
-const MAX_PAGES = 5;
 /** Typed by the admin, so the deletion cannot happen through a stray request. */
 export const DELETE_ACTORS_PHRASE = 'XOA DIEN VIEN';
 
@@ -12,11 +12,7 @@ export class AdminActorController {
   constructor(private readonly job: ActorSyncJob) {}
 
   @Post('sync')
-  async start(@Body() body: { pages?: number }) {
-    const pages = Number(body?.pages ?? 1);
-    if (!Number.isInteger(pages) || pages < 1 || pages > MAX_PAGES) {
-      throw new BadRequestException(`pages must be between 1 and ${MAX_PAGES}`);
-    }
+  async start(@Body() { pages }: SyncActorsDto) {
     return { success: true, data: await this.job.start(pages) };
   }
 

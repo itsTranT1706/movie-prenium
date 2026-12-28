@@ -1,26 +1,35 @@
 import { PrismaClient } from '@prisma/client';
+import { freshDatabase } from '../../../../../test/support/fresh-database';
 import { MovieRecord } from '../../domain';
-import { PrismaMovieCatalog } from './prisma-movie-catalog';
+import { PrismaMovieCatalogReader } from './prisma-movie-catalog.reader';
+import { PrismaMovieCatalogWriter } from './prisma-movie-catalog.writer';
 
-jest.mock('@/shared/infrastructure/prisma', () => ({ PrismaService: class {} }));
-jest.mock('uuid', () => ({ v4: () => require('crypto').randomUUID() }));
-
-/** Runs against a real, disposable Postgres holding the schema: TEST_DATABASE_URL=postgresql://... npx jest db.spec */
-const url = process.env.TEST_DATABASE_URL;
-const withDb = url ? describe : describe.skip;
-
-withDb('exclusive movies in the catalog', () => {
-  const prisma = new PrismaClient({ datasources: { db: { url: url ?? 'postgresql://unused' } } });
-  const catalog = new PrismaMovieCatalog(prisma as any);
+describe('exclusive movies in the catalog', () => {
+  const prisma = new PrismaClient();
+  const catalog = new PrismaMovieCatalogReader(prisma as any);
+  const writer = new PrismaMovieCatalogWriter(prisma as any);
   const tag = `zz${Date.now()}`;
-  const base = { genres: ['Hành Động'], genreSlugs: [tag], countries: [], backdrops: [], posters: [], viewCount: 2_000_000_000 };
+  const base = {
+    genres: ['Hành Động'],
+    genreSlugs: [tag],
+    countries: [],
+    backdrops: [],
+    posters: [],
+    viewCount: 2_000_000_000,
+  };
   const ids: Record<string, string> = {};
 
   beforeAll(async () => {
+    await freshDatabase();
     const add = async (name: string, exclusiveOnly: boolean, active: boolean | null) => {
       const m = await prisma.movie.create({
         data: {
-          ...base, title: `${tag} ${name}`, slug: `${tag}-${name}`, exclusiveOnly, provider: exclusiveOnly ? 'cms' : 'kkphim', castNames: ['An'],
+          ...base,
+          title: `${tag} ${name}`,
+          slug: `${tag}-${name}`,
+          exclusiveOnly,
+          provider: exclusiveOnly ? 'cms' : 'kkphim',
+          castNames: ['An'],
           ...(active === null ? {} : { exclusive: { create: { cmsMovieId: `${tag}-${name}`, isActive: active } } }),
         },
       });
@@ -37,21 +46,24 @@ withDb('exclusive movies in the catalog', () => {
     await prisma.$disconnect();
   });
 
-  const names = (movies: { slug?: string }[]) => movies.map((m) => m.slug!.replace(`${tag}-`, '')).filter((n) => n in ids).sort();
+  const names = (movies: { slug?: string }[]) =>
+    movies
+      .map((m) => m.slug!.replace(`${tag}-`, ''))
+      .filter((n) => n in ids)
+      .sort();
 
   it('keeps a CMS-only movie out of browse lists, and marks the ones we host', async () => {
     const page = await catalog.list({ genres: [tag], page: 1, limit: 50 });
     expect(names(page.items)).toEqual(['both', 'plain']);
     expect(page.total).toBe(2);
-    expect(page.items.map((m) => [m.slug!.replace(`${tag}-`, ''), m.isExclusive]).sort()).toEqual([['both', true], ['plain', false]]);
+    expect(page.items.map((m) => [m.slug!.replace(`${tag}-`, ''), m.isExclusive]).sort()).toEqual([
+      ['both', true],
+      ['plain', false],
+    ]);
   });
 
   it('finds it by text while its link is active, each movie once', async () => {
     expect(names((await catalog.list({ text: tag, page: 1, limit: 50 })).items)).toEqual(['both', 'only', 'plain']);
-  });
-
-  it('keeps it out of the top list', async () => {
-    expect(names(await catalog.listTop(50))).toEqual(['both', 'plain']);
   });
 
   it('returns it by id only when the caller asks for exclusive movies', async () => {
@@ -80,17 +92,30 @@ withDb('exclusive movies in the catalog', () => {
   });
 
   it('becomes an ordinary movie when KKPhim gets it, and keeps its link', async () => {
-    const record = (await catalog.findBySlug(`${tag}-only`)) as MovieRecord;
-    expect((await catalog.upsert({ ...record, provider: 'kkphim' })).id).toBe(ids.only);
+    const record = (await writer.findBySlug(`${tag}-only`)) as MovieRecord;
+    expect((await writer.upsert({ ...record, provider: 'kkphim' })).id).toBe(ids.only);
     const row = await prisma.movie.findUnique({ where: { id: ids.only }, include: { exclusive: true } });
     expect(row).toMatchObject({ exclusiveOnly: false, exclusive: { isActive: true } });
   });
 
   it('creates a CMS-only movie', async () => {
-    const id = await catalog.createExclusive({
-      slug: `${tag}-new`, title: `${tag} new`, mediaType: 'movie', provider: 'cms', genres: [], countries: [], castNames: [], directors: [], cast: [],
-      backdrops: [], posters: [],
+    const id = await writer.createExclusive({
+      slug: `${tag}-new`,
+      title: `${tag} new`,
+      mediaType: 'movie',
+      provider: 'cms',
+      genres: [],
+      countries: [],
+      castNames: [],
+      directors: [],
+      cast: [],
+      backdrops: [],
+      posters: [],
     });
-    expect(await prisma.movie.findUnique({ where: { id } })).toMatchObject({ exclusiveOnly: true, provider: 'cms', slug: `${tag}-new` });
+    expect(await prisma.movie.findUnique({ where: { id } })).toMatchObject({
+      exclusiveOnly: true,
+      provider: 'cms',
+      slug: `${tag}-new`,
+    });
   });
 });

@@ -1,38 +1,82 @@
-jest.mock('../../../../shared/infrastructure/prisma/prisma.service', () => ({ PrismaService: class {} }));
-jest.mock('../../infrastructure/adapters/prisma-collection.repository', () => ({ PrismaCollectionRepository: class {} }));
-jest.mock('../../../../shared/infrastructure/tmdb/tmdb-api.client', () => ({ TMDBApiClient: class {} }));
-jest.mock('../../../../shared/infrastructure/tmdb/tmdb.config', () => ({ TMDBConfigService: class {} }));
-jest.mock('@/modules/image/image.service', () => ({ ImageService: class {} }));
-
+import { FilmSeries, MovieToFile } from '../../domain';
 import { ProcessMovieForCollectionUseCase } from './process-movie-for-collection.use-case';
 
-const mk = (rehost: (url: string, key: string) => Promise<string | null>) => {
-  const upserts: any[] = [];
-  const prisma: any = { movie: { findFirst: jest.fn(async () => null) } };
-  const repo: any = { upsert: jest.fn(async (c: any) => { upserts.push(c); return { id: 'col1' }; }), addMovieToCollection: jest.fn() };
-  const tmdb: any = {
-    getMovieDetails: jest.fn(async () => ({ belongs_to_collection: { id: 5 } })),
-    getCollection: jest.fn(async () => ({ name: 'Saga', poster_path: '/p.jpg', backdrop_path: '/b.jpg', overview: 'o', parts: [] })),
-  };
-  const config: any = { getImageUrl: (p: string, size = 'w500') => `https://image.tmdb.org/t/p/${size}${p}` };
-  const images: any = { rehostToKey: jest.fn(rehost) };
-  return { uc: new ProcessMovieForCollectionUseCase(prisma, repo, tmdb, config, images), upserts, images };
+const film: MovieToFile = {
+  id: 'm1',
+  externalId: '10',
+  title: 'Dune 2',
+  originalTitle: 'Dune: Part Two',
+  mediaType: 'MOVIE',
+  posterUrl: null,
+  backdropUrl: null,
+  description: null,
+  releaseDate: new Date('2024-03-01'),
 };
-const movie: any = { id: 'm1', title: 'T', externalId: '10', mediaType: 'MOVIE', releaseDate: null, originalTitle: 'T' };
+const series: FilmSeries = {
+  tmdbId: '5',
+  name: 'Dune Collection',
+  overview: 'o',
+  posterUrl: 'https://image.tmdb.org/t/p/w500/p.jpg',
+  backdropUrl: 'https://image.tmdb.org/t/p/w1280/b.jpg',
+  parts: [
+    { tmdbId: '9', originalTitle: 'Dune', year: 2021 },
+    { tmdbId: '10', originalTitle: 'Dune: Part Two', year: 2024 },
+  ],
+};
 
-describe('ProcessMovieForCollectionUseCase stores our own collection images, never TMDB links', () => {
-  it('re-hosts the collection poster and backdrop and passes our paths to the repository', async () => {
-    const { uc, upserts, images } = mk(async (_u, key) => key);
-    await (uc as any).processMovie(movie);
-    expect(images.rehostToKey).toHaveBeenCalledWith('https://image.tmdb.org/t/p/w500/p.jpg', 'collections/poster/5.webp');
-    expect(images.rehostToKey).toHaveBeenCalledWith('https://image.tmdb.org/t/p/w1280/b.jpg', 'collections/backdrop/5.webp');
-    expect(upserts[0].posterUrl).toBe('collections/poster/5.webp');
-    expect(upserts[0].backdropUrl).toBe('collections/backdrop/5.webp');
+describe('ProcessMovieForCollectionUseCase', () => {
+  const setup = (movie: MovieToFile | null, copy: (url: string, key: string) => string | null = (_, key) => key) => {
+    const collections = {
+      findMovieToFile: jest.fn(async () => movie),
+      findByName: jest.fn(async () => null),
+      upsert: jest.fn(async (_: object) => ({ id: 'c1' })),
+      addMovie: jest.fn(async () => undefined),
+      findFilm: jest.fn(async () => 'm0'),
+    };
+    const source = { seriesOf: jest.fn(async (): Promise<FilmSeries | null> => series) };
+    const images = { rehostToKey: jest.fn(async (url: string, key: string) => copy(url, key)) };
+    return {
+      file: new ProcessMovieForCollectionUseCase(collections as any, source, images as any),
+      collections,
+      source,
+    };
+  };
+
+  it('files a film with the parts of its series we have, by year, with our own pictures', async () => {
+    const { file, collections } = setup(film);
+    await file.execute('m1');
+    expect(collections.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tmdbId: 'col-5',
+        slug: 'dune-collection',
+        posterUrl: 'collections/poster/5.webp',
+        backdropUrl: 'collections/backdrop/5.webp',
+      }),
+    );
+    expect(collections.addMovie.mock.calls).toEqual([
+      ['c1', 'm1', 2024],
+      ['c1', 'm0', 2021],
+    ]);
   });
-  it('passes undefined (column untouched) when a re-host fails', async () => {
-    const { uc, upserts } = mk(async () => null);
-    await (uc as any).processMovie(movie);
-    expect(upserts[0].posterUrl).toBeUndefined();
-    expect(upserts[0].backdropUrl).toBeUndefined();
+
+  it('stores no picture rather than a link to TMDB', async () => {
+    const { file, collections } = setup(film, () => null);
+    await file.execute('m1');
+    expect(collections.upsert.mock.calls[0][0]).toMatchObject({ posterUrl: undefined, backdropUrl: undefined });
+  });
+
+  it('files a season of a show under the name of the show', async () => {
+    const { file, collections } = setup({ ...film, mediaType: 'TV', originalTitle: 'Squid Game (Season 2)' });
+    await file.execute('m1');
+    expect(collections.upsert).toHaveBeenCalledWith(expect.objectContaining({ name: 'Squid Game', tmdbId: 'tv-10' }));
+    expect(collections.addMovie).toHaveBeenCalledWith('c1', 'm1', 2);
+  });
+
+  it('leaves a film alone that is in no series, or when TMDB is away', async () => {
+    const { file, collections, source } = setup(film);
+    source.seriesOf.mockResolvedValueOnce(null).mockRejectedValueOnce(new Error('TMDB answered 500'));
+    await file.execute('m1');
+    await file.execute('m1');
+    expect(collections.addMovie).not.toHaveBeenCalled();
   });
 });

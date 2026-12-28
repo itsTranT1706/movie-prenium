@@ -1,110 +1,33 @@
-import {
-  Injectable,
-  Inject,
-  NotFoundException,
-  ForbiddenException,
-} from '@nestjs/common';
-import {
-  ICommentRepository,
-  COMMENT_REPOSITORY,
-} from '../../domain/ports/comment.repository.port';
-import { Comment, VoteType } from '../../domain/entities';
+import { ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-
-export interface VoteCommentInput {
-  commentId: string;
-  userId: string;
-  voteType: VoteType;
-}
+import { COMMENT_UPVOTES_CHANGED, CommentUpvotesChanged } from '@/shared/domain/events/comment.events';
+import { Comment, COMMENT_REPOSITORY, CommentRepositoryPort, VoteType } from '../../domain';
 
 @Injectable()
 export class VoteCommentUseCase {
   constructor(
-    @Inject(COMMENT_REPOSITORY)
-    private readonly commentRepository: ICommentRepository,
-    private readonly eventEmitter: EventEmitter2,
+    @Inject(COMMENT_REPOSITORY) private readonly comments: CommentRepositoryPort,
+    private readonly events: EventEmitter2,
   ) {}
 
-  async execute(input: VoteCommentInput): Promise<Comment> {
-    // Find comment
-    const comment = await this.commentRepository.findById(input.commentId);
-    if (!comment) {
-      throw new NotFoundException('Comment not found');
-    }
+  /** The same vote again takes it back. */
+  async execute(id: string, userId: string, vote: VoteType): Promise<Comment> {
+    const target = await this.comments.findById(id);
+    if (!target) throw new NotFoundException('Comment not found');
+    if (target.userId === userId) throw new ForbiddenException('You cannot vote on your own comment');
 
-    // Prevent self-voting
-    if (comment.userId === input.userId) {
-      throw new ForbiddenException('You cannot vote on your own comment');
-    }
-
-    // Check if user already voted
-    const existingVote = await this.commentRepository.findVote(
-      input.userId,
-      input.commentId,
-    );
-
-    let isUpvoted = false;
-    let isUnupvoted = false;
-
-    if (existingVote) {
-      if (existingVote.voteType === input.voteType) {
-        // Same vote type: remove vote (toggle)
-        await this.commentRepository.deleteVote(existingVote.id);
-        if (existingVote.voteType === 'UPVOTE') {
-          isUnupvoted = true;
-        }
-      } else {
-        // Different vote type: delete old vote and create new one
-        await this.commentRepository.deleteVote(existingVote.id);
-        await this.commentRepository.createVote({
-          userId: input.userId,
-          commentId: input.commentId,
-          voteType: input.voteType,
-        });
-        if (existingVote.voteType === 'UPVOTE') {
-          isUnupvoted = true;
-        }
-        if (input.voteType === 'UPVOTE') {
-          isUpvoted = true;
-        }
-      }
-    } else {
-      // No existing vote: create new vote
-      await this.commentRepository.createVote({
-        userId: input.userId,
-        commentId: input.commentId,
-        voteType: input.voteType,
-      });
-      if (input.voteType === 'UPVOTE') {
-        isUpvoted = true;
-      }
-    }
-
-    // Update vote counts
-    await this.commentRepository.updateVoteCounts(input.commentId);
-
-    // Return updated comment
-    const updatedComment = await this.commentRepository.findById(
-      input.commentId,
-    );
-
-    // Emit event for notifications
-    if (isUpvoted) {
-      this.eventEmitter.emit('comment.upvoted', {
-        commentId: input.commentId,
-        voterId: input.userId,
+    const { comment, before, after } = await this.comments.vote(id, userId, vote);
+    if ((before === 'UPVOTE') !== (after === 'UPVOTE')) {
+      this.events.emit(COMMENT_UPVOTES_CHANGED, {
+        commentId: id,
+        movieId: comment.movieId,
+        content: comment.content,
         authorId: comment.userId,
-        upvotesCount: updatedComment!.upvotes,
-      });
-    } else if (isUnupvoted) {
-      this.eventEmitter.emit('comment.unupvoted', {
-        commentId: input.commentId,
-        voterId: input.userId,
-        authorId: comment.userId,
-        upvotesCount: updatedComment!.upvotes,
-      });
+        voterId: userId,
+        upvotes: comment.upvotes,
+        isMore: after === 'UPVOTE',
+      } satisfies CommentUpvotesChanged);
     }
-
-    return updatedComment!;
+    return comment;
   }
 }

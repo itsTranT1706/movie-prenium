@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '@/shared/infrastructure/prisma/prisma.service';
-import { ViewCounterPort, ViewIncrement } from '../../domain/ports/view-counter.port';
+import { ViewCounterPort, ViewIncrement } from '../../domain';
 
 @Injectable()
 export class PrismaViewCounter implements ViewCounterPort {

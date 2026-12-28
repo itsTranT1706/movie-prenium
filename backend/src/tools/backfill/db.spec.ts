@@ -2,7 +2,12 @@ import { applyPatch, selectCandidates, Queryable } from './db';
 
 const fake = (rows: any[] = [], rowCount = 1) => {
   const calls: { sql: string; params: unknown[] }[] = [];
-  const db: Queryable = { query: async (sql, params = []) => { calls.push({ sql, params }); return { rows, rowCount }; } };
+  const db: Queryable = {
+    query: async (sql, params = []) => {
+      calls.push({ sql, params });
+      return { rows, rowCount };
+    },
+  };
   return { db, calls };
 };
 
@@ -41,7 +46,7 @@ describe('selectCandidates with active gaps', () => {
 
 describe('applyPatch', () => {
   it('guards every column with its gap predicate and never touches updatedAt', async () => {
-    const { db, calls } = fake([{ description: null, imdbId: null }]);
+    const { db, calls } = fake([{ old: { o_description: null, o_imdbId: null } }]);
     await applyPatch(db, 'm1', { description: 'D', imdbId: 'tt1', genres: ['A'] });
     const sql = calls[0].sql;
     expect(sql).toMatch(/"description" = CASE WHEN .*"description" IS NULL.* THEN \$1 ELSE "description" END/s);
@@ -51,7 +56,7 @@ describe('applyPatch', () => {
     expect(calls[0].params).toEqual(['D', 'tt1', ['A'], 'm1']);
   });
   it('reports only the columns that were really gaps (concurrent writer wins)', async () => {
-    const { db } = fake([{ description: 'someone wrote this first', imdbId: null }]);
+    const { db } = fake([{ old: { o_description: 'someone wrote this first', o_imdbId: null } }]);
     const r = await applyPatch(db, 'm1', { description: 'D', imdbId: 'tt1' });
     expect(r.applied).toEqual(['imdbId']);
   });

@@ -1,37 +1,35 @@
-import { RepositoryPort } from '@/shared/ports';
-import { ReviewPost } from '../entities/review-post.entity';
-import { ReviewCategory } from '../entities/review-category.entity';
-import { ReviewSection } from '../entities/review-section.entity';
+import type { ReviewCategory, NewReviewCategory, ReviewCategoryChanges } from '../entities/review-category.entity';
+import type { NewReviewPost, ReviewPostChanges, ReviewPostDetails } from '../entities/review-post.entity';
+import type { NewReviewSection, ReviewSection, ReviewSectionChanges } from '../entities/review-section.entity';
 
-export interface ReviewRepositoryPort extends RepositoryPort<
-  ReviewPost,
-  string
-> {
-  findBySlug(slug: string): Promise<ReviewPost | null>;
-  findByCategory(
+/** An update answers null, a delete false, when there is nothing with that id. */
+export interface ReviewRepositoryPort {
+  /** Newest first, drafts included. */
+  findPosts(): Promise<ReviewPostDetails[]>;
+  findPublishedByCategory(
     categorySlug: string,
-    options: { page: number; limit: number },
-  ): Promise<{ posts: ReviewPost[]; total: number }>;
-  findFeatured(limit: number): Promise<ReviewPost[]>;
-  save(entity: ReviewPost, categoryIds?: string[]): Promise<ReviewPost>;
+    page: number,
+    limit: number,
+  ): Promise<{ posts: ReviewPostDetails[]; total: number }>;
+  findPublishedBySlug(slug: string): Promise<ReviewPostDetails | null>;
+  isPostSlugTaken(slug: string, exceptId?: string): Promise<boolean>;
+  createPost(post: NewReviewPost): Promise<ReviewPostDetails>;
+  updatePost(id: string, changes: ReviewPostChanges): Promise<ReviewPostDetails | null>;
 
-  // Category operations
-  findAllCategories(): Promise<ReviewCategory[]>;
+  findCategories(): Promise<ReviewCategory[]>;
   findCategoryBySlug(slug: string): Promise<ReviewCategory | null>;
-  saveCategory(category: ReviewCategory): Promise<ReviewCategory>;
-  deleteCategory(id: string): Promise<void>;
+  createCategory(category: NewReviewCategory): Promise<ReviewCategory>;
+  updateCategory(id: string, changes: ReviewCategoryChanges): Promise<ReviewCategory | null>;
+  deleteCategory(id: string): Promise<boolean>;
 
-  // Section operations
-  findAllSections(categorySlug?: string): Promise<ReviewSection[]>;
-  findSectionBySlug(
-    categoryId: string,
-    slug: string,
-  ): Promise<ReviewSection | null>;
-  findSectionById(id: string): Promise<ReviewSection | null>;
-  saveSection(section: ReviewSection): Promise<ReviewSection>;
-  deleteSection(id: string): Promise<void>;
+  /** With [publishedOnly] neither hidden sections nor drafts. */
+  findSections(categorySlug: string | undefined, options: { publishedOnly: boolean }): Promise<ReviewSection[]>;
+  /** With its published posts. */
+  findSection(idOrSlug: string): Promise<ReviewSection | null>;
+  createSection(section: NewReviewSection): Promise<ReviewSection>;
+  updateSection(id: string, changes: ReviewSectionChanges): Promise<ReviewSection | null>;
+  deleteSection(id: string): Promise<boolean>;
   updateSectionsOrder(orders: { id: string; order: number }[]): Promise<void>;
-  findSectionsWithPosts(categorySlug: string): Promise<ReviewSection[]>;
 }
 
 export const REVIEW_REPOSITORY = Symbol('REVIEW_REPOSITORY');

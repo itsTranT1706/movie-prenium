@@ -1,312 +1,87 @@
-import {
-  Controller,
-  Get,
-  Post,
-  Param,
-  Req,
-  Delete,
-  Body,
-  Patch,
-  UseGuards,
-} from '@nestjs/common';
-import { TierGuard } from '@/shared/infrastructure/auth/guards';
-import { PrismaService } from '@/shared/infrastructure/prisma';
+import { Body, Controller, Delete, Get, Param, Patch, Post } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { USER_EVENT_CREATED, UserEventType, userEventPayload } from '@/modules/user-event/domain';
+import type { AuthenticatedUser } from '@/shared/infrastructure/auth/authenticated-user';
+import { CurrentUser } from '@/shared/infrastructure/auth/decorators';
+import { toMovieSummary } from '@/shared/domain';
 import {
   AddFavoriteUseCase,
+  FavoriteDto,
   GetUserFavoritesUseCase,
   RemoveFavoriteUseCase,
+  ToggleFavoriteAlertUseCase,
 } from '../../application';
-import { EventEmitter2 } from '@nestjs/event-emitter';
-import { UserEventType, USER_EVENT_CREATED, userEventPayload } from '@/modules/user-event/constants';
-import { toMovieSummary } from '@/shared/mappers/movie-summary.mapper';
-import { isUuid } from '@/shared/utils/movie-id';
+import type { Alert } from '../../domain';
+
+const WHEN: Record<Alert, string> = { notifyOnNewEpisode: 'khi có tập mới', notifyWhenAvailable: 'khi phim ra mắt' };
 
 @Controller('favorites')
 export class FavoriteController {
   constructor(
-    private readonly addFavoriteUseCase: AddFavoriteUseCase,
-    private readonly getUserFavoritesUseCase: GetUserFavoritesUseCase,
-    private readonly removeFavoriteUseCase: RemoveFavoriteUseCase,
-    private readonly prisma: PrismaService,
-    private readonly eventEmitter: EventEmitter2,
+    private readonly getFavorites: GetUserFavoritesUseCase,
+    private readonly addFavorite: AddFavoriteUseCase,
+    private readonly removeFavorite: RemoveFavoriteUseCase,
+    private readonly toggleAlert: ToggleFavoriteAlertUseCase,
+    private readonly events: EventEmitter2,
   ) {}
 
   @Get()
-  async getUserFavorites(@Req() req: any) {
-    const result = await this.getUserFavoritesUseCase.execute({
-      userId: req.user.userId,
-    });
-
-    if (result.isFailure) {
-      return { success: false, error: result.error.message };
-    }
-
-    // Return favorites with movie details
+  async list(@CurrentUser() { userId }: AuthenticatedUser) {
+    const favorites = await this.getFavorites.execute(userId);
     return {
       success: true,
-      data: result.value.map((f: any) => ({
-        id: f.id,
-        movieId: f.movieId,
-        notifyOnNewEpisode: f.notifyOnNewEpisode,
-        notifyWhenAvailable: f.notifyWhenAvailable,
-        availabilityStatus: f.availabilityStatus,
-        createdAt: f.createdAt,
-        movie: f.movie
-          ? {
-              ...toMovieSummary(f.movie),
-              originalTitle: f.movie.originalTitle,
-              trailerUrl: f.movie.trailerUrl,
-            }
-          : null,
+      data: favorites.map(({ movie, ...favorite }) => ({
+        id: favorite.id,
+        movieId: favorite.movieId,
+        notifyOnNewEpisode: favorite.notifyOnNewEpisode,
+        notifyWhenAvailable: favorite.notifyWhenAvailable,
+        availabilityStatus: favorite.availabilityStatus,
+        createdAt: favorite.createdAt,
+        movie: { ...toMovieSummary(movie), originalTitle: movie.originalTitle, trailerUrl: movie.trailerUrl },
       })),
     };
   }
 
   @Post(':movieId')
-  async addFavorite(
-    @Req() req: any,
+  async add(
+    @CurrentUser() { userId }: AuthenticatedUser,
     @Param('movieId') movieId: string,
-    @Body() body?: { externalId?: string; movieData?: any },
+    @Body() hint: FavoriteDto,
   ) {
-    const result = await this.addFavoriteUseCase.execute({
-      userId: req.user.userId,
-      movieId, // This can be internal UUID or externalId
-      externalId: body?.externalId,
-      movieData: body?.movieData,
-    });
-
-    if (result.isFailure) {
-      return { success: false, error: result.error.message };
-    }
-
-    const favorite = result.value;
-
-    this.eventEmitter.emit(
-      USER_EVENT_CREATED,
-      userEventPayload(req.user.userId, favorite.movieId, UserEventType.FAVORITE_ADD),
-    );
-
-    return {
-      success: true,
-      data: {
-        id: favorite.id,
-        movieId: favorite.movieId,
-        createdAt: favorite.createdAt,
-      },
-      message: 'Movie added to favorites',
-    };
+    const result = await this.addFavorite.execute(userId, movieId, hint);
+    if (result.isFailure) return { success: false, error: result.error.message };
+    const { id, movieId: storedId, createdAt } = result.value;
+    this.events.emit(USER_EVENT_CREATED, userEventPayload(userId, storedId, UserEventType.FAVORITE_ADD));
+    return { success: true, data: { id, movieId: storedId, createdAt }, message: 'Movie added to favorites' };
   }
 
   @Patch(':movieId/toggle-notify')
-  async toggleNotify(
-    @Req() req: any,
-    @Param('movieId') movieId: string,
-    @Body() body?: { movieData?: any },
-  ) {
-    const userId = req.user.userId;
-
-    const favorite = await this.findUserFavorite(userId, movieId);
-
-    if (!favorite) {
-      if (body?.movieData) {
-        const addResult = await this.addFavoriteUseCase.execute({
-          userId,
-          movieId,
-          movieData: body.movieData,
-        });
-
-        if (addResult.isFailure) {
-          return { success: false, error: addResult.error.message };
-        }
-
-        const resolvedMovieId = addResult.value.movieId;
-        const updated = await this.prisma.favorite.update({
-          where: {
-            userId_movieId: { userId, movieId: resolvedMovieId },
-          },
-          data: { notifyOnNewEpisode: true },
-        });
-
-        return {
-          success: true,
-          notifyOnNewEpisode: true,
-          message: 'Đã bật nhận thông báo khi có tập mới!',
-        };
-      } else {
-        return {
-          success: false,
-          error:
-            'Phim chưa được thêm vào danh sách và không có thông tin chi tiết.',
-        };
-      }
-    }
-
-    if (favorite.notifyOnNewEpisode) {
-      // If it was true, toggle off. But only delete from favorite entirely if notifyWhenAvailable is also false.
-      if (!favorite.notifyWhenAvailable) {
-        await this.prisma.favorite.delete({
-          where: { id: favorite.id },
-        });
-
-        return {
-          success: true,
-          notifyOnNewEpisode: false,
-          message: 'Đã tắt nhận thông báo và xóa khỏi danh sách yêu thích.',
-        };
-      } else {
-        await this.prisma.favorite.update({
-          where: { id: favorite.id },
-          data: { notifyOnNewEpisode: false },
-        });
-
-        return {
-          success: true,
-          notifyOnNewEpisode: false,
-          message: 'Đã tắt nhận thông báo khi có tập mới.',
-        };
-      }
-    }
-
-    const updated = await this.prisma.favorite.update({
-      where: { id: favorite.id },
-      data: { notifyOnNewEpisode: true },
-    });
-
-    return {
-      success: true,
-      notifyOnNewEpisode: updated.notifyOnNewEpisode,
-      message: updated.notifyOnNewEpisode
-        ? 'Đã bật nhận thông báo khi có tập mới!'
-        : 'Đã tắt nhận thông báo khi có tập mới.',
-    };
+  toggleNewEpisode(@CurrentUser() user: AuthenticatedUser, @Param('movieId') id: string, @Body() hint: FavoriteDto) {
+    return this.toggle(user, id, 'notifyOnNewEpisode', hint);
   }
 
   @Patch(':movieId/toggle-availability-notify')
-  async toggleAvailabilityNotify(
-    @Req() req: any,
-    @Param('movieId') movieId: string,
-    @Body() body?: { movieData?: any },
-  ) {
-    const userId = req.user.userId;
-
-    const favorite = await this.findUserFavorite(userId, movieId);
-
-    if (!favorite) {
-      if (body?.movieData) {
-        const addResult = await this.addFavoriteUseCase.execute({
-          userId,
-          movieId,
-          movieData: body.movieData,
-          notifyWhenAvailable: true,
-        });
-
-        if (addResult.isFailure) {
-          return { success: false, error: addResult.error.message };
-        }
-
-        return {
-          success: true,
-          notifyWhenAvailable: true,
-          message: 'Đã bật nhận thông báo khi phim ra mắt!',
-        };
-      } else {
-        return {
-          success: false,
-          error:
-            'Phim chưa được thêm vào danh sách và không có thông tin chi tiết.',
-        };
-      }
-    }
-
-    if (favorite.notifyWhenAvailable) {
-      // Toggle off. Only delete from favorite entirely if notifyOnNewEpisode is also false.
-      if (!favorite.notifyOnNewEpisode) {
-        await this.prisma.favorite.delete({
-          where: { id: favorite.id },
-        });
-
-        return {
-          success: true,
-          notifyWhenAvailable: false,
-          message: 'Đã tắt nhận thông báo và xóa khỏi danh sách yêu thích.',
-        };
-      } else {
-        await this.prisma.favorite.update({
-          where: { id: favorite.id },
-          data: { notifyWhenAvailable: false },
-        });
-
-        return {
-          success: true,
-          notifyWhenAvailable: false,
-          message: 'Đã tắt nhận thông báo khi phim ra mắt.',
-        };
-      }
-    }
-
-    const updated = await this.prisma.favorite.update({
-      where: { id: favorite.id },
-      data: { notifyWhenAvailable: true, availabilityStatus: 'PENDING' }, // Reset status to PENDING on re-enable
-    });
-
-    return {
-      success: true,
-      notifyWhenAvailable: updated.notifyWhenAvailable,
-      message: updated.notifyWhenAvailable
-        ? 'Đã bật nhận thông báo khi phim ra mắt!'
-        : 'Đã tắt nhận thông báo khi phim ra mắt.',
-    };
+  toggleAvailability(@CurrentUser() user: AuthenticatedUser, @Param('movieId') id: string, @Body() hint: FavoriteDto) {
+    return this.toggle(user, id, 'notifyWhenAvailable', hint);
   }
 
   @Delete(':movieId')
-  async removeFavorite(@Req() req: any, @Param('movieId') movieId: string) {
-    const result = await this.removeFavoriteUseCase.execute({
-      userId: req.user.userId,
-      movieId, // Can be internal UUID or externalId (TMDB ID)
-    });
-
-    if (result.isFailure) {
-      return { success: false, error: result.error.message };
-    }
-
-    const internalMovieId = result.value;
-
-    this.eventEmitter.emit(
-      USER_EVENT_CREATED,
-      userEventPayload(req.user.userId, internalMovieId, UserEventType.FAVORITE_REMOVE),
-    );
-
-    return {
-      success: true,
-      message: 'Movie removed from favorites',
-    };
+  async remove(@CurrentUser() { userId }: AuthenticatedUser, @Param('movieId') movieId: string) {
+    const result = await this.removeFavorite.execute(userId, movieId);
+    if (result.isFailure) return { success: false, error: result.error.message };
+    this.events.emit(USER_EVENT_CREATED, userEventPayload(userId, result.value, UserEventType.FAVORITE_REMOVE));
+    return { success: true, message: 'Movie removed from favorites' };
   }
 
-  /**
-   * Finds the user's favorite for a movie given as internal UUID, externalId
-   * or slug. Returns null when the movie or the favorite does not exist.
-   */
-  private async findUserFavorite(userId: string, movieId: string): Promise<any> {
-    const movie = await this.findMovieByAnyId(movieId);
-    if (!movie) return null;
-    // Check if favorite exists using the resolved internal movie.id
-    return this.prisma.favorite.findUnique({
-      where: {
-        userId_movieId: { userId, movieId: movie.id },
-      },
-    });
-  }
-
-  /** Finds a movie by internal UUID, externalId or slug. */
-  private findMovieByAnyId(movieId: string) {
-    return this.prisma.movie.findFirst({
-      where: {
-        OR: [
-          ...(isUuid(movieId) ? [{ id: movieId }] : []),
-          { externalId: movieId },
-          { slug: movieId },
-        ],
-      },
-    });
+  private async toggle({ userId }: AuthenticatedUser, movieId: string, alert: Alert, hint: FavoriteDto) {
+    const result = await this.toggleAlert.execute(userId, movieId, alert, hint);
+    if (result.isFailure) return { success: false, error: result.error.message };
+    const { on, removed } = result.value;
+    const message = on
+      ? `Đã bật nhận thông báo ${WHEN[alert]}!`
+      : removed
+        ? 'Đã tắt nhận thông báo và xóa khỏi danh sách yêu thích.'
+        : `Đã tắt nhận thông báo ${WHEN[alert]}.`;
+    return { success: true, [alert]: on, message };
   }
 }

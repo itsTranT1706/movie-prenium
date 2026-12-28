@@ -1,12 +1,22 @@
-jest.mock('./tmdb-movie.provider', () => ({ TMDBMovieProvider: class {} }));
-jest.mock('@/shared/infrastructure/tmdb', () => ({ TMDBApiClient: class {} }));
-
 import { TmdbMovieEnricher } from './tmdb-movie-enricher';
 
-const details = { rating: 7.8, originalTitle: 'Orig', imdbId: 'tt1', originalLanguage: 'ko', trailerUrl: 'https://yt/x', logoUrl: 'https://image.tmdb.org/l.png' };
-const castOf = (n: number) => Array.from({ length: n }, (_, i) => ({
-  id: i + 1, name: 'Tom', originalName: 'Tom', character: 'C', profileUrl: `https://image.tmdb.org/t/p/w185/${i}.jpg`, order: i,
-}));
+const details = {
+  rating: 7.8,
+  originalTitle: 'Orig',
+  imdbId: 'tt1',
+  originalLanguage: 'ko',
+  trailerUrl: 'https://yt/x',
+  logoUrl: 'https://image.tmdb.org/l.png',
+};
+const castOf = (n: number) =>
+  Array.from({ length: n }, (_, i) => ({
+    id: i + 1,
+    name: 'Tom',
+    originalName: 'Tom',
+    character: 'C',
+    profileUrl: `https://image.tmdb.org/t/p/w185/${i}.jpg`,
+    order: i,
+  }));
 
 const mk = (o: { details?: any; cast?: any[]; person?: any } = {}) => {
   const tmdb: any = {
@@ -22,12 +32,27 @@ describe('TmdbMovieEnricher.enrich', () => {
   it('returns details and the cast with the external tmdb photo link', async () => {
     const { enr, tmdb } = mk();
     const r = (await enr.enrich('55', 'movie'))!;
-    expect(r).toMatchObject({ rating: 7.8, originalTitle: 'Orig', imdbId: 'tt1', originalLanguage: 'ko', trailerUrl: 'https://yt/x', logo: details.logoUrl });
-    expect(r.cast[0]).toMatchObject({ id: 1, name: 'Tom', profileUrl: 'https://image.tmdb.org/t/p/w185/0.jpg', actorName: 'Tom', order: 0 });
+    expect(r).toMatchObject({
+      rating: 7.8,
+      originalTitle: 'Orig',
+      imdbId: 'tt1',
+      originalLanguage: 'ko',
+      trailerUrl: 'https://yt/x',
+      logo: details.logoUrl,
+    });
+    expect(r.cast[0]).toMatchObject({
+      id: 1,
+      name: 'Tom',
+      profileUrl: 'https://image.tmdb.org/t/p/w185/0.jpg',
+      actorName: 'Tom',
+      order: 0,
+    });
     expect(tmdb.getMovieCast).toHaveBeenCalledWith('55', 'movie');
   });
   it('skips the cast fetch and person lookups when withCast is false', async () => {
-    const { enr, tmdb, client } = mk({ cast: [{ id: 3, name: '王', originalName: '王', character: '', profileUrl: null, order: 0 }] });
+    const { enr, tmdb, client } = mk({
+      cast: [{ id: 3, name: '王', originalName: '王', character: '', profileUrl: null, order: 0 }],
+    });
     const r = (await enr.enrich('55', 'movie', { withCast: false }))!;
     expect(r.rating).toBe(7.8);
     expect(r.cast).toEqual([]);
@@ -52,13 +77,17 @@ describe('TmdbMovieEnricher.enrich', () => {
       { id: 4, name: '张', originalName: '张', character: '', profileUrl: null, order: 3 },
     ];
     const { enr, client } = mk({ cast });
-    client.getPersonDetails.mockImplementation(async (id: number) => (id === 3 ? { also_known_as: ['王', 'Wang Wu'] } : { also_known_as: ['张'] }));
+    client.getPersonDetails.mockImplementation(async (id: number) =>
+      id === 3 ? { also_known_as: ['王', 'Wang Wu'] } : { also_known_as: ['张'] },
+    );
     const r = (await enr.enrich('55', 'movie'))!;
     expect(r.cast.map((c) => c.actorName)).toEqual(['Tom', 'Li Lei', 'Wang Wu', null]);
     expect(client.getPersonDetails).toHaveBeenCalledTimes(2);
   });
   it('gives actorName null when the person lookup throws', async () => {
-    const { enr, client } = mk({ cast: [{ id: 3, name: '王', originalName: '王', character: '', profileUrl: null, order: 0 }] });
+    const { enr, client } = mk({
+      cast: [{ id: 3, name: '王', originalName: '王', character: '', profileUrl: null, order: 0 }],
+    });
     client.getPersonDetails.mockRejectedValue(new Error('429'));
     expect((await enr.enrich('55', 'movie'))!.cast[0].actorName).toBeNull();
   });

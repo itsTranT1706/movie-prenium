@@ -1,611 +1,221 @@
 import { Injectable } from '@nestjs/common';
-import { PrismaService } from '@/shared/infrastructure/prisma/prisma.service';
-import { IRoomRepository } from '../../domain/ports/room.repository.port';
+import { Prisma } from '@prisma/client';
+import { randomInt, randomUUID } from 'crypto';
+import { PrismaService } from '@/shared/infrastructure/prisma';
 import {
+  NewParticipant,
+  NewRoom,
+  ParticipantRole,
   Room,
-  CreateRoomData,
-  SyncState,
-  RoomVisibility,
-  RoomStatus,
-} from '../../domain/entities/room.entity';
-import {
-  Participant,
-  CreateParticipantData,
-} from '../../domain/entities/participant.entity';
-import {
+  RoomError,
   RoomMessage,
-  CreateMessageData,
-} from '../../domain/entities/room-message.entity';
-import { ParticipantRole, Prisma } from '@prisma/client';
+  RoomParticipant,
+  RoomRepositoryPort,
+  Timeline,
+} from '../../domain';
+
+const PERSON = { select: { name: true, avatar: true } } as const;
+const PARTICIPANTS = { participants: { include: { user: PERSON } } } as const;
+const LISTED = { owner: PERSON, _count: { select: { participants: true } } } as const;
+const MOVIE = { id: true, externalId: true, slug: true, title: true, posterUrl: true, backdropUrl: true } as const;
+
+/** A room nobody has entered yet stays in the public list this long, so that its host has time to. */
+const NEW_ROOM_MS = 30 * 60_000;
+const CODE_ATTEMPTS = 10;
+
+type Row = Prisma.WatchTogetherRoomGetPayload<object> & {
+  participants?: RoomParticipant[];
+  owner?: Room['owner'];
+  _count?: { participants: number };
+};
 
 @Injectable()
-export class PrismaRoomRepository implements IRoomRepository {
-  constructor(private prisma: PrismaService) {}
+export class PrismaRoomRepository implements RoomRepositoryPort {
+  constructor(private readonly prisma: PrismaService) {}
 
-  async create(data: CreateRoomData): Promise<Room> {
-    const now = Date.now();
-
-    // Generate a unique 6-digit public code
-    let publicCode = '';
-    let isUnique = false;
-    let attempts = 0;
-    while (!isUnique && attempts < 10) {
-      publicCode = Math.floor(100000 + Math.random() * 900000).toString(); // 6 digits
-      const existing = await this.prisma.watchTogetherRoom.findUnique({
-        where: { publicCode },
-      });
-      if (!existing) {
-        isUnique = true;
-      }
-      attempts++;
-    }
-
-    if (!isUnique) {
-      // Fallback in highly improbable case of 10 collisions
-      publicCode = Math.random().toString(36).substring(2, 8).toUpperCase();
-    }
-
-    const room = await this.prisma.watchTogetherRoom.create({
-      data: {
-        publicCode,
-        ownerId: data.ownerId,
-        movieId: data.movieId,
-        currentEpisode: data.currentEpisode || 1,
-        serverIndex: data.serverIndex || 0,
-        title: data.title,
-        posterUrl: data.posterUrl,
-        backdropUrl: data.backdropUrl,
-        visibility: data.visibility as any, // Cast to any to satisfy Prisma type
-        password: data.password,
-        maxParticipants: data.maxParticipants,
-        status: RoomStatus.WAITING as any, // Default status
-        agoraChannelName: `room_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`, // Simple unique name generation
-        // Initialize timeline state
-        syncState: 'paused',
-        videoTime: 0,
-        serverTime: BigInt(Math.floor(now)), // Ensure integer
-        playbackRate: 1.0,
-      },
-    });
-    return this.mapToDomain(room);
-  }
-
-  async findByPublicCode(publicCode: string): Promise<Room | null> {
-    const room = await this.prisma.watchTogetherRoom.findUnique({
-      where: { publicCode },
-      include: {
-        participants: {
-          include: {
-            user: { select: { name: true, avatar: true } },
+  async create({ passwordHash, ...data }: NewRoom): Promise<Room> {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        const row = await this.prisma.watchTogetherRoom.create({
+          data: {
+            ...data,
+            password: passwordHash,
+            // People type it, so it is short; looking codes up is limited per account.
+            publicCode: String(randomInt(100_000, 1_000_000)),
+            agoraChannelName: `room_${randomUUID()}`,
+            serverTime: BigInt(Date.now()),
           },
-        },
-      },
-    });
-
-    if (!room) return null;
-
-    // Fetch movie data by multiple possible identifiers (slug, externalId, or UUID)
-    const movie = await this.prisma.movie.findFirst({
-      where: {
-        OR: [
-          { externalId: room.movieId },
-          { id: room.movieId },
-          { slug: room.movieId },
-        ],
-      },
-    });
-
-    const domainRoom = this.mapToDomain(room);
-
-    if (movie) {
-      // Only include basic movie info, frontend will fetch full details with sources
-      (domainRoom as any).movie = {
-        id: movie.id,
-        externalId: movie.externalId,
-        title: movie.title,
-        posterUrl: movie.posterUrl || undefined,
-        backdropUrl: movie.backdropUrl || undefined,
-      };
-    } else {
-      (domainRoom as any).movie = {
-        title: domainRoom.title,
-        posterUrl: domainRoom.posterUrl,
-        backdropUrl: domainRoom.backdropUrl,
-      };
-    }
-
-    return domainRoom;
-  }
-
-  async findById(id: string): Promise<Room | null> {
-    const room = await this.prisma.watchTogetherRoom.findUnique({
-      where: { id },
-      include: {
-        participants: {
-          include: {
-            user: { select: { name: true, avatar: true } },
-          },
-        },
-      },
-    });
-
-    if (!room) return null;
-
-    // Fetch movie data by multiple possible identifiers (slug, externalId, or UUID)
-    const movie = await this.prisma.movie.findFirst({
-      where: {
-        OR: [
-          { externalId: room.movieId },
-          { id: room.movieId },
-          { slug: room.movieId },
-        ],
-      },
-    });
-
-    const domainRoom = this.mapToDomain(room);
-
-    if (movie) {
-      // Only include basic movie info, frontend will fetch full details with sources
-      (domainRoom as any).movie = {
-        id: movie.id,
-        externalId: movie.externalId,
-        title: movie.title,
-        posterUrl: movie.posterUrl || undefined,
-        backdropUrl: movie.backdropUrl || undefined,
-      };
-    } else {
-      (domainRoom as any).movie = {
-        title: domainRoom.title,
-        posterUrl: domainRoom.posterUrl,
-        backdropUrl: domainRoom.backdropUrl,
-      };
-    }
-
-    return domainRoom;
-  }
-
-  async findSyncStateById(roomId: string): Promise<SyncState | null> {
-    const room = await this.prisma.watchTogetherRoom.findUnique({
-      where: { id: roomId },
-      select: {
-        syncState: true,
-        videoTime: true,
-        serverTime: true,
-        playbackRate: true,
-      },
-    });
-
-    if (!room) return null;
-
-    return {
-      state: (room.syncState as 'playing' | 'paused') || 'paused',
-      videoTime: room.videoTime ?? 0,
-      serverTime: room.serverTime ? Number(room.serverTime) : Date.now(),
-      playbackRate: room.playbackRate ?? 1.0,
-    };
-  }
-
-  async findPublicRooms(limit: number, offset: number): Promise<Room[]> {
-    const rooms = await this.prisma.watchTogetherRoom.findMany({
-      where: {
-        visibility: RoomVisibility.PUBLIC as any,
-        status: { not: RoomStatus.ENDED as any },
-        // Hide abandoned rooms; a brand-new room gets a grace period for its host to join.
-        OR: [
-          { participants: { some: {} } },
-          { createdAt: { gte: new Date(Date.now() - 30 * 60 * 1000) } },
-        ],
-      },
-      take: limit,
-      skip: offset,
-      orderBy: { createdAt: 'desc' },
-      include: {
-        owner: { select: { name: true, avatar: true } },
-        _count: { select: { participants: true } },
-      },
-    });
-
-    // Manually fetch movie details for these rooms since there's no direct relation in schema yet,
-    // OR if there is a relation (I saw Movie model), we can use `include` if the relation exists.
-    // Checking schema.prisma again... WatchTogetherRoom has `movieId` but NO `@relation` to `Movie`.
-    // So we must manual fetch.
-
-    // Start of change: include movie data
-    // Assuming room.movieId is the TMDB ID (externalId)
-    // We should map against externalId in the Movie table.
-
-    const movieIds = [...new Set(rooms.map((r) => r.movieId))];
-    const movies = await this.prisma.movie.findMany({
-      where: {
-        OR: [
-          { externalId: { in: movieIds.filter(Boolean) } },
-          { id: { in: movieIds } },
-          { slug: { in: movieIds.filter(Boolean) } },
-        ],
-      },
-      select: {
-        id: true,
-        externalId: true,
-        slug: true,
-        posterUrl: true,
-        backdropUrl: true,
-        title: true,
-      },
-    });
-
-    const movieMap = new Map();
-    movies.forEach((m) => {
-      if (m.id) movieMap.set(m.id, m);
-      if (m.externalId) movieMap.set(m.externalId, m);
-      if (m.slug) movieMap.set(m.slug, m);
-    });
-
-    return rooms.map((room) => {
-      const domainRoom = this.mapToDomain(room);
-      // Try mapping by externalId (preferred) or just direct match if it happens to be UUID
-      const movie = movieMap.get(room.movieId);
-
-      if (movie) {
-        domainRoom.movie = {
-          id: movie.id,
-          poster: movie.posterUrl || undefined,
-          posterUrl: movie.posterUrl || undefined,
-          backdropUrl: movie.backdropUrl || undefined,
-          title: movie.title,
-        };
-      } else {
-        // Fallback to room's stored poster and backdrop
-        domainRoom.movie = {
-          title: domainRoom.title,
-          posterUrl: domainRoom.posterUrl,
-          backdropUrl: domainRoom.backdropUrl,
-        };
+        });
+        return (await this.toRooms([row]))[0];
+      } catch (error) {
+        const codeTaken = (error as { code?: string }).code === 'P2002';
+        if (!codeTaken || attempt >= CODE_ATTEMPTS) throw error;
       }
-      return domainRoom;
-    });
+    }
   }
 
-  async findByOwnerId(ownerId: string): Promise<Room[]> {
-    const rooms = await this.prisma.watchTogetherRoom.findMany({
-      where: { ownerId },
-      orderBy: { createdAt: 'desc' },
-    });
-    return rooms.map(this.mapToDomain);
+  async find(where: { id: string } | { publicCode: string }): Promise<Room | null> {
+    const row = await this.prisma.watchTogetherRoom.findUnique({ where, include: PARTICIPANTS });
+    return row && (await this.toRooms([row]))[0];
   }
 
-  async findRoomsByOwner(
-    ownerId: string,
-    limit: number,
-    offset: number,
-  ): Promise<Room[]> {
-    const rooms = await this.prisma.watchTogetherRoom.findMany({
+  async listPublic(limit: number): Promise<Room[]> {
+    const rows = await this.prisma.watchTogetherRoom.findMany({
       where: {
-        ownerId,
-        status: { not: RoomStatus.ENDED as any },
+        visibility: 'PUBLIC',
+        status: { not: 'ENDED' },
+        OR: [{ participants: { some: {} } }, { createdAt: { gte: new Date(Date.now() - NEW_ROOM_MS) } }],
       },
       take: limit,
-      skip: offset,
       orderBy: { createdAt: 'desc' },
-      include: {
-        owner: { select: { name: true, avatar: true } },
-        _count: { select: { participants: true } },
-      },
+      include: LISTED,
     });
+    return this.toRooms(rows);
+  }
 
-    // Manual fetch movie details (matching logic in findPublicRooms)
-    const movieIds = [...new Set(rooms.map((r) => r.movieId))];
-    const movies = await this.prisma.movie.findMany({
-      where: {
-        OR: [
-          { externalId: { in: movieIds.filter(Boolean) } },
-          { id: { in: movieIds } },
-          { slug: { in: movieIds.filter(Boolean) } },
-        ],
-      },
-      select: {
-        id: true,
-        externalId: true,
-        slug: true,
-        posterUrl: true,
-        backdropUrl: true,
-        title: true,
-      },
+  async listOwned(ownerId: string, limit: number): Promise<Room[]> {
+    const rows = await this.prisma.watchTogetherRoom.findMany({
+      where: { ownerId, status: { not: 'ENDED' } },
+      take: limit,
+      orderBy: { createdAt: 'desc' },
+      include: LISTED,
     });
+    return this.toRooms(rows);
+  }
 
-    const movieMap = new Map();
-    movies.forEach((m) => {
-      if (m.id) movieMap.set(m.id, m);
-      if (m.externalId) movieMap.set(m.externalId, m);
-      if (m.slug) movieMap.set(m.slug, m);
+  async delete(id: string): Promise<boolean> {
+    return (await this.prisma.watchTogetherRoom.deleteMany({ where: { id } })).count > 0;
+  }
+
+  async deleteEmptyBefore(createdBefore: Date): Promise<number> {
+    const { count } = await this.prisma.watchTogetherRoom.deleteMany({
+      where: { createdAt: { lt: createdBefore }, participants: { none: {} } },
     });
+    return count;
+  }
 
-    return rooms.map((room) => {
-      const domainRoom = this.mapToDomain(room);
-      const movie = movieMap.get(room.movieId);
-
-      if (movie) {
-        domainRoom.movie = {
-          id: movie.id,
-          poster: movie.posterUrl || undefined,
-          posterUrl: movie.posterUrl || undefined,
-          backdropUrl: movie.backdropUrl || undefined,
-          title: movie.title,
-        };
-      } else {
-        domainRoom.movie = {
-          title: domainRoom.title,
-          posterUrl: domainRoom.posterUrl,
-          backdropUrl: domainRoom.backdropUrl,
-        };
+  async seat({ roomId, userId, role, socketId }: NewParticipant): Promise<RoomParticipant> {
+    // Only the web app's voice chat uses this number; it has to differ between the people in a room.
+    const agoraUid = randomInt(1, 2 ** 31);
+    return this.prisma.$transaction(async (tx) => {
+      // Holding the row makes joins take turns, or two people could take the last seat.
+      const [room] = await tx.$queryRaw<{ max: number }[]>`
+        SELECT "maxParticipants" AS max FROM public.watch_together_rooms WHERE id = ${roomId} FOR UPDATE`;
+      if (!room) throw new RoomError('ROOM_NOT_FOUND');
+      const where = { userId_roomId: { userId, roomId } };
+      const present = await tx.watchTogetherParticipant.count({ where: { userId, roomId } });
+      if (
+        !present &&
+        role !== 'OWNER' &&
+        (await tx.watchTogetherParticipant.count({ where: { roomId } })) >= room.max
+      ) {
+        throw new RoomError('ROOM_FULL');
       }
-      return domainRoom;
-    });
-  }
-
-  async update(id: string, data: Partial<Room>): Promise<Room> {
-    // We only update specific fields, mapped from domain partial
-    const updateData: any = {};
-    if (data.title) updateData.title = data.title;
-    if (data.status) updateData.status = data.status as any;
-    if (data.visibility) updateData.visibility = data.visibility as any;
-
-    // For sync state updates, use updateSyncState usually, but flexible here
-    if (data.syncState) {
-      updateData.syncState = data.syncState.state;
-      updateData.videoTime = data.syncState.videoTime;
-      updateData.serverTime = BigInt(Math.floor(data.syncState.serverTime)); // Ensure integer
-      updateData.playbackRate = data.syncState.playbackRate;
-    }
-
-    const room = await this.prisma.watchTogetherRoom.update({
-      where: { id },
-      data: updateData,
-    });
-    return this.mapToDomain(room);
-  }
-
-  async delete(id: string): Promise<void> {
-    await this.prisma.watchTogetherRoom.delete({
-      where: { id },
-    });
-  }
-
-  async deleteStaleEmptyRooms(olderThan: Date): Promise<number> {
-    const result = await this.prisma.watchTogetherRoom.deleteMany({
-      where: { createdAt: { lt: olderThan }, participants: { none: {} } },
-    });
-    return result.count;
-  }
-
-  async updateSyncState(roomId: string, syncState: SyncState): Promise<void> {
-    await this.prisma.watchTogetherRoom.update({
-      where: { id: roomId },
-      data: {
-        syncState: syncState.state,
-        videoTime: syncState.videoTime,
-        serverTime: BigInt(Math.floor(syncState.serverTime)), // Convert to integer
-        playbackRate: syncState.playbackRate,
-      },
-    });
-  }
-
-  async updateEpisode(
-    roomId: string,
-    currentEpisode: number,
-    serverIndex: number,
-    videoTime: number = 0,
-  ): Promise<void> {
-    await this.prisma.watchTogetherRoom.update({
-      where: { id: roomId },
-      data: {
-        currentEpisode,
-        serverIndex,
-        // Reset sync state when changing episode, but preserve time if provided
-        syncState: 'paused',
-        videoTime: videoTime,
-        serverTime: BigInt(Date.now()),
-        playbackRate: 1.0,
-      },
-    });
-  }
-
-  async addParticipant(data: CreateParticipantData): Promise<Participant> {
-    // Check if participant already exists
-    const existing = await this.prisma.watchTogetherParticipant.findUnique({
-      where: { userId_roomId: { userId: data.userId, roomId: data.roomId } },
-    });
-
-    let participant;
-    if (existing) {
-      // Update existing participant (rejoin scenario)
-      participant = await this.prisma.watchTogetherParticipant.update({
-        where: { userId_roomId: { userId: data.userId, roomId: data.roomId } },
-        data: {
-          role: data.role,
-          socketId: data.socketId,
-          agoraUid: data.agoraUid,
-          joinedAt: new Date(), // Update join time
-        },
-        include: {
-          user: { select: { name: true, avatar: true } },
-        },
+      return tx.watchTogetherParticipant.upsert({
+        where,
+        create: { userId, roomId, role, socketId, agoraUid },
+        update: { role, socketId, agoraUid, joinedAt: new Date() },
+        include: { user: PERSON },
       });
-    } else {
-      // Create new participant
-      participant = await this.prisma.watchTogetherParticipant.create({
-        data: {
-          userId: data.userId,
-          roomId: data.roomId,
-          role: data.role,
-          socketId: data.socketId,
-          agoraUid: data.agoraUid,
-        },
-        include: {
-          user: { select: { name: true, avatar: true } },
-        },
-      });
-
-      // Only increment if new participant
-      await this.prisma.watchTogetherRoom.update({
-        where: { id: data.roomId },
-        data: { currentParticipants: { increment: 1 } },
-      });
-    }
-
-    return this.mapParticipantToDomain(participant);
-  }
-
-  async removeParticipant(userId: string, roomId: string): Promise<void> {
-    const deleteResult = await this.prisma.watchTogetherParticipant.deleteMany({
-      where: { userId, roomId },
     });
-
-    // Only decrement if someone was actually removed
-    if (deleteResult.count > 0) {
-      // Perform atomic decrement with safeguard
-      // We use updateMany to include a condition that currentParticipants must be > 0
-      await this.prisma.watchTogetherRoom.updateMany({
-        where: {
-          id: roomId,
-          currentParticipants: { gt: 0 },
-        },
-        data: { currentParticipants: { decrement: 1 } },
-      });
-    }
   }
 
-  async findParticipantsByRoomId(roomId: string): Promise<Participant[]> {
-    const participants = await this.prisma.watchTogetherParticipant.findMany({
-      where: { roomId },
-      include: { user: { select: { name: true, avatar: true } } },
+  async reseat(roomId: string, userId: string, socketId: string): Promise<RoomParticipant | null> {
+    const { count } = await this.prisma.watchTogetherParticipant.updateMany({
+      where: { roomId, userId },
+      data: { socketId },
     });
-    return participants.map(this.mapParticipantToDomain);
-  }
-
-  async findParticipantByUserAndRoom(
-    userId: string,
-    roomId: string,
-  ): Promise<Participant | null> {
-    const participant = await this.prisma.watchTogetherParticipant.findUnique({
+    if (!count) return null;
+    return this.prisma.watchTogetherParticipant.findUnique({
       where: { userId_roomId: { userId, roomId } },
-      include: { user: { select: { name: true, avatar: true } } },
+      include: { user: PERSON },
     });
-    return participant ? this.mapParticipantToDomain(participant) : null;
   }
 
-  async updateParticipantRole(
-    userId: string,
-    roomId: string,
-    role: ParticipantRole,
-  ): Promise<Participant> {
-    const participant = await this.prisma.watchTogetherParticipant.update({
+  async unseat(roomId: string, userId: string, socketId?: string): Promise<boolean> {
+    const { count } = await this.prisma.watchTogetherParticipant.deleteMany({ where: { roomId, userId, socketId } });
+    return count > 0;
+  }
+
+  async roleOf(roomId: string, userId: string): Promise<ParticipantRole | undefined> {
+    const seat = await this.prisma.watchTogetherParticipant.findUnique({
       where: { userId_roomId: { userId, roomId } },
-      data: { role },
-      include: { user: { select: { name: true, avatar: true } } },
+      select: { role: true },
     });
-    return this.mapParticipantToDomain(participant);
+    return seat?.role;
   }
 
-  async createMessage(data: CreateMessageData): Promise<RoomMessage> {
-    const message = await this.prisma.watchTogetherMessage.create({
+  async timeline(id: string): Promise<(Timeline & { currentEpisode: number }) | null> {
+    const row = await this.prisma.watchTogetherRoom.findUnique({
+      where: { id },
+      select: { syncState: true, videoTime: true, serverTime: true, playbackRate: true, currentEpisode: true },
+    });
+    return row && { ...toTimeline(row), currentEpisode: row.currentEpisode };
+  }
+
+  async saveTimeline(id: string, timeline: Timeline, episode?: { currentEpisode: number; serverIndex: number }) {
+    await this.prisma.watchTogetherRoom.updateMany({
+      where: { id },
       data: {
-        roomId: data.roomId,
-        userId: data.userId,
-        content: data.content,
-        type: data.type,
+        syncState: timeline.state,
+        videoTime: timeline.videoTime,
+        serverTime: BigInt(Math.floor(timeline.serverTime)),
+        playbackRate: timeline.playbackRate,
+        ...episode,
       },
-      include: { user: { select: { name: true, avatar: true } } },
     });
-    return this.mapMessageToDomain(message);
   }
 
-  async findMessagesByRoomId(
-    roomId: string,
-    limit: number,
-  ): Promise<RoomMessage[]> {
-    const messages = await this.prisma.watchTogetherMessage.findMany({
+  addMessage(roomId: string, userId: string, content: string): Promise<RoomMessage> {
+    return this.prisma.watchTogetherMessage.create({ data: { roomId, userId, content }, include: { user: PERSON } });
+  }
+
+  async messages(roomId: string, limit: number): Promise<RoomMessage[]> {
+    const rows = await this.prisma.watchTogetherMessage.findMany({
       where: { roomId },
-      take: limit,
       orderBy: { createdAt: 'desc' },
-      include: { user: { select: { name: true, avatar: true } } },
+      take: limit,
+      include: { user: PERSON },
     });
-    // Reverse to show oldest first if needed, but usually UI handles it. Descending is good for fetching latest.
-    return messages.map(this.mapMessageToDomain);
+    return rows.reverse();
   }
 
-  private mapToDomain(prismaRoom: any): Room {
-    return {
-      id: prismaRoom.id,
-      publicCode: prismaRoom.publicCode || prismaRoom.id, // Fallback gracefully if not generated
-      ownerId: prismaRoom.ownerId,
-      movieId: prismaRoom.movieId,
-      currentEpisode: prismaRoom.currentEpisode,
-      serverIndex: prismaRoom.serverIndex,
-      title: prismaRoom.title,
-      posterUrl: prismaRoom.posterUrl,
-      backdropUrl: prismaRoom.backdropUrl,
-      visibility: prismaRoom.visibility as RoomVisibility,
-      password: prismaRoom.password,
-      maxParticipants: prismaRoom.maxParticipants,
-      currentParticipants:
-        prismaRoom.participants?.length ??
-        prismaRoom._count?.participants ??
-        prismaRoom.currentParticipants,
-      status: prismaRoom.status as RoomStatus,
-      agoraChannelName: prismaRoom.agoraChannelName,
-      createdAt: prismaRoom.createdAt,
-      updatedAt: prismaRoom.updatedAt,
-      syncState: {
-        state: (prismaRoom.syncState as 'playing' | 'paused') || 'paused',
-        videoTime: prismaRoom.videoTime ?? 0,
-        serverTime: prismaRoom.serverTime
-          ? Number(prismaRoom.serverTime)
-          : Date.now(),
-        playbackRate: prismaRoom.playbackRate ?? 1.0,
-      },
-      participants: prismaRoom.participants
-        ? prismaRoom.participants.map((p) => this.mapParticipantToDomain(p))
-        : [],
-      owner: prismaRoom.owner
-        ? { name: prismaRoom.owner.name, avatar: prismaRoom.owner.avatar }
-        : undefined,
-    };
+  /** A room names its movie by slug, TMDB id or our id, depending on the client that made it. */
+  private async toRooms(rows: Row[]): Promise<Room[]> {
+    const names = [...new Set(rows.map((r) => r.movieId))];
+    const movies = names.length
+      ? await this.prisma.movie.findMany({
+          where: { OR: [{ id: { in: names } }, { slug: { in: names } }, { externalId: { in: names } }] },
+          select: MOVIE,
+        })
+      : [];
+    return rows.map((row) => {
+      const { syncState: _s, videoTime: _v, serverTime: _t, playbackRate: _p, _count, ...room } = row;
+      const movie = movies.find((m) => [m.id, m.slug, m.externalId].includes(row.movieId));
+      return {
+        ...room,
+        syncState: toTimeline(row),
+        currentParticipants: _count?.participants ?? row.participants?.length ?? 0,
+        movie: movie
+          ? {
+              id: movie.id,
+              externalId: movie.externalId,
+              slug: movie.slug,
+              title: movie.title,
+              posterUrl: movie.posterUrl,
+              backdropUrl: movie.backdropUrl,
+            }
+          : { title: row.title, posterUrl: row.posterUrl, backdropUrl: row.backdropUrl },
+      };
+    });
   }
+}
 
-  private mapParticipantToDomain(prismaParticipant: any): Participant {
-    return {
-      id: prismaParticipant.id,
-      userId: prismaParticipant.userId,
-      roomId: prismaParticipant.roomId,
-      role: prismaParticipant.role,
-      isVideoEnabled: prismaParticipant.isVideoEnabled,
-      isAudioEnabled: prismaParticipant.isAudioEnabled,
-      socketId: prismaParticipant.socketId,
-      agoraUid: prismaParticipant.agoraUid,
-      joinedAt: prismaParticipant.joinedAt,
-      user: prismaParticipant.user
-        ? {
-            name: prismaParticipant.user.name,
-            avatar: prismaParticipant.user.avatar,
-          }
-        : undefined,
-    };
-  }
-
-  private mapMessageToDomain(prismaMessage: any): RoomMessage {
-    return {
-      id: prismaMessage.id,
-      roomId: prismaMessage.roomId,
-      userId: prismaMessage.userId,
-      content: prismaMessage.content,
-      type: prismaMessage.type,
-      createdAt: prismaMessage.createdAt,
-      user: prismaMessage.user
-        ? {
-            name: prismaMessage.user.name,
-            avatar: prismaMessage.user.avatar,
-          }
-        : undefined,
-    };
-  }
+function toTimeline(row: Pick<Row, 'syncState' | 'videoTime' | 'serverTime' | 'playbackRate'>): Timeline {
+  return {
+    state: row.syncState === 'playing' ? 'playing' : 'paused',
+    videoTime: row.videoTime,
+    serverTime: Number(row.serverTime) || Date.now(),
+    playbackRate: row.playbackRate,
+  };
 }

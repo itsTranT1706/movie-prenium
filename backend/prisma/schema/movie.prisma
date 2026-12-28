@@ -68,6 +68,7 @@ model Movie {
   @@index([syncedAt])
   @@index([genreSlugs], type: Gin)
   @@index([countrySlugs], type: Gin)
+  @@index([slug(ops: raw("gin_trgm_ops"))], map: "movies_slug_trgm_idx", type: Gin)
   @@map("movies")
   @@schema("public")
 }

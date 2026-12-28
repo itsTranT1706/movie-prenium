@@ -1,9 +1,9 @@
 import { Module } from '@nestjs/common';
-import { B2Provider, B2_PROVIDER } from './b2.provider';
+import { OBJECT_STORAGE } from '@/shared/ports';
 import { B2Service } from './b2.service';
 
 @Module({
-  providers: [B2Provider, B2Service],
-  exports: [B2_PROVIDER, B2Service],
+  providers: [{ provide: OBJECT_STORAGE, useClass: B2Service }],
+  exports: [OBJECT_STORAGE],
 })
 export class B2Module {}

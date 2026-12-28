@@ -1,151 +1,74 @@
-import {
-  Controller,
-  Get,
-  Post,
-  Put,
-  Delete,
-  Body,
-  Param,
-  UseGuards,
-} from '@nestjs/common';
-import {
-  GetTopBannersUseCase,
-  CreateTopBannerUseCase,
-  UpdateTopBannerUseCase,
-  DeleteTopBannerUseCase,
-  ReorderTopBannersUseCase,
-  RefreshTopBannerUseCase,
-} from '../../application';
+import { Body, Controller, Delete, Get, Param, Post, Put, UseGuards } from '@nestjs/common';
+import { Result } from '@/shared/domain';
+import { IdsDto } from '@/shared/dto/order.dto';
 import { Roles, TierGuard } from '@/shared/infrastructure/auth/guards';
+import {
+  CreateTopBannerDto,
+  CreateTopBannerUseCase,
+  DeleteTopBannerUseCase,
+  GetTopBannersUseCase,
+  RefreshTopBannerUseCase,
+  ReorderTopBannersUseCase,
+  UpdateTopBannerDto,
+  UpdateTopBannerUseCase,
+} from '../../application';
 
+const answer = (result: Result<unknown>, message: string) =>
+  result.isFailure
+    ? { success: false, error: result.error.message }
+    : { success: true, ...(result.value !== undefined && { data: result.value }), message };
 
 @Controller('top-banners')
 export class TopBannerController {
   constructor(
-    private readonly getTopBannersUseCase: GetTopBannersUseCase,
-    private readonly createTopBannerUseCase: CreateTopBannerUseCase,
-    private readonly updateTopBannerUseCase: UpdateTopBannerUseCase,
-    private readonly deleteTopBannerUseCase: DeleteTopBannerUseCase,
-    private readonly reorderTopBannersUseCase: ReorderTopBannersUseCase,
-    private readonly refreshTopBannerUseCase: RefreshTopBannerUseCase,
+    private readonly getBanners: GetTopBannersUseCase,
+    private readonly createBanner: CreateTopBannerUseCase,
+    private readonly updateBanner: UpdateTopBannerUseCase,
+    private readonly deleteBanner: DeleteTopBannerUseCase,
+    private readonly reorderBanners: ReorderTopBannersUseCase,
+    private readonly refreshBanner: RefreshTopBannerUseCase,
   ) {}
 
-  // Admin: Reorder banners
-  @Post('reorder')
-  @Roles('ADMIN')
-  async reorderBanners(@Body() body: { ids: string[] }) {
-    const result = await this.reorderTopBannersUseCase.execute(body);
-
-    if (result.isFailure) {
-      return { success: false, error: result.error?.message };
-    }
-
-    return {
-      success: true,
-      message: 'Top banners reordered successfully',
-    };
-  }
-
-  // PRO/ADMIN only (TierGuard): active banners
   @UseGuards(TierGuard)
   @Get()
-  async getTopBanners() {
-    const result = await this.getTopBannersUseCase.execute({
-      activeOnly: true,
-    });
-
-    if (result.isFailure) {
-      return { success: false, error: result.error?.message };
-    }
-
-    return {
-      success: true,
-      data: result.value,
-    };
+  async list() {
+    return { success: true, data: await this.getBanners.execute({ visibleOnly: true }) };
   }
 
-  // Admin: Get all banners (including inactive)
   @Get('admin')
   @Roles('ADMIN')
-  async getAllBanners() {
-    const result = await this.getTopBannersUseCase.execute({
-      activeOnly: false,
-    });
-
-    if (result.isFailure) {
-      return { success: false, error: result.error?.message };
-    }
-
-    return {
-      success: true,
-      data: result.value,
-    };
+  async listAll() {
+    return { success: true, data: await this.getBanners.execute({ visibleOnly: false }) };
   }
 
-  // Admin: Create new banner
   @Post()
   @Roles('ADMIN')
-  async createBanner(@Body() body: any) {
-    const result = await this.createTopBannerUseCase.execute(body);
-
-    if (result.isFailure) {
-      return { success: false, error: result.error?.message };
-    }
-
-    return {
-      success: true,
-      data: result.value,
-      message: 'Top banner created successfully',
-    };
+  async create(@Body() dto: CreateTopBannerDto) {
+    return answer(await this.createBanner.execute(dto), 'Top banner created successfully');
   }
 
-  // Admin: Update banner
+  @Post('reorder')
+  @Roles('ADMIN')
+  async reorder(@Body() { ids }: IdsDto) {
+    await this.reorderBanners.execute(ids);
+    return { success: true, message: 'Top banners reordered successfully' };
+  }
+
   @Put(':id')
   @Roles('ADMIN')
-  async updateBanner(@Param('id') id: string, @Body() body: any) {
-    const result = await this.updateTopBannerUseCase.execute({ id, ...body });
-
-    if (result.isFailure) {
-      return { success: false, error: result.error?.message };
-    }
-
-    return {
-      success: true,
-      data: result.value,
-      message: 'Top banner updated successfully',
-    };
+  async update(@Param('id') id: string, @Body() dto: UpdateTopBannerDto) {
+    return answer(await this.updateBanner.execute(id, dto), 'Top banner updated successfully');
   }
 
-  // Admin: Delete banner
   @Delete(':id')
   @Roles('ADMIN')
-  async deleteBanner(@Param('id') id: string) {
-    const result = await this.deleteTopBannerUseCase.execute({ id });
-
-    if (result.isFailure) {
-      return { success: false, error: result.error?.message };
-    }
-
-    return {
-      success: true,
-      message: 'Top banner deleted successfully',
-    };
+  async remove(@Param('id') id: string) {
+    return answer(await this.deleteBanner.execute(id), 'Top banner deleted successfully');
   }
 
-  // Admin: Refresh a single banner's metadata from KKPhim
   @Post(':id/refresh')
   @Roles('ADMIN')
-  async refreshBanner(@Param('id') id: string) {
-    const result = await this.refreshTopBannerUseCase.execute(id);
-
-    if (result.isFailure) {
-      return { success: false, error: result.error?.message };
-    }
-
-    return {
-      success: true,
-      data: result.value,
-      message: 'Banner metadata refreshed from source successfully',
-    };
+  async refresh(@Param('id') id: string) {
+    return answer(await this.refreshBanner.execute(id), 'Banner metadata refreshed from source successfully');
   }
 }

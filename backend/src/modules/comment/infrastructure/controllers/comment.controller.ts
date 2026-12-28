@@ -1,243 +1,89 @@
-import {
-  Controller,
-  Get,
-  Post,
-  Patch,
-  Delete,
-  Param,
-  Body,
-  Req,
-  HttpCode,
-  HttpStatus,
-  Query,
-  UseGuards,
-} from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import type { AuthenticatedUser } from '@/shared/infrastructure/auth/authenticated-user';
+import { CurrentUser } from '@/shared/infrastructure/auth/decorators';
 import { TierGuard } from '@/shared/infrastructure/auth/guards';
-import {
-  CreateCommentUseCase,
-  CreateReplyUseCase,
-  GetMovieCommentsUseCase,
-  GetRecentCommentsUseCase,
-  UpdateCommentUseCase,
-  DeleteCommentUseCase,
-  VoteCommentUseCase,
-  GetCommentCountUseCase,
-} from '../../application/use-cases';
+import { UserRateLimit } from '@/shared/infrastructure/rate-limit';
 import {
   CreateCommentDto,
+  CreateCommentUseCase,
   CreateReplyDto,
+  CreateReplyUseCase,
+  DeleteCommentUseCase,
+  GetCommentCountUseCase,
+  GetMovieCommentsUseCase,
+  GetRecentCommentsUseCase,
+  RecentCommentsQuery,
   UpdateCommentDto,
+  UpdateCommentUseCase,
   VoteCommentDto,
-} from '../../application/dto';
-import { EventEmitter2 } from '@nestjs/event-emitter';
-import { UserEventType, USER_EVENT_CREATED, userEventPayload } from '@/modules/user-event/constants';
+  VoteCommentUseCase,
+} from '../../application';
+
+/** Comments and replies count together. */
+const POSTS = { limit: 5, windowSec: 60 };
 
 @UseGuards(TierGuard)
 @Controller('comments')
 export class CommentController {
   constructor(
-    private readonly createCommentUseCase: CreateCommentUseCase,
-    private readonly createReplyUseCase: CreateReplyUseCase,
-    private readonly getMovieCommentsUseCase: GetMovieCommentsUseCase,
-    private readonly getRecentCommentsUseCase: GetRecentCommentsUseCase,
-    private readonly updateCommentUseCase: UpdateCommentUseCase,
-    private readonly deleteCommentUseCase: DeleteCommentUseCase,
-    private readonly voteCommentUseCase: VoteCommentUseCase,
-    private readonly getCommentCountUseCase: GetCommentCountUseCase,
-    private readonly eventEmitter: EventEmitter2,
+    private readonly createComment: CreateCommentUseCase,
+    private readonly createReply: CreateReplyUseCase,
+    private readonly getMovieComments: GetMovieCommentsUseCase,
+    private readonly getRecentComments: GetRecentCommentsUseCase,
+    private readonly getCommentCount: GetCommentCountUseCase,
+    private readonly updateComment: UpdateCommentUseCase,
+    private readonly deleteComment: DeleteCommentUseCase,
+    private readonly voteComment: VoteCommentUseCase,
   ) {}
 
   @Post()
-  async createComment(@Req() req: any, @Body() dto: CreateCommentDto) {
-    // console.log('Creating comment:', {
-    //   userId: req.user.userId,
-    //   movieId: dto.movieId,
-    //   contentLength: dto.content.length,
-    // });
-
-    try {
-      const comment = await this.createCommentUseCase.execute({
-        userId: req.user.userId,
-        movieId: dto.movieId,
-        content: dto.content,
-        imageUrl: dto.imageUrl,
-        isSpoiler: dto.isSpoiler,
-      });
-
-      this.eventEmitter.emit(
-        USER_EVENT_CREATED,
-        userEventPayload(req.user.userId, dto.movieId, UserEventType.COMMENT_POST),
-      );
-
-      return {
-        success: true,
-        data: comment,
-        message: 'Comment created successfully',
-      };
-    } catch (error: any) {
-      console.error('Error creating comment:', error.message);
-      throw error;
-    }
+  @UserRateLimit('comment', POSTS)
+  async create(@CurrentUser() { userId }: AuthenticatedUser, @Body() dto: CreateCommentDto) {
+    const data = await this.createComment.execute(userId, dto);
+    return { success: true, data, message: 'Comment created successfully' };
   }
 
   @Post(':id/replies')
-  async createReply(
-    @Req() req: any,
-    @Param('id') parentId: string,
-    @Body() dto: CreateReplyDto,
-  ) {
-    const reply = await this.createReplyUseCase.execute({
-      userId: req.user.userId,
-      parentId,
-      content: dto.content,
-      imageUrl: dto.imageUrl,
-      isSpoiler: dto.isSpoiler,
-    });
-
-    return {
-      success: true,
-      data: reply,
-      message: 'Reply created successfully',
-    };
-  }
-
-  @Get('movie/:movieId')
-  async getMovieComments(@Param('movieId') movieId: string) {
-    try {
-      const comments = await this.getMovieCommentsUseCase.execute(movieId);
-
-      return {
-        success: true,
-        data: comments,
-      };
-    } catch (error: any) {
-      console.error('Error fetching movie comments:', error.message);
-
-      // Return empty array if database is not reachable
-      if (
-        error.code === 'P1001' ||
-        error.message?.includes('DatabaseNotReachable')
-      ) {
-        return {
-          success: true,
-          data: [],
-          warning: 'Database temporarily unavailable',
-        };
-      }
-
-      throw error;
-    }
+  @UserRateLimit('comment', POSTS)
+  async reply(@CurrentUser() { userId }: AuthenticatedUser, @Param('id') id: string, @Body() dto: CreateReplyDto) {
+    const data = await this.createReply.execute(userId, id, dto);
+    return { success: true, data, message: 'Reply created successfully' };
   }
 
   @Get('recent')
-  async getRecentComments(@Query('limit') limit?: string) {
-    try {
-      const limitNum = limit ? parseInt(limit, 10) : 10;
-      const comments = await this.getRecentCommentsUseCase.execute(limitNum);
-      return {
-        success: true,
-        data: comments,
-      };
-    } catch (error: any) {
-      console.error(
-        '❌ [CommentController] Error fetching recent comments:',
-        error.message,
-      );
+  async recent(@Query() { limit }: RecentCommentsQuery) {
+    return { success: true, data: await this.getRecentComments.execute(limit) };
+  }
 
-      // Return empty array if database is not reachable
-      if (
-        error.code === 'P1001' ||
-        error.message?.includes('DatabaseNotReachable')
-      ) {
-        return {
-          success: true,
-          data: [],
-          warning: 'Database temporarily unavailable',
-        };
-      }
-
-      throw error;
-    }
+  @Get('movie/:movieId')
+  async ofMovie(@Param('movieId') movieId: string) {
+    return { success: true, data: await this.getMovieComments.execute(movieId) };
   }
 
   @Get('movie/:movieId/count')
-  async getCommentCount(@Param('movieId') movieId: string) {
-    try {
-      const count = await this.getCommentCountUseCase.execute(movieId);
-
-      return {
-        success: true,
-        data: { count },
-      };
-    } catch (error: any) {
-      console.error('Error fetching comment count:', error.message);
-
-      // Return 0 if database is not reachable
-      if (
-        error.code === 'P1001' ||
-        error.message?.includes('DatabaseNotReachable')
-      ) {
-        return {
-          success: true,
-          data: { count: 0 },
-          warning: 'Database temporarily unavailable',
-        };
-      }
-
-      throw error;
-    }
+  async count(@Param('movieId') movieId: string) {
+    return { success: true, data: { count: await this.getCommentCount.execute(movieId) } };
   }
 
   @Patch(':id')
-  async updateComment(
-    @Req() req: any,
-    @Param('id') commentId: string,
-    @Body() dto: UpdateCommentDto,
-  ) {
-    const comment = await this.updateCommentUseCase.execute({
-      commentId,
-      userId: req.user.userId,
-      content: dto.content,
-      isSpoiler: dto.isSpoiler,
-    });
-
-    return {
-      success: true,
-      data: comment,
-      message: 'Comment updated successfully',
-    };
+  async update(@CurrentUser() { userId }: AuthenticatedUser, @Param('id') id: string, @Body() dto: UpdateCommentDto) {
+    const data = await this.updateComment.execute(id, userId, dto);
+    return { success: true, data, message: 'Comment updated successfully' };
   }
 
   @Delete(':id')
-  @HttpCode(HttpStatus.OK)
-  async deleteComment(@Req() req: any, @Param('id') commentId: string) {
-    await this.deleteCommentUseCase.execute({
-      commentId,
-      userId: req.user.userId,
-    });
-
-    return {
-      success: true,
-      message: 'Comment deleted successfully',
-    };
+  async remove(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    await this.deleteComment.execute(id, user);
+    return { success: true, message: 'Comment deleted successfully' };
   }
 
   @Post(':id/vote')
-  async voteComment(
-    @Req() req: any,
-    @Param('id') commentId: string,
-    @Body() dto: VoteCommentDto,
+  async vote(
+    @CurrentUser() { userId }: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body() { voteType }: VoteCommentDto,
   ) {
-    const comment = await this.voteCommentUseCase.execute({
-      commentId,
-      userId: req.user.userId,
-      voteType: dto.voteType,
-    });
-
-    return {
-      success: true,
-      data: comment,
-      message: 'Vote recorded successfully',
-    };
+    const data = await this.voteComment.execute(id, userId, voteType);
+    return { success: true, data, message: 'Vote recorded successfully' };
   }
 }

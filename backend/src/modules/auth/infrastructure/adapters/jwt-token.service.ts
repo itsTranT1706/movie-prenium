@@ -1,56 +1,46 @@
 import { Injectable } from '@nestjs/common';
-import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
-import { STREAM_TICKET, TokenServicePort, TokenPayload } from '../../domain';
-import { resolveJwtSecret } from '@/shared/infrastructure/auth/jwt-secrets';
+import { JwtService } from '@nestjs/jwt';
+import { JWT_ALGORITHM, resolveJwtSecret } from '@/shared/infrastructure/auth/jwt-secrets';
+import { STREAM_TICKET, TokenPayload, TokenServicePort } from '../../domain';
 
 @Injectable()
 export class JwtTokenService implements TokenServicePort {
   constructor(
-    private readonly jwtService: JwtService,
-    private readonly configService: ConfigService,
+    private readonly jwt: JwtService,
+    private readonly config: ConfigService,
   ) {}
 
   generateAccessToken(payload: TokenPayload): string {
-    return this.jwtService.sign(payload);
+    return this.jwt.sign(payload);
   }
 
   generateRefreshToken(payload: TokenPayload, days: number): string {
-    const refreshSecret =
-      resolveJwtSecret(this.configService, 'JWT_REFRESH_SECRET');
-    return this.jwtService.sign(payload, {
-      secret: refreshSecret,
-      expiresIn: `${days}d`,
-    });
+    return this.jwt.sign(payload, { secret: this.refreshSecret, expiresIn: `${days}d` });
   }
 
-  generateStreamTicket(payload: TokenPayload): string {
-    const { userId, email, sessionId } = payload;
-    return this.jwtService.sign({ userId, email, sessionId, purpose: STREAM_TICKET }, { expiresIn: '60s' });
+  generateStreamTicket({ userId, email, sessionId }: TokenPayload): string {
+    return this.jwt.sign({ userId, email, sessionId, purpose: STREAM_TICKET }, { expiresIn: '60s' });
   }
 
   verifyAccessToken(token: string): TokenPayload | null {
-    try {
-      const payload = this.jwtService.verify<TokenPayload>(token);
-      return payload.purpose ? null : payload;
-    } catch {
-      return null;
-    }
+    const payload = this.verify(token);
+    return payload?.purpose ? null : payload;
   }
 
   verifyRefreshToken(token: string): TokenPayload | null {
+    return this.verify(token, this.refreshSecret);
+  }
+
+  private get refreshSecret(): string {
+    return resolveJwtSecret(this.config, 'JWT_REFRESH_SECRET');
+  }
+
+  private verify(token: string, secret?: string): TokenPayload | null {
     try {
-      const refreshSecret = resolveJwtSecret(this.configService, 'JWT_REFRESH_SECRET');
-      return this.jwtService.verify<TokenPayload>(token, {
-        secret: refreshSecret,
-      });
+      return this.jwt.verify<TokenPayload>(token, { algorithms: [JWT_ALGORITHM], ...(secret && { secret }) });
     } catch {
       return null;
     }
-  }
-
-  /** @deprecated use verifyAccessToken */
-  verifyToken(token: string): TokenPayload | null {
-    return this.verifyAccessToken(token);
   }
 }

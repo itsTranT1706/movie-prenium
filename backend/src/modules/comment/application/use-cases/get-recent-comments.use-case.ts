@@ -1,18 +1,11 @@
-import { Injectable, Inject } from '@nestjs/common';
-import {
-  ICommentRepository,
-  COMMENT_REPOSITORY,
-} from '../../domain/ports/comment.repository.port';
-import { Comment } from '../../domain/entities';
+import { Inject, Injectable } from '@nestjs/common';
+import { COMMENT_REPOSITORY, CommentRepositoryPort, RecentComment } from '../../domain';
 
 @Injectable()
 export class GetRecentCommentsUseCase {
-  constructor(
-    @Inject(COMMENT_REPOSITORY)
-    private readonly commentRepository: ICommentRepository,
-  ) {}
+  constructor(@Inject(COMMENT_REPOSITORY) private readonly comments: CommentRepositoryPort) {}
 
-  async execute(limit: number = 10): Promise<Comment[]> {
-    return this.commentRepository.findRecent(limit);
+  execute(limit: number): Promise<RecentComment[]> {
+    return this.comments.findRecent(limit);
   }
 }

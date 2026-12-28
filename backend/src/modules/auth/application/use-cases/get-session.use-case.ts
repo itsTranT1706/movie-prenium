@@ -1,7 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Result, hasPremiumAccess } from '@/shared/domain';
-import { PrismaService } from '@/shared/infrastructure/prisma/prisma.service';
-import { TOKEN_SERVICE, TokenServicePort } from '../../domain';
+import { REFRESH_TOKEN_REPOSITORY, RefreshTokenRepositoryPort, TOKEN_SERVICE, TokenServicePort } from '../../domain';
 
 export interface SessionResult {
   userId: string;
@@ -19,7 +18,7 @@ export interface SessionResult {
 export class GetSessionUseCase {
   constructor(
     @Inject(TOKEN_SERVICE) private readonly tokenService: TokenServicePort,
-    private readonly prisma: PrismaService,
+    @Inject(REFRESH_TOKEN_REPOSITORY) private readonly refreshTokens: RefreshTokenRepositoryPort,
   ) {}
 
   async execute(refreshToken: string | undefined): Promise<Result<SessionResult>> {
@@ -28,15 +27,12 @@ export class GetSessionUseCase {
     // Signature and expiry first: a forged or stale cookie never reaches the database.
     if (!this.tokenService.verifyRefreshToken(refreshToken)) return Result.fail(new Error('Invalid session'));
 
-    const stored = await this.prisma.refreshToken.findUnique({
-      where: { token: refreshToken },
-      select: { isRevoked: true, expiresAt: true, user: { select: { id: true, role: true, tier: true } } },
-    });
+    const stored = await this.refreshTokens.find(refreshToken);
     if (!stored || stored.isRevoked || stored.expiresAt < new Date()) {
       return Result.fail(new Error('Session expired'));
     }
 
-    const { user } = stored;
-    return Result.ok({ userId: user.id, role: user.role, tier: user.tier, isActivated: hasPremiumAccess(user) });
+    const { userId, role, tier } = stored.user;
+    return Result.ok({ userId, role, tier, isActivated: hasPremiumAccess(stored.user) });
   }
 }

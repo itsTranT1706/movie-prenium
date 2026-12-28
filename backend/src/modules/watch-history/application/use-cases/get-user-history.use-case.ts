@@ -1,14 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { WATCH_HISTORY_REPOSITORY, WatchHistoryRepository } from '../../domain';
+import { HistoryEntry, WATCH_HISTORY_REPOSITORY, WatchHistoryRepositoryPort } from '../../domain';
 
 @Injectable()
 export class GetUserHistoryUseCase {
-  constructor(
-    @Inject(WATCH_HISTORY_REPOSITORY)
-    private readonly repository: WatchHistoryRepository,
-  ) {}
+  constructor(@Inject(WATCH_HISTORY_REPOSITORY) private readonly history: WatchHistoryRepositoryPort) {}
 
-  async execute(userId: string, limit = 20, offset = 0) {
-    return await this.repository.getHistory(userId, limit, offset);
+  execute(userId: string, limit: number, offset: number): Promise<HistoryEntry[]> {
+    return this.history.findByUser(userId, limit, offset);
   }
 }

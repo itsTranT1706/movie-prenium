@@ -1,19 +1,16 @@
-import { Injectable, Inject } from '@nestjs/common';
-import {
-  ICommentRepository,
-  COMMENT_REPOSITORY,
-} from '../../domain/ports/comment.repository.port';
+import { Inject, Injectable } from '@nestjs/common';
+import { COMMENT_REPOSITORY, CommentRepositoryPort } from '../../domain';
+import { MovieNamesService } from '../services/movie-names.service';
 
+/** Comments and replies. */
 @Injectable()
 export class GetCommentCountUseCase {
   constructor(
-    @Inject(COMMENT_REPOSITORY)
-    private readonly commentRepository: ICommentRepository,
+    @Inject(COMMENT_REPOSITORY) private readonly comments: CommentRepositoryPort,
+    private readonly names: MovieNamesService,
   ) {}
 
   async execute(movieId: string): Promise<number> {
-    // Count all comments (parents + replies) for the movie
-    const count = await this.commentRepository.countByMovieId(movieId);
-    return count;
+    return this.comments.countByMovie(await this.names.of(movieId));
   }
 }

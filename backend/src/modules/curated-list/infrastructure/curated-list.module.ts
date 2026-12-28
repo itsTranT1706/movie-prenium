@@ -1,14 +1,14 @@
 import { Module } from '@nestjs/common';
-import { CuratedListController } from './controllers/curated-list.controller';
 import {
-  GetCuratedListsUseCase,
   CreateCuratedListUseCase,
-  UpdateCuratedListUseCase,
   DeleteCuratedListUseCase,
+  GetCuratedListsUseCase,
   ReorderCuratedListsUseCase,
+  UpdateCuratedListUseCase,
 } from '../application';
 import { CURATED_LIST_REPOSITORY } from '../domain';
 import { PrismaCuratedListRepository } from './adapters/prisma-curated-list.repository';
+import { CuratedListController } from './controllers/curated-list.controller';
 
 @Module({
   controllers: [CuratedListController],
@@ -18,11 +18,7 @@ import { PrismaCuratedListRepository } from './adapters/prisma-curated-list.repo
     UpdateCuratedListUseCase,
     DeleteCuratedListUseCase,
     ReorderCuratedListsUseCase,
-    {
-      provide: CURATED_LIST_REPOSITORY,
-      useClass: PrismaCuratedListRepository,
-    },
+    { provide: CURATED_LIST_REPOSITORY, useClass: PrismaCuratedListRepository },
   ],
-  exports: [GetCuratedListsUseCase],
 })
 export class CuratedListModule {}

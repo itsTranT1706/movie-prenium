@@ -1,12 +1,13 @@
-import { IsNotEmpty, IsString, MinLength } from 'class-validator';
+import { IsString, MaxLength, MinLength } from 'class-validator';
 
 export class ChangePasswordDto {
-  @IsNotEmpty()
   @IsString()
+  @MinLength(1)
+  @MaxLength(1024)
   currentPassword: string;
 
-  @IsNotEmpty()
   @IsString()
   @MinLength(6)
+  @MaxLength(128)
   newPassword: string;
 }

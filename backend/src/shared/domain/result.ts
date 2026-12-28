@@ -1,7 +1,4 @@
-/**
- * Result Pattern - For handling success/failure without exceptions
- * Used across all application use cases
- */
+/** The outcome of an action whose failure the caller is expected to handle. Anything unexpected is thrown. */
 export class Result<T, E = Error> {
   private readonly _isSuccess: boolean;
   private readonly _value?: T;

@@ -1,2 +1,2 @@
-export * from './curated-list.entity';
-export * from './curated-list.repository';
+export * from './entities/curated-list.entity';
+export * from './ports/curated-list.repository.port';

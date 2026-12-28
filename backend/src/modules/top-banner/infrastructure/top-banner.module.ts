@@ -1,16 +1,16 @@
 import { Module } from '@nestjs/common';
-import { TOP_BANNER_REPOSITORY } from '../domain';
-import {
-  GetTopBannersUseCase,
-  CreateTopBannerUseCase,
-  UpdateTopBannerUseCase,
-  DeleteTopBannerUseCase,
-  ReorderTopBannersUseCase,
-  RefreshTopBannerUseCase,
-} from '../application';
-import { PrismaTopBannerRepository } from './adapters';
-import { TopBannerController } from './controllers';
 import { MovieModule } from '@/modules/movie/infrastructure/movie.module';
+import {
+  CreateTopBannerUseCase,
+  DeleteTopBannerUseCase,
+  GetTopBannersUseCase,
+  RefreshTopBannerUseCase,
+  ReorderTopBannersUseCase,
+  UpdateTopBannerUseCase,
+} from '../application';
+import { TOP_BANNER_REPOSITORY } from '../domain';
+import { PrismaTopBannerRepository } from './adapters/prisma-top-banner.repository';
+import { TopBannerController } from './controllers/top-banner.controller';
 
 @Module({
   imports: [MovieModule],
@@ -22,11 +22,7 @@ import { MovieModule } from '@/modules/movie/infrastructure/movie.module';
     DeleteTopBannerUseCase,
     ReorderTopBannersUseCase,
     RefreshTopBannerUseCase,
-    {
-      provide: TOP_BANNER_REPOSITORY,
-      useClass: PrismaTopBannerRepository,
-    },
+    { provide: TOP_BANNER_REPOSITORY, useClass: PrismaTopBannerRepository },
   ],
-  exports: [TOP_BANNER_REPOSITORY],
 })
 export class TopBannerModule {}

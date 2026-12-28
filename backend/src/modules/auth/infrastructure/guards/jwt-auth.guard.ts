@@ -1,86 +1,45 @@
-import {
-  Injectable,
-  ExecutionContext,
-  NotFoundException,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { ExecutionContext, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { GUARDS_METADATA } from '@nestjs/common/constants';
 import { Reflector } from '@nestjs/core';
 import { AuthGuard } from '@nestjs/passport';
+import type { RequestWithUser } from '@/shared/infrastructure/auth/authenticated-user';
 import { IS_PUBLIC_KEY } from '@/shared/infrastructure/auth/decorators/public.decorator';
 import { TierGuard } from '@/shared/infrastructure/auth/guards/tier.guard';
+import { isServerCall } from '@/shared/infrastructure/auth/server-key';
 
+/** Global: every route needs a live session unless it is @Public. */
 @Injectable()
 export class JwtAuthGuard extends AuthGuard('jwt') {
-  constructor(private reflector: Reflector) {
+  constructor(private readonly reflector: Reflector) {
     super();
   }
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     if (context.getType() === 'http') {
-      const request = context.switchToHttp().getRequest();
-      const apiKey = request.headers['x-server-api-key'];
-      const serverSecret = process.env.SERVER_API_KEY;
-      if (apiKey && serverSecret && apiKey === serverSecret) {
-        return true;
-      }
+      const { headers } = context.switchToHttp().getRequest<RequestWithUser>();
+      if (isServerCall(headers)) return true;
     }
-
-    // Check if route is marked @Public() — skip auth constraints if so
     const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
       context.getHandler(),
       context.getClass(),
     ]);
-
-    if (isPublic) {
-      try {
-        const result = super.canActivate(context);
-        if (result instanceof Promise) {
-          await result;
-        } else if (typeof result === 'boolean' && !result) {
-          // If boolean false is returned
-        } else if (result && typeof (result as any).subscribe === 'function') {
-          // If observable is returned
-          await new Promise((resolve, reject) => {
-            (result as any).subscribe({
-              next: (val: any) => {
-                if (val) resolve(true);
-                else reject(new Error('Auth failed'));
-              },
-              error: (err: any) => reject(err),
-            });
-          });
-        }
-      } catch (err) {
-        // Suppress auth error for public routes so they can be accessed anonymously,
-        // but if a valid token is provided, req.user will be populated correctly.
-      }
-      return true;
-    }
-
-    const result = super.canActivate(context);
-    if (result instanceof Promise) {
-      return await result;
-    }
-    return result as boolean;
+    if (!isPublic) return (await super.canActivate(context)) as boolean;
+    // A public route still learns who is asking when a valid token came along.
+    await Promise.resolve(super.canActivate(context)).catch(() => undefined);
+    return true;
   }
 
-  handleRequest(err: any, user: any, info: any, context: ExecutionContext) {
-    if (err || !user) {
-      const classGuards =
-        this.reflector.get<any[]>('__guards__', context.getClass()) || [];
-      const handlerGuards =
-        this.reflector.get<any[]>('__guards__', context.getHandler()) || [];
-      const hasTierGuard =
-        classGuards.includes(TierGuard) || handlerGuards.includes(TierGuard);
+  handleRequest<T>(error: Error | null, user: T | false, _info: unknown, context: ExecutionContext): T {
+    if (user && !error) return user;
+    // Strangers see 404 on premium routes. A client that did send a token gets 401, its cue to refresh an expired one.
+    const sentToken = !!context.switchToHttp().getRequest<RequestWithUser>().headers.authorization;
+    if (!sentToken && this.isPremium(context)) throw new NotFoundException();
+    throw error ?? new UnauthorizedException();
+  }
 
-      // Strangers see 404. A client that did send a token gets 401, its cue to refresh an expired one.
-      const sentToken = Boolean(context.switchToHttp().getRequest().headers?.authorization);
-      if (hasTierGuard && !sentToken) {
-        throw new NotFoundException();
-      }
-
-      throw err || new UnauthorizedException();
-    }
-    return user;
+  private isPremium(context: ExecutionContext): boolean {
+    return [context.getHandler(), context.getClass()].some((target) =>
+      this.reflector.get<unknown[] | undefined>(GUARDS_METADATA, target)?.includes(TierGuard),
+    );
   }
 }

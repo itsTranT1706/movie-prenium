@@ -1,6 +1,6 @@
 import { JwtService } from '@nestjs/jwt';
 import { JwtStrategy } from './jwt.strategy';
-import { JwtTokenService } from '../adapters';
+import { JwtTokenService } from '../adapters/jwt-token.service';
 
 const config: any = { get: (k: string) => (k === 'JWT_SECRET' ? 'access-secret' : 'refresh-secret') };
 const jwt = new JwtService({ secret: 'access-secret', signOptions: { expiresIn: '1h' } });
@@ -9,16 +9,17 @@ const user = { userId: 'u1', email: 'a@b.c', sessionId: 's1' };
 
 /** Runs the real passport strategy against a request, as the guard does. */
 function authenticate(path: string, o: { query?: object; bearer?: string }): Promise<'ok' | 'denied'> {
-  const redis: any = {
-    get: async () => ({ userId: 'u1', email: 'a@b.c', role: 'USER', tier: 'PRO' }),
-    expire: async () => 1,
-  };
-  const strategy: any = new JwtStrategy(config, redis);
+  const sessions = { find: () => Promise.resolve({ ...user, role: 'USER', tier: 'PRO' }) };
+  const strategy: any = new JwtStrategy(config, sessions as never);
   return new Promise((resolve) => {
     strategy.success = () => resolve('ok');
     strategy.fail = () => resolve('denied');
     strategy.error = () => resolve('denied');
-    strategy.authenticate({ path, query: o.query ?? {}, headers: o.bearer ? { authorization: `Bearer ${o.bearer}` } : {} });
+    strategy.authenticate({
+      path,
+      query: o.query ?? {},
+      headers: o.bearer ? { authorization: `Bearer ${o.bearer}` } : {},
+    });
   });
 }
 

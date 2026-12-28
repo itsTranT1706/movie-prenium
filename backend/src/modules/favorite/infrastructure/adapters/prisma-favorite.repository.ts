@@ -1,104 +1,41 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '@/shared/infrastructure/prisma';
+import { MOVIE_CARD_SELECT, toMovieCard } from '@/shared/infrastructure/prisma/movie-card.select';
 import { VISIBLE_MOVIE } from '@/shared/infrastructure/prisma/visible-movie';
-import { Favorite, FavoriteRepositoryPort } from '../../domain';
-import { MOVIE_CARD_SELECT } from '../../../../shared/infrastructure/prisma/movie-card.select';
+import { Alert, Favorite, FavoriteChanges, FavoriteRepositoryPort, FavoriteWithMovie } from '../../domain';
+
+const isDuplicate = (error: unknown) => (error as { code?: string }).code === 'P2002';
 
 @Injectable()
 export class PrismaFavoriteRepository implements FavoriteRepositoryPort {
   constructor(private readonly prisma: PrismaService) {}
 
-  async findById(id: string): Promise<Favorite | null> {
-    const fav = await this.prisma.favorite.findUnique({ where: { id } });
-    if (!fav) return null;
-    return this.toDomain(fav);
-  }
-
-  async findAll(): Promise<Favorite[]> {
-    const favs = await this.prisma.favorite.findMany();
-    return favs.map(this.toDomain);
-  }
-
-  async findByUserId(userId: string): Promise<Favorite[]> {
-    const favs = await this.prisma.favorite.findMany({
+  async findByUser(userId: string): Promise<FavoriteWithMovie[]> {
+    const rows = await this.prisma.favorite.findMany({
       where: { userId, movie: VISIBLE_MOVIE },
       include: { movie: { select: MOVIE_CARD_SELECT } },
     });
-    return favs.map((fav) => {
-      const favorite = this.toDomain(fav);
-      // Attach movie data to favorite (we'll handle this in controller)
-      (favorite as any).movie = fav.movie;
-      return favorite;
-    });
+    return rows.map(({ movie, ...favorite }) => ({ ...favorite, movie: toMovieCard(movie) }));
   }
 
-  async findByUserAndMovie(
-    userId: string,
-    movieId: string,
-  ): Promise<Favorite | null> {
-    const fav = await this.prisma.favorite.findUnique({
-      where: { userId_movieId: { userId, movieId } },
-    });
-    if (!fav) return null;
-    return this.toDomain(fav);
+  findByUserAndMovie(userId: string, movieId: string): Promise<Favorite | null> {
+    return this.prisma.favorite.findUnique({ where: { userId_movieId: { userId, movieId } } });
   }
 
-  async save(entity: Favorite): Promise<Favorite> {
-    const fav = await this.prisma.favorite.upsert({
-      where: { id: entity.id },
-      update: {
-        userId: entity.userId,
-        movieId: entity.movieId,
-        notifyOnNewEpisode: entity.notifyOnNewEpisode,
-        notifyWhenAvailable: entity.notifyWhenAvailable,
-        availabilityStatus: entity.availabilityStatus,
-      },
-      create: {
-        id: entity.id,
-        userId: entity.userId,
-        movieId: entity.movieId,
-        notifyOnNewEpisode: entity.notifyOnNewEpisode,
-        notifyWhenAvailable: entity.notifyWhenAvailable,
-        availabilityStatus: entity.availabilityStatus,
-      },
-    });
-    return this.toDomain(fav);
+  async create(userId: string, movieId: string, alert?: Alert): Promise<Favorite | null> {
+    try {
+      return await this.prisma.favorite.create({ data: { userId, movieId, ...(alert && { [alert]: true }) } });
+    } catch (error) {
+      if (isDuplicate(error)) return null;
+      throw error;
+    }
   }
 
-  async delete(id: string): Promise<void> {
-    await this.prisma.favorite.delete({ where: { id } });
+  async update(id: string, data: FavoriteChanges): Promise<void> {
+    await this.prisma.favorite.update({ where: { id }, data });
   }
 
-  async deleteByUserAndMovie(userId: string, movieId: string): Promise<void> {
-    await this.prisma.favorite.delete({
-      where: { userId_movieId: { userId, movieId } },
-    });
-  }
-
-  async findPendingAvailabilityByMovieId(movieId: string): Promise<Favorite[]> {
-    const favs = await this.prisma.favorite.findMany({
-      where: {
-        movieId,
-        notifyWhenAvailable: true,
-        availabilityStatus: 'PENDING',
-      },
-    });
-    return favs.map((fav) => this.toDomain(fav));
-  }
-
-  async exists(id: string): Promise<boolean> {
-    const count = await this.prisma.favorite.count({ where: { id } });
-    return count > 0;
-  }
-
-  private toDomain(raw: any): Favorite {
-    return Favorite.create(raw.id, {
-      userId: raw.userId,
-      movieId: raw.movieId,
-      createdAt: raw.createdAt,
-      notifyOnNewEpisode: raw.notifyOnNewEpisode,
-      notifyWhenAvailable: raw.notifyWhenAvailable,
-      availabilityStatus: raw.availabilityStatus,
-    });
+  async delete(userId: string, movieId: string): Promise<boolean> {
+    return (await this.prisma.favorite.deleteMany({ where: { userId, movieId } })).count > 0;
   }
 }

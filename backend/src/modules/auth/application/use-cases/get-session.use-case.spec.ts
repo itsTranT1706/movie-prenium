@@ -5,24 +5,28 @@ const past = () => new Date(Date.now() - 60_000);
 
 function build(opts: { valid?: boolean; stored?: unknown }) {
   const tokenService = { verifyRefreshToken: jest.fn().mockReturnValue(opts.valid ? { userId: 'u' } : null) };
-  const prisma = { refreshToken: { findUnique: jest.fn().mockResolvedValue(opts.stored ?? null) } };
-  return { useCase: new GetSessionUseCase(tokenService as any, prisma as any), prisma };
+  const refreshTokens = { find: jest.fn().mockResolvedValue(opts.stored ?? null) };
+  return { useCase: new GetSessionUseCase(tokenService as any, refreshTokens as any), refreshTokens };
 }
 
-const live = (user: { id: string; role: string; tier: string }) => ({ isRevoked: false, expiresAt: future(), user });
-const pro = { id: 'u1', role: 'USER', tier: 'PRO' };
+const live = (user: { userId: string; role: string; tier: string }) => ({
+  isRevoked: false,
+  expiresAt: future(),
+  user,
+});
+const pro = { userId: 'u1', role: 'USER', tier: 'PRO' };
 
 describe('GetSessionUseCase', () => {
   it('fails without a cookie and touches nothing', async () => {
-    const { useCase, prisma } = build({ valid: true });
+    const { useCase, refreshTokens } = build({ valid: true });
     expect((await useCase.execute(undefined)).isFailure).toBe(true);
-    expect(prisma.refreshToken.findUnique).not.toHaveBeenCalled();
+    expect(refreshTokens.find).not.toHaveBeenCalled();
   });
 
   it('rejects a forged or expired token before querying the database', async () => {
-    const { useCase, prisma } = build({ valid: false, stored: live(pro) });
+    const { useCase, refreshTokens } = build({ valid: false, stored: live(pro) });
     expect((await useCase.execute('forged')).isFailure).toBe(true);
-    expect(prisma.refreshToken.findUnique).not.toHaveBeenCalled();
+    expect(refreshTokens.find).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -35,14 +39,14 @@ describe('GetSessionUseCase', () => {
   });
 
   it.each([
-    ['PRO user', { id: 'u1', role: 'USER', tier: 'PRO' }, true],
-    ['ADMIN', { id: 'u2', role: 'ADMIN', tier: 'FREE' }, true],
-    ['FREE user', { id: 'u3', role: 'USER', tier: 'FREE' }, false],
+    ['PRO user', { userId: 'u1', role: 'USER', tier: 'PRO' }, true],
+    ['ADMIN', { userId: 'u2', role: 'ADMIN', tier: 'FREE' }, true],
+    ['FREE user', { userId: 'u3', role: 'USER', tier: 'FREE' }, false],
   ])('activation for a %s comes from the database row', async (_label, user, expected) => {
-    const { useCase, prisma } = build({ valid: true, stored: live(user) });
+    const { useCase, refreshTokens } = build({ valid: true, stored: live(user) });
     const result = await useCase.execute('t');
     expect(result.isSuccess).toBe(true);
     expect(result.value.isActivated).toBe(expected);
-    expect(prisma.refreshToken.findUnique).toHaveBeenCalledTimes(1);
+    expect(refreshTokens.find).toHaveBeenCalledTimes(1);
   });
 });
