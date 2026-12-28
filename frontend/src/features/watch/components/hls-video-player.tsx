@@ -327,8 +327,6 @@ export function HlsVideoPlayer({
     setSubSize,
     subPosition,
     setSubPosition,
-    subFont,
-    setSubFont,
     subEdge,
     setSubEdge,
     localSubtitleUrl,
@@ -483,8 +481,6 @@ export function HlsVideoPlayer({
           currentSubtitleText={currentSubtitleText}
           subColor={subColor}
           subBgOpacity={subBgOpacity}
-          subFont={subFont}
-          isMobile={isMobile}
           subSize={subSize}
           subEdge={subEdge}
         />
@@ -683,8 +679,6 @@ export function HlsVideoPlayer({
             localSubtitleUrl={localSubtitleUrl}
             subColor={subColor}
             setSubColor={setSubColor}
-            subFont={subFont}
-            setSubFont={setSubFont}
             subBgOpacity={subBgOpacity}
             setSubBgOpacity={setSubBgOpacity}
             subEdge={subEdge}

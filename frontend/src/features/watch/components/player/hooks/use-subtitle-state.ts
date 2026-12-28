@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { fetchSubtitleText } from '@/shared/lib/api/subtitle-text';
+import { DEFAULT_SUBTITLE_STYLE, readSubtitleStyle, saveSubtitleStyle } from '../../../lib/subtitle-style';
 import { parseSRT, findCueByTime } from '@/shared/lib/subtitle-utils';
 
 interface UseSubtitleStateProps {
@@ -16,12 +17,11 @@ export const useSubtitleState = ({
   setIsSettingsOpen
 }: UseSubtitleStateProps) => {
   const [subtitleStatus, setSubtitleStatus] = useState<string>('off');
-  const [subColor, setSubColor] = useState<string>('white');
-  const [subBgOpacity, setSubBgOpacity] = useState<number>(65);
-  const [subSize, setSubSize] = useState<number>(24);
-  const [subPosition, setSubPosition] = useState<number>(5);
-  const [subFont, setSubFont] = useState<string>('sans-serif');
-  const [subEdge, setSubEdge] = useState<string>('shadow');
+  const [subColor, setSubColor] = useState(DEFAULT_SUBTITLE_STYLE.subColor);
+  const [subBgOpacity, setSubBgOpacity] = useState(DEFAULT_SUBTITLE_STYLE.subBgOpacity);
+  const [subSize, setSubSize] = useState(DEFAULT_SUBTITLE_STYLE.subSize);
+  const [subPosition, setSubPosition] = useState(DEFAULT_SUBTITLE_STYLE.subPosition);
+  const [subEdge, setSubEdge] = useState(DEFAULT_SUBTITLE_STYLE.subEdge);
   
   const [localSubtitleUrl, setLocalSubtitleUrl] = useState<string | null>(null);
   const [subtitleCues, setSubtitleCues] = useState<{ start: number; end: number; text: string }[]>([]);
@@ -35,28 +35,12 @@ export const useSubtitleState = ({
     const savedSubStatus = localStorage.getItem('phephim_subtitle_status');
     if (savedSubStatus) setSubtitleStatus(savedSubStatus);
 
-    const savedStyles = localStorage.getItem('phephim_subtitle_styles');
-    if (savedStyles) {
-      try {
-        const styles = JSON.parse(savedStyles);
-        const styleSetters: Record<string, (val: any) => void> = {
-          subColor: setSubColor,
-          subBgOpacity: setSubBgOpacity,
-          subSize: setSubSize,
-          subPosition: setSubPosition,
-          subFont: setSubFont,
-          subEdge: setSubEdge,
-        };
-
-        Object.entries(styles).forEach(([key, value]) => {
-          if (value !== undefined && styleSetters[key]) {
-            styleSetters[key](value);
-          }
-        });
-      } catch (e) {
-        console.error('Error parsing saved subtitle styles', e);
-      }
-    }
+    const style = readSubtitleStyle(localStorage);
+    setSubColor(style.subColor);
+    setSubBgOpacity(style.subBgOpacity);
+    setSubSize(style.subSize);
+    setSubPosition(style.subPosition);
+    setSubEdge(style.subEdge);
   }, []);
 
   // Save to local storage
@@ -65,16 +49,8 @@ export const useSubtitleState = ({
   }, [subtitleStatus]);
 
   useEffect(() => {
-    const styles = {
-      subColor,
-      subBgOpacity,
-      subSize,
-      subPosition,
-      subFont,
-      subEdge,
-    };
-    localStorage.setItem('phephim_subtitle_styles', JSON.stringify(styles));
-  }, [subColor, subBgOpacity, subSize, subPosition, subFont, subEdge]);
+    saveSubtitleStyle(localStorage, { subColor, subBgOpacity, subSize, subPosition, subEdge });
+  }, [subColor, subBgOpacity, subSize, subPosition, subEdge]);
 
   // Handle local subtitle upload
   const handleLocalSubtitleUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -153,8 +129,6 @@ export const useSubtitleState = ({
     setSubSize,
     subPosition,
     setSubPosition,
-    subFont,
-    setSubFont,
     subEdge,
     setSubEdge,
     localSubtitleUrl,

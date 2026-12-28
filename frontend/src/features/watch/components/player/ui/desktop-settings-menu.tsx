@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { AudioLines, ChevronRight, ChevronLeft, Subtitles, Gauge, Check, Settings, Upload, Pen } from 'lucide-react';
 import type { AudioState } from '../../../lib/audio-tracks';
+import { DEFAULT_SUBTITLE_STYLE } from '../../../lib/subtitle-style';
 import { SettingsSelect } from './settings-select';
 
 interface SubtitleTrack {
@@ -28,8 +29,6 @@ interface DesktopSettingsMenuProps {
   localSubtitleUrl: string | null;
   subColor: string;
   setSubColor: (color: string) => void;
-  subFont: string;
-  setSubFont: (font: string) => void;
   subBgOpacity: number;
   setSubBgOpacity: (opacity: number) => void;
   subEdge: string;
@@ -59,8 +58,6 @@ export const DesktopSettingsMenu = ({
   localSubtitleUrl,
   subColor,
   setSubColor,
-  subFont,
-  setSubFont,
   subBgOpacity,
   setSubBgOpacity,
   subEdge,
@@ -506,20 +503,6 @@ export const DesktopSettingsMenu = ({
                           ))}
                         </div>
                       </div>
-                      <div className="flex-1">
-                        <div className="text-[10px] text-zinc-500 mb-1 font-semibold tracking-wide">
-                          Font
-                        </div>
-                        <SettingsSelect
-                          value={subFont}
-                          onChange={setSubFont}
-                          options={[
-                            { value: 'sans-serif', label: 'Mặc định' },
-                            { value: 'serif', label: 'Có chân' },
-                            { value: '"Oswald", "Roboto Condensed", "Arial Narrow", sans-serif', label: 'Nét đậm' },
-                          ]}
-                        />
-                      </div>
                     </div>
 
                     <div className="flex gap-4">
@@ -574,13 +557,13 @@ export const DesktopSettingsMenu = ({
                           Cỡ chữ chính
                         </div>
                         <div className="text-[10px] font-bold text-white bg-white/10 px-1.5 py-0.5 rounded">
-                          {subSize}px
+                          {Math.round((subSize / DEFAULT_SUBTITLE_STYLE.subSize) * 100)}%
                         </div>
                       </div>
                       <input
                         type="range"
-                        min="12"
-                        max="54"
+                        min="20"
+                        max="76"
                         step="1"
                         value={subSize}
                         onChange={(e) => setSubSize(parseInt(e.target.value))}

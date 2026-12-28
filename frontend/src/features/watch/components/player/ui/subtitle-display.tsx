@@ -1,4 +1,8 @@
 import React from 'react';
+import { Oswald } from 'next/font/google';
+import { subtitleFontSize } from '../../../lib/subtitle-style';
+
+const subtitleFont = Oswald({ weight: '500', subsets: ['latin', 'vietnamese'], display: 'swap', preload: false });
 
 interface SubtitleDisplayProps {
   subtitleStatus: string;
@@ -7,8 +11,6 @@ interface SubtitleDisplayProps {
   currentSubtitleText: string | null;
   subColor: string;
   subBgOpacity: number;
-  subFont: string;
-  isMobile: boolean;
   subSize: number;
   subEdge: string;
 }
@@ -20,19 +22,17 @@ export const SubtitleDisplay = ({
   currentSubtitleText,
   subColor,
   subBgOpacity,
-  subFont,
-  isMobile,
   subSize,
   subEdge
 }: SubtitleDisplayProps) => {
   if (subtitleStatus === 'off') return null;
 
   return (
-    <>
+    <div className="absolute inset-0 z-[5] pointer-events-none" style={{ containerType: 'size' }}>
       {/* Subtitle Loading Indicator */}
       {isLoadingSubtitle && (
         <div
-          className="absolute left-0 right-0 z-[5] flex justify-center pointer-events-none transition-[bottom] duration-300"
+          className="absolute left-0 right-0 flex justify-center transition-[bottom] duration-300"
           style={{
             bottom: `${subPosition}%`
           }}
@@ -50,7 +50,7 @@ export const SubtitleDisplay = ({
       {/* Custom Subtitle Overlay */}
       {currentSubtitleText && !isLoadingSubtitle && (
         <div
-          className="absolute left-0 right-0 z-[5] flex justify-center pointer-events-none transition-[bottom] duration-300 will-change-[bottom]"
+          className="absolute left-0 right-0 flex justify-center transition-[bottom] duration-300 will-change-[bottom]"
           style={{
             bottom: `${subPosition}%`
           }}
@@ -60,13 +60,13 @@ export const SubtitleDisplay = ({
             style={{
               color: subColor,
               background: `rgba(0,0,0,${subBgOpacity / 100})`,
-              fontFamily: subFont,
-              fontWeight: subFont.includes('Arial Narrow') ? '700' : 'normal',
-              fontSize: isMobile ? `${Math.max(12, subSize * 0.8)}px` : `${subSize}px`,
-              lineHeight: '1.5',
+              fontFamily: subtitleFont.style.fontFamily,
+              fontWeight: '500',
+              fontSize: subtitleFontSize(subSize),
+              lineHeight: '1.3',
               maxWidth: '85%',
               WebkitTextStroke: subEdge === 'stroke' ? '1.5px black' : 'unset',
-              textShadow: subEdge === 'shadow' ? '0 1px 4px rgba(0,0,0,0.9), 0 0 2px rgba(0,0,0,0.9)' : subEdge === 'stroke' ? '2px 2px 4px rgba(0,0,0,0.5)' : 'none',
+              textShadow: subEdge === 'shadow' ? '0 0 4px rgba(0,0,0,0.9), 0 2px 4px rgba(0,0,0,0.8)' : subEdge === 'stroke' ? '2px 2px 4px rgba(0,0,0,0.5)' : 'none',
               whiteSpace: 'pre-line',
               transform: 'translateZ(0)',
               willChange: 'contents',
@@ -76,6 +76,6 @@ export const SubtitleDisplay = ({
           </div>
         </div>
       )}
-    </>
+    </div>
   );
 };
