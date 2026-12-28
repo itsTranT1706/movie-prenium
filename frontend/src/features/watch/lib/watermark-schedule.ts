@@ -1,7 +1,6 @@
-/** Same timing as the app (`account_watermark.dart`). */
+/** Same timing as the app (`watermark_overlay.dart`). */
 export const SHOW_MS = 15_000;
-export const MIN_HIDDEN_MS = 30_000;
-export const MAX_HIDDEN_MS = 60_000;
+export const HIDE_MS = 5_000;
 
 export const CORNERS = ['top-left', 'top-right', 'bottom-left', 'bottom-right'] as const;
 export type Corner = (typeof CORNERS)[number];
@@ -20,8 +19,6 @@ export function cornerPicker(random: () => number = Math.random): () => Corner {
         return queue.pop()!;
     };
 }
-
-export const hiddenMs = (random: () => number = Math.random) => MIN_HIDDEN_MS + random() * (MAX_HIDDEN_MS - MIN_HIDDEN_MS);
 
 export interface Inset { x: number; y: number }
 

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { cornerPicker, hiddenMs, pictureInset, SHOW_MS, type Corner, type Inset } from '../../../lib/watermark-schedule';
+import { cornerPicker, HIDE_MS, pictureInset, SHOW_MS, type Corner, type Inset } from '../../../lib/watermark-schedule';
 
 const MARGIN_X = 14;
 const MARGIN_Y = 10;
@@ -32,7 +32,7 @@ export function AccountWatermark({ code, videoRef }: { code: string | null; vide
         };
         const hide = () => {
             setVisible(false);
-            timer = setTimeout(show, hiddenMs());
+            timer = setTimeout(show, HIDE_MS);
         };
         // Shown from the start, so a short recording of the opening carries the code too.
         show();
