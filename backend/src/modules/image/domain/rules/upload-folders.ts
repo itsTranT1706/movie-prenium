@@ -4,6 +4,8 @@ import { AppError } from '@/shared/domain';
 export const UPLOAD_FOLDERS = {
   general: 'USER',
   avatars: 'USER',
+  comments: 'USER',
+  chat: 'USER',
   backdrops: 'USER',
   banners: 'ADMIN',
   collections: 'ADMIN',

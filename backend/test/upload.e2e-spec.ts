@@ -48,6 +48,11 @@ describe('US1: image upload', () => {
     expect(res.body).toMatchObject({ code: 'UPLOAD_FOLDER_INVALID' });
   });
 
+  it.each(['comments', 'chat'])('lets every account send a picture to %s, as the web does', async (folder) => {
+    const res = await upload(await app.user(), await picture().png().toBuffer(), folder).expect(200);
+    expect((res.body as { data: { url: string } }).data.url).toContain(`/images/${folder}/`);
+  });
+
   it('keeps editorial folders for admins', async () => {
     const file = await picture().png().toBuffer();
     const res = await upload(await app.user('PRO'), file, 'banners').expect(403);

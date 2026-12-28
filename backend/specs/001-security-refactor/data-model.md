@@ -27,7 +27,7 @@ Không đổi cột nào đang dùng.
 
 | Tên | Ai được ghi |
 |---|---|
-| `general`, `avatars`, `backdrops` | mọi tài khoản đã đăng nhập |
+| `general`, `avatars`, `comments`, `chat`, `backdrops` | mọi tài khoản đã đăng nhập |
 | `banners`, `reviews`, `collections` | quản trị viên |
 
 Không có khóa riêng liệt kê phiên của một tài khoản: mã phiên đọc từ các dòng `refresh_tokens` của tài khoản đó.

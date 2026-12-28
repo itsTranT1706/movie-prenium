@@ -4,7 +4,7 @@ Mọi đường dẫn có tiền tố `/api/v1`. Những gì không ghi ở đâ
 
 ## Tải ảnh: `POST /images/upload`
 
-Yêu cầu: `multipart/form-data` với `image` và `folder` (tùy chọn, mặc định `general`). Mọi tài khoản: `general`, `avatars`, `backdrops`. Chỉ quản trị viên: `banners`, `collections`, `notifications`, `reviews`.
+Yêu cầu: `multipart/form-data` với `image` và `folder` (tùy chọn, mặc định `general`). Mọi tài khoản: `general`, `avatars`, `comments`, `chat`, `backdrops`. Chỉ quản trị viên: `banners`, `collections`, `notifications`, `reviews`.
 
 | Mã HTTP | `code` | Khi nào |
 |---|---|---|
