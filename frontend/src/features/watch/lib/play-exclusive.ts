@@ -1,5 +1,6 @@
 import Hls from 'hls.js';
 import { exclusiveService, type ExclusivePlayback } from '../api/exclusive.service';
+import { NO_AUDIO, pickAudio, savedAudio, type AudioState } from './audio-tracks';
 import { DRM_UNSUPPORTED, ExclusiveRecovery, playbackErrorMessage, type PlaybackFailure } from './exclusive-recovery';
 import { openThroughTunnel } from './tunnel';
 
@@ -22,6 +23,8 @@ interface Options {
     onSuspend(at: number, playing: boolean): void;
     /** The account code to show over the picture; null for a video without DRM. */
     onWatermark(code: string | null): void;
+    /** The sound tracks and the one playing. Always empty where Safari plays the video itself. */
+    onAudio(audio: AudioState): void;
 }
 
 const WIDEVINE = 'com.widevine.alpha';
@@ -49,7 +52,7 @@ const kindOf = (type: string): PlaybackFailure['kind'] => {
  * Plays a self-hosted video. The link and the DRM token are asked for right before playing and again when they expire,
  * continuing from the same second. There is no ad filter: these playlists have no ads. Returns a function that stops.
  */
-export function playExclusive({ video, source, startAt, autoplay, onHls, onReady, onError, onSuspend, onWatermark }: Options): () => void {
+export function playExclusive({ video, source, startAt, autoplay, onHls, onReady, onError, onSuspend, onWatermark, onAudio }: Options): () => void {
     const recovery = new ExclusiveRecovery();
     let stopped = false;
     let hls: Hls | null = null;
@@ -134,6 +137,20 @@ export function playExclusive({ video, source, startAt, autoplay, onHls, onReady
             }
         };
         player.on(Hls.Events.MANIFEST_PARSED, ready);
+        const showAudio = (current: number) => onAudio({
+            tracks: player.audioTracks.map((track) => ({ name: track.name, lang: track.lang, isDefault: track.default })),
+            current,
+        });
+        // Chosen before any sound is loaded, so the video starts in the right language.
+        player.on(Hls.Events.AUDIO_TRACKS_UPDATED, (_event, { audioTracks }) => {
+            const wanted = pickAudio(
+                audioTracks.map((track) => ({ name: track.name, lang: track.lang, isDefault: track.default })),
+                savedAudio(),
+            );
+            if (wanted >= 0) player.audioTrack = wanted;
+            showAudio(player.audioTrack);
+        });
+        player.on(Hls.Events.AUDIO_TRACK_SWITCHING, (_event, { id }) => showAudio(id));
         player.on(Hls.Events.ERROR, (_event, error) => {
             if (stopped || hls !== player) return;
             if (error.details === Hls.ErrorDetails.KEY_SYSTEM_NO_ACCESS) return fail(DRM_UNSUPPORTED);
@@ -166,5 +183,6 @@ export function playExclusive({ video, source, startAt, autoplay, onHls, onReady
         stopped = true;
         release();
         onWatermark(null);
+        onAudio(NO_AUDIO);
     };
 }

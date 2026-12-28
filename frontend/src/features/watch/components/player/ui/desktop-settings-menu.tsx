@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ChevronRight, ChevronLeft, Subtitles, Gauge, Check, Settings, Upload, Pen } from 'lucide-react';
+import { AudioLines, ChevronRight, ChevronLeft, Subtitles, Gauge, Check, Settings, Upload, Pen } from 'lucide-react';
+import type { AudioState } from '../../../lib/audio-tracks';
 import { SettingsSelect } from './settings-select';
 
 interface SubtitleTrack {
@@ -18,6 +19,8 @@ interface DesktopSettingsMenuProps {
   dbSubtitles: SubtitleTrack[];
   playbackRate: number;
   handleSpeedChange: (rate: number) => void;
+  audio: AudioState;
+  onAudioSelect: (index: number) => void;
   isBilingualSidebarOpen: boolean;
   setIsBilingualSidebarOpen: (open: boolean) => void;
   subtitleInputRef: React.RefObject<HTMLInputElement | null>;
@@ -47,6 +50,8 @@ export const DesktopSettingsMenu = ({
   dbSubtitles,
   playbackRate,
   handleSpeedChange,
+  audio,
+  onAudioSelect,
   isBilingualSidebarOpen,
   setIsBilingualSidebarOpen,
   subtitleInputRef,
@@ -67,7 +72,7 @@ export const DesktopSettingsMenu = ({
   showContributeButton,
   onContributeClick,
 }: DesktopSettingsMenuProps) => {
-  const [settingsView, setSettingsView] = useState<'main' | 'speed' | 'subtitle' | 'subtitle-style'>('main');
+  const [settingsView, setSettingsView] = useState<'main' | 'audio' | 'speed' | 'subtitle' | 'subtitle-style'>('main');
 
   // Reset to main view when menu opens
   useEffect(() => {
@@ -127,6 +132,25 @@ export const DesktopSettingsMenu = ({
                 </div>
               </button>
 
+              {audio.tracks.length > 1 && (
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setSettingsView('audio');
+                  }}
+                  className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left rounded-xl text-xs font-bold transition-all cursor-pointer text-zinc-200 hover:bg-white/10 hover:text-white"
+                >
+                  <div className="flex items-center gap-3 shrink-0">
+                    <AudioLines size={16} className="text-zinc-400" />
+                    <span>Âm thanh</span>
+                  </div>
+                  <div className="flex min-w-0 items-center gap-1 text-zinc-400">
+                    <span className="truncate">{audio.tracks[audio.current]?.name}</span>
+                    <ChevronRight size={16} className="shrink-0" />
+                  </div>
+                </button>
+              )}
+
               <button
                 onClick={(e) => {
                   e.stopPropagation();
@@ -160,6 +184,45 @@ export const DesktopSettingsMenu = ({
                   <ChevronRight size={16} className="text-zinc-400" />
                 </button>
               )}
+            </motion.div>
+          ) : settingsView === 'audio' ? (
+            <motion.div
+              key="audio"
+              initial={{ x: 10, opacity: 0 }}
+              animate={{ x: 0, opacity: 1 }}
+              exit={{ x: 10, opacity: 0 }}
+              transition={{ duration: 0.15 }}
+              className="flex flex-col pb-2"
+            >
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setSettingsView('main');
+                }}
+                className="w-full flex items-center gap-3 px-4 py-3 mb-2 border-b border-white/10 text-left rounded-t-xl text-sm font-black transition-all cursor-pointer text-white hover:bg-white/5"
+              >
+                <ChevronLeft size={18} strokeWidth={3} />
+                <span>Âm thanh</span>
+              </button>
+              <div className="flex max-h-[240px] flex-col overflow-y-auto custom-scrollbar" role="radiogroup" aria-label="Âm thanh">
+                {audio.tracks.map((track, index) => (
+                  <button
+                    key={index}
+                    role="radio"
+                    aria-checked={index === audio.current}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onAudioSelect(index);
+                    }}
+                    className={`w-full flex items-center justify-between gap-3 px-4 py-3 text-left rounded-xl text-xs font-bold transition-all cursor-pointer hover:bg-white/10 ${
+                      index === audio.current ? 'text-white' : 'text-zinc-300'
+                    }`}
+                  >
+                    <span className="truncate">{track.name}</span>
+                    {index === audio.current && <Check size={16} className="shrink-0" />}
+                  </button>
+                ))}
+              </div>
             </motion.div>
           ) : settingsView === 'speed' ? (
             <motion.div

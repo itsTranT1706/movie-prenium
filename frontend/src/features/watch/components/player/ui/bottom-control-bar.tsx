@@ -8,6 +8,7 @@ import {
 } from '@/shared/components/icons';
 import { PhePhimTooltip } from '@/shared/components/ui';
 import { ProgressBar } from './progress-bar';
+import type { AudioState } from '../../../lib/audio-tracks';
 import { DesktopSettingsMenu } from './desktop-settings-menu';
 import { formatServerName } from '@/shared/lib/utils';
 
@@ -61,6 +62,8 @@ export interface BottomControlBarProps {
   dbSubtitles: any[];
   playbackRate: number;
   handleSpeedChange: (rate: number) => void;
+  audio: AudioState;
+  onAudioSelect: (index: number) => void;
   isBilingualSidebarOpen: boolean;
   setIsBilingualSidebarOpen: (open: boolean) => void;
   subtitleInputRef: React.RefObject<HTMLInputElement | null>;
@@ -94,7 +97,7 @@ export const BottomControlBar = ({
   servers, serverName, onServerSelect, isServerDropdownOpen, setIsServerDropdownOpen,
   videoRef, preservedTimeRef, wasPlayingRef, togglePip,
   isSettingsOpen, setIsSettingsOpen,
-  subtitleStatus, setSubtitleStatus, dbSubtitles, playbackRate, handleSpeedChange,
+  subtitleStatus, setSubtitleStatus, dbSubtitles, playbackRate, handleSpeedChange, audio, onAudioSelect,
   isBilingualSidebarOpen, setIsBilingualSidebarOpen, subtitleInputRef, handleLocalSubtitleUpload,
   localSubtitleUrl, subColor, setSubColor, subFont, setSubFont,
   subBgOpacity, setSubBgOpacity, subEdge, setSubEdge, subSize, setSubSize,
@@ -311,6 +314,8 @@ export const BottomControlBar = ({
                 dbSubtitles={dbSubtitles}
                 playbackRate={playbackRate}
                 handleSpeedChange={handleSpeedChange}
+                audio={audio}
+                onAudioSelect={onAudioSelect}
                 isBilingualSidebarOpen={isBilingualSidebarOpen}
                 setIsBilingualSidebarOpen={setIsBilingualSidebarOpen}
                 subtitleInputRef={subtitleInputRef}
