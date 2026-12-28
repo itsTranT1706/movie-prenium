@@ -2,6 +2,7 @@ import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Check, Pen } from 'lucide-react';
 import { PipIcon } from '@/shared/components/icons';
+import type { AudioState } from '../../../lib/audio-tracks';
 import { formatServerName } from '@/shared/lib/utils';
 
 interface MobileSettingsMenuProps {
@@ -12,6 +13,8 @@ interface MobileSettingsMenuProps {
   onServerSelect: (id: string) => void;
   playbackRate: number;
   handleSpeedChange: (rate: number) => void;
+  audio: AudioState;
+  onAudioSelect: (index: number) => void;
   isIOS: boolean;
   useNativeApplePlayer: boolean;
   setUseNativeApplePlayer: (val: boolean) => void;
@@ -28,6 +31,8 @@ export const MobileSettingsMenu = ({
   onServerSelect,
   playbackRate,
   handleSpeedChange,
+  audio,
+  onAudioSelect,
   isIOS,
   useNativeApplePlayer,
   setUseNativeApplePlayer,
@@ -105,6 +110,37 @@ export const MobileSettingsMenu = ({
 
             {/* Right Column in Landscape, or Bottom in Portrait */}
             <div className="flex-1 flex flex-col gap-4 landscape:border-l landscape:border-white/10 landscape:pl-6 justify-between">
+              {audio.tracks.length > 1 && (
+                <div className="flex flex-col gap-2">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-zinc-500">
+                    🔊 Âm thanh
+                  </span>
+                  <div className="flex flex-col gap-1.5 max-h-[160px] overflow-y-auto pr-2 custom-scrollbar">
+                    {audio.tracks.map((track, index) => {
+                      const isActive = index === audio.current;
+                      return (
+                        <button
+                          key={index}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onAudioSelect(index);
+                            setIsSettingsOpen(false);
+                          }}
+                          className={`flex items-center justify-between px-2.5 py-2 rounded-lg text-[10px] font-black transition-all cursor-pointer ${
+                            isActive
+                              ? 'bg-white text-black shadow-lg'
+                              : 'bg-white/5 text-zinc-300 hover:bg-white/10'
+                          }`}
+                        >
+                          <span className="truncate">{track.name}</span>
+                          {isActive && <Check size={10} strokeWidth={3} className="text-black shrink-0 ml-1" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               {/* Playback Speed Section */}
               <div className="flex flex-col gap-2">
                 <span className="text-[10px] font-black uppercase tracking-wider text-zinc-500">

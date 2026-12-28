@@ -1,5 +1,6 @@
 import { useEffect, useCallback } from 'react';
 import Hls from 'hls.js';
+import type { AudioState } from '../../../lib/audio-tracks';
 import { playExclusive, type ExclusiveSource } from '../../../lib/play-exclusive';
 
 interface UseHlsPlayerProps {
@@ -11,6 +12,7 @@ interface UseHlsPlayerProps {
   /** Change it to start over after an error. */
   attempt?: number;
   setWatermark?: (code: string | null) => void;
+  setAudio?: (audio: AudioState) => void;
   episodeNumber?: number;
   episodeId?: string;
   movieId?: string;
@@ -43,6 +45,7 @@ export const useHlsPlayer = ({
   exclusive,
   attempt,
   setWatermark,
+  setAudio,
   episodeNumber,
   episodeId,
   movieId,
@@ -132,6 +135,7 @@ export const useHlsPlayer = ({
           setHasError(true);
         },
         onWatermark: (code) => setWatermark?.(code),
+        onAudio: (audio) => setAudio?.(audio),
       });
     } else if (Hls.isSupported()) {
       const hlsConfig: any = {

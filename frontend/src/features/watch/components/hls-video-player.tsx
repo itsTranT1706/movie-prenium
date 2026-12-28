@@ -33,6 +33,7 @@ import { PlayerMobileControls } from './player/ui/player-mobile-controls';
 import { PlayerErrorState } from './player/ui/player-error-state';
 import { PlayerOverlayHeader } from './player/ui/player-overlay-header';
 import { AccountWatermark } from './player/ui/account-watermark';
+import { NO_AUDIO, saveAudio, type AudioState } from '../lib/audio-tracks';
 import type { ExclusiveSource } from '../lib/play-exclusive';
 import { UNAVAILABLE_SOURCE } from '../lib/exclusive-sources';
 import { useRouter } from 'next/navigation';
@@ -162,6 +163,13 @@ export function HlsVideoPlayer({
     if (exclusive?.sourceId === UNAVAILABLE_SOURCE) router.refresh();
   };
   const [watermark, setWatermark] = useState<string | null>(null);
+  const [audio, setAudio] = useState<AudioState>(NO_AUDIO);
+  const handleAudioSelect = (index: number) => {
+    const track = audio.tracks[index];
+    if (!track || !hlsRef.current) return;
+    saveAudio(track);
+    hlsRef.current.audioTrack = index;
+  };
 
   // A picture-in-picture window would show the video without the account code.
   useEffect(() => {
@@ -198,6 +206,7 @@ export function HlsVideoPlayer({
     exclusive,
     attempt,
     setWatermark,
+    setAudio,
     episodeNumber,
     episodeId,
     movieId,
@@ -665,6 +674,8 @@ export function HlsVideoPlayer({
             dbSubtitles={dbSubtitles}
             playbackRate={playbackRate}
             handleSpeedChange={handleSpeedChange}
+            audio={audio}
+            onAudioSelect={handleAudioSelect}
             isBilingualSidebarOpen={isBilingualSidebarOpen}
             setIsBilingualSidebarOpen={setIsBilingualSidebarOpen}
             subtitleInputRef={subtitleInputRef}
@@ -781,6 +792,8 @@ export function HlsVideoPlayer({
         }}
         playbackRate={playbackRate}
         handleSpeedChange={handleSpeedChange}
+        audio={audio}
+        onAudioSelect={handleAudioSelect}
         isIOS={isIOS}
         useNativeApplePlayer={useNativeApplePlayer}
         setUseNativeApplePlayer={setUseNativeApplePlayer}
