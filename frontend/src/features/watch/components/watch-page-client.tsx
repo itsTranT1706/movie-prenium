@@ -97,7 +97,7 @@ export function WatchPageClient({
         const fetchSubtitles = async () => {
             try {
                 let url = `/subtitles/${movie.id}`;
-                if (movie.mediaType === 'series' && episodeNumber) {
+                if (movie.mediaType !== 'movie' && episodeNumber) {
                     url += `?episodeNumber=${episodeNumber}`;
                 }
                 const response = await apiClient.get(url);

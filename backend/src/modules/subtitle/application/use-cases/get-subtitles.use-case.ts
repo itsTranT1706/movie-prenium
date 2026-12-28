@@ -9,9 +9,14 @@ export class GetSubtitlesUseCase {
     @Inject(MOVIE_LOCATOR) private readonly movies: MovieLocatorPort,
   ) {}
 
-  /** Without an episode those of a film. */
+  /** Without an episode those of a film or of the first episode. */
   async execute(movieId: string, episodeNumber?: number): Promise<Subtitle[]> {
     const movie = await this.movies.find(movieId);
     return movie ? this.subtitles.findByEpisode(movie.id, episodeNumber || null) : [];
+  }
+
+  async ofEveryEpisode(movieId: string): Promise<Subtitle[]> {
+    const movie = await this.movies.find(movieId);
+    return movie ? this.subtitles.findByMovie(movie.id) : [];
   }
 }

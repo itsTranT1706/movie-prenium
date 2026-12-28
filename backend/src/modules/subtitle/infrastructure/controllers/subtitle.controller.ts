@@ -53,6 +53,12 @@ export class SubtitleController {
     return this.getSubtitles.execute(movieId, episodeNumber);
   }
 
+  @Get(':movieId/all')
+  @Roles('ADMIN')
+  listAll(@Param('movieId') movieId: string) {
+    return this.getSubtitles.ofEveryEpisode(movieId);
+  }
+
   @Delete(':id')
   @Roles('ADMIN')
   async remove(@Param('id') id: string) {

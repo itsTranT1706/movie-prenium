@@ -11,7 +11,18 @@ export class PrismaSubtitleRepository implements SubtitleRepositoryPort {
   }
 
   findByEpisode(movieId: string, episodeNumber: number | null): Promise<Subtitle[]> {
-    return this.prisma.subtitle.findMany({ where: { movieId, episodeNumber }, orderBy: { language: 'asc' } });
+    const first = episodeNumber === null || episodeNumber === 1;
+    return this.prisma.subtitle.findMany({
+      where: { movieId, ...(first ? { OR: [{ episodeNumber: null }, { episodeNumber: 1 }] } : { episodeNumber }) },
+      orderBy: { language: 'asc' },
+    });
+  }
+
+  findByMovie(movieId: string): Promise<Subtitle[]> {
+    return this.prisma.subtitle.findMany({
+      where: { movieId },
+      orderBy: [{ episodeNumber: { sort: 'asc', nulls: 'first' } }, { language: 'asc' }],
+    });
   }
 
   async findLanguages(movieId: string): Promise<string[]> {
