@@ -101,7 +101,7 @@ export default function SubtitlesManagementPage() {
     if (!movieId) return;
     setIsLoading(true);
     try {
-      const response = await apiClient.get(`/subtitles/${movieId}`);
+      const response = await apiClient.get(`/subtitles/${movieId}/all`);
       setSubtitles(Array.isArray(response) ? response : []);
     } catch (error) {
       toast.error('Không thể tải danh sách phụ đề cho phim này');
