@@ -67,6 +67,7 @@ export const useSubtitleState = ({
   const [secondChoice, setSecondChoice] = useState<SubtitleChoice | null>(null);
   const secondSubtitleStatus = secondToShow(dbSubtitles, secondChoice, subtitleStatus);
   const [subColor, setSubColor] = useState(DEFAULT_SUBTITLE_STYLE.subColor);
+  const [secondSubColor, setSecondSubColor] = useState(DEFAULT_SUBTITLE_STYLE.secondSubColor);
   const [subBgOpacity, setSubBgOpacity] = useState(DEFAULT_SUBTITLE_STYLE.subBgOpacity);
   const [subSize, setSubSize] = useState(DEFAULT_SUBTITLE_STYLE.subSize);
   const [subPosition, setSubPosition] = useState(DEFAULT_SUBTITLE_STYLE.subPosition);
@@ -84,6 +85,7 @@ export const useSubtitleState = ({
 
     const style = readSubtitleStyle(localStorage);
     setSubColor(style.subColor);
+    setSecondSubColor(style.secondSubColor);
     setSubBgOpacity(style.subBgOpacity);
     setSubSize(style.subSize);
     setSubPosition(style.subPosition);
@@ -106,8 +108,8 @@ export const useSubtitleState = ({
   };
 
   useEffect(() => {
-    saveSubtitleStyle(localStorage, { subColor, subBgOpacity, subSize, subPosition, subEdge });
-  }, [subColor, subBgOpacity, subSize, subPosition, subEdge]);
+    saveSubtitleStyle(localStorage, { subColor, secondSubColor, subBgOpacity, subSize, subPosition, subEdge });
+  }, [subColor, secondSubColor, subBgOpacity, subSize, subPosition, subEdge]);
 
   // Handle local subtitle upload
   const handleLocalSubtitleUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -139,6 +141,8 @@ export const useSubtitleState = ({
     setSecondSubtitleStatus,
     subColor,
     setSubColor,
+    secondSubColor,
+    setSecondSubColor,
     subBgOpacity,
     setSubBgOpacity,
     subSize,

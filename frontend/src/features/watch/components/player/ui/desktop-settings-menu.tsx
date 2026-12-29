@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { AudioLines, ChevronRight, ChevronLeft, Subtitles, Gauge, Check, Settings, Upload, Pen } from 'lucide-react';
 import type { AudioState } from '../../../lib/audio-tracks';
-import { DEFAULT_SUBTITLE_STYLE } from '../../../lib/subtitle-style';
+import { DEFAULT_SUBTITLE_STYLE, SUBTITLE_COLORS } from '../../../lib/subtitle-style';
 import { SettingsSelect } from './settings-select';
 
 interface SubtitleTrack {
@@ -33,6 +33,8 @@ interface DesktopSettingsMenuProps {
   localSubtitleUrl: string | null;
   subColor: string;
   setSubColor: (color: string) => void;
+  secondSubColor: string;
+  setSecondSubColor: (color: string) => void;
   subBgOpacity: number;
   setSubBgOpacity: (opacity: number) => void;
   subEdge: string;
@@ -44,6 +46,31 @@ interface DesktopSettingsMenuProps {
   showContributeButton?: boolean;
   onContributeClick?: () => void;
 }
+
+const ColorRow = ({ label, value, onChange }: { label: string; value: string; onChange: (color: string) => void }) => (
+  <div>
+    <div className="text-[10px] text-zinc-500 mb-1.5 font-semibold tracking-wide">{label}</div>
+    <div className="flex gap-2">
+      {SUBTITLE_COLORS.map((color) => (
+        <button
+          key={color}
+          aria-label={`${label} ${color}`}
+          aria-pressed={value === color}
+          onClick={(e) => {
+            e.stopPropagation();
+            onChange(color);
+          }}
+          className={`w-7 h-7 rounded-full border-2 flex items-center justify-center cursor-pointer transition-transform hover:scale-110 ${
+            value === color ? 'border-yellow-500 shadow-[0_0_10px_rgba(234,179,8,0.5)]' : 'border-white/20'
+          }`}
+          style={{ backgroundColor: color }}
+        >
+          {value === color && <Check size={14} className="text-black" />}
+        </button>
+      ))}
+    </div>
+  </div>
+);
 
 export const DesktopSettingsMenu = ({
   isSettingsOpen,
@@ -65,6 +92,8 @@ export const DesktopSettingsMenu = ({
   localSubtitleUrl,
   subColor,
   setSubColor,
+  secondSubColor,
+  setSecondSubColor,
   subBgOpacity,
   setSubBgOpacity,
   subEdge,
@@ -488,41 +517,10 @@ export const DesktopSettingsMenu = ({
                   </>
                 ) : (
                   <div className="w-full flex flex-col gap-4">
-                    <div className="flex gap-4">
-                      <div className="flex-1">
-                        <div className="text-[10px] text-zinc-500 mb-1.5 font-semibold tracking-wide">
-                          Màu chữ
-                        </div>
-                        <div className="flex gap-2">
-                          {['white', 'black', 'yellow', '#00e5ff', '#ff0055'].map((c) => (
-                            <button
-                              key={c}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setSubColor(c);
-                              }}
-                              className={`w-7 h-7 rounded-full border-2 flex items-center justify-center cursor-pointer transition-transform hover:scale-110 ${
-                                subColor === c
-                                  ? 'border-yellow-500 shadow-[0_0_10px_rgba(234,179,8,0.5)]'
-                                  : 'border-white/20'
-                              }`}
-                              style={{ backgroundColor: c }}
-                            >
-                              {subColor === c && (
-                                <Check
-                                  size={14}
-                                  className={
-                                    c === 'white' || c === 'yellow' || c === '#00e5ff'
-                                      ? 'text-black'
-                                      : 'text-white'
-                                  }
-                                />
-                              )}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
+                    <ColorRow label="Màu chữ" value={subColor} onChange={setSubColor} />
+                    {secondSubtitleStatus !== 'off' && (
+                      <ColorRow label="Màu dòng 2" value={secondSubColor} onChange={setSecondSubColor} />
+                    )}
 
                     <div className="flex gap-4">
                       <div className="flex-1">

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Oswald } from 'next/font/google';
-import { subtitleFontSize } from '../../../lib/subtitle-style';
+import { subtitleFontSize, subtitleShadow } from '../../../lib/subtitle-style';
 
 const subtitleFont = Oswald({ weight: '500', subsets: ['latin', 'vietnamese'], display: 'swap', preload: false });
 
@@ -9,9 +9,10 @@ interface SubtitleDisplayProps {
   isLoadingSubtitle: boolean;
   subPosition: number;
   currentSubtitleText: string | null;
-  /** The same moment in a second language, shown smaller under the first. */
+  /** The same moment in a second language, shown a little smaller under the first. */
   secondSubtitleText: string;
   subColor: string;
+  secondSubColor: string;
   subBgOpacity: number;
   subSize: number;
   subEdge: string;
@@ -24,6 +25,7 @@ export const SubtitleDisplay = ({
   currentSubtitleText,
   secondSubtitleText,
   subColor,
+  secondSubColor,
   subBgOpacity,
   subSize,
   subEdge
@@ -68,15 +70,14 @@ export const SubtitleDisplay = ({
               fontSize: subtitleFontSize(subSize),
               lineHeight: '1.3',
               maxWidth: '85%',
-              WebkitTextStroke: subEdge === 'stroke' ? '1.5px black' : 'unset',
-              textShadow: subEdge === 'shadow' ? '0 0 4px rgba(0,0,0,0.9), 0 2px 4px rgba(0,0,0,0.8)' : subEdge === 'stroke' ? '2px 2px 4px rgba(0,0,0,0.5)' : 'none',
+              textShadow: subtitleShadow(subEdge),
               whiteSpace: 'pre-line',
               transform: 'translateZ(0)',
               willChange: 'contents',
             }}
           >
             {currentSubtitleText}
-            {secondSubtitleText && <div style={{ fontSize: '0.75em', opacity: 0.85 }}>{secondSubtitleText}</div>}
+            {secondSubtitleText && <div style={{ color: secondSubColor, fontSize: '0.88em', marginTop: currentSubtitleText ? '0.1em' : 0 }}>{secondSubtitleText}</div>}
           </div>
         </div>
       )}
