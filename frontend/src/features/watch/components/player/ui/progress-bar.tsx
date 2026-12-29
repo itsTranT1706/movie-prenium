@@ -1,11 +1,13 @@
 import React, { useEffect, useRef } from 'react';
 import { formatTime } from '@/shared/lib/subtitle-utils';
+import { previewAt, type PreviewTile } from '../../../lib/timeline-preview';
 
 interface ProgressBarProps {
   currentTime: number;
   duration: number;
   bufferedEnd: number;
   hoverTime: number | null;
+  preview: PreviewTile[];
   hoverPosition: number;
   isMobile: boolean;
   onSeekStart: (e: React.MouseEvent<HTMLInputElement> | React.TouchEvent<HTMLInputElement>) => void;
@@ -21,6 +23,7 @@ export const ProgressBar = ({
   duration,
   bufferedEnd,
   hoverTime,
+  preview,
   hoverPosition,
   isMobile,
   onSeekStart,
@@ -31,6 +34,7 @@ export const ProgressBar = ({
   skipIntroMarker,
 }: ProgressBarProps) => {
   const containerRef = useRef<HTMLDivElement>(null);
+  const tile = hoverTime === null || isMobile ? null : previewAt(preview, hoverTime);
 
   // Handle marker dragging globally
   useEffect(() => {
@@ -147,8 +151,15 @@ export const ProgressBar = ({
         {hoverTime !== null && duration > 0 && !isMobile && (
           <div
             className="absolute bottom-6 z-30 pointer-events-none flex flex-col items-center -translate-x-1/2"
-            style={{ left: `${hoverPosition}%` }}
+            // A picture stays inside of the bar at both ends; the plain time follows the pointer.
+            style={{ left: tile ? `clamp(${tile.width / 2}px, ${hoverPosition}%, calc(100% - ${tile.width / 2}px))` : `${hoverPosition}%` }}
           >
+            {tile && (
+              <div
+                className="mb-2 rounded-md border-2 border-white/90 bg-zinc-900 box-content shadow-2xl"
+                style={{ width: tile.width, height: tile.height, backgroundImage: `url("${tile.url}")`, backgroundPosition: `-${tile.x}px -${tile.y}px` }}
+              />
+            )}
             <div className="bg-white text-black text-[10px] font-black px-2 py-1.5 rounded shadow-xl leading-none whitespace-nowrap">
               {formatTime(hoverTime)}
             </div>

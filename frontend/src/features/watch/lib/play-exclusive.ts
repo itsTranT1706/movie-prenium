@@ -2,6 +2,7 @@ import Hls from 'hls.js';
 import { exclusiveService, type ExclusivePlayback } from '../api/exclusive.service';
 import { NO_AUDIO, pickAudio, savedAudio, type AudioState } from './audio-tracks';
 import { DRM_UNSUPPORTED, ExclusiveRecovery, playbackErrorMessage, type PlaybackFailure } from './exclusive-recovery';
+import { loadPreview, type PreviewTile } from './timeline-preview';
 import { openThroughTunnel } from './tunnel';
 
 /** A video on our own servers. */
@@ -25,6 +26,8 @@ interface Options {
     onWatermark(code: string | null): void;
     /** The sound tracks and the one playing. Always empty where Safari plays the video itself. */
     onAudio(audio: AudioState): void;
+    /** The pictures for the timeline; empty for a video without them. */
+    onPreview(tiles: PreviewTile[]): void;
 }
 
 const WIDEVINE = 'com.widevine.alpha';
@@ -52,7 +55,7 @@ const kindOf = (type: string): PlaybackFailure['kind'] => {
  * Plays a self-hosted video. The link and the DRM token are asked for right before playing and again when they expire,
  * continuing from the same second. There is no ad filter: these playlists have no ads. Returns a function that stops.
  */
-export function playExclusive({ video, source, startAt, autoplay, onHls, onReady, onError, onSuspend, onWatermark, onAudio }: Options): () => void {
+export function playExclusive({ video, source, startAt, autoplay, onHls, onReady, onError, onSuspend, onWatermark, onAudio, onPreview }: Options): () => void {
     const recovery = new ExclusiveRecovery();
     let stopped = false;
     let hls: Hls | null = null;
@@ -95,6 +98,9 @@ export function playExclusive({ video, source, startAt, autoplay, onHls, onReady
         if (stopped) return;
 
         onWatermark(data.watermark);
+        // Again after every new link: the pictures open with its signature.
+        const { signal } = listeners;
+        void loadPreview(data.url, signal).then((tiles) => { if (!signal.aborted) onPreview(tiles); });
         const ready = () => {
             onReady();
             if (playing) video.play().catch(() => { /* the browser wants a click first */ });
@@ -184,5 +190,6 @@ export function playExclusive({ video, source, startAt, autoplay, onHls, onReady
         release();
         onWatermark(null);
         onAudio(NO_AUDIO);
+        onPreview([]);
     };
 }
