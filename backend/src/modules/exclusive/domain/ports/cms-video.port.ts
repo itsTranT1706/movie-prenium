@@ -25,6 +25,8 @@ export interface CmsEpisode {
   id: string;
   name: string;
   number: number | null;
+  /** At the CMS. A CMS that was not updated yet does not send it. */
+  thumbUrl?: string | null;
   sources: CmsSource[];
 }
 

@@ -18,6 +18,8 @@ interface DesktopSettingsMenuProps {
   subtitleStatus: string;
   setSubtitleStatus: (status: string) => void;
   dbSubtitles: SubtitleTrack[];
+  /** Set for a series: the listed subtitles belong to this episode only. */
+  subtitleEpisode?: number;
   playbackRate: number;
   handleSpeedChange: (rate: number) => void;
   audio: AudioState;
@@ -47,6 +49,7 @@ export const DesktopSettingsMenu = ({
   subtitleStatus,
   setSubtitleStatus,
   dbSubtitles,
+  subtitleEpisode,
   playbackRate,
   handleSpeedChange,
   audio,
@@ -123,7 +126,7 @@ export const DesktopSettingsMenu = ({
                       ? 'Sub tải lên'
                       : dbSubtitles.find((s) => s.id === subtitleStatus)?.label ||
                         dbSubtitles.find((s) => s.id === subtitleStatus)?.language ||
-                        'Tiếng Anh'}
+                        'Tắt'}
                   </span>
                   <ChevronRight size={16} />
                 </div>
@@ -328,7 +331,7 @@ export const DesktopSettingsMenu = ({
                     }}
                     className="flex items-center gap-1 text-sm font-black text-white hover:text-yellow-400 transition-colors cursor-pointer"
                   >
-                    <ChevronLeft size={18} strokeWidth={3} /> Phụ đề
+                    <ChevronLeft size={18} strokeWidth={3} /> Phụ đề{subtitleEpisode ? ` · Tập ${subtitleEpisode}` : ''}
                   </button>
                 </div>
                 <div className="flex items-center gap-1 bg-transparent rounded-full p-1 border border-white/50">
@@ -432,7 +435,7 @@ export const DesktopSettingsMenu = ({
                         )}
                         {dbSubtitles.length === 0 && !localSubtitleUrl && (
                           <div className="w-full text-center py-4 text-xs text-zinc-500 font-bold">
-                            Chưa có bản dịch nào
+                            {subtitleEpisode ? `Tập ${subtitleEpisode} chưa có phụ đề` : 'Chưa có phụ đề'}
                           </div>
                         )}
                       </div>
@@ -461,7 +464,7 @@ export const DesktopSettingsMenu = ({
                         ))}
                         {dbSubtitles.length === 0 && (
                           <div className="w-full text-center py-4 text-xs text-zinc-500 font-bold">
-                            Chưa có bản dịch nào
+                            {subtitleEpisode ? `Tập ${subtitleEpisode} chưa có phụ đề` : 'Chưa có phụ đề'}
                           </div>
                         )}
                       </div>

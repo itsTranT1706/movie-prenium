@@ -44,6 +44,16 @@ export default function SubtitlesManagementPage() {
   const [label, setLabel] = useState('Tiếng Việt');
   const [episodeNumber, setEpisodeNumber] = useState('');
   const [isDefault, setIsDefault] = useState(false);
+  /** Uploads so far; a new key empties the file input. */
+  const [uploads, setUploads] = useState(0);
+  /** The episode the list shows; null shows every one. */
+  const [shownEpisode, setShownEpisode] = useState<number | null>(null);
+
+  const isSeries = selectedMovie?.mediaType === 'tv';
+  // Players treat a subtitle without an episode as one of episode 1.
+  const episodeOf = (row: { episodeNumber?: number | null }) => row.episodeNumber || 1;
+  const episodes = [...new Set(subtitles.map(episodeOf))].sort((a, b) => a - b);
+  const shownSubtitles = shownEpisode === null ? subtitles : subtitles.filter((s) => episodeOf(s) === shownEpisode);
 
   const searchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -87,6 +97,9 @@ export default function SubtitlesManagementPage() {
   const selectMovie = (movie: any) => {
     setSelectedMovie(movie);
     setMovieId(movie.id);
+    setSubtitles([]);
+    setShownEpisode(null);
+    setEpisodeNumber('');
     setSearchQuery(movie.title);
     setShowDropdown(false);
   };
@@ -117,6 +130,14 @@ export default function SubtitlesManagementPage() {
       return;
     }
 
+    if (isSeries && !episodeNumber) {
+      toast.error('Phim bộ cần chọn số tập cho phụ đề');
+      return;
+    }
+    const target = Number(episodeNumber) || 1;
+    const isRepeated = subtitles.some((s) => episodeOf(s) === target && s.language === language && s.label === label);
+    if (isRepeated && !confirm(`${isSeries ? `Tập ${target}` : 'Phim này'} đã có phụ đề "${label}". Vẫn tải thêm một bản nữa?`)) return;
+
     setIsUploading(true);
     const formData = new FormData();
     formData.append('file', file);
@@ -133,6 +154,8 @@ export default function SubtitlesManagementPage() {
       });
       toast.success('Đã tải lên phụ đề thành công');
       setFile(null);
+      setUploads((n) => n + 1);
+      if (isSeries) setShownEpisode(target);
       fetchSubtitles(); // Refresh the list
     } catch (error) {
       toast.error('Lỗi khi tải lên phụ đề');
@@ -173,8 +196,8 @@ export default function SubtitlesManagementPage() {
       header: 'Tập',
       cell: ({ row }) => (
         <span className="text-sm text-ad-muted-foreground">
-          {row.original.episodeNumber ? (
-            <>Tập <span className="font-admin-mono tabular-nums">{row.original.episodeNumber}</span></>
+          {isSeries || row.original.episodeNumber ? (
+            <>Tập <span className="font-admin-mono tabular-nums">{episodeOf(row.original)}</span></>
           ) : 'Phim lẻ'}
         </span>
       ),
@@ -307,12 +330,14 @@ export default function SubtitlesManagementPage() {
                     <Input
                       id="subtitle-episode"
                       type="number"
+                      min={1}
+                      required={isSeries}
                       value={episodeNumber}
                       onChange={(e) => setEpisodeNumber(e.target.value)}
-                      placeholder="1"
+                      placeholder={isSeries ? 'Số tập' : 'Trống'}
                       className="font-admin-mono tabular-nums"
                     />
-                    <FieldDescription>Để trống nếu là phim lẻ.</FieldDescription>
+                    <FieldDescription>{isSeries ? 'Bắt buộc với phim bộ.' : 'Để trống nếu là phim lẻ.'}</FieldDescription>
                   </Field>
                   <Field orientation="horizontal" className="self-start pt-7">
                     <Checkbox
@@ -327,6 +352,7 @@ export default function SubtitlesManagementPage() {
                 <Field>
                   <FieldLabel htmlFor="subtitle-file">File phụ đề (.vtt, .srt)</FieldLabel>
                   <Input
+                    key={uploads}
                     id="subtitle-file"
                     type="file"
                     accept=".vtt,.srt"
@@ -374,12 +400,37 @@ export default function SubtitlesManagementPage() {
               <AdminEmpty title="Phim này chưa có phụ đề" />
             </CardContent>
           ) : (
-            <AdminDataTable
-              data={subtitles}
-              columns={subtitleColumns}
-              getRowId={(row) => row.id}
-              unit="phụ đề"
-            />
+            <>
+              {isSeries && (
+                <div className="flex flex-wrap gap-2 border-b px-6 py-3" role="group" aria-label="Lọc theo tập">
+                  {[null, ...episodes].map((episode) => (
+                    <Button
+                      key={episode ?? 'all'}
+                      type="button"
+                      size="sm"
+                      variant={shownEpisode === episode ? 'default' : 'outline'}
+                      aria-pressed={shownEpisode === episode}
+                      onClick={() => {
+                        setShownEpisode(episode);
+                        if (episode) setEpisodeNumber(String(episode));
+                      }}
+                    >
+                      {episode ? `Tập ${episode}` : 'Tất cả'}
+                      <span className="font-admin-mono tabular-nums opacity-60">
+                        {episode ? subtitles.filter((s) => episodeOf(s) === episode).length : subtitles.length}
+                      </span>
+                    </Button>
+                  ))}
+                </div>
+              )}
+              <AdminDataTable
+                key={shownEpisode ?? 'all'}
+                data={shownSubtitles}
+                columns={subtitleColumns}
+                getRowId={(row) => row.id}
+                unit="phụ đề"
+              />
+            </>
           )}
         </Card>
       </div>

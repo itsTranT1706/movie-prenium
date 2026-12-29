@@ -11,6 +11,7 @@ import { useMobileFullscreen } from './mobile-watch/use-mobile-fullscreen';
 import { EmbedControlsOverlay } from './mobile-watch/embed-controls-overlay';
 import { FullscreenEpisodeDrawer } from './mobile-watch/fullscreen-episode-drawer';
 
+import type { SubtitleOption } from '@/features/watch/lib/subtitle-choice';
 import type { ExclusiveSource } from '@/features/watch/lib/play-exclusive';
 import { PlayerActions } from '@/features/watch/components/hls-video-player';
 
@@ -23,6 +24,8 @@ interface MobileWatchPlayerProps {
     title: string;
     posterUrl?: string;
     movieId: string;
+    mediaType?: string;
+    dbSubtitles?: SubtitleOption[];
     seasons?: any[];
     currentServerId?: string;
     currentEpisodeId?: string;
@@ -37,6 +40,8 @@ export function MobileWatchPlayer({
     title,
     posterUrl,
     movieId,
+    mediaType,
+    dbSubtitles,
     seasons = [],
     currentServerId = 'server1',
     currentEpisodeId = 'e1',
@@ -139,6 +144,8 @@ export function MobileWatchPlayer({
                             title={title}
                             posterUrl={posterUrl}
                             movieId={movieId}
+                            mediaType={mediaType}
+                            dbSubtitles={dbSubtitles}
                             episodeId={currentEpisodeId}
                             playerActions={playerActions}
                             hasPrevEpisode={currentEpisodeIndex > 0}

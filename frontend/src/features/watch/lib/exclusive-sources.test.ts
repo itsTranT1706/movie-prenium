@@ -55,3 +55,11 @@ test('an episode without a number never takes the number of another one', () => 
     const r = buildWatchServers([], { status: 'ok', episodes: [ep('a', 2), ep('b', null), ep('c', 3), ep('d', null)] });
     assert.deepEqual(r.sources[0].episodes.map((e) => e.episodeNumber), [2, 4, 3, 5]);
 });
+
+test('an episode keeps its own name and picture; a name that only repeats the number is none', () => {
+    const ep = (number: number, name: string, thumbnail: string | null = null) => ({ id: `${number}`, name, number, thumbnail, sources: [src(`${number}`)] });
+    const r = buildWatchServers(third, { status: 'ok', episodes: [ep(1, 'Full'), ep(2, 'Chiếc nón phân loại', 'https://img/2.webp'), ep(3, 'Tập 03'), ep(4, '4')] });
+    assert.deepEqual(r.seasons[0].episodes.map((e) => e.name), [undefined, 'Chiếc nón phân loại', undefined, undefined]);
+    assert.deepEqual(r.seasons[0].episodes.map((e) => e.thumbnail), [undefined, 'https://img/2.webp', undefined, undefined]);
+    assert.equal(r.seasons[1].episodes[0].name, undefined);
+});

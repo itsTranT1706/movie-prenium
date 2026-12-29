@@ -8,10 +8,14 @@ import { Play, ChevronLeft, ChevronRight, ChevronDown, Server, Loader2, Search, 
 import { motion, AnimatePresence } from 'framer-motion';
 import { formatServerName } from '@/shared/lib/utils';
 import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
+import { EpisodeCard, hasDetails } from './episode-card';
+
 interface Episode {
     id: string;
     number: number;
     title?: string;
+    name?: string;
+    thumbnail?: string;
 }
 
 interface Season {
@@ -29,6 +33,7 @@ interface EpisodeTabsProps {
     seasons: Season[];
     currentSeasonId?: string;
     currentEpisodeId?: string;
+    backdropUrl?: string;
     onEpisodeSelect?: (episodeId: string) => void;
     onSeasonSelect?: (seasonId: string) => void;
 }
@@ -41,6 +46,7 @@ export function EpisodeTabs({
     seasons,
     currentSeasonId,
     currentEpisodeId,
+    backdropUrl,
     onEpisodeSelect,
     onSeasonSelect,
 }: EpisodeTabsProps) {
@@ -77,6 +83,8 @@ export function EpisodeTabs({
         });
         return deduped.sort((a: any, b: any) => Number(a.number) - Number(b.number));
     }, [selectedSeason]);
+
+    const showCards = hasDetails(episodes);
 
     // Filter episodes based on user's desktop search query input
     const filteredEpisodes = useMemo(() => {
@@ -368,7 +376,7 @@ export function EpisodeTabs({
                                                         setLoadingEpisodeId(episode.id);
                                                     }
                                                 }}
-                                                className={`
+                                                className={showCards ? `group block w-44 flex-shrink-0 p-0.5 ${isActive ? 'active-episode' : ''} ${isLoading ? 'opacity-50 pointer-events-none' : ''}` : `
                                                     flex-shrink-0 flex items-center justify-center gap-2 px-4 py-2.5 rounded text-[10px] font-bold uppercase tracking-widest transition-all
                                                     ${isActive
                                                         ? 'bg-white text-black shadow-lg shadow-white/5 active-episode'
@@ -377,12 +385,18 @@ export function EpisodeTabs({
                                                     ${isLoading ? 'opacity-50 pointer-events-none' : ''}
                                                 `}
                                             >
-                                                {isLoading ? (
-                                                    <Loader2 className="w-2.5 h-2.5 animate-spin" />
+                                                {showCards ? (
+                                                    <EpisodeCard episode={episode} isActive={isActive} fallbackImage={backdropUrl} />
                                                 ) : (
-                                                    !isActive && <Play className="w-2.5 h-2.5 fill-current opacity-50" />
+                                                    <>
+                                                        {isLoading ? (
+                                                            <Loader2 className="w-2.5 h-2.5 animate-spin" />
+                                                        ) : (
+                                                            !isActive && <Play className="w-2.5 h-2.5 fill-current opacity-50" />
+                                                        )}
+                                                        <span>Tập {episode.number}</span>
+                                                    </>
                                                 )}
-                                                <span>Tập {episode.number}</span>
                                             </NavigationLink>
                                         );
                                     })}

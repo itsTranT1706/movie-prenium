@@ -1,5 +1,6 @@
 export * from './dto/exclusive.dto';
 export * from './services/cms-errors';
+export * from './services/episode-picture.service';
 export * from './services/exclusive-movie.factory';
 export * from './services/exclusive-source.service';
 export * from './services/watermark.service';
