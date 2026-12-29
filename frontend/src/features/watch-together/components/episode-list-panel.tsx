@@ -193,7 +193,7 @@ export function EpisodeListPanel({
                                         </p>
                                         {filteredEpisodes.map((ep: any) => {
                                             const isCurrent = ep.episodeNumber === currentEpisode;
-                                            const thumb = ep.posterUrl;
+                                            const thumb = ep.thumbnail || ep.posterUrl;
                                             return (
                                                 <button
                                                     key={ep.episodeNumber}

@@ -9,6 +9,24 @@ interface EpisodeDetails {
 /** Only our own episodes have a name or a picture. A list without any keeps its plain buttons. */
 export const hasDetails = (episodes: EpisodeDetails[]) => episodes.some((e) => e.name || e.thumbnail);
 
+/** Switches lists of episodes between pictures and plain buttons. Only for a list that has pictures to show. */
+export function EpisodePicturesToggle({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
+    return (
+        <button
+            type="button"
+            role="switch"
+            aria-checked={on}
+            onClick={() => onChange(!on)}
+            className="flex h-8 shrink-0 cursor-pointer items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-zinc-400 transition-colors hover:text-white"
+        >
+            Ảnh tập
+            <span className={`relative h-4 w-8 rounded-full border border-white/10 transition-colors ${on ? 'bg-white' : 'bg-zinc-900'}`}>
+                <span className={`absolute left-[3px] top-[3px] h-2 w-2 rounded-full transition-transform ${on ? 'translate-x-4 bg-black' : 'bg-white/40'}`} />
+            </span>
+        </button>
+    );
+}
+
 /** Inside of the link to an episode: its picture (or that of the movie), number and name. */
 export function EpisodeCard({ episode, isActive, fallbackImage }: { episode: EpisodeDetails; isActive: boolean; fallbackImage?: string }) {
     const image = episode.thumbnail || fallbackImage;

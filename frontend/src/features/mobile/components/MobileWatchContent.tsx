@@ -6,7 +6,8 @@ import { useParams } from 'next/navigation';
 import { Play, ChevronDown, ChevronUp, Search, X } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
-import { EpisodeCard, hasDetails } from '@/features/watch/components/episode-card';
+import { EpisodeCard, EpisodePicturesToggle, hasDetails } from '@/features/watch/components/episode-card';
+import { useEpisodePictures } from '@/features/watch/lib/episode-view';
 
 interface MobileWatchContentProps {
     movie: any;
@@ -41,7 +42,9 @@ export function MobileWatchContent({
         return deduped.sort((a: any, b: any) => Number(a.number) - Number(b.number));
     }, [allEpisodesRaw]);
     
-    const showCards = hasDetails(allEpisodes);
+    const [pictures, setPictures] = useEpisodePictures();
+    const canShowCards = hasDetails(allEpisodes);
+    const showCards = canShowCards && pictures;
     const gridClass = showCards ? 'grid grid-cols-2 gap-x-3 gap-y-4' : 'grid grid-cols-3 gap-2 transition-all duration-300';
 
     // Chunk episodes into ranges of CHUNK_SIZE (50) - Memoized to prevent render loop
@@ -200,6 +203,7 @@ export function MobileWatchContent({
                             <ChevronUp className="w-3.5 h-3.5 text-zinc-500 group-hover:text-white transition-colors shrink-0" />
                         )}
                     </button>
+                    {!isCollapsed && canShowCards && <EpisodePicturesToggle on={pictures} onChange={setPictures} />}
                 </div>
 
                 {!isCollapsed && (
