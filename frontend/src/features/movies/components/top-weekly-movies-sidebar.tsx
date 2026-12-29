@@ -48,11 +48,11 @@ export function TopWeeklyMoviesSidebar({ movies, title = 'Top phim tuần này' 
                                     dominantBaseline="middle"
                                     textAnchor="middle"
                                     fontSize="135"
-                                    fill="none"
+                                    fill="var(--background)"
                                     stroke="#555"
-                                    strokeWidth="3.5"
+                                    strokeWidth="7"
+                                    paintOrder="stroke"
                                     className="font-black tracking-tighter opacity-100 group-hover:stroke-[#E50914] transition-colors duration-300"
-                                    style={{ fontFamily: 'Inter, sans-serif' }}
                                 >
                                     {index + 1}
                                 </text>

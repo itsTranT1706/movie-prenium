@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Bebas_Neue, Archivo } from "next/font/google";
+import { Inter } from "next/font/google";
 import "./globals.css";
 import PremiumGuard from "@/shared/components/layout/premium-guard";
 import { AuthProviderWrapper } from "@/features/auth";
@@ -9,18 +9,10 @@ import { Toaster } from "sonner";
 import MainLayoutWrapper from "@/shared/components/layout/main-layout-wrapper";
 import { SITE_URL } from '@/shared/config/site';
 
-// Cinematic font for movie titles
-const bebasNeue = Bebas_Neue({
-  weight: "400",
-  subsets: ["latin"],
-  variable: "--font-bebas",
-  display: "swap",
-});
-
-const archivoBlack = Archivo({
-  weight: "400",
-  subsets: ["latin"],
-  variable: "--font-archivo",
+// The one face of the site. Close to Netflix Sans, which only Netflix may use, and it has every Vietnamese letter.
+const inter = Inter({
+  subsets: ["latin", "vietnamese"],
+  variable: "--font-inter",
   display: "swap",
 });
 
@@ -73,7 +65,7 @@ export default function RootLayout({
 }>) {
 
   return (
-    <html lang="en" className={`dark ${bebasNeue.variable} ${archivoBlack.variable} overflow-x-hidden w-full`}>
+    <html lang="en" className={`dark ${inter.variable} overflow-x-hidden w-full`}>
       <body className="min-h-screen bg-black text-white font-sans antialiased overflow-x-hidden w-full">
         <LoadingProvider>
           <NavigationLoadingProvider>

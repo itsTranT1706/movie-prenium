@@ -45,7 +45,7 @@ export const MobileNotification: React.FC<MobileNotificationProps> = ({
         {/* Header */}
         <div className="px-4 py-4 border-b border-white/10 bg-zinc-900/95 flex items-center justify-between sticky top-0 z-10">
           <div className="flex items-center gap-2">
-            <h3 className="text-xs font-black text-white uppercase tracking-[0.2em] font-bebas">
+            <h3 className="text-xs font-black text-white uppercase tracking-[0.2em]">
               Thông báo
             </h3>
             {unreadCount > 0 && (

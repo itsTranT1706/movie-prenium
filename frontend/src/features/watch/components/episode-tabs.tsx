@@ -8,7 +8,8 @@ import { Play, ChevronLeft, ChevronRight, ChevronDown, Server, Loader2, Search, 
 import { motion, AnimatePresence } from 'framer-motion';
 import { formatServerName } from '@/shared/lib/utils';
 import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
-import { EpisodeCard, hasDetails } from './episode-card';
+import { EpisodeCard, EpisodePicturesToggle, hasDetails } from './episode-card';
+import { useEpisodePictures } from '../lib/episode-view';
 
 interface Episode {
     id: string;
@@ -84,7 +85,9 @@ export function EpisodeTabs({
         return deduped.sort((a: any, b: any) => Number(a.number) - Number(b.number));
     }, [selectedSeason]);
 
-    const showCards = hasDetails(episodes);
+    const [pictures, setPictures] = useEpisodePictures();
+    const canShowCards = hasDetails(episodes);
+    const showCards = canShowCards && pictures;
 
     // Filter episodes based on user's desktop search query input
     const filteredEpisodes = useMemo(() => {
@@ -149,7 +152,7 @@ export function EpisodeTabs({
     // Recheck scroll whenever filtered results change (e.g. search query filtering out items)
     useEffect(() => {
         checkScroll();
-    }, [filteredEpisodes, searchQuery]);
+    }, [filteredEpisodes, searchQuery, showCards]);
 
     // Close dropdown when clicking outside
     useEffect(() => {
@@ -299,6 +302,7 @@ export function EpisodeTabs({
  
                             {/* Scroll / Target locate buttons - Square style */}
                             <div className="flex items-center gap-1.5">
+                                {canShowCards && <div className="mr-3"><EpisodePicturesToggle on={pictures} onChange={setPictures} /></div>}
                                 {/* Scroll back to active episode */}
                                 {currentEpisodeId && !searchQuery.trim() && (
                                     <button

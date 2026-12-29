@@ -1,6 +1,7 @@
 import { useEffect, useCallback } from 'react';
 import Hls from 'hls.js';
 import type { AudioState } from '../../../lib/audio-tracks';
+import type { PreviewTile } from '../../../lib/timeline-preview';
 import { playExclusive, type ExclusiveSource } from '../../../lib/play-exclusive';
 
 interface UseHlsPlayerProps {
@@ -13,6 +14,7 @@ interface UseHlsPlayerProps {
   attempt?: number;
   setWatermark?: (code: string | null) => void;
   setAudio?: (audio: AudioState) => void;
+  setPreview?: (tiles: PreviewTile[]) => void;
   episodeNumber?: number;
   episodeId?: string;
   movieId?: string;
@@ -46,6 +48,7 @@ export const useHlsPlayer = ({
   attempt,
   setWatermark,
   setAudio,
+  setPreview,
   episodeNumber,
   episodeId,
   movieId,
@@ -136,6 +139,7 @@ export const useHlsPlayer = ({
         },
         onWatermark: (code) => setWatermark?.(code),
         onAudio: (audio) => setAudio?.(audio),
+        onPreview: (tiles) => setPreview?.(tiles),
       });
     } else if (Hls.isSupported()) {
       const hlsConfig: any = {

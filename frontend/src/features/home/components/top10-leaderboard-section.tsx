@@ -179,11 +179,11 @@ function Top10LeaderboardCard({ movie, index }: { movie: any, index: number }) {
                             dominantBaseline="auto"
                             textAnchor="end"
                             fontSize="140"
-                            fill="none"
+                            fill="var(--background)"
                             stroke="#555"
-                            strokeWidth="4"
+                            strokeWidth="8"
+                            paintOrder="stroke"
                             className="font-black tracking-tighter opacity-100 group-hover/card:stroke-white transition-colors duration-300"
-                            style={{ fontFamily: 'Inter, sans-serif' }}
                         >
                             {rank}
                         </text>

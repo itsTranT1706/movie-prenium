@@ -154,7 +154,7 @@ export function ReviewEditorView({
                 {/* ── 1. HEADER PREVIEW ── */}
                 <header className="pt-24 pb-8 px-6 text-center">
                     <div className="flex flex-col items-center">
-                        <h1 className="text-6xl md:text-8xl font-black tracking-[-0.08em] text-white leading-none font-archivo uppercase">
+                        <h1 className="text-6xl md:text-8xl font-black tracking-[-0.08em] text-white leading-none uppercase">
                             PheREVIEWS
                         </h1>
                         <span className="text-[10px] md:text-xs font-black uppercase tracking-[0.6em] text-white/60 mt-1">
@@ -309,7 +309,7 @@ export function ReviewEditorView({
 
                             <textarea 
                                 placeholder="Tiêu đề bài viết"
-                                className="w-full text-center bg-transparent border-none focus:ring-0 text-4xl md:text-5xl font-black tracking-tight leading-[1.1] font-archivo uppercase text-neutral-900 resize-none h-auto"
+                                className="w-full text-center bg-transparent border-none focus:ring-0 text-4xl md:text-5xl font-black tracking-tight leading-[1.1] uppercase text-neutral-900 resize-none h-auto"
                                 rows={2}
                                 value={meta.title}
                                 onChange={(e) => setMeta({...meta, title: e.target.value})}

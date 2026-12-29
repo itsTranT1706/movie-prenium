@@ -8,6 +8,7 @@ import {
 } from '@/shared/components/icons';
 import { PhePhimTooltip } from '@/shared/components/ui';
 import { ProgressBar } from './progress-bar';
+import type { PreviewTile } from '../../../lib/timeline-preview';
 import type { AudioState } from '../../../lib/audio-tracks';
 import { DesktopSettingsMenu } from './desktop-settings-menu';
 import { formatServerName } from '@/shared/lib/utils';
@@ -20,6 +21,7 @@ export interface BottomControlBarProps {
   duration: number;
   bufferedEnd: number;
   hoverTime: number | null;
+  preview: PreviewTile[];
   hoverPosition: number;
   onSeekStart: (e: any) => void;
   onSeek: (e: any) => void;
@@ -88,7 +90,7 @@ export interface BottomControlBarProps {
 
 export const BottomControlBar = ({
   isFullscreen, isMobile, showControls,
-  currentTime, duration, bufferedEnd, hoverTime, hoverPosition,
+  currentTime, duration, bufferedEnd, hoverTime, preview, hoverPosition,
   onSeekStart, onSeek, onSeekEnd, onMouseMove, onMouseLeave, handleControlInteraction,
   onPrevEpisode, hasPrevEpisode, onNextEpisode, hasNextEpisode,
   isPlaying, handlePlayPause, seekBackward10, seekForward10,
@@ -118,6 +120,7 @@ export const BottomControlBar = ({
         duration={duration}
         bufferedEnd={bufferedEnd}
         hoverTime={hoverTime}
+        preview={preview}
         hoverPosition={hoverPosition}
         isMobile={isMobile}
         onSeekStart={onSeekStart}

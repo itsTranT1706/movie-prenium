@@ -33,6 +33,7 @@ import { PlayerMobileControls } from './player/ui/player-mobile-controls';
 import { PlayerErrorState } from './player/ui/player-error-state';
 import { PlayerOverlayHeader } from './player/ui/player-overlay-header';
 import { AccountWatermark } from './player/ui/account-watermark';
+import type { PreviewTile } from '../lib/timeline-preview';
 import { NO_AUDIO, saveAudio, type AudioState } from '../lib/audio-tracks';
 import type { ExclusiveSource } from '../lib/play-exclusive';
 import { UNAVAILABLE_SOURCE } from '../lib/exclusive-sources';
@@ -165,6 +166,7 @@ export function HlsVideoPlayer({
   };
   const [watermark, setWatermark] = useState<string | null>(null);
   const [audio, setAudio] = useState<AudioState>(NO_AUDIO);
+  const [preview, setPreview] = useState<PreviewTile[]>([]);
   const handleAudioSelect = (index: number) => {
     const track = audio.tracks[index];
     if (!track || !hlsRef.current) return;
@@ -208,6 +210,7 @@ export function HlsVideoPlayer({
     attempt,
     setWatermark,
     setAudio,
+    setPreview,
     episodeNumber,
     episodeId,
     movieId,
@@ -637,6 +640,7 @@ export function HlsVideoPlayer({
             duration={duration}
             bufferedEnd={bufferedEnd}
             hoverTime={hoverTime}
+            preview={preview}
             hoverPosition={hoverPosition}
             onSeekStart={handleSeekStart}
             onSeek={handleSeek}

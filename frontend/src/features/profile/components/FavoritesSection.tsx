@@ -39,7 +39,7 @@ export const FavoritesSection: React.FC<FavoritesSectionProps> = ({
         </div>
  
         {/* Text content with Editorial Typography */}
-        <h3 className="text-2xl md:text-3xl font-black text-white mb-4 tracking-tighter uppercase font-archivo">
+        <h3 className="text-2xl md:text-3xl font-black text-white mb-4 tracking-tighter uppercase">
           Danh sách của bạn đang trống
         </h3>
         <p className="text-zinc-500 text-base md:text-lg mb-10 max-w-md leading-relaxed font-medium">

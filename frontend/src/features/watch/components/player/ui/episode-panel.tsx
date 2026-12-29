@@ -7,7 +7,8 @@ export interface EpisodeItem {
   number: number;
   name?: string;
   videoUrl?: string;
-  posterUrl?: string;
+  /** Picture of this episode; without one the movie's is shown. */
+  thumbnail?: string;
   duration?: number;
 }
 
@@ -93,7 +94,7 @@ export const EpisodePanel = ({
       <div ref={panelScrollContainerRef} className="flex-1 overflow-y-auto py-2 space-y-1">
         {episodes.map(ep => {
           const isActive = ep.id === episodeId;
-          const thumb = ep.posterUrl || moviePosterUrl;
+          const thumb = ep.thumbnail || moviePosterUrl;
           return (
             <button
               key={ep.id}

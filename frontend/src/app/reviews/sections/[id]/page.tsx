@@ -42,7 +42,7 @@ export default async function SectionPage({ params }: SectionPageProps) {
                 <div className="text-center mb-24 space-y-4 relative">
                     <div className="flex flex-col items-center">
                         <span className="text-sm md:text-base font-black uppercase tracking-[0.6em] text-[#e50914] mb-4">PHEREVIEWS</span>
-                        <h1 className="text-6xl md:text-9xl font-black uppercase tracking-tighter text-white font-archivo leading-none">
+                        <h1 className="text-6xl md:text-9xl font-black uppercase tracking-tighter text-white leading-none">
                             {sectionData.name}
                         </h1>
                         <div className="w-24 h-1 bg-[#e50914] mt-12 opacity-50" />

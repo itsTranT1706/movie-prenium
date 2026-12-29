@@ -8,7 +8,8 @@ import { Play, AudioLines, ChevronDown, Server, Search, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { formatServerName } from '@/shared/lib/utils';
 import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
-import { EpisodeCard, hasDetails } from './episode-card';
+import { EpisodeCard, EpisodePicturesToggle, hasDetails } from './episode-card';
+import { useEpisodePictures } from '../lib/episode-view';
 
 interface Episode {
     id: string;
@@ -79,7 +80,9 @@ export function EpisodeSelector({
         return deduped.sort((a: any, b: any) => Number(a.number) - Number(b.number));
     }, [rawEpisodes]);
 
-    const showCards = hasDetails(episodes);
+    const [pictures, setPictures] = useEpisodePictures();
+    const canShowCards = hasDetails(episodes);
+    const showCards = canShowCards && pictures;
     const gridClass = showCards
         ? 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5 gap-4'
         : 'grid grid-cols-2 sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-5 xl:grid-cols-7 2xl:grid-cols-8 gap-2';
@@ -270,6 +273,8 @@ export function EpisodeSelector({
                     </div>
 
                 </div>
+
+                {canShowCards && <EpisodePicturesToggle on={pictures} onChange={setPictures} />}
 
                 {/* Right: Auto Play Toggle (if needed) */}
                 {showAutoPlay && (

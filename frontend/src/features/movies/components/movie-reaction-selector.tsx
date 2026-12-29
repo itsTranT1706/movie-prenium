@@ -255,7 +255,7 @@ export function MovieReactionSelector({ movieId, movieTitle, moviePoster, movieB
 
                                 {/* Premium Award Typography - Simplified */}
                                 <div className="mt-1 mb-2 text-center relative z-30">
-                                    <h3 className="text-3xl font-serif text-[#FDE68A] uppercase tracking-[0.3em] font-medium leading-none drop-shadow-[0_4px_10px_rgba(0,0,0,0.5)]">
+                                    <h3 className="text-3xl text-[#FDE68A] uppercase tracking-[0.3em] font-medium leading-none drop-shadow-[0_4px_10px_rgba(0,0,0,0.5)]">
                                         {pendingReaction.label}
                                     </h3>
                                     <p className="mt-3 text-[11px] text-zinc-500 uppercase tracking-[0.5em] font-medium">
