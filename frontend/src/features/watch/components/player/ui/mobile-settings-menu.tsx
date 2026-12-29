@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Check, Pen } from 'lucide-react';
 import { PipIcon } from '@/shared/components/icons';
 import type { AudioState } from '../../../lib/audio-tracks';
+import { AUTO_QUALITY, qualityLabel, type QualityState } from '../../../lib/video-quality';
 import type { SubtitleOption } from '../../../lib/subtitle-choice';
 import { formatServerName } from '@/shared/lib/utils';
 
@@ -22,6 +23,8 @@ interface MobileSettingsMenuProps {
   subtitleEpisode?: number;
   audio: AudioState;
   onAudioSelect: (index: number) => void;
+  quality: QualityState;
+  onQualitySelect: (choice: string) => void;
   isIOS: boolean;
   useNativeApplePlayer: boolean;
   setUseNativeApplePlayer: (val: boolean) => void;
@@ -46,6 +49,8 @@ export const MobileSettingsMenu = ({
   subtitleEpisode,
   audio,
   onAudioSelect,
+  quality,
+  onQualitySelect,
   isIOS,
   useNativeApplePlayer,
   setUseNativeApplePlayer,
@@ -212,6 +217,33 @@ export const MobileSettingsMenu = ({
                         </button>
                       );
                     })}
+                  </div>
+                </div>
+              )}
+
+              {quality.options.length > 0 && (
+                <div className="flex flex-col gap-2">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-zinc-500">
+                    🎞️ Chất lượng
+                  </span>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {[AUTO_QUALITY, ...quality.options].map((option) => (
+                      <button
+                        key={option}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onQualitySelect(option);
+                          setIsSettingsOpen(false);
+                        }}
+                        className={`px-2 py-1.5 rounded-lg text-center text-[10px] font-black transition-all cursor-pointer ${
+                          option === quality.chosen
+                            ? 'bg-white text-black shadow-lg'
+                            : 'bg-white/5 text-zinc-300 hover:bg-white/10'
+                        }`}
+                      >
+                        {qualityLabel(option, option === quality.chosen ? quality.playing : null)}
+                      </button>
+                    ))}
                   </div>
                 </div>
               )}

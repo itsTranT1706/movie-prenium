@@ -10,6 +10,7 @@ import { PhePhimTooltip } from '@/shared/components/ui';
 import { ProgressBar } from './progress-bar';
 import type { PreviewTile } from '../../../lib/timeline-preview';
 import type { AudioState } from '../../../lib/audio-tracks';
+import type { QualityState } from '../../../lib/video-quality';
 import { DesktopSettingsMenu } from './desktop-settings-menu';
 import { formatServerName } from '@/shared/lib/utils';
 
@@ -69,6 +70,8 @@ export interface BottomControlBarProps {
   handleSpeedChange: (rate: number) => void;
   audio: AudioState;
   onAudioSelect: (index: number) => void;
+  quality: QualityState;
+  onQualitySelect: (choice: string) => void;
   isBilingualSidebarOpen: boolean;
   setIsBilingualSidebarOpen: (open: boolean) => void;
   subtitleInputRef: React.RefObject<HTMLInputElement | null>;
@@ -102,7 +105,7 @@ export const BottomControlBar = ({
   servers, serverName, onServerSelect, isServerDropdownOpen, setIsServerDropdownOpen,
   videoRef, preservedTimeRef, wasPlayingRef, togglePip,
   isSettingsOpen, setIsSettingsOpen,
-  subtitleStatus, setSubtitleStatus, secondSubtitleStatus, setSecondSubtitleStatus, dbSubtitles, subtitleEpisode, playbackRate, handleSpeedChange, audio, onAudioSelect,
+  subtitleStatus, setSubtitleStatus, secondSubtitleStatus, setSecondSubtitleStatus, dbSubtitles, subtitleEpisode, playbackRate, handleSpeedChange, audio, onAudioSelect, quality, onQualitySelect,
   isBilingualSidebarOpen, setIsBilingualSidebarOpen, subtitleInputRef, handleLocalSubtitleUpload,
   localSubtitleUrl, subColor, setSubColor, secondSubColor, setSecondSubColor,
   subBgOpacity, setSubBgOpacity, subEdge, setSubEdge, subSize, setSubSize,
@@ -325,6 +328,8 @@ export const BottomControlBar = ({
                 handleSpeedChange={handleSpeedChange}
                 audio={audio}
                 onAudioSelect={onAudioSelect}
+                quality={quality}
+                onQualitySelect={onQualitySelect}
                 isBilingualSidebarOpen={isBilingualSidebarOpen}
                 setIsBilingualSidebarOpen={setIsBilingualSidebarOpen}
                 subtitleInputRef={subtitleInputRef}

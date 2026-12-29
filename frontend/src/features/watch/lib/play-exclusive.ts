@@ -3,6 +3,8 @@ import { exclusiveService, type ExclusivePlayback } from '../api/exclusive.servi
 import { NO_AUDIO, pickAudio, savedAudio, type AudioState } from './audio-tracks';
 import { DRM_UNSUPPORTED, ExclusiveRecovery, playbackErrorMessage, type PlaybackFailure } from './exclusive-recovery';
 import { loadPreview, type PreviewTile } from './timeline-preview';
+import { separateAudioKey } from './separate-audio-key';
+import { NO_QUALITY, watchQuality, type QualityState } from './video-quality';
 import { openThroughTunnel } from './tunnel';
 
 /** A video on our own servers. */
@@ -28,6 +30,7 @@ interface Options {
     onAudio(audio: AudioState): void;
     /** The pictures for the timeline; empty for a video without them. */
     onPreview(tiles: PreviewTile[]): void;
+    onQuality(quality: QualityState): void;
 }
 
 const WIDEVINE = 'com.widevine.alpha';
@@ -55,7 +58,7 @@ const kindOf = (type: string): PlaybackFailure['kind'] => {
  * Plays a self-hosted video. The link and the DRM token are asked for right before playing and again when they expire,
  * continuing from the same second. There is no ad filter: these playlists have no ads. Returns a function that stops.
  */
-export function playExclusive({ video, source, startAt, autoplay, onHls, onReady, onError, onSuspend, onWatermark, onAudio, onPreview }: Options): () => void {
+export function playExclusive({ video, source, startAt, autoplay, onHls, onReady, onError, onSuspend, onWatermark, onAudio, onPreview, onQuality }: Options): () => void {
     const recovery = new ExclusiveRecovery();
     let stopped = false;
     let hls: Hls | null = null;
@@ -118,6 +121,7 @@ export function playExclusive({ video, source, startAt, autoplay, onHls, onReady
             startLevel: -1,
             startPosition: at > 0 ? at : -1,
             xhrSetup: openThroughTunnel,
+            pLoader: separateAudioKey(Hls.DefaultConfig.loader),
             ...(drm && {
                 emeEnabled: true,
                 drmSystems: { [WIDEVINE]: { licenseUrl: drm.licenseUrl } },
@@ -134,6 +138,7 @@ export function playExclusive({ video, source, startAt, autoplay, onHls, onReady
         });
         hls = player;
         onHls(player);
+        watchQuality(player, Hls.Events, onQuality);
         const handle = (failure: PlaybackFailure) => {
             switch (recovery.next(failure)) {
                 case 'restart': return player.startLoad();
@@ -191,5 +196,6 @@ export function playExclusive({ video, source, startAt, autoplay, onHls, onReady
         onWatermark(null);
         onAudio(NO_AUDIO);
         onPreview([]);
+        onQuality(NO_QUALITY);
     };
 }
