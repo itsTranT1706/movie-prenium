@@ -4,6 +4,7 @@ import {
   MOVIE_CATALOG_WRITER,
   MOVIE_VECTORS,
   MovieCatalogWriterPort,
+  MovieRecord,
   MovieVectorsPort,
   TEXT_EMBEDDER,
   TextEmbedderPort,
@@ -41,15 +42,29 @@ export class ExclusiveMovieFactory {
       });
     }
 
-    const [posterUrl, backdropUrl, logoUrl] = await Promise.all([
-      this.copyImage(movie.posterUrl, movie.slug, 'poster'),
-      this.copyImage(movie.backdropUrl, movie.slug, 'backdrop'),
-      this.copyImage(movie.logoUrl, movie.slug, 'logo'),
-    ]);
     const now = new Date();
+    const record = await this.recordOf(movie, movie.slug);
+    const id = await this.catalog.createExclusive({ ...record, modifiedAt: now, syncedAt: now });
+    void this.embed(id, movie);
+    return id;
+  }
+
+  /** Writes the details the CMS has now to a movie made from it. It keeps its [slug]: people have links to its page. */
+  async refresh(id: string, slug: string, movie: CmsMovie): Promise<boolean> {
+    const updated = await this.catalog.updateExclusive(id, await this.recordOf(movie, slug));
+    if (updated) void this.embed(id, movie);
+    return updated;
+  }
+
+  private async recordOf(movie: CmsMovie, slug: string): Promise<MovieRecord> {
+    const [posterUrl, backdropUrl, logoUrl] = await Promise.all([
+      this.copyImage(movie.posterUrl, slug, 'poster'),
+      this.copyImage(movie.backdropUrl, slug, 'backdrop'),
+      this.copyImage(movie.logoUrl, slug, 'logo'),
+    ]);
     const isSeries = movie.tmdbType ? movie.tmdbType === 'tv' : !!movie.type && movie.type !== 'single';
-    const id = await this.catalog.createExclusive({
-      slug: movie.slug,
+    return {
+      slug,
       title: movie.name,
       originalTitle: movie.originName ?? undefined,
       tmdbId: movie.tmdbId ?? undefined,
@@ -63,6 +78,7 @@ export class ExclusiveMovieFactory {
       posterUrl,
       backdropUrl,
       logoUrl,
+      trailerUrl: /^https?:\/\//i.test(movie.trailerUrl ?? '') ? movie.trailerUrl! : undefined,
       genres: movie.genres,
       countries: movie.countries,
       castNames: [],
@@ -72,16 +88,12 @@ export class ExclusiveMovieFactory {
       posters: [],
       episodeCurrent: isSeries ? `Tập ${movie.hostedEpisodes}` : 'Full',
       provider: 'cms',
-      modifiedAt: now,
-      syncedAt: now,
-    });
-    void this.embed(id, movie);
-    return id;
+    };
   }
 
   /** Our own copy of a CMS picture. Never the CMS address itself: that one changes and may be off. */
   private async copyImage(url: string | null, slug: string, kind: ImageKind): Promise<string | undefined> {
-    const stored = await this.images.processExternalImageUrl(url, slug, kind).catch(() => null);
+    const stored = await this.images.processExternalImageUrl(url, imageName(url, slug), kind).catch(() => null);
     if (stored && managedKindOf(stored) === kind && !/^https?:/i.test(stored)) return stored;
     if (url) this.logger.warn(`No ${kind} copied for ${slug}`);
     return undefined;
@@ -99,6 +111,12 @@ export class ExclusiveMovieFactory {
       this.logger.warn(`No embedding for movie ${id}: ${(error as Error).name}`);
     }
   }
+}
+
+/** A copy that exists is reused, so another CMS file needs another name. */
+function imageName(url: string | null, slug: string): string {
+  const file = /\/assets\/([0-9a-f]{8})-/i.exec(url ?? '')?.[1];
+  return file ? `${slug}-${file.toLowerCase()}` : slug;
 }
 
 function releaseDateOf({ releaseDate, year }: CmsMovie): Date | undefined {

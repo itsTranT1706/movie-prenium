@@ -8,6 +8,8 @@ export interface CatalogMovie {
     originalTitle?: string | null;
     posterUrl?: string | null;
     year?: number | null;
+    /** Made from the CMS movie, so its details can be read from there again. */
+    exclusiveOnly?: boolean;
 }
 
 export interface ExclusiveLink {
@@ -50,6 +52,11 @@ class ExclusiveAdminService extends BaseApiClient {
 
     update(id: string, change: { isActive?: boolean; movieId?: string }) {
         return this.request<ExclusiveLink>(`/admin/exclusive/${id}`, { method: 'PATCH', body: JSON.stringify(change) });
+    }
+
+    /** Copies the details the CMS has now to the web's movie. */
+    refreshFromCms(id: string) {
+        return this.request<ExclusiveLink>(`/admin/exclusive/${id}/refresh`, { method: 'POST' });
     }
 
     remove(id: string) {

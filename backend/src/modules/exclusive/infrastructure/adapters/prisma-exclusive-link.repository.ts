@@ -12,6 +12,7 @@ const MOVIE_REF = {
   posterUrl: true,
   year: true,
   externalId: true,
+  exclusiveOnly: true,
 } satisfies Prisma.MovieSelect;
 
 const LINK = {
@@ -30,6 +31,10 @@ export class PrismaExclusiveLinkRepository implements ExclusiveLinkRepositoryPor
 
   findByCmsMovies(ids: string[]): Promise<ExclusiveLink[]> {
     return this.prisma.exclusiveMovie.findMany({ where: { cmsMovieId: { in: ids } }, select: LINK });
+  }
+
+  findById(id: string): Promise<ExclusiveLink | null> {
+    return this.prisma.exclusiveMovie.findUnique({ where: { id }, select: LINK });
   }
 
   findActiveBySlug(slug: string): Promise<{ movieId: string; cmsMovieId: string } | null> {

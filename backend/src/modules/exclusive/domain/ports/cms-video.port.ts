@@ -40,6 +40,8 @@ export interface CmsMovie extends CmsMovieSummary {
   voteAverage: number | null;
   backdropUrl: string | null;
   logoUrl: string | null;
+  /** A CMS that was not updated yet does not send it. */
+  trailerUrl?: string | null;
   genres: CmsTaxon[];
   countries: CmsTaxon[];
   episodes: CmsEpisode[];

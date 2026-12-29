@@ -10,6 +10,8 @@ export interface MovieCatalogWriterPort {
   upsert(record: MovieRecord): Promise<{ id: string; created: boolean }>;
   /** Stores a movie that only our own CMS has: it stays out of the ordinary lists until KKPhim gets the same slug. Returns its id. */
   createExclusive(record: MovieRecord): Promise<string>;
+  /** Writes new details to a movie that only our own CMS has. False when it is no longer one. */
+  updateExclusive(id: string, record: MovieRecord): Promise<boolean>;
   /** Stored movies that still need the full ingest (syncedAt empty), newest KKPhim update first. */
   findUnsynced(limit: number): Promise<{ id: string; slug: string }[]>;
   /** A "notify me" placeholder (a movie somebody favourited before its release) takes its real slug, so the next upsert fills that row. */
