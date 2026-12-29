@@ -76,6 +76,8 @@ export interface BottomControlBarProps {
   localSubtitleUrl: string | null;
   subColor: string;
   setSubColor: (c: string) => void;
+  secondSubColor: string;
+  setSecondSubColor: (c: string) => void;
   subBgOpacity: number;
   setSubBgOpacity: (o: number) => void;
   subEdge: string;
@@ -102,7 +104,7 @@ export const BottomControlBar = ({
   isSettingsOpen, setIsSettingsOpen,
   subtitleStatus, setSubtitleStatus, secondSubtitleStatus, setSecondSubtitleStatus, dbSubtitles, subtitleEpisode, playbackRate, handleSpeedChange, audio, onAudioSelect,
   isBilingualSidebarOpen, setIsBilingualSidebarOpen, subtitleInputRef, handleLocalSubtitleUpload,
-  localSubtitleUrl, subColor, setSubColor,
+  localSubtitleUrl, subColor, setSubColor, secondSubColor, setSecondSubColor,
   subBgOpacity, setSubBgOpacity, subEdge, setSubEdge, subSize, setSubSize,
   subPosition, setSubPosition, toggleFullscreen, skipIntroMarker, showContributeButton
 }: BottomControlBarProps) => {
@@ -330,6 +332,8 @@ export const BottomControlBar = ({
                 localSubtitleUrl={localSubtitleUrl}
                 subColor={subColor}
                 setSubColor={setSubColor}
+                secondSubColor={secondSubColor}
+                setSecondSubColor={setSecondSubColor}
                 subBgOpacity={subBgOpacity}
                 setSubBgOpacity={setSubBgOpacity}
                 subEdge={subEdge}
