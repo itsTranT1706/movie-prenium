@@ -323,6 +323,8 @@ export function HlsVideoPlayer({
   const {
     subtitleStatus,
     setSubtitleStatus,
+    secondSubtitleStatus,
+    setSecondSubtitleStatus,
     subColor,
     setSubColor,
     subBgOpacity,
@@ -335,6 +337,7 @@ export function HlsVideoPlayer({
     setSubEdge,
     localSubtitleUrl,
     currentSubtitleText,
+    secondSubtitleText,
     isLoadingSubtitle,
     subtitleInputRef,
     handleLocalSubtitleUpload
@@ -484,6 +487,7 @@ export function HlsVideoPlayer({
           isLoadingSubtitle={isLoadingSubtitle}
           subPosition={subPosition}
           currentSubtitleText={currentSubtitleText}
+          secondSubtitleText={secondSubtitleText}
           subColor={subColor}
           subBgOpacity={subBgOpacity}
           subSize={subSize}
@@ -673,6 +677,8 @@ export function HlsVideoPlayer({
             setIsSettingsOpen={setIsSettingsOpen}
             subtitleStatus={subtitleStatus}
             setSubtitleStatus={setSubtitleStatus}
+            secondSubtitleStatus={secondSubtitleStatus}
+            setSecondSubtitleStatus={setSecondSubtitleStatus}
             dbSubtitles={dbSubtitles}
             subtitleEpisode={subtitleEpisode}
             playbackRate={playbackRate}
@@ -796,6 +802,8 @@ export function HlsVideoPlayer({
         subtitles={dbSubtitles}
         subtitleStatus={subtitleStatus}
         setSubtitleStatus={setSubtitleStatus}
+        secondSubtitleStatus={secondSubtitleStatus}
+        setSecondSubtitleStatus={setSecondSubtitleStatus}
         subtitleEpisode={subtitleEpisode}
         audio={audio}
         onAudioSelect={handleAudioSelect}

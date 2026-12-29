@@ -1,10 +1,48 @@
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { fetchSubtitleText } from '@/shared/lib/api/subtitle-text';
 import { DEFAULT_SUBTITLE_STYLE, readSubtitleStyle, saveSubtitleStyle } from '../../../lib/subtitle-style';
-import { readSubtitleChoice, saveSubtitleChoice, subtitleToShow, type SubtitleChoice, type SubtitleOption } from '../../../lib/subtitle-choice';
+import {
+  readSecondChoice, readSubtitleChoice, saveSecondChoice, saveSubtitleChoice, secondToShow, subtitleToShow,
+  type SubtitleChoice, type SubtitleOption,
+} from '../../../lib/subtitle-choice';
 import { parseSRT, findCueByTime } from '@/shared/lib/subtitle-utils';
 
 type Cue = { start: number; end: number; text: string };
+
+const NO_CUES: Cue[] = [];
+
+/** The lines of one subtitle; none for 'off' and for the viewer's own file, which is not on the server. */
+const useSubtitleCues = (id: string) => {
+  const cacheRef = useRef<Map<string, Cue[]>>(new Map());
+  const [loaded, setLoaded] = useState<{ id: string; cues: Cue[] } | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+
+  useEffect(() => {
+    if (id === 'off' || id === 'local') return;
+    const cached = cacheRef.current.get(id);
+    if (cached) {
+      setLoaded({ id, cues: cached });
+      return;
+    }
+
+    let isCurrent = true;
+    setIsLoading(true);
+    fetchSubtitleText(id)
+      .then(text => {
+        const cues = parseSRT(text);
+        cacheRef.current.set(id, cues);
+        if (isCurrent) setLoaded({ id, cues });
+      })
+      .catch(err => console.error('Failed to load subtitle', err))
+      .finally(() => { if (isCurrent) setIsLoading(false); });
+    return () => {
+      isCurrent = false;
+      setIsLoading(false);
+    };
+  }, [id]);
+
+  return { cues: loaded?.id === id ? loaded.cues : NO_CUES, isLoading };
+};
 
 interface UseSubtitleStateProps {
   episodeId: string;
@@ -26,6 +64,8 @@ export const useSubtitleState = ({
   const [localFile, setLocalFile] = useState<{ episodeId: string; cues: Cue[] } | null>(null);
   const localCues = localFile?.episodeId === episodeId ? localFile.cues : null;
   const subtitleStatus = localCues ? 'local' : subtitleToShow(dbSubtitles, choice);
+  const [secondChoice, setSecondChoice] = useState<SubtitleChoice | null>(null);
+  const secondSubtitleStatus = secondToShow(dbSubtitles, secondChoice, subtitleStatus);
   const [subColor, setSubColor] = useState(DEFAULT_SUBTITLE_STYLE.subColor);
   const [subBgOpacity, setSubBgOpacity] = useState(DEFAULT_SUBTITLE_STYLE.subBgOpacity);
   const [subSize, setSubSize] = useState(DEFAULT_SUBTITLE_STYLE.subSize);
@@ -33,19 +73,14 @@ export const useSubtitleState = ({
   const [subEdge, setSubEdge] = useState(DEFAULT_SUBTITLE_STYLE.subEdge);
   
   const [localSubtitleUrl, setLocalSubtitleUrl] = useState<string | null>(null);
-  const [loaded, setLoaded] = useState<{ id: string; cues: Cue[] } | null>(null);
-  const subtitleCues = useMemo(
-    () => localCues ?? (loaded?.id === subtitleStatus ? loaded.cues : []),
-    [localCues, loaded, subtitleStatus],
-  );
-  const [currentSubtitleText, setCurrentSubtitleText] = useState<string>('');
-  const [isLoadingSubtitle, setIsLoadingSubtitle] = useState<boolean>(false);
-  const subtitleCacheRef = useRef<Map<string, Cue[]>>(new Map());
+  const first = useSubtitleCues(subtitleStatus);
+  const second = useSubtitleCues(secondSubtitleStatus);
   const subtitleInputRef = useRef<HTMLInputElement>(null);
 
   // Load from local storage
   useEffect(() => {
     setChoice(readSubtitleChoice(localStorage));
+    setSecondChoice(readSecondChoice(localStorage));
 
     const style = readSubtitleStyle(localStorage);
     setSubColor(style.subColor);
@@ -62,6 +97,12 @@ export const useSubtitleState = ({
     setLocalFile(null);
     setChoice(next);
     saveSubtitleChoice(localStorage, next);
+  };
+
+  const setSecondSubtitleStatus = (id: string) => {
+    const next: SubtitleChoice = dbSubtitles.find((s) => s.id === id)?.language ?? 'off';
+    setSecondChoice(next);
+    saveSecondChoice(localStorage, next);
   };
 
   useEffect(() => {
@@ -89,45 +130,13 @@ export const useSubtitleState = ({
     setIsSettingsOpen(false);
   };
 
-  // Load the text of the chosen subtitle
-  useEffect(() => {
-    if (subtitleStatus === 'off' || subtitleStatus === 'local') return;
-    const cached = subtitleCacheRef.current.get(subtitleStatus);
-    if (cached) {
-      setLoaded({ id: subtitleStatus, cues: cached });
-      return;
-    }
-
-    let isCurrent = true;
-    setIsLoadingSubtitle(true);
-    fetchSubtitleText(subtitleStatus)
-      .then(text => {
-        const cues = parseSRT(text);
-        subtitleCacheRef.current.set(subtitleStatus, cues);
-        if (isCurrent) setLoaded({ id: subtitleStatus, cues });
-      })
-      .catch(err => console.error('Failed to load subtitle', err))
-      .finally(() => { if (isCurrent) setIsLoadingSubtitle(false); });
-    return () => {
-      isCurrent = false;
-      setIsLoadingSubtitle(false);
-    };
-  }, [subtitleStatus]);
-
-  // Update displayed subtitle text
-  useEffect(() => {
-    if (subtitleStatus === 'off' || subtitleCues.length === 0 || isAdActive) {
-      setCurrentSubtitleText('');
-      return;
-    }
-    
-    const cue = findCueByTime(subtitleCues, movieTime);
-    setCurrentSubtitleText(cue ? cue.text : '');
-  }, [movieTime, subtitleCues, subtitleStatus, isAdActive]);
+  const textAt = (cues: Cue[]) => (isAdActive ? '' : findCueByTime(cues, movieTime)?.text ?? '');
 
   return {
     subtitleStatus,
     setSubtitleStatus,
+    secondSubtitleStatus,
+    setSecondSubtitleStatus,
     subColor,
     setSubColor,
     subBgOpacity,
@@ -139,8 +148,9 @@ export const useSubtitleState = ({
     subEdge,
     setSubEdge,
     localSubtitleUrl,
-    currentSubtitleText,
-    isLoadingSubtitle,
+    currentSubtitleText: textAt(localCues ?? first.cues),
+    secondSubtitleText: textAt(second.cues),
+    isLoadingSubtitle: first.isLoading,
     subtitleInputRef,
     handleLocalSubtitleUpload
   };

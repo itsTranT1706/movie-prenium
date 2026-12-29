@@ -17,6 +17,8 @@ interface MobileSettingsMenuProps {
   subtitles: SubtitleOption[];
   subtitleStatus: string;
   setSubtitleStatus: (status: string) => void;
+  secondSubtitleStatus: string;
+  setSecondSubtitleStatus: (status: string) => void;
   subtitleEpisode?: number;
   audio: AudioState;
   onAudioSelect: (index: number) => void;
@@ -39,6 +41,8 @@ export const MobileSettingsMenu = ({
   subtitles,
   subtitleStatus,
   setSubtitleStatus,
+  secondSubtitleStatus,
+  setSecondSubtitleStatus,
   subtitleEpisode,
   audio,
   onAudioSelect,
@@ -133,6 +137,37 @@ export const MobileSettingsMenu = ({
                           onClick={(e) => {
                             e.stopPropagation();
                             setSubtitleStatus(sub.id);
+                            setIsSettingsOpen(false);
+                          }}
+                          className={`flex items-center justify-between px-2.5 py-2 rounded-lg text-[10px] font-black transition-all cursor-pointer ${
+                            isActive
+                              ? 'bg-white text-black shadow-lg'
+                              : 'bg-white/5 text-zinc-300 hover:bg-white/10'
+                          }`}
+                        >
+                          <span className="truncate">{sub.label}</span>
+                          {isActive && <Check size={10} strokeWidth={3} className="text-black shrink-0 ml-1" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {subtitles.length > 1 && subtitleStatus !== 'off' && (
+                <div className="flex flex-col gap-2">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-zinc-500">
+                    💬 Phụ đề 2 (Song ngữ)
+                  </span>
+                  <div className="flex flex-col gap-1.5 max-h-[160px] overflow-y-auto pr-2 custom-scrollbar">
+                    {[{ id: 'off', label: 'Tắt' }, ...subtitles.filter((sub) => sub.id !== subtitleStatus)].map((sub) => {
+                      const isActive = sub.id === secondSubtitleStatus;
+                      return (
+                        <button
+                          key={sub.id}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSecondSubtitleStatus(sub.id);
                             setIsSettingsOpen(false);
                           }}
                           className={`flex items-center justify-between px-2.5 py-2 rounded-lg text-[10px] font-black transition-all cursor-pointer ${
