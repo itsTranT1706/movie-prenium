@@ -218,7 +218,7 @@ export const NotificationItem: React.FC<NotificationItemProps> = ({
               {/* Text Editorial Column */}
               <div className="flex-1 p-6 md:p-8 flex flex-col justify-between relative bg-[#090909]">
                 {/* Visual Watermark Text Background */}
-                <div className="absolute bottom-6 right-6 pointer-events-none select-none text-[5rem] md:text-[6rem] font-black tracking-widest text-zinc-950 font-serif opacity-20 z-0 leading-none">
+                <div className="absolute bottom-6 right-6 pointer-events-none select-none text-[5rem] md:text-[6rem] font-black tracking-widest text-zinc-950 opacity-20 z-0 leading-none">
                   PHE
                 </div>
 

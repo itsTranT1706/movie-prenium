@@ -80,7 +80,6 @@ export function SkipIntroButton({
               className={`relative z-10 font-bold tracking-normal text-white mix-blend-difference leading-none ${
                 isMini ? 'text-[12px]' : 'text-[16px]'
               }`}
-              style={{ fontFamily: '"SF Pro Display", "SF Pro Text", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif' }}
             >
               {label}
             </span>

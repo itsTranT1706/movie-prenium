@@ -171,7 +171,7 @@ export default function ReviewDetailPage() {
                         animate={{ y: 0, opacity: 1 }}
                         className="flex flex-col items-center"
                     >
-                        <h1 className="text-6xl md:text-8xl font-black tracking-[-0.08em] text-white leading-none font-archivo uppercase">
+                        <h1 className="text-6xl md:text-8xl font-black tracking-[-0.08em] text-white leading-none uppercase">
                             PheREVIEWS
                         </h1>
                         <span className="text-[10px] md:text-xs font-black uppercase tracking-[0.6em] text-white/60 mt-1 group-hover:text-white transition-colors">
@@ -297,7 +297,7 @@ export default function ReviewDetailPage() {
                             </span>
                         )}
 
-                        <h2 className="text-4xl md:text-5xl font-black tracking-tight leading-[1.05] font-archivo uppercase text-neutral-900 max-w-2xl mx-auto">
+                        <h2 className="text-4xl md:text-5xl font-black tracking-tight leading-[1.05] uppercase text-neutral-900 max-w-2xl mx-auto">
                             {post.title}
                         </h2>
 

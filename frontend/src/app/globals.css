@@ -27,6 +27,7 @@
 }
 
 @theme inline {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-admin-mono: var(--font-admin-mono-face), ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
@@ -167,7 +168,7 @@ html {
 body {
     background: var(--background);
     color: var(--foreground);
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
     overflow-x: hidden;
     width: 100%;
     position: relative;
@@ -393,14 +394,13 @@ body {
    ============================================ */
 
 .movie-title-logo {
-    font-family: var(--font-bebas), 'Bebas Neue', 'Impact', 'Arial Black', sans-serif;
     text-transform: uppercase;
-    letter-spacing: 0.12em;
-    line-height: 1;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
     color: white;
-    font-weight: 400;
+    font-weight: 800;
     /* Responsive font sizes */
-    font-size: clamp(2rem, 6vw, 4.5rem);
+    font-size: clamp(1.75rem, 5vw, 3.75rem);
     /* Deep, soft shadow for readability on any backdrop */
     text-shadow:
         0 2px 4px rgba(0, 0, 0, 0.5),
@@ -1592,7 +1592,7 @@ div.art-video-player.art-fullscreen-web .art-bottom .art-progress {
   min-width: 360px !important;
   /* Balanced padding for the editorial look but less bulky */
   padding: 16px 56px 16px 20px !important;
-  font-family: var(--font-archivo), 'Inter', sans-serif !important;
+  font-family: inherit !important;
 }
 
 /* Sharp Progress Line */

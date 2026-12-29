@@ -66,7 +66,7 @@ export default function ReviewsPage() {
                         animate={{ y: 0, opacity: 1 }}
                         className="flex flex-col items-center"
                     >
-                        <h1 className="text-6xl md:text-8xl font-black tracking-[-0.08em] text-white leading-none font-archivo uppercase">
+                        <h1 className="text-6xl md:text-8xl font-black tracking-[-0.08em] text-white leading-none uppercase">
                             PheREVIEWS
                         </h1>
                         <span className="text-[10px] md:text-xs font-black uppercase tracking-[0.6em] text-white/60 mt-1 group-hover:text-white transition-colors">
