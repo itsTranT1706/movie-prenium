@@ -33,6 +33,7 @@ import { PlayerMobileControls } from './player/ui/player-mobile-controls';
 import { PlayerErrorState } from './player/ui/player-error-state';
 import { PlayerOverlayHeader } from './player/ui/player-overlay-header';
 import { AccountWatermark } from './player/ui/account-watermark';
+import { chooseQuality, NO_QUALITY, type QualityState } from '../lib/video-quality';
 import type { PreviewTile } from '../lib/timeline-preview';
 import { NO_AUDIO, saveAudio, type AudioState } from '../lib/audio-tracks';
 import type { ExclusiveSource } from '../lib/play-exclusive';
@@ -167,6 +168,12 @@ export function HlsVideoPlayer({
   const [watermark, setWatermark] = useState<string | null>(null);
   const [audio, setAudio] = useState<AudioState>(NO_AUDIO);
   const [preview, setPreview] = useState<PreviewTile[]>([]);
+  const [quality, setQuality] = useState<QualityState>(NO_QUALITY);
+  const handleQualitySelect = (choice: string) => {
+    if (!hlsRef.current) return;
+    chooseQuality(hlsRef.current, choice);
+    setQuality((now) => ({ ...now, chosen: choice }));
+  };
   const handleAudioSelect = (index: number) => {
     const track = audio.tracks[index];
     if (!track || !hlsRef.current) return;
@@ -211,6 +218,7 @@ export function HlsVideoPlayer({
     setWatermark,
     setAudio,
     setPreview,
+    setQuality,
     episodeNumber,
     episodeId,
     movieId,
@@ -688,6 +696,8 @@ export function HlsVideoPlayer({
             handleSpeedChange={handleSpeedChange}
             audio={audio}
             onAudioSelect={handleAudioSelect}
+            quality={quality}
+            onQualitySelect={handleQualitySelect}
             isBilingualSidebarOpen={isBilingualSidebarOpen}
             setIsBilingualSidebarOpen={setIsBilingualSidebarOpen}
             subtitleInputRef={subtitleInputRef}
@@ -812,6 +822,8 @@ export function HlsVideoPlayer({
         subtitleEpisode={subtitleEpisode}
         audio={audio}
         onAudioSelect={handleAudioSelect}
+        quality={quality}
+        onQualitySelect={handleQualitySelect}
         isIOS={isIOS}
         useNativeApplePlayer={useNativeApplePlayer}
         setUseNativeApplePlayer={setUseNativeApplePlayer}

@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { AudioLines, ChevronRight, ChevronLeft, Subtitles, Gauge, Check, Settings, Upload, Pen } from 'lucide-react';
+import { AudioLines, MonitorPlay, ChevronRight, ChevronLeft, Subtitles, Gauge, Check, Settings, Upload, Pen } from 'lucide-react';
 import type { AudioState } from '../../../lib/audio-tracks';
+import { AUTO_QUALITY, qualityLabel, type QualityState } from '../../../lib/video-quality';
 import { DEFAULT_SUBTITLE_STYLE, SUBTITLE_COLORS } from '../../../lib/subtitle-style';
 import { SettingsSelect } from './settings-select';
 
@@ -26,6 +27,8 @@ interface DesktopSettingsMenuProps {
   handleSpeedChange: (rate: number) => void;
   audio: AudioState;
   onAudioSelect: (index: number) => void;
+  quality: QualityState;
+  onQualitySelect: (choice: string) => void;
   isBilingualSidebarOpen: boolean;
   setIsBilingualSidebarOpen: (open: boolean) => void;
   subtitleInputRef: React.RefObject<HTMLInputElement | null>;
@@ -85,6 +88,8 @@ export const DesktopSettingsMenu = ({
   handleSpeedChange,
   audio,
   onAudioSelect,
+  quality,
+  onQualitySelect,
   isBilingualSidebarOpen,
   setIsBilingualSidebarOpen,
   subtitleInputRef,
@@ -105,7 +110,7 @@ export const DesktopSettingsMenu = ({
   showContributeButton,
   onContributeClick,
 }: DesktopSettingsMenuProps) => {
-  const [settingsView, setSettingsView] = useState<'main' | 'audio' | 'speed' | 'subtitle' | 'subtitle-style'>('main');
+  const [settingsView, setSettingsView] = useState<'main' | 'audio' | 'quality' | 'speed' | 'subtitle' | 'subtitle-style'>('main');
 
   // Reset to main view when menu opens
   useEffect(() => {
@@ -184,6 +189,25 @@ export const DesktopSettingsMenu = ({
                 </button>
               )}
 
+              {quality.options.length > 0 && (
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setSettingsView('quality');
+                  }}
+                  className="w-full flex items-center justify-between px-4 py-3 text-left rounded-xl text-xs font-bold transition-all cursor-pointer text-zinc-200 hover:bg-white/10 hover:text-white"
+                >
+                  <div className="flex items-center gap-3">
+                    <MonitorPlay size={16} className="text-zinc-400" />
+                    <span>Chất lượng</span>
+                  </div>
+                  <div className="flex items-center gap-1 text-zinc-400">
+                    <span>{qualityLabel(quality.chosen, quality.playing)}</span>
+                    <ChevronRight size={16} />
+                  </div>
+                </button>
+              )}
+
               <button
                 onClick={(e) => {
                   e.stopPropagation();
@@ -253,6 +277,45 @@ export const DesktopSettingsMenu = ({
                   >
                     <span className="truncate">{track.name}</span>
                     {index === audio.current && <Check size={16} className="shrink-0" />}
+                  </button>
+                ))}
+              </div>
+            </motion.div>
+          ) : settingsView === 'quality' ? (
+            <motion.div
+              key="quality"
+              initial={{ x: 10, opacity: 0 }}
+              animate={{ x: 0, opacity: 1 }}
+              exit={{ x: 10, opacity: 0 }}
+              transition={{ duration: 0.15 }}
+              className="flex flex-col pb-2"
+            >
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setSettingsView('main');
+                }}
+                className="w-full flex items-center gap-3 px-4 py-3 mb-2 border-b border-white/10 text-left rounded-t-xl text-sm font-black transition-all cursor-pointer text-white hover:bg-white/5"
+              >
+                <ChevronLeft size={18} strokeWidth={3} />
+                <span>Chất lượng</span>
+              </button>
+              <div className="flex max-h-[240px] flex-col overflow-y-auto custom-scrollbar" role="radiogroup" aria-label="Chất lượng">
+                {[AUTO_QUALITY, ...quality.options].map((option) => (
+                  <button
+                    key={option}
+                    role="radio"
+                    aria-checked={option === quality.chosen}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onQualitySelect(option);
+                    }}
+                    className={`w-full flex items-center justify-between gap-3 px-4 py-3 text-left rounded-xl text-xs font-bold transition-all cursor-pointer hover:bg-white/10 ${
+                      option === quality.chosen ? 'text-white' : 'text-zinc-300'
+                    }`}
+                  >
+                    <span>{qualityLabel(option, option === quality.chosen ? quality.playing : null)}</span>
+                    {option === quality.chosen && <Check size={16} className="shrink-0" />}
                   </button>
                 ))}
               </div>
