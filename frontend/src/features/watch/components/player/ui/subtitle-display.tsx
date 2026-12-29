@@ -9,6 +9,8 @@ interface SubtitleDisplayProps {
   isLoadingSubtitle: boolean;
   subPosition: number;
   currentSubtitleText: string | null;
+  /** The same moment in a second language, shown smaller under the first. */
+  secondSubtitleText: string;
   subColor: string;
   subBgOpacity: number;
   subSize: number;
@@ -20,6 +22,7 @@ export const SubtitleDisplay = ({
   isLoadingSubtitle,
   subPosition,
   currentSubtitleText,
+  secondSubtitleText,
   subColor,
   subBgOpacity,
   subSize,
@@ -48,7 +51,7 @@ export const SubtitleDisplay = ({
       )}
 
       {/* Custom Subtitle Overlay */}
-      {currentSubtitleText && !isLoadingSubtitle && (
+      {(currentSubtitleText || secondSubtitleText) && !isLoadingSubtitle && (
         <div
           className="absolute left-0 right-0 flex justify-center transition-[bottom] duration-300 will-change-[bottom]"
           style={{
@@ -73,6 +76,7 @@ export const SubtitleDisplay = ({
             }}
           >
             {currentSubtitleText}
+            {secondSubtitleText && <div style={{ fontSize: '0.75em', opacity: 0.85 }}>{secondSubtitleText}</div>}
           </div>
         </div>
       )}

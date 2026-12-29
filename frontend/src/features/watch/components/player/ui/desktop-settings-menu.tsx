@@ -17,6 +17,8 @@ interface DesktopSettingsMenuProps {
   setIsSettingsOpen: (open: boolean) => void;
   subtitleStatus: string;
   setSubtitleStatus: (status: string) => void;
+  secondSubtitleStatus: string;
+  setSecondSubtitleStatus: (status: string) => void;
   dbSubtitles: SubtitleTrack[];
   /** Set for a series: the listed subtitles belong to this episode only. */
   subtitleEpisode?: number;
@@ -48,6 +50,8 @@ export const DesktopSettingsMenu = ({
   setIsSettingsOpen,
   subtitleStatus,
   setSubtitleStatus,
+  secondSubtitleStatus,
+  setSecondSubtitleStatus,
   dbSubtitles,
   subtitleEpisode,
   playbackRate,
@@ -453,15 +457,27 @@ export const DesktopSettingsMenu = ({
                       <div className="text-[10px] text-zinc-500 font-bold uppercase tracking-wider mb-1">
                         Phụ đề 2 (Song ngữ)
                       </div>
-                      <div className="bg-transparent rounded-xl border border-white/50 p-1 flex flex-col gap-0.5 opacity-50 pointer-events-none">
-                        {dbSubtitles.map((sub) => (
-                          <button
-                            key={sub.id}
-                            className={`w-full flex items-center justify-between px-3 py-2 text-left rounded-lg text-xs font-bold transition-all text-white`}
-                          >
-                            <span>{sub.label || sub.language}</span>
-                          </button>
-                        ))}
+                      <div className="bg-transparent rounded-xl border border-white/50 p-1 flex flex-col gap-0.5">
+                        {dbSubtitles.length > 0 && [{ id: 'off', label: 'Tắt', language: '' }, ...dbSubtitles].map((sub) => {
+                          const isActive = secondSubtitleStatus === sub.id;
+                          return (
+                            <button
+                              key={sub.id}
+                              // Needs a first subtitle, in another language.
+                              disabled={subtitleStatus === 'off' || sub.id === subtitleStatus}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSecondSubtitleStatus(sub.id);
+                              }}
+                              className={`w-full flex items-center justify-between px-3 py-2 text-left rounded-lg text-xs font-bold text-white transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                                isActive ? 'bg-white/20 shadow-sm' : 'enabled:hover:bg-white/10 border border-transparent'
+                              }`}
+                            >
+                              <span>{sub.label || sub.language}</span>
+                              {isActive && <Check size={14} strokeWidth={3} />}
+                            </button>
+                          );
+                        })}
                         {dbSubtitles.length === 0 && (
                           <div className="w-full text-center py-4 text-xs text-zinc-500 font-bold">
                             {subtitleEpisode ? `Tập ${subtitleEpisode} chưa có phụ đề` : 'Chưa có phụ đề'}

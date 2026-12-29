@@ -61,6 +61,8 @@ export interface BottomControlBarProps {
   setIsSettingsOpen: (open: boolean) => void;
   subtitleStatus: string;
   setSubtitleStatus: (status: string) => void;
+  secondSubtitleStatus: string;
+  setSecondSubtitleStatus: (status: string) => void;
   dbSubtitles: any[];
   subtitleEpisode?: number;
   playbackRate: number;
@@ -98,7 +100,7 @@ export const BottomControlBar = ({
   servers, serverName, onServerSelect, isServerDropdownOpen, setIsServerDropdownOpen,
   videoRef, preservedTimeRef, wasPlayingRef, togglePip,
   isSettingsOpen, setIsSettingsOpen,
-  subtitleStatus, setSubtitleStatus, dbSubtitles, subtitleEpisode, playbackRate, handleSpeedChange, audio, onAudioSelect,
+  subtitleStatus, setSubtitleStatus, secondSubtitleStatus, setSecondSubtitleStatus, dbSubtitles, subtitleEpisode, playbackRate, handleSpeedChange, audio, onAudioSelect,
   isBilingualSidebarOpen, setIsBilingualSidebarOpen, subtitleInputRef, handleLocalSubtitleUpload,
   localSubtitleUrl, subColor, setSubColor,
   subBgOpacity, setSubBgOpacity, subEdge, setSubEdge, subSize, setSubSize,
@@ -313,6 +315,8 @@ export const BottomControlBar = ({
                 setIsSettingsOpen={setIsSettingsOpen}
                 subtitleStatus={subtitleStatus}
                 setSubtitleStatus={setSubtitleStatus}
+                secondSubtitleStatus={secondSubtitleStatus}
+                setSecondSubtitleStatus={setSecondSubtitleStatus}
                 dbSubtitles={dbSubtitles}
                 subtitleEpisode={subtitleEpisode}
                 playbackRate={playbackRate}
