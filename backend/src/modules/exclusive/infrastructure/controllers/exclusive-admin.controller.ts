@@ -7,6 +7,7 @@ import {
   LinkMovieDto,
   ListCmsMoviesDto,
   ListCmsMoviesUseCase,
+  RefreshExclusiveMovieUseCase,
   RemoveExclusiveLinkUseCase,
   TraceLeakUseCase,
   UpdateExclusiveLinkUseCase,
@@ -20,6 +21,7 @@ export class ExclusiveAdminController {
     private readonly listCmsMovies: ListCmsMoviesUseCase,
     private readonly linkMovie: LinkCmsMovieUseCase,
     private readonly updateLink: UpdateExclusiveLinkUseCase,
+    private readonly refreshMovie: RefreshExclusiveMovieUseCase,
     private readonly removeLink: RemoveExclusiveLinkUseCase,
     private readonly traceLeak: TraceLeakUseCase,
   ) {}
@@ -37,6 +39,11 @@ export class ExclusiveAdminController {
   @Post()
   async link(@Body() body: LinkMovieDto, @CurrentUser() { userId }: AuthenticatedUser) {
     return { success: true, data: await this.linkMovie.execute(body, userId) };
+  }
+
+  @Post(':id/refresh')
+  async refresh(@Param('id') id: string) {
+    return { success: true, data: await this.refreshMovie.execute(id) };
   }
 
   @Patch(':id')

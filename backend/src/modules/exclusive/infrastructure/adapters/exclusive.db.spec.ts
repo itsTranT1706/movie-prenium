@@ -12,6 +12,7 @@ import {
   LinkCmsMovieUseCase,
   ListCmsMoviesUseCase,
   PurgePlaybackRecordsUseCase,
+  RefreshExclusiveMovieUseCase,
   RemoveExclusiveLinkUseCase,
   StreamExclusiveUseCase,
   UpdateExclusiveLinkUseCase,
@@ -90,6 +91,7 @@ describe('exclusive movies', () => {
   const records = new PrismaPlaybackRecordRepository(prisma as any);
   const factory = new ExclusiveMovieFactory(links, writer, gemini, qdrant as any, images as any);
   const linkMovie = new LinkCmsMovieUseCase(cms, links, cache, factory);
+  const refresh = new RefreshExclusiveMovieUseCase(cms, links, cache, factory);
   const updateLink = new UpdateExclusiveLinkUseCase(links, cache);
   const removeLink = new RemoveExclusiveLinkUseCase(links, cache);
   const listCmsMovies = new ListCmsMoviesUseCase(cms, links);
@@ -163,6 +165,36 @@ describe('exclusive movies', () => {
       gemini.embedText.mockRejectedValueOnce(new Error('quota'));
       const link = await linkMovie.execute({ cmsMovieId: `${tag}-a` }, 'admin1');
       expect((await prisma.movie.findUnique({ where: { id: link.movieId } }))!.posterUrl).toBeNull();
+    });
+
+    it('brings later changes in the CMS to the movie, which keeps its address', async () => {
+      const link = await linkMovie.execute({ cmsMovieId: `${tag}-a` }, 'admin1');
+      Object.assign(store[`${tag}-a`], {
+        slug: `${tag}-renamed`,
+        name: 'Tên mới',
+        voteAverage: 6.24,
+        trailerUrl: 'https://youtu.be/5wUzpKCAD6k',
+        posterUrl: 'https://cms/assets/1a0ef880-6a4e-4a31-a80d-c15a79230764',
+      });
+      cache.clear.mockClear();
+      await refresh.execute(link.id);
+      expect(await prisma.movie.findUnique({ where: { id: link.movieId } })).toMatchObject({
+        slug: `${tag}-a`,
+        title: 'Tên mới',
+        rating: 6.24,
+        trailerUrl: 'https://youtu.be/5wUzpKCAD6k',
+        posterUrl: `movies/poster/${tag}-a-1a0ef880.webp`,
+        exclusiveOnly: true,
+      });
+      expect(cache.clear).toHaveBeenCalled();
+    });
+
+    it('does not refresh a movie whose details come from KKPhim', async () => {
+      const m = await kk('kk');
+      const link = await linkMovie.execute({ cmsMovieId: `${tag}-a`, movieId: m.id }, 'x');
+      await expect(refresh.execute(link.id)).rejects.toMatchObject({ code: 'NOT_CMS_MOVIE' });
+      expect((await prisma.movie.findUnique({ where: { id: m.id } }))!.title).toBe('kk');
+      await expect(refresh.execute('nope')).rejects.toMatchObject({ code: 'LINK_NOT_FOUND' });
     });
 
     it('links to the movie the admin picked and leaves that movie as it is', async () => {

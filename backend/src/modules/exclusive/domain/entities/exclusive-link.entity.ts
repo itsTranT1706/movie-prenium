@@ -7,6 +7,8 @@ export interface MovieRef {
   posterUrl: string | null;
   year: number | null;
   externalId: string | null;
+  /** Only our CMS has this movie, so the CMS decides its details. */
+  exclusiveOnly: boolean;
 }
 
 /** Ties a movie of our CMS to one of the catalog. */

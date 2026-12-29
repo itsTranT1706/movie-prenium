@@ -39,6 +39,14 @@ export class PrismaMovieCatalogWriter implements MovieCatalogWriterPort {
     return id;
   }
 
+  async updateExclusive(id: string, record: MovieRecord): Promise<boolean> {
+    const { count } = await this.prisma.movie.updateMany({
+      where: { id, exclusiveOnly: true },
+      data: recordToColumns(record),
+    });
+    return count > 0;
+  }
+
   async findUnsynced(limit: number): Promise<{ id: string; slug: string }[]> {
     const rows = await this.prisma.movie.findMany({
       where: { provider: 'kkphim', slug: { not: null }, syncedAt: null },

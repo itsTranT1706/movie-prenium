@@ -9,6 +9,7 @@ export * from './use-cases/get-exclusive-episodes.use-case';
 export * from './use-cases/link-cms-movie.use-case';
 export * from './use-cases/list-cms-movies.use-case';
 export * from './use-cases/purge-playback-records.use-case';
+export * from './use-cases/refresh-exclusive-movie.use-case';
 export * from './use-cases/remove-exclusive-link.use-case';
 export * from './use-cases/stream-exclusive.use-case';
 export * from './use-cases/trace-leak.use-case';
