@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Check, Pen } from 'lucide-react';
 import { PipIcon } from '@/shared/components/icons';
 import type { AudioState } from '../../../lib/audio-tracks';
+import type { SubtitleOption } from '../../../lib/subtitle-choice';
 import { formatServerName } from '@/shared/lib/utils';
 
 interface MobileSettingsMenuProps {
@@ -13,6 +14,10 @@ interface MobileSettingsMenuProps {
   onServerSelect: (id: string) => void;
   playbackRate: number;
   handleSpeedChange: (rate: number) => void;
+  subtitles: SubtitleOption[];
+  subtitleStatus: string;
+  setSubtitleStatus: (status: string) => void;
+  subtitleEpisode?: number;
   audio: AudioState;
   onAudioSelect: (index: number) => void;
   isIOS: boolean;
@@ -31,6 +36,10 @@ export const MobileSettingsMenu = ({
   onServerSelect,
   playbackRate,
   handleSpeedChange,
+  subtitles,
+  subtitleStatus,
+  setSubtitleStatus,
+  subtitleEpisode,
   audio,
   onAudioSelect,
   isIOS,
@@ -60,7 +69,7 @@ export const MobileSettingsMenu = ({
             initial={{ scale: 0.95, y: 20 }}
             animate={{ scale: 1, y: 0 }}
             exit={{ scale: 0.95, y: 20 }}
-            className="bg-zinc-900 border border-white/10 rounded-2xl p-4 sm:p-6 w-full max-w-md shadow-2xl flex flex-col landscape:flex-row gap-4 landscape:max-w-3xl landscape:max-h-[90vh] overflow-y-auto"
+            className="bg-zinc-900 border border-white/10 rounded-2xl p-4 sm:p-6 w-full max-w-md max-h-full shadow-2xl flex flex-col landscape:flex-row gap-4 landscape:max-w-3xl landscape:max-h-[90vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Left Column in Landscape, or Top in Portrait */}
@@ -110,6 +119,37 @@ export const MobileSettingsMenu = ({
 
             {/* Right Column in Landscape, or Bottom in Portrait */}
             <div className="flex-1 flex flex-col gap-4 landscape:border-l landscape:border-white/10 landscape:pl-6 justify-between">
+              {subtitles.length > 0 && (
+                <div className="flex flex-col gap-2">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-zinc-500">
+                    💬 Phụ đề{subtitleEpisode ? ` · Tập ${subtitleEpisode}` : ''}
+                  </span>
+                  <div className="flex flex-col gap-1.5 max-h-[160px] overflow-y-auto pr-2 custom-scrollbar">
+                    {[{ id: 'off', label: 'Tắt' }, ...subtitles].map((sub) => {
+                      const isActive = sub.id === subtitleStatus;
+                      return (
+                        <button
+                          key={sub.id}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSubtitleStatus(sub.id);
+                            setIsSettingsOpen(false);
+                          }}
+                          className={`flex items-center justify-between px-2.5 py-2 rounded-lg text-[10px] font-black transition-all cursor-pointer ${
+                            isActive
+                              ? 'bg-white text-black shadow-lg'
+                              : 'bg-white/5 text-zinc-300 hover:bg-white/10'
+                          }`}
+                        >
+                          <span className="truncate">{sub.label}</span>
+                          {isActive && <Check size={10} strokeWidth={3} className="text-black shrink-0 ml-1" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               {audio.tracks.length > 1 && (
                 <div className="flex flex-col gap-2">
                   <span className="text-[10px] font-black uppercase tracking-wider text-zinc-500">

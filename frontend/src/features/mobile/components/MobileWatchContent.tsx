@@ -6,6 +6,7 @@ import { useParams } from 'next/navigation';
 import { Play, ChevronDown, ChevronUp, Search, X } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
+import { EpisodeCard, hasDetails } from '@/features/watch/components/episode-card';
 
 interface MobileWatchContentProps {
     movie: any;
@@ -40,6 +41,9 @@ export function MobileWatchContent({
         return deduped.sort((a: any, b: any) => Number(a.number) - Number(b.number));
     }, [allEpisodesRaw]);
     
+    const showCards = hasDetails(allEpisodes);
+    const gridClass = showCards ? 'grid grid-cols-2 gap-x-3 gap-y-4' : 'grid grid-cols-3 gap-2 transition-all duration-300';
+
     // Chunk episodes into ranges of CHUNK_SIZE (50) - Memoized to prevent render loop
     const chunks = useMemo(() => {
         const result: any[][] = [];
@@ -126,6 +130,14 @@ export function MobileWatchContent({
         const isActive = selectedSeasonId === currentSeasonId && episode.id === currentEpisodeId;
         const href = `/watch/${watchId}?server=${selectedSeasonId}&episode=${episode.id}`;
         const isLongTieng = episode.title?.toLowerCase().includes('lồng tiếng') || movie.title?.toLowerCase().includes('lồng tiếng');
+
+        if (showCards) {
+            return (
+                <Link key={episode.id} id={isActive ? 'active-episode-item' : undefined} href={href} className="group block">
+                    <EpisodeCard episode={episode} isActive={isActive} fallbackImage={movie.backdropUrl || movie.posterUrl} />
+                </Link>
+            );
+        }
 
         return (
             <Link
@@ -256,12 +268,12 @@ export function MobileWatchContent({
                                     )}
                                 </div>
                             ) : (
-                                <div className="grid grid-cols-3 gap-2 transition-all duration-300">
+                                <div className={gridClass}>
                                     {filteredEpisodes.map(renderEpisodeCard)}
                                 </div>
                             )
                         ) : (
-                            <div className="grid grid-cols-3 gap-2 transition-all duration-300">
+                            <div className={gridClass}>
                                 {currentChunk.map(renderEpisodeCard)}
                             </div>
                         )}

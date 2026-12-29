@@ -5,6 +5,7 @@ import { Heart, Bell, Users, Pen, Loader2, Flag } from 'lucide-react';
 import { toast } from 'sonner';
 import { MobileWatchPlayer } from './MobileWatchPlayer';
 import type { ExclusiveSource } from '@/features/watch/lib/play-exclusive';
+import type { SubtitleOption } from '@/features/watch/lib/subtitle-choice';
 import { MobileWatchContent } from './MobileWatchContent';
 import { NavigationLink, ExpandableText } from '@/shared/components/ui';
 import { useFavorite } from '@/shared/hooks/use-favorite';
@@ -23,6 +24,7 @@ interface MobileWatchLayoutProps {
     m3u8Url?: string;
     exclusive?: ExclusiveSource;
     embedUrl?: string;
+    dbSubtitles?: SubtitleOption[];
 }
 
 export function MobileWatchLayout({
@@ -35,6 +37,7 @@ export function MobileWatchLayout({
     m3u8Url,
     exclusive,
     embedUrl,
+    dbSubtitles,
 }: MobileWatchLayoutProps) {
     // Standard useFavorite hook integration to control Favorites and Notification Bell
     const {
@@ -75,6 +78,8 @@ export function MobileWatchLayout({
                 title={movie.title}
                 posterUrl={movie.backdropUrl || movie.posterUrl}
                 movieId={movie.id}
+                mediaType={movie.mediaType}
+                dbSubtitles={dbSubtitles}
                 seasons={seasons}
                 currentServerId={currentServerId}
                 currentEpisodeId={currentEpisodeId}

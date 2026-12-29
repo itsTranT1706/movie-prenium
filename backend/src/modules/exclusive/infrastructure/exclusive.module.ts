@@ -3,6 +3,7 @@ import { ImageModule } from '@/modules/image/infrastructure/image.module';
 import { MovieModule } from '@/modules/movie/infrastructure/movie.module';
 import {
   DownloadExclusiveUseCase,
+  EpisodePictureService,
   ExclusiveMovieFactory,
   ExclusiveSourceService,
   GetExclusiveEpisodesUseCase,
@@ -39,6 +40,7 @@ import { PurgePlaybackRecordsJob } from './jobs/purge-playback-records.job';
     RemoveExclusiveLinkUseCase,
     TraceLeakUseCase,
     PurgePlaybackRecordsUseCase,
+    EpisodePictureService,
     ExclusiveMovieFactory,
     ExclusiveSourceService,
     WatermarkService,

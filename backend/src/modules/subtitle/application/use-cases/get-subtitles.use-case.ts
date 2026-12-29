@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { MOVIE_LOCATOR, MovieLocatorPort } from '@/modules/movie/domain';
-import { Subtitle, SUBTITLE_REPOSITORY, SubtitleRepositoryPort } from '../../domain';
+import { onePerLanguage, Subtitle, SUBTITLE_REPOSITORY, SubtitleRepositoryPort } from '../../domain';
 
 @Injectable()
 export class GetSubtitlesUseCase {
@@ -9,10 +9,10 @@ export class GetSubtitlesUseCase {
     @Inject(MOVIE_LOCATOR) private readonly movies: MovieLocatorPort,
   ) {}
 
-  /** Without an episode those of a film or of the first episode. */
+  /** One for each language, for a viewer to choose from. Without an episode those of a film or of the first episode. */
   async execute(movieId: string, episodeNumber?: number): Promise<Subtitle[]> {
     const movie = await this.movies.find(movieId);
-    return movie ? this.subtitles.findByEpisode(movie.id, episodeNumber || null) : [];
+    return movie ? onePerLanguage(await this.subtitles.findByEpisode(movie.id, episodeNumber || null)) : [];
   }
 
   async ofEveryEpisode(movieId: string): Promise<Subtitle[]> {

@@ -94,7 +94,11 @@ export function WatchPageClient({
 
     // Fetch subtitles when movie or episode changes
     useEffect(() => {
+        if (!movie?.id) return;
+        let isCurrent = true;
         const fetchSubtitles = async () => {
+            // Those of the previous episode must not stay in the menu.
+            setDbSubtitles([]);
             try {
                 let url = `/subtitles/${movie.id}`;
                 if (movie.mediaType !== 'movie' && episodeNumber) {
@@ -103,14 +107,13 @@ export function WatchPageClient({
                 const response = await apiClient.get(url);
 
                 const data = (response as any)?.data || response;
-                setDbSubtitles(Array.isArray(data) ? data : []);
+                if (isCurrent) setDbSubtitles(Array.isArray(data) ? data : []);
             } catch (error) {
                 console.error('Failed to fetch subtitles:', error);
             }
         };
-        if (movie?.id) {
-            fetchSubtitles();
-        }
+        fetchSubtitles();
+        return () => { isCurrent = false; };
     }, [movie?.id, episodeNumber, movie?.mediaType]);
 
     const episodeName = currentEpisode
@@ -272,6 +275,7 @@ export function WatchPageClient({
                         m3u8Url={m3u8Url}
                         exclusive={exclusive}
                         embedUrl={embedUrl}
+                        dbSubtitles={dbSubtitles}
                     />
                 </div>
             )}
@@ -352,6 +356,7 @@ export function WatchPageClient({
                                     seasons={seasons}
                                     currentSeasonId={activeServerId}
                                     currentEpisodeId={activeEpisodeId}
+                                    backdropUrl={movie.backdropUrl || movie.posterUrl}
                                     onEpisodeSelect={handleEpisodeSelect}
                                     onSeasonSelect={(sId) => {
                                         const newSeason = seasons.find(s => s.id === sId);

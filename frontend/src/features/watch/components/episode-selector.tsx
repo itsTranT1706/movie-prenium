@@ -8,11 +8,14 @@ import { Play, AudioLines, ChevronDown, Server, Search, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { formatServerName } from '@/shared/lib/utils';
 import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
+import { EpisodeCard, hasDetails } from './episode-card';
 
 interface Episode {
     id: string;
     number: number;
     title?: string;
+    name?: string;
+    thumbnail?: string;
 }
 
 interface Season {
@@ -75,6 +78,11 @@ export function EpisodeSelector({
         });
         return deduped.sort((a: any, b: any) => Number(a.number) - Number(b.number));
     }, [rawEpisodes]);
+
+    const showCards = hasDetails(episodes);
+    const gridClass = showCards
+        ? 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5 gap-4'
+        : 'grid grid-cols-2 sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-5 xl:grid-cols-7 2xl:grid-cols-8 gap-2';
 
     const CHUNK_SIZE = 50;
 
@@ -319,7 +327,7 @@ export function EpisodeSelector({
                         )}
                     </div>
                 ) : (
-                    <div className="grid grid-cols-2 sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-5 xl:grid-cols-7 2xl:grid-cols-8 gap-2">
+                    <div className={gridClass}>
                         {filteredEpisodes.map((episode) => {
                             const isActive = selectedSeasonId === currentSeasonId && episode.id === currentEpisodeId;
                             const href = `/watch/${watchId}?server=${selectedSeasonId}&episode=${episode.id}`;
@@ -328,7 +336,7 @@ export function EpisodeSelector({
                                 <NavigationLink
                                     key={episode.id}
                                     href={href}
-                                    className={`
+                                    className={showCards ? 'group block' : `
                                         flex items-center justify-center gap-2 px-4 py-2.5 rounded text-xs font-bold uppercase tracking-wider transition-all
                                         ${isActive
                                             ? 'bg-white text-black shadow-xl shadow-white/5'
@@ -336,8 +344,14 @@ export function EpisodeSelector({
                                         }
                                     `}
                                 >
-                                    {!isActive && <Play className="w-2.5 h-2.5 fill-current opacity-50" />}
-                                    <span>Tập {episode.number}</span>
+                                    {showCards ? (
+                                        <EpisodeCard episode={episode} isActive={isActive} fallbackImage={backdropUrl} />
+                                    ) : (
+                                        <>
+                                            {!isActive && <Play className="w-2.5 h-2.5 fill-current opacity-50" />}
+                                            <span>Tập {episode.number}</span>
+                                        </>
+                                    )}
                                 </NavigationLink>
                             );
                         })}
@@ -373,7 +387,7 @@ export function EpisodeSelector({
                     )}
 
                     {/* Episode Grid */}
-                    <div className="grid grid-cols-2 sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-5 xl:grid-cols-7 2xl:grid-cols-8 gap-2">
+                    <div className={gridClass}>
                         {(chunks[selectedChunkIndex] || episodes).map((episode) => {
                             const isActive = selectedSeasonId === currentSeasonId && episode.id === currentEpisodeId;
                             const href = `/watch/${watchId}?server=${selectedSeasonId}&episode=${episode.id}`;
@@ -382,7 +396,7 @@ export function EpisodeSelector({
                                 <NavigationLink
                                     key={episode.id}
                                     href={href}
-                                    className={`
+                                    className={showCards ? 'group block' : `
                                         flex items-center justify-center gap-2 px-4 py-2.5 rounded text-xs font-bold uppercase tracking-wider transition-all
                                         ${isActive
                                             ? 'bg-white text-black shadow-xl shadow-white/5'
@@ -390,8 +404,14 @@ export function EpisodeSelector({
                                         }
                                     `}
                                 >
-                                    {!isActive && <Play className="w-2.5 h-2.5 fill-current opacity-50" />}
-                                    <span>Tập {episode.number}</span>
+                                    {showCards ? (
+                                        <EpisodeCard episode={episode} isActive={isActive} fallbackImage={backdropUrl} />
+                                    ) : (
+                                        <>
+                                            {!isActive && <Play className="w-2.5 h-2.5 fill-current opacity-50" />}
+                                            <span>Tập {episode.number}</span>
+                                        </>
+                                    )}
                                 </NavigationLink>
                             );
                         })}

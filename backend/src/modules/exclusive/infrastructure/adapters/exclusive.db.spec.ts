@@ -5,6 +5,7 @@ import { PrismaMovieCatalogReader } from '@/modules/movie/infrastructure/adapter
 import { PrismaMovieCatalogWriter } from '@/modules/movie/infrastructure/adapters/prisma-movie-catalog.writer';
 import {
   DownloadExclusiveUseCase,
+  EpisodePictureService,
   ExclusiveMovieFactory,
   ExclusiveSourceService,
   GetExclusiveEpisodesUseCase,
@@ -97,7 +98,7 @@ describe('exclusive movies', () => {
     new WatermarkService(new PrismaWatermarkRepository(prisma as any), { get: () => secret } as any);
   const stream = new StreamExclusiveUseCase(cms, records, sources, watermark('secret'));
   const download = new DownloadExclusiveUseCase(cms, records, sources, watermark('secret'));
-  const episodesOf = new GetExclusiveEpisodesUseCase(sources);
+  const episodesOf = new GetExclusiveEpisodesUseCase(sources, new EpisodePictureService(images as any));
   let userId: string;
 
   const kk = (slug: string, over = {}) =>

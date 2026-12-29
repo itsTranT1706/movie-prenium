@@ -131,6 +131,7 @@ export function HlsVideoPlayer({
 
   const { user, isAuthenticated } = useAuth();
   const activeEpisode = episodes?.find((ep) => ep.id === episodeId);
+  const subtitleEpisode = mediaType === 'movie' ? undefined : activeEpisode?.number;
   const episodeNumber = activeEpisode ? activeEpisode.number : undefined;
 
   const progressKey = `phephim_progress_${movieId}_ep${episodeNumber || '1'}`;
@@ -335,6 +336,7 @@ export function HlsVideoPlayer({
     subtitleInputRef,
     handleLocalSubtitleUpload
   } = useSubtitleState({
+    episodeId,
     movieTime: getMovieTime(currentTime),
     isAdActive,
     dbSubtitles,
@@ -668,6 +670,7 @@ export function HlsVideoPlayer({
             subtitleStatus={subtitleStatus}
             setSubtitleStatus={setSubtitleStatus}
             dbSubtitles={dbSubtitles}
+            subtitleEpisode={subtitleEpisode}
             playbackRate={playbackRate}
             handleSpeedChange={handleSpeedChange}
             audio={audio}
@@ -786,6 +789,10 @@ export function HlsVideoPlayer({
         }}
         playbackRate={playbackRate}
         handleSpeedChange={handleSpeedChange}
+        subtitles={dbSubtitles}
+        subtitleStatus={subtitleStatus}
+        setSubtitleStatus={setSubtitleStatus}
+        subtitleEpisode={subtitleEpisode}
         audio={audio}
         onAudioSelect={handleAudioSelect}
         isIOS={isIOS}
@@ -801,7 +808,8 @@ export function HlsVideoPlayer({
     {isMobile ? (
       isBilingualSidebarOpen && (
         <div className="bg-black/80 backdrop-blur-xl border-t border-white/5 w-full h-[60vh] flex-shrink-0 overflow-hidden">
-          <BilingualTimelineSidebar 
+          <BilingualTimelineSidebar
+            key={episodeId}
             isOpen={true} 
             onClose={() => setIsBilingualSidebarOpen(false)} 
             currentTime={currentTime} 
@@ -813,7 +821,8 @@ export function HlsVideoPlayer({
         </div>
       )
     ) : (
-      <BilingualTimelineSidebar 
+      <BilingualTimelineSidebar
+        key={episodeId}
         isOpen={isBilingualSidebarOpen} 
         onClose={() => setIsBilingualSidebarOpen(false)} 
         currentTime={currentTime} 
