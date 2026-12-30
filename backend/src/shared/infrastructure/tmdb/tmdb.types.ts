@@ -57,6 +57,18 @@ export interface TmdbCastMember {
   order: number;
 }
 
+export interface TmdbCrewMember {
+  id: number;
+  name: string;
+  original_name: string;
+  job: string;
+}
+
+export interface TmdbCredits {
+  cast: TmdbCastMember[];
+  crew: TmdbCrewMember[];
+}
+
 /** An entry of a person's filmography: a film has `title`, a show has `name`. */
 export type TmdbCredit = TmdbTitle &
   (

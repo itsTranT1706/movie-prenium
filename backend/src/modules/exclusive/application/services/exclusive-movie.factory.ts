@@ -2,13 +2,17 @@ import { ConflictException, Inject, Injectable, Logger } from '@nestjs/common';
 import { ImageService } from '@/modules/image/application';
 import {
   MOVIE_CATALOG_WRITER,
+  MOVIE_ENRICHER,
   MOVIE_VECTORS,
   MovieCatalogWriterPort,
+  MovieCredits,
+  MovieEnricherPort,
   MovieRecord,
   MovieVectorsPort,
   TEXT_EMBEDDER,
   TextEmbedderPort,
 } from '@/modules/movie/domain';
+import { rehostCastPhotos } from '@/modules/movie/application';
 import { ImageKind, managedKindOf } from '@/shared/utils/image-path';
 import { CmsMovie, EXCLUSIVE_LINK_REPOSITORY, ExclusiveLinkRepositoryPort } from '../../domain';
 
@@ -24,6 +28,7 @@ export class ExclusiveMovieFactory {
     @Inject(MOVIE_CATALOG_WRITER) private readonly catalog: MovieCatalogWriterPort,
     @Inject(TEXT_EMBEDDER) private readonly embedder: TextEmbedderPort,
     @Inject(MOVIE_VECTORS) private readonly vectors: MovieVectorsPort,
+    @Inject(MOVIE_ENRICHER) private readonly enricher: MovieEnricherPort,
     private readonly images: ImageService,
   ) {}
 
@@ -57,12 +62,13 @@ export class ExclusiveMovieFactory {
   }
 
   private async recordOf(movie: CmsMovie, slug: string): Promise<MovieRecord> {
-    const [posterUrl, backdropUrl, logoUrl] = await Promise.all([
+    const isSeries = movie.tmdbType ? movie.tmdbType === 'tv' : !!movie.type && movie.type !== 'single';
+    const [posterUrl, backdropUrl, logoUrl, { cast, directors }] = await Promise.all([
       this.copyImage(movie.posterUrl, slug, 'poster'),
       this.copyImage(movie.backdropUrl, slug, 'backdrop'),
       this.copyImage(movie.logoUrl, slug, 'logo'),
+      this.creditsOf(movie, isSeries ? 'tv' : 'movie'),
     ]);
-    const isSeries = movie.tmdbType ? movie.tmdbType === 'tv' : !!movie.type && movie.type !== 'single';
     return {
       slug,
       title: movie.name,
@@ -81,14 +87,26 @@ export class ExclusiveMovieFactory {
       trailerUrl: /^https?:\/\//i.test(movie.trailerUrl ?? '') ? movie.trailerUrl! : undefined,
       genres: movie.genres,
       countries: movie.countries,
-      castNames: [],
-      directors: [],
-      cast: [],
+      castNames: cast.map((member) => member.actorName ?? member.name),
+      directors,
+      cast,
       backdrops: [],
       posters: [],
       episodeCurrent: isSeries ? `Tập ${movie.hostedEpisodes}` : 'Full',
       provider: 'cms',
     };
+  }
+
+  /** Cast and directors come from TMDB, as for the rest of the catalog. A movie without them is still worth having. */
+  private async creditsOf(movie: CmsMovie, mediaType: 'movie' | 'tv'): Promise<MovieCredits> {
+    if (!movie.tmdbId) return { cast: [], directors: [] };
+    try {
+      const credits = await this.enricher.credits(movie.tmdbId, mediaType, movie.seasonNumber ?? undefined);
+      return { ...credits, cast: await rehostCastPhotos(this.images, credits.cast) };
+    } catch (error) {
+      this.logger.warn(`No credits for ${movie.slug}: ${(error as Error).message}`);
+      return { cast: [], directors: [] };
+    }
   }
 
   /** Our own copy of a CMS picture. Never the CMS address itself: that one changes and may be off. */

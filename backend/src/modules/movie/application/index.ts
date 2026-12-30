@@ -1,6 +1,7 @@
 export * from './dto/movie-query.dto';
 export * from './dto/sync-actors.dto';
 export * from './services/actor-sync.service';
+export * from './services/cast-photos';
 export * from './services/movie-ingest.service';
 export * from './services/search-query.guard';
 export * from './use-cases/get-actor-profile.use-case';

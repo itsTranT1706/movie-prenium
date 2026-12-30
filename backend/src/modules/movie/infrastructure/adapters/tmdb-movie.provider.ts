@@ -9,6 +9,7 @@ import {
   TmdbMovie,
   TmdbShow,
 } from '@/shared/infrastructure/tmdb';
+import { isLatin } from '@/shared/utils/is-latin';
 import { ActorProfile, Movie, MovieCastMember, MovieCollection, MovieMetadataPort, MovieProps } from '../../domain';
 
 const NO_IMAGES: TmdbImages = { backdrops: [], logos: [], posters: [] };
@@ -39,7 +40,7 @@ export class TMDBMovieProvider implements MovieMetadataPort {
 
   getMovieCast(id: string, type: 'movie' | 'tv' = 'movie'): Promise<MovieCastMember[]> {
     return this.orElse([], async () =>
-      (await this.client.getCast(type, id)).map(
+      (await this.client.getCredits(type, id)).cast.map(
         (member) =>
           new MovieCastMember({
             id: member.id,
@@ -51,6 +52,15 @@ export class TMDBMovieProvider implements MovieMetadataPort {
           }),
       ),
     );
+  }
+
+  getDirectors(id: string, type: 'movie' | 'tv', season = 1): Promise<string[]> {
+    return this.orElse([], async () => {
+      const crew =
+        type === 'tv' ? await this.client.getSeasonCrew(id, season) : (await this.client.getCredits(type, id)).crew;
+      const directors = crew.filter((member) => member.job === 'Director');
+      return [...new Set(directors.map(({ name, original_name }) => (isLatin(name) ? name : original_name || name)))];
+    });
   }
 
   getMoviesByActor(actorId: string): Promise<Movie[]> {

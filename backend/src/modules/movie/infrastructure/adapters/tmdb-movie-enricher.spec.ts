@@ -23,6 +23,7 @@ const mk = (o: { details?: any; cast?: any[]; person?: any } = {}) => {
     getMovieDetails: jest.fn(async () => ('details' in o ? o.details : details)),
     getTVShowDetails: jest.fn(async () => ('details' in o ? o.details : details)),
     getMovieCast: jest.fn(async () => o.cast ?? castOf(2)),
+    getDirectors: jest.fn(async () => ['Denis Villeneuve']),
   };
   const client: any = { getPersonDetails: jest.fn(async () => o.person ?? null) };
   return { enr: new TmdbMovieEnricher(tmdb, client), tmdb, client };
@@ -102,5 +103,17 @@ describe('TmdbMovieEnricher.enrich', () => {
     const r = await mk({ details: null }).enr.enrich('55', 'movie');
     expect(r!.cast).toHaveLength(2);
     expect(r!.rating).toBeUndefined();
+  });
+});
+
+describe('TmdbMovieEnricher.credits', () => {
+  it('gives the top cast and the directors without asking for the rest', async () => {
+    const { enr, tmdb } = mk({ cast: castOf(30) });
+    const { cast, directors } = await enr.credits('55', 'tv', 2);
+    expect(cast).toHaveLength(20);
+    expect(cast[0]).toMatchObject({ id: 1, actorName: 'Tom' });
+    expect(directors).toEqual(['Denis Villeneuve']);
+    expect(tmdb.getDirectors).toHaveBeenCalledWith('55', 'tv', 2);
+    expect(tmdb.getTVShowDetails).not.toHaveBeenCalled();
   });
 });

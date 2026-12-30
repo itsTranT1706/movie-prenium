@@ -1,9 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { TMDBConfigService } from './tmdb.config';
 import type {
-  TmdbCastMember,
   TmdbCollection,
   TmdbCredit,
+  TmdbCredits,
+  TmdbCrewMember,
   TmdbImages,
   TmdbMovie,
   TmdbPage,
@@ -55,8 +56,14 @@ export class TMDBApiClient {
     return this.get(`/${type}/${id}/images`, { include_image_language: 'en,vi,null' });
   }
 
-  async getCast(type: MediaType, id: Id): Promise<TmdbCastMember[]> {
-    return (await this.get<{ cast: TmdbCastMember[] }>(`/${type}/${id}/credits`)).cast;
+  getCredits(type: MediaType, id: Id): Promise<TmdbCredits> {
+    return this.get(`/${type}/${id}/credits`);
+  }
+
+  /** The crew of every episode of a season. TMDB credits the directors of a show there, not on the show. */
+  async getSeasonCrew(id: Id, season: number): Promise<TmdbCrewMember[]> {
+    const { episodes } = await this.get<{ episodes?: { crew?: TmdbCrewMember[] }[] }>(`/tv/${id}/season/${season}`);
+    return (episodes ?? []).flatMap((episode) => episode.crew ?? []);
   }
 
   /** Address of the trailer on YouTube, an official one first. No language: most trailers exist in English only. */

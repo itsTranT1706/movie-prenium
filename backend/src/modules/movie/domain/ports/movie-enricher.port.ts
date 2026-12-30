@@ -18,9 +18,17 @@ export interface EnrichOptions {
   withCast?: boolean;
 }
 
+/** Who made a movie. Photo links of the cast are EXTERNAL, as in [Enrichment]. */
+export interface MovieCredits {
+  cast: CastMember[];
+  directors: string[];
+}
+
 export interface MovieEnricherPort {
   /** Null when the provider has nothing or fails. */
   enrich(tmdbId: string, mediaType: 'movie' | 'tv', options?: EnrichOptions): Promise<Enrichment | null>;
+  /** Empty lists when the provider has nothing or fails. */
+  credits(tmdbId: string, mediaType: 'movie' | 'tv', season?: number): Promise<MovieCredits>;
 }
 
 export const MOVIE_ENRICHER = Symbol('MOVIE_ENRICHER');
