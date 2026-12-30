@@ -120,6 +120,7 @@ import { QdrantService } from './adapters/qdrant.service';
   exports: [
     MOVIE_CATALOG_READER,
     MOVIE_CATALOG_WRITER,
+    MOVIE_ENRICHER,
     MOVIE_METADATA,
     LEADERBOARDS,
     MOVIE_LOCATOR,

@@ -3,9 +3,7 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import { ImageService } from '@/modules/image/application';
 import { MOVIE_SAVED, MovieSavedEvent } from '@/shared/domain/events/movie.events';
 import { managedKindOf, sanitizeLogoPath } from '@/shared/utils/image-path';
-import { mapWithConcurrency } from '@/shared/utils/map-with-concurrency';
 import {
-  CastMember,
   Enrichment,
   MOVIE_CATALOG_WRITER,
   MOVIE_ENRICHER,
@@ -17,14 +15,12 @@ import {
   mergeMovieRecord,
   MovieIngestPort,
 } from '../../domain';
+import { rehostCastPhotos } from './cast-photos';
 
 export interface IngestResult {
   id: string;
   created: boolean;
 }
-
-/** Max concurrent actor photo re-hosts. */
-const PHOTO_CONCURRENCY = 4;
 
 /**
  * The pipeline that fills the catalog. For one slug it asks the source for the full detail, re-hosts the pictures on our
@@ -87,12 +83,7 @@ export class MovieIngestService implements MovieIngestPort {
     const logo = e.logo
       ? await this.images.processExternalImageUrl(sanitizeLogoPath(e.logo), slug, 'logo').catch(() => null)
       : null;
-    const cast: CastMember[] = withCast
-      ? await mapWithConcurrency(e.cast, PHOTO_CONCURRENCY, async (m) => {
-          const photo = await this.images.rehostActorPhoto(m.id, m.profileUrl).catch(() => null);
-          return { ...m, profileUrl: typeof photo === 'string' && !photo.includes('tmdb.org') ? photo : null };
-        })
-      : [];
+    const cast = withCast ? await rehostCastPhotos(this.images, e.cast) : [];
     return { ...e, logo: typeof logo === 'string' && managedKindOf(logo) === 'logo' ? logo : undefined, cast };
   }
 

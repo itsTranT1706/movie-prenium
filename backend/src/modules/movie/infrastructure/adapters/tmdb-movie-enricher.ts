@@ -8,6 +8,7 @@ import {
   EnrichOptions,
   MOVIE_METADATA,
   MovieCastMember,
+  MovieCredits,
   MovieEnricherPort,
   MovieMetadataPort,
 } from '../../domain';
@@ -49,6 +50,14 @@ export class TmdbMovieEnricher implements MovieEnricherPort {
       this.logger.warn(`TMDB enrichment failed for ${tmdbId}: ${(e as Error).message}`);
       return null;
     }
+  }
+
+  async credits(tmdbId: string, mediaType: 'movie' | 'tv', season?: number): Promise<MovieCredits> {
+    const [cast, directors] = await Promise.all([
+      this.tmdb.getMovieCast(tmdbId, mediaType).then((all) => this.buildCast(all.slice(0, TOP_CAST))),
+      this.tmdb.getDirectors(tmdbId, mediaType, season),
+    ]);
+    return { cast, directors };
   }
 
   private async buildCast(top: MovieCastMember[]): Promise<CastMember[]> {

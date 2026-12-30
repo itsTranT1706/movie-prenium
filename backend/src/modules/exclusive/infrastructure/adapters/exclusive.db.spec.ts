@@ -83,13 +83,25 @@ describe('exclusive movies', () => {
   };
   const images = {
     processExternalImageUrl: jest.fn(async (_: string, slug: string, kind: string) => `movies/${kind}/${slug}.webp`),
+    rehostActorPhoto: jest.fn(async (id: number) => `actors/${id}.webp`),
   };
+  const paul = {
+    id: Date.now(),
+    name: 'Timothée Chalamet',
+    originalName: 'Timothée Chalamet',
+    character: 'Paul',
+    profileUrl: 'https://image.tmdb.org/t/p/w500/p.jpg',
+    order: 0,
+    actorName: 'Timothée Chalamet',
+  };
+  const credits = jest.fn(async () => ({ cast: [paul], directors: ['Denis Villeneuve'] }));
+  const enricher = { enrich: jest.fn(), credits };
   const cache = { clear: jest.fn(async () => undefined) };
   const gemini = { embedText: jest.fn(async () => [0.1]) };
   const qdrant = { upsertPoints: jest.fn(async () => undefined) };
   const links = new PrismaExclusiveLinkRepository(prisma as any);
   const records = new PrismaPlaybackRecordRepository(prisma as any);
-  const factory = new ExclusiveMovieFactory(links, writer, gemini, qdrant as any, images as any);
+  const factory = new ExclusiveMovieFactory(links, writer, gemini, qdrant as any, enricher, images as any);
   const linkMovie = new LinkCmsMovieUseCase(cms, links, cache, factory);
   const refresh = new RefreshExclusiveMovieUseCase(cms, links, cache, factory);
   const updateLink = new UpdateExclusiveLinkUseCase(links, cache);
@@ -156,6 +168,7 @@ describe('exclusive movies', () => {
       expect(movie!.syncedAt).not.toBeNull();
       expect(link).toMatchObject({ isActive: true, linkedBy: 'admin1' });
       expect(cache.clear).toHaveBeenCalled();
+      expect(enricher.credits).not.toHaveBeenCalled(); // it has no TMDB id
       await new Promise((r) => setTimeout(r, 20));
       expect(qdrant.upsertPoints).toHaveBeenCalledWith([{ id: link.movieId, vector: [0.1] }]);
     });
@@ -165,6 +178,29 @@ describe('exclusive movies', () => {
       gemini.embedText.mockRejectedValueOnce(new Error('quota'));
       const link = await linkMovie.execute({ cmsMovieId: `${tag}-a` }, 'admin1');
       expect((await prisma.movie.findUnique({ where: { id: link.movieId } }))!.posterUrl).toBeNull();
+    });
+
+    it('takes the cast and directors from TMDB, with a page for each actor, and keeps them when TMDB fails', async () => {
+      Object.assign(store[`${tag}-a`], { tmdbId: `${paul.id}1`, tmdbType: 'tv', seasonNumber: 2 });
+      const link = await linkMovie.execute({ cmsMovieId: `${tag}-a` }, 'admin1');
+      expect(enricher.credits).toHaveBeenCalledWith(`${paul.id}1`, 'tv', 2);
+      const stored = () =>
+        prisma.movie.findUnique({
+          where: { id: link.movieId },
+          select: { castNames: true, directors: true, castDetails: true, actors: { select: { externalId: true } } },
+        });
+      const { actorName: _, ...member } = paul;
+      const expected = {
+        castNames: ['Timothée Chalamet'],
+        directors: ['Denis Villeneuve'],
+        castDetails: [{ ...member, profileUrl: `actors/${paul.id}.webp` }],
+        actors: [{ externalId: String(paul.id) }],
+      };
+      expect(await stored()).toEqual(expected);
+      enricher.credits.mockRejectedValueOnce(new Error('TMDB is down'));
+      await refresh.execute(link.id);
+      expect(await stored()).toEqual(expected);
+      await prisma.actor.deleteMany({ where: { externalId: String(paul.id) } });
     });
 
     it('brings later changes in the CMS to the movie, which keeps its address', async () => {

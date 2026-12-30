@@ -36,14 +36,18 @@ export class PrismaMovieCatalogWriter implements MovieCatalogWriterPort {
   async createExclusive(record: MovieRecord): Promise<string> {
     const id = randomUUID();
     await this.prisma.movie.create({ data: { id, ...recordToColumns(record), exclusiveOnly: true } });
+    await this.linkActors(id, record.cast);
     return id;
   }
 
   async updateExclusive(id: string, record: MovieRecord): Promise<boolean> {
+    const { castNames, directors, ...columns } = recordToColumns(record);
     const { count } = await this.prisma.movie.updateMany({
       where: { id, exclusiveOnly: true },
-      data: recordToColumns(record),
+      // No names means they could not be looked up this time: keep the ones we have.
+      data: { ...columns, ...(castNames.length ? { castNames } : {}), ...(directors.length ? { directors } : {}) },
     });
+    if (count) await this.linkActors(id, record.cast);
     return count > 0;
   }
 
