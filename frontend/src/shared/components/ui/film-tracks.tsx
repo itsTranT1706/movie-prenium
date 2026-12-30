@@ -28,16 +28,23 @@ function Tracks({ icon: Icon, summary, labels }: { icon: LucideIcon; summary: st
     );
 }
 
+interface Subtitle {
+    label?: string;
+    language?: string;
+}
+
 /** The languages a movie we host can be heard and read in. */
 export function FilmTracks({ movieId, isSeries, audio = [], className = '' }: { movieId: string; isSeries: boolean; audio?: string[]; className?: string }) {
     const [subtitles, setSubtitles] = useState<string[]>([]);
 
     useEffect(() => {
         let left = false;
-        apiClient.get<{ label?: string; language?: string }[]>(`/subtitles/${movieId}${isSeries ? '?episodeNumber=1' : ''}`)
+        apiClient.get<Subtitle[]>(`/subtitles/${movieId}${isSeries ? '?episodeNumber=1' : ''}`)
             .then((answer) => {
-                if (left || !Array.isArray(answer.data)) return;
-                setSubtitles([...new Set(answer.data.flatMap((s) => s.label || s.language || []))]);
+                // This route answers with the bare list, not inside `data` as the others do.
+                const list: unknown = Array.isArray(answer) ? answer : answer.data;
+                if (left || !Array.isArray(list)) return;
+                setSubtitles([...new Set((list as Subtitle[]).flatMap((s) => s.label || s.language || []))]);
             })
             .catch(() => undefined); // The page is complete without them.
         return () => { left = true; };
