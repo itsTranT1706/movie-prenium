@@ -1,4 +1,4 @@
-import { BaseEntity } from '@/shared/domain';
+import { BaseEntity, FilmInfo } from '@/shared/domain';
 
 export interface MovieProps {
   externalId?: string;
@@ -32,6 +32,8 @@ export interface MovieProps {
   isBilingual?: boolean;
   /** We host this movie ourselves ("Đặc quyền"). */
   isExclusive?: boolean;
+  /** Only movies we host have it. */
+  info?: FilmInfo;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -157,6 +159,10 @@ export class Movie extends BaseEntity<string> {
 
   get isExclusive(): boolean {
     return this.props.isExclusive ?? false;
+  }
+
+  get info(): FilmInfo | undefined {
+    return this.props.info;
   }
 
   public getProps(): MovieProps {

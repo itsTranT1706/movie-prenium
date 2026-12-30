@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import type { FilmInfo } from '@/shared/lib/film-info';
 import {
     HoverPreviewCard,
     Carousel,
@@ -27,6 +28,8 @@ interface Top10Movie {
     posterUrl: string;
     backdropUrl?: string;
     ageRating?: string;
+    isExclusive?: boolean;
+    info?: FilmInfo;
     year: number;
     duration?: string;
     quality?: string;

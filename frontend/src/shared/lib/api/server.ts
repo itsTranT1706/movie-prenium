@@ -6,6 +6,7 @@ import { parseWatchUrlId } from '@/shared/lib/utils/movie-url';
 import { CuratedMovie } from '@/types';
 import type { ExclusiveEpisode, ExclusiveEpisodes } from '@/features/watch/lib/exclusive-sources';
 import { getServerSession } from '@/shared/lib/auth/get-server-session';
+import type { FilmInfo } from '@/shared/lib/film-info';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
 const API_PREFIX = '/api/v1';
@@ -48,6 +49,7 @@ interface Movie {
     provider?: string;
     subtitle?: string;
     isExclusive?: boolean;
+    info?: FilmInfo;
 }
 
 interface TopBanner {

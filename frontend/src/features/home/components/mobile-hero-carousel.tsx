@@ -7,6 +7,8 @@ import { cn } from '@/shared/lib/utils';
 import { NavigationLink } from '@/shared/components/ui';
 import { optimizeImageUrl } from '@/shared/lib/utils/image-utils';
 import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
+import { bannerScore, type FilmInfo } from '@/shared/lib/film-info';
+import { ScoreName } from '@/shared/components/ui/score-name';
 
 interface FeaturedMovie {
     id: string;
@@ -16,6 +18,8 @@ interface FeaturedMovie {
     posterUrl: string;
     backdropUrl: string; // Used for background blur
     rating: number;
+    isExclusive?: boolean;
+    info?: FilmInfo;
     year: number | string;
     quality: string;
     duration?: string;
@@ -108,6 +112,7 @@ export function MobileHeroCarousel({ movies }: MobileHeroCarouselProps) {
     };
 
     const activeMovie = displayMovies[activeIndex];
+    const score = activeMovie && bannerScore(activeMovie);
 
     if (!activeMovie) return null;
 
@@ -210,9 +215,11 @@ export function MobileHeroCarousel({ movies }: MobileHeroCarouselProps) {
 
                     {/* Metadata Tags */}
                     <div className="carousel-metadata flex flex-wrap items-center justify-center gap-2 mb-5">
-                        <span className="px-2 py-0.5 border border-white/20 rounded text-white font-black text-[9px] bg-white/5 uppercase tracking-wider">
-                            IMDb {activeMovie.rating}
-                        </span>
+                        {score && (
+                            <span className="px-2 py-0.5 border border-white/20 rounded text-white font-black text-[9px] bg-white/5 uppercase tracking-wider">
+                                <ScoreName {...score} isExclusive={activeMovie.isExclusive} className="h-3" /> {score.value}
+                            </span>
+                        )}
                         <span className="px-2 py-0.5 border border-white/20 rounded text-white font-black text-[9px] bg-white/5 uppercase tracking-wider">
                             {activeMovie.quality}
                         </span>

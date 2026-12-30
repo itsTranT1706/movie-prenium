@@ -3,7 +3,7 @@ import { Prisma } from '@prisma/client';
 import { randomUUID } from 'crypto';
 import { PrismaService } from '@/shared/infrastructure/prisma';
 import { MOVIE_CARD_SELECT, toMovieCard } from '@/shared/infrastructure/prisma/movie-card.select';
-import { EXCLUSIVE_SELECT, isExclusiveRow, VISIBLE_MOVIE } from '@/shared/infrastructure/prisma/visible-movie';
+import { EXCLUSIVE_SELECT, exclusiveOf, VISIBLE_MOVIE } from '@/shared/infrastructure/prisma/visible-movie';
 import {
   AbandonedMovie,
   HistoryEntry,
@@ -63,7 +63,7 @@ export class PrismaWatchHistoryRepository implements WatchHistoryRepositoryPort 
     });
     return rows.map(({ movie: { exclusive, ...movie }, ...entry }) => ({
       ...entry,
-      movie: { ...movie, isExclusive: isExclusiveRow({ exclusive }) },
+      movie: { ...movie, isExclusive: exclusiveOf({ exclusive }).isExclusive },
     }));
   }
 

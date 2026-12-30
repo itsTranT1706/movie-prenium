@@ -29,6 +29,7 @@ const toCard = (m: Movie) => ({
   viewCount: m.viewCount,
   isBilingual: m.isBilingual,
   isExclusive: m.isExclusive,
+  info: m.info,
 });
 export type TopMovie = ReturnType<typeof toCard>;
 

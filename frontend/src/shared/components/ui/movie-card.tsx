@@ -13,6 +13,7 @@ import { formatLanguageBadges, getBadgeColor } from '@/shared/lib/utils/movie';
 import { useQuery } from '@tanstack/react-query';
 import { watchHistoryService } from '@/features/movies/api/watch-history.service';
 import { useAuth } from '@/features/auth';
+import type { FilmInfo } from '@/shared/lib/film-info';
 
 export interface Movie {
     id: string;
@@ -41,6 +42,7 @@ export interface Movie {
     isBilingual?: boolean;
     /** We host a copy of it ourselves. */
     isExclusive?: boolean;
+    info?: FilmInfo;
 }
 
 interface MovieCardProps {
@@ -142,6 +144,8 @@ export default function MovieCard({ movie, enablePreview = true, priority = fals
         genres: movie.genres,
         duration: movie.duration,
         ageRating: movie.ageRating,
+        isExclusive: movie.isExclusive,
+        info: movie.info,
         quality: movie.quality,
         rating: movie.rating,
         mediaType: movie.mediaType,
@@ -208,7 +212,7 @@ export default function MovieCard({ movie, enablePreview = true, priority = fals
                                 </span>
                             )
                         )}
-                        {movie.isExclusive && <ExclusiveBadge className="mt-1 rounded-l-none" />}
+                        {movie.isExclusive && <ExclusiveBadge className="mt-2 ml-2" />}
                     </div>
 
                     {/* Active playing indicator (Bottom-left corner wave animation) */}

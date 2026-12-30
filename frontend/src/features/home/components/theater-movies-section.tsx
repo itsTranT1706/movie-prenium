@@ -14,6 +14,8 @@ import { useFavorite } from '@/shared/hooks/use-favorite';
 import { Swiper, SwiperSlide } from 'swiper/react';
 import type { Swiper as SwiperType } from 'swiper';
 import 'swiper/css';
+import { ageLabel, mainScore, type FilmInfo } from '@/shared/lib/film-info';
+import { ScoreName } from '@/shared/components/ui/score-name';
 
 export interface TheaterMovie {
     id: string;
@@ -26,6 +28,8 @@ export interface TheaterMovie {
     posterUrl: string;
     logoUrl?: string;
     ageRating?: string;
+    isExclusive?: boolean;
+    info?: FilmInfo;
     year: number;
     duration?: string;
     rating?: number;
@@ -437,9 +441,9 @@ export default function TheaterMoviesSection({
 
                                                             {/* Metadata Row: IMDb • Year • Duration */}
                                                             <div className="flex items-center gap-2.5 text-[10px] sm:text-xs md:text-sm font-medium mb-1.5 md:mb-3">
-                                                                {movie.rating && (
-                                                                    <span className="px-1.5 py-0.5 bg-[#e5b52a] text-black text-[9px] sm:text-[11px] font-black rounded-sm shadow-sm">
-                                                                        IMDb {movie.rating.toFixed(1)}
+                                                                {mainScore(movie) && (
+                                                                    <span className={`px-1.5 py-0.5 text-[9px] sm:text-[11px] font-black rounded-sm shadow-sm ${movie.isExclusive ? 'bg-black/60 text-white' : 'bg-[#e5b52a] text-black'}`}>
+                                                                        <ScoreName {...mainScore(movie)!} isExclusive={movie.isExclusive} className="h-3" /> {mainScore(movie)!.value}
                                                                     </span>
                                                                 )}
 
@@ -493,9 +497,9 @@ export default function TheaterMoviesSection({
                                         )}
                                     </button>
 
-                                    <div className="py-0.5 px-1.5 md:py-1.5 md:pl-4 md:pr-10 bg-black/40 border border-white/10 md:border-none md:border-l-[3px] md:border-[#9f9f9f]/80 text-white font-bold backdrop-blur-md rounded md:rounded-none text-[10px] md:text-base min-w-[32px] md:min-w-[80px] text-center">
-                                        {activeMovie.ageRating || 'T16'}
-                                    </div>
+                                    {ageLabel(activeMovie, 'T16') && <div className="py-0.5 px-1.5 md:py-1.5 md:pl-4 md:pr-10 bg-black/40 border border-white/10 md:border-none md:border-l-[3px] md:border-[#9f9f9f]/80 text-white font-bold backdrop-blur-md rounded md:rounded-none text-[10px] md:text-base min-w-[32px] md:min-w-[80px] text-center">
+                                        {ageLabel(activeMovie, 'T16')}
+                                    </div>}
                                 </div>
                             )}
 

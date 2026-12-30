@@ -1,6 +1,8 @@
 import { serverApi } from '@/shared/lib/api/server';
 import { CountryMoviesSection } from './country-movie-row';
 
+import type { FilmInfo } from '@/shared/lib/film-info';
+
 interface CountryMovie {
     id: string;
     externalId?: string;
@@ -9,6 +11,8 @@ interface CountryMovie {
     backdropUrl: string;
     episodeCount?: number;
     rating?: number;
+    isExclusive?: boolean;
+    info?: FilmInfo;
     gradientColor?: string;
     quality?: string;
     lang?: string;
@@ -49,6 +53,8 @@ export async function CountryMoviesWrapper() {
         backdropUrl: movie.backdropUrl || movie.posterUrl || '',
         episodeCount: movie.episodeCurrent ? parseInt(movie.episodeCurrent.replace(/\D/g, '')) : undefined,
         rating: movie.rating,
+        isExclusive: movie.isExclusive,
+        info: movie.info,
         quality: movie.quality,
         lang: movie.lang,
         isNew: true,

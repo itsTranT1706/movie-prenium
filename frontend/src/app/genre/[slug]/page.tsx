@@ -42,6 +42,7 @@ export default async function GenrePage({ params }: GenrePageProps) {
         lang: movie.lang,
         episodeCurrent: movie.episodeCurrent,
         isExclusive: movie.isExclusive,
+        info: movie.info,
     }));
 
     return (

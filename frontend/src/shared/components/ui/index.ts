@@ -34,7 +34,9 @@ export {
     PaginationEllipsis,
 } from './pagination';
 
-export { MovieMetaBadges } from './movie-meta-badges';
+export { FilmInfoLines, MovieMetaBadges } from './movie-meta-badges';
+export { ExclusiveHeading } from './exclusive-badge';
+export { FilmTracks } from './film-tracks';
 export { GenreTags } from './genre-tags';
 export { NewBadge } from './new-badge';
 export { default as MovieCard } from './movie-card';

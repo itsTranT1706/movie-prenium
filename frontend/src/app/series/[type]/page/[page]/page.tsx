@@ -50,6 +50,7 @@ export default async function SeriesPaginationPage({ params }: SeriesPaginationP
         lang: movie.lang,
         episodeCurrent: movie.episodeCurrent,
         isExclusive: movie.isExclusive,
+        info: movie.info,
     }));
 
     return (

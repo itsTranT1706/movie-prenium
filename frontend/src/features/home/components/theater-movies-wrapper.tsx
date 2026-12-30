@@ -1,5 +1,6 @@
 import { serverApi } from '@/shared/lib/api/server';
 import TheaterMoviesSection, { TheaterMovie } from './theater-movies-section';
+import { ageLabel } from '@/shared/lib/film-info';
 
 /**
  * Server Component Wrapper for Theater Movies Section
@@ -28,7 +29,9 @@ export default async function TheaterMoviesWrapper() {
                 duration: m.duration ? `${Math.floor(m.duration / 60)}h ${m.duration % 60}m` : undefined,
                 rating: m.rating || 0,
                 genres: m.genres || [],
-                ageRating: cm.ageRating || undefined,
+                ageRating: ageLabel({ ...m, ageRating: cm.ageRating }),
+                isExclusive: m.isExclusive,
+                info: m.info,
             };
         });
     } catch (error) {

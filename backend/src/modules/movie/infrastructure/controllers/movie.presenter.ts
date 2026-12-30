@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { FilmInfo } from '@/shared/domain';
 import { sanitizeLogoPath } from '@/shared/utils/image-path';
 import { BILINGUAL_MOVIES, BilingualMoviesPort, Movie, StreamSource } from '../../domain';
 
@@ -25,6 +26,7 @@ export interface CardSource {
   genres?: string[];
   viewCount?: number;
   isExclusive?: boolean;
+  info?: FilmInfo;
 }
 
 const yearOf = (date?: Date | string | null) => (date ? new Date(date).getFullYear() : undefined);
@@ -102,6 +104,7 @@ export class MoviePresenter {
       episodeCurrent: movie.episodeCurrent ?? '',
       duration: movie.duration,
       isExclusive: movie.isExclusive ?? false,
+      info: movie.info,
       isBilingual: this.isBilingual(movie.slug),
     };
   }

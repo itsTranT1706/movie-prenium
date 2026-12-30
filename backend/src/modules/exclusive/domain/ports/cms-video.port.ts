@@ -42,6 +42,8 @@ export interface CmsMovie extends CmsMovieSummary {
   logoUrl: string | null;
   /** A CMS that was not updated yet does not send it. */
   trailerUrl?: string | null;
+  /** Read with toFilmInfo. A CMS that was not updated yet does not send it. */
+  info?: unknown;
   genres: CmsTaxon[];
   countries: CmsTaxon[];
   episodes: CmsEpisode[];

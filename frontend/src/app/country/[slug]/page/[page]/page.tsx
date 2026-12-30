@@ -43,6 +43,7 @@ export default async function CountryPaginationPage({ params }: CountryPaginatio
         lang: movie.lang,
         episodeCurrent: movie.episodeCurrent,
         isExclusive: movie.isExclusive,
+        info: movie.info,
     }));
 
     return (

@@ -36,6 +36,7 @@ export default async function MoviesPaginationPage({ params }: { params: Promise
         lang: movie.lang,
         episodeCurrent: movie.episodeCurrent,
         isExclusive: movie.isExclusive,
+        info: movie.info,
     }));
 
     return (

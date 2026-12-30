@@ -13,6 +13,7 @@ import {
   TextEmbedderPort,
 } from '@/modules/movie/domain';
 import { rehostCastPhotos } from '@/modules/movie/application';
+import { toFilmInfo } from '@/shared/domain';
 import { ImageKind, managedKindOf } from '@/shared/utils/image-path';
 import { CmsMovie, EXCLUSIVE_LINK_REPOSITORY, ExclusiveLinkRepositoryPort } from '../../domain';
 
@@ -81,6 +82,7 @@ export class ExclusiveMovieFactory {
       releaseDate: releaseDateOf(movie),
       duration: movie.runtime ?? undefined,
       rating: movie.voteAverage || undefined,
+      quality: toFilmInfo(movie.info)?.quality,
       posterUrl,
       backdropUrl,
       logoUrl,

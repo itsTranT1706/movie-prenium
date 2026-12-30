@@ -2,6 +2,7 @@
 
 import { useState, useId } from 'react';
 import Link from 'next/link';
+import type { FilmInfo } from '@/shared/lib/film-info';
 import { ChevronRight, Languages } from 'lucide-react';
 import { HoverPreviewCard, CarouselNavigation, CinematicFallback } from '@/shared/components/ui';
 import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
@@ -18,6 +19,8 @@ interface CountryMovie {
     backdropUrl: string;
     episodeCount?: number;
     rating?: number;
+    isExclusive?: boolean;
+    info?: FilmInfo;
     gradientColor?: string;
     quality?: string;
     lang?: string;
@@ -145,6 +148,8 @@ function CountryMovieRow({
                                         genres: movie.genres,
                                         year: movie.year,
                                         rating: movie.rating,
+                                        isExclusive: movie.isExclusive,
+                                        info: movie.info,
                                         quality: movie.quality,
                                         episodeCurrent: movie.episodeCurrent,
                                     }}

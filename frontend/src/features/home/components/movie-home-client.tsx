@@ -7,6 +7,7 @@ import { MobileHeroCarousel } from './mobile-hero-carousel';
 import { ContinueWatchingWrapper } from './continue-watching-wrapper';
 import GenreCardGrid from './genre-card-grid';
 import { LazySection } from '@/shared/components/ui';
+import { ageLabel } from '@/shared/lib/film-info';
 
 interface MovieHomeClientProps {
   topBanners: any[];
@@ -37,7 +38,9 @@ export default function MovieHomeClient({ topBanners, children }: MovieHomeClien
       genres: banner.genres || [],
       duration: banner.duration ? `${Math.floor(banner.duration / 60)}h ${banner.duration % 60}m` : '',
       episodeCurrent: banner.episodeCurrent || '',
-      ageRating: '13+',
+      ageRating: movie ? ageLabel(movie, '13+') : '13+',
+      isExclusive: movie?.isExclusive,
+      info: movie?.info,
     };
   }).slice(0, 6);
 

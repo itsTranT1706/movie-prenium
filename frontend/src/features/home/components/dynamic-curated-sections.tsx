@@ -11,6 +11,7 @@ import { Suspense } from 'react';
 import { LazySection } from '@/shared/components/ui';
 import { Top10MoviesSkeleton, WideCuratedSkeleton } from './skeletons';
 import AiRecommendationSection from './ai-recommendation-section';
+import { ageLabel } from '@/shared/lib/film-info';
 
 /**
  * Individual Curated Section (Server Component)
@@ -45,7 +46,9 @@ async function CuratedSection({ list }: { list: any }) {
             year: movie.releaseDate ? new Date(movie.releaseDate).getFullYear() : new Date().getFullYear(),
             description: movie.description || '',
             genres: movie.genres || [],
-            ageRating: movie.ageRating || 'T13',
+            ageRating: ageLabel(movie, 'T13'),
+            isExclusive: movie.isExclusive,
+            info: movie.info,
             duration: movie.duration ? `${Math.floor(movie.duration / 60)}h ${movie.duration % 60}m` : undefined,
             rank: index + 1, // For Top 10
             hasComingSoonBadge: list.layoutType === 'UPCOMING', // For Upcoming

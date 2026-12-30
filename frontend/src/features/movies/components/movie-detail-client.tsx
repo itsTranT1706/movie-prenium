@@ -3,7 +3,7 @@
 import { useState, useEffect, useMemo, use, Suspense } from 'react';
 import dynamic from 'next/dynamic';
 import { Play, Plus, Check, Star, Clock, Calendar, ArrowLeft, AlertCircle, Loader2, Bell, BellRing, Heart } from 'lucide-react';
-import { NavigationLink, LazySection, ExpandableText, MovieMetaBadges, MovieRow, GenreTags, AddToWatchlistButton, PhePhimTooltip, ErrorBoundary, MovieStatusBadge } from '@/shared/components/ui';
+import { NavigationLink, LazySection, ExpandableText, ExclusiveHeading, FilmInfoLines, FilmTracks, MovieMetaBadges, MovieRow, GenreTags, AddToWatchlistButton, PhePhimTooltip, ErrorBoundary, MovieStatusBadge } from '@/shared/components/ui';
 import { toast } from 'sonner';
 
 const CommentSection = dynamic(() => import('@/features/comments').then(mod => mod.CommentSection), {
@@ -301,6 +301,7 @@ export function MovieDetailClient({
 
                         {/* Info */}
                         <div className="flex-1 min-w-0 text-center md:text-left">
+                            {movie.isExclusive && <ExclusiveHeading className="justify-center md:justify-start" />}
                             <h1 className="text-2xl md:text-3xl lg:text-4xl font-black text-white mb-2 md:mb-3">
                                 {movie.title}
                             </h1>
@@ -311,19 +312,25 @@ export function MovieDetailClient({
 
                             {/* Meta - Horizontal scroll on mobile */}
                             <MovieMetaBadges
+                                movieId={movie.id}
                                 rating={movie.rating}
                                 releaseDate={movie.releaseDate}
                                 duration={movie.duration}
                                 quality={movie.quality}
                                 isBilingual={movie.isBilingual}
                                 isExclusive={movie.isExclusive}
-                                className="flex-nowrap md:flex-wrap justify-center md:justify-start overflow-x-auto pb-2 md:pb-0 scrollbar-hide mb-4"
+                                info={movie.info}
+                                className={movie.isExclusive ? 'justify-center md:justify-start mb-4' : 'flex-nowrap md:flex-wrap justify-center md:justify-start overflow-x-auto pb-2 md:pb-0 scrollbar-hide mb-4'}
                             />
 
-                            <GenreTags genres={movie.genres} className="flex-nowrap md:flex-wrap justify-center md:justify-start overflow-x-auto pb-2 md:pb-0 scrollbar-hide" />
+                            {movie.isExclusive ? (
+                                <FilmInfoLines info={movie.info} genres={movie.genres} className="justify-center md:justify-start mb-3" />
+                            ) : (
+                                <GenreTags genres={movie.genres} className="flex-nowrap md:flex-wrap justify-center md:justify-start overflow-x-auto pb-2 md:pb-0 scrollbar-hide" />
+                            )}
 
                             <div className="flex justify-center md:justify-start mt-2 mb-4">
-                                <MovieStatusBadge status={movie.status} episodeCurrent={movie.episodeCurrent} />
+                                <MovieStatusBadge status={movie.status} episodeCurrent={movie.episodeCurrent} className={movie.isExclusive ? '!bg-none !p-0' : ''} />
                             </div>
 
                             {/* Description */}
@@ -332,6 +339,10 @@ export function MovieDetailClient({
                                     content={movie.description}
                                     className="mb-6 max-w-xl mx-auto md:mx-0 text-center md:text-left"
                                 />
+                            )}
+
+                            {movie.isExclusive && (
+                                <FilmTracks movieId={movie.id} isSeries={movie.mediaType !== 'movie'} audio={movie.info?.audio} className="justify-center md:justify-start -mt-1 mb-6" />
                             )}
 
                             {/* CTA - Full width on mobile */}
@@ -995,6 +1006,7 @@ function MovieCollectionSuspended({ promise, activeMovieId }: { promise: Promise
         lang: m.lang,
         episodeCurrent: m.episodeCurrent,
         isExclusive: m.isExclusive,
+        info: m.info,
     }));
 
     return (

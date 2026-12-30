@@ -205,10 +205,9 @@ describe('exclusive movies', () => {
 
     it('brings later changes in the CMS to the movie, which keeps its address', async () => {
       const link = await linkMovie.execute({ cmsMovieId: `${tag}-a` }, 'admin1');
-      Object.assign(store[`${tag}-a`], {
-        slug: `${tag}-renamed`,
-        name: 'Tên mới',
-        voteAverage: 6.24,
+      const changed = store[`${tag}-a`];
+      Object.assign(changed, { slug: `${tag}-renamed`, name: 'Tên mới', voteAverage: 6.24, info: { quality: '4K' } });
+      Object.assign(changed, {
         trailerUrl: 'https://youtu.be/5wUzpKCAD6k',
         posterUrl: 'https://cms/assets/1a0ef880-6a4e-4a31-a80d-c15a79230764',
       });
@@ -218,6 +217,7 @@ describe('exclusive movies', () => {
         slug: `${tag}-a`,
         title: 'Tên mới',
         rating: 6.24,
+        quality: '4K',
         trailerUrl: 'https://youtu.be/5wUzpKCAD6k',
         posterUrl: `movies/poster/${tag}-a-1a0ef880.webp`,
         exclusiveOnly: true,
@@ -225,11 +225,12 @@ describe('exclusive movies', () => {
       expect(cache.clear).toHaveBeenCalled();
     });
 
-    it('does not refresh a movie whose details come from KKPhim', async () => {
+    it('gives a movie of KKPhim the age rating and scores only', async () => {
       const m = await kk('kk');
       const link = await linkMovie.execute({ cmsMovieId: `${tag}-a`, movieId: m.id }, 'x');
-      await expect(refresh.execute(link.id)).rejects.toMatchObject({ code: 'NOT_CMS_MOVIE' });
-      expect((await prisma.movie.findUnique({ where: { id: m.id } }))!.title).toBe('kk');
+      store[`${tag}-a`].info = { ageRating: 'T16' };
+      await refresh.execute(link.id);
+      expect(await catalog.findById(m.id)).toMatchObject({ title: 'kk', info: { ageRating: 'T16' } });
       await expect(refresh.execute('nope')).rejects.toMatchObject({ code: 'LINK_NOT_FOUND' });
     });
 

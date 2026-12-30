@@ -1,6 +1,6 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { MOVIE_CACHE, MovieCachePort } from '@/modules/movie/domain';
-import { AppError } from '@/shared/domain';
+import { AppError, toFilmInfo } from '@/shared/domain';
 import {
   CMS_VIDEO,
   CmsVideoPort,
@@ -33,7 +33,8 @@ export class LinkCmsMovieUseCase {
       throw new BadRequestException('Phim được chọn không có trong danh mục');
     }
     const movieId = input.movieId ?? (await this.factory.create(cmsMovie, !!input.createAnyway));
-    const link = await this.links.create({ cmsMovieId: cmsMovie.id, movieId, linkedBy: adminId });
+    const info = toFilmInfo(cmsMovie.info);
+    const link = await this.links.create({ cmsMovieId: cmsMovie.id, movieId, linkedBy: adminId, info });
     await this.cache.clear();
     return link;
   }

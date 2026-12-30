@@ -1,3 +1,5 @@
+import type { FilmInfo } from './film-info';
+
 /** What a movie looks like wherever it is shown in a list: a favourite, a hand-picked row, a banner. */
 export interface MovieCard {
   id: string;
@@ -20,6 +22,8 @@ export interface MovieCard {
   episodeCurrent: string | null;
   /** We host this movie ourselves ("Đặc quyền"). */
   isExclusive: boolean;
+  /** Only movies we host have it. */
+  info?: FilmInfo;
 }
 
 /** The part of a card that lists of saved titles (favourites, watchlists) send to clients. */
@@ -38,5 +42,6 @@ export function toMovieSummary(movie: MovieCard) {
     genres: movie.genres,
     slug: movie.slug,
     isExclusive: movie.isExclusive,
+    info: movie.info,
   };
 }
