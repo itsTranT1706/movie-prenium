@@ -115,16 +115,14 @@ export function ExclusiveManagementClient() {
                                             disabled={busyId === item.id}
                                             onCheckedChange={(checked) => toggle(item, checked)}
                                         />
-                                        {item.link.movie.exclusiveOnly && (
-                                            <Button
-                                                size="sm"
-                                                variant="outline"
-                                                disabled={busyId === item.id}
-                                                onClick={() => change(item, () => exclusiveAdminService.refreshFromCms(item.link!.id), 'Đã cập nhật thông tin từ CMS')}
-                                            >
-                                                Cập nhật từ CMS
-                                            </Button>
-                                        )}
+                                        <Button
+                                            size="sm"
+                                            variant="outline"
+                                            disabled={busyId === item.id}
+                                            onClick={() => change(item, () => exclusiveAdminService.refreshFromCms(item.link!.id), 'Đã cập nhật thông tin từ CMS')}
+                                        >
+                                            Cập nhật từ CMS
+                                        </Button>
                                         <Button size="sm" variant="outline" disabled={busyId === item.id} onClick={() => setLinking(item)}>Đổi phim</Button>
                                         <Button size="sm" variant="ghost" disabled={busyId === item.id} onClick={() => setRemoving(item)}>Gỡ</Button>
                                     </div>

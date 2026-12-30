@@ -1,5 +1,6 @@
 import { serverApi } from '@/shared/lib/api/server';
 import Top10MoviesSection from './top10-movies-section';
+import { ageLabel } from '@/shared/lib/film-info';
 
 /**
  * Top 10 Movies Wrapper
@@ -36,7 +37,9 @@ export default async function Top10MoviesWrapper() {
             title: movie.title,
             subtitle: movie.originalTitle || movie.title,
             posterUrl: movie.posterUrl || 'https://via.placeholder.com/342x513?text=No+Image',
-            ageRating: movie.rating ? (movie.rating >= 8 ? 'T18' : movie.rating >= 6 ? 'T16' : 'T13') : 'T13',
+            ageRating: ageLabel(movie, movie.rating ? (movie.rating >= 8 ? 'T18' : movie.rating >= 6 ? 'T16' : 'T13') : 'T13'),
+            isExclusive: movie.isExclusive,
+            info: movie.info,
             year: movie.releaseDate ? new Date(movie.releaseDate).getFullYear() : new Date().getFullYear(),
             duration: movie.duration ? `${Math.floor(movie.duration / 60)}h ${movie.duration % 60}m` : undefined,
             lang: movie.lang, // Use actual lang from API

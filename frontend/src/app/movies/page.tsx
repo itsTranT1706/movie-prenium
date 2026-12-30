@@ -53,6 +53,7 @@ export default async function MoviesPage({ searchParams }: { searchParams: Promi
         lang: movie.lang,
         episodeCurrent: movie.episodeCurrent,
         isExclusive: movie.isExclusive,
+        info: movie.info,
     }));
 
     return (

@@ -4,7 +4,7 @@ import { UNAVAILABLE_SOURCE } from '../lib/exclusive-sources';
 import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { Heart, Plus, Star, Calendar, Clock, Users, Loader2, Check } from 'lucide-react';
-import { NavigationLink, ExpandableText, MovieMetaBadges, GenreTags, AddToWatchlistButton, PhePhimTooltip, MovieStatusBadge } from '@/shared/components/ui';
+import { NavigationLink, ExpandableText, ExclusiveHeading, FilmInfoLines, MovieMetaBadges, GenreTags, AddToWatchlistButton, PhePhimTooltip, MovieStatusBadge } from '@/shared/components/ui';
 import { WatchTogetherIcon } from '@/shared/components/icons';
 import { toast } from 'sonner';
 import { RoomCreationModal } from '@/features/watch-together/components/room-creation-modal';
@@ -396,6 +396,7 @@ export function WatchPageClient({
                                             <span>Thông tin phim</span>
                                         </NavigationLink>
                                     </div>
+                                    {movie.isExclusive && <ExclusiveHeading />}
                                     <h1 className="text-2xl lg:text-3xl font-black text-white mb-2">{movie.title}</h1>
                                     {movie.originalTitle && movie.originalTitle !== movie.title && (
                                         <p className="text-gray-400 text-sm mb-3">{movie.originalTitle}</p>
@@ -408,13 +409,14 @@ export function WatchPageClient({
                                         quality={movie.quality || 'HD'}
                                         isBilingual={movie.isBilingual}
                                         isExclusive={movie.isExclusive}
+                                        info={movie.info}
                                         className="mb-4"
                                     />
 
-                                    <GenreTags genres={movie.genres} />
+                                    {movie.isExclusive ? <FilmInfoLines info={movie.info} genres={movie.genres} /> : <GenreTags genres={movie.genres} />}
 
                                     <div className="mt-4 mb-4">
-                                        <MovieStatusBadge status={movie.status} episodeCurrent={movie.episodeCurrent} />
+                                        <MovieStatusBadge status={movie.status} episodeCurrent={movie.episodeCurrent} className={movie.isExclusive ? '!bg-none !p-0' : ''} />
                                     </div>
 
                                     {movie.description && (
@@ -561,6 +563,7 @@ function MovieCollectionSuspended({ promise, activeMovieId }: { promise: Promise
         lang: m.lang,
         episodeCurrent: m.episodeCurrent,
         isExclusive: m.isExclusive,
+        info: m.info,
     }));
 
     return (

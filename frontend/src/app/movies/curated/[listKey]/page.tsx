@@ -2,6 +2,7 @@ import { serverApi } from '@/shared/lib/api/server';
 import { StageSpotlight, MovieCard } from '@/shared/components/ui';
 import { SimplePagination } from '@/features/movies';
 import { notFound } from 'next/navigation';
+import { ageLabel } from '@/shared/lib/film-info';
 
 interface CuratedListPageProps {
     params: Promise<{ listKey: string }>;
@@ -43,13 +44,14 @@ export default async function CuratedListPage({ params, searchParams }: CuratedL
             year: movie.releaseDate ? new Date(movie.releaseDate).getFullYear() : new Date().getFullYear(),
             description: movie.description || '',
             genres: movie.genres || [],
-            ageRating: movie.ageRating || 'T13',
+            ageRating: ageLabel(movie, 'T13'),
             duration: movie.duration, // MovieCard handles duration formatting
             rank: index + 1,
             hasComingSoonBadge: currentList.layoutType === 'UPCOMING',
             lang: movie.lang || 'Vietsub',
             episodeCurrent: movie.episodeCurrent,
             isExclusive: movie.isExclusive,
+            info: movie.info,
             quality: movie.quality || 'HD',
         }));
 

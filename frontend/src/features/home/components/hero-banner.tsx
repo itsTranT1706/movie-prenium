@@ -15,6 +15,8 @@ import { Autoplay, EffectFade } from 'swiper/modules';
 import type { Swiper as SwiperType } from 'swiper';
 import 'swiper/css';
 import 'swiper/css/effect-fade';
+import { bannerScore, type FilmInfo } from '@/shared/lib/film-info';
+import { ScoreName } from '@/shared/components/ui/score-name';
 
 interface FeaturedMovie {
     id: string;
@@ -34,6 +36,8 @@ interface FeaturedMovie {
     duration?: string;
     episodeCurrent?: string;
     ageRating?: string;
+    isExclusive?: boolean;
+    info?: FilmInfo;
 }
 
 interface HeroBannerProps {
@@ -215,8 +219,8 @@ export default function HeroBanner({ movies, isLoading }: HeroBannerProps) {
                                     <div className="flex flex-col items-center gap-3">
                                         <div className="flex flex-wrap items-center justify-center gap-2">
                                             <span className="flex items-center gap-1.5 px-2 py-0.5 border border-[#f5c518] rounded text-xs font-bold bg-black/40">
-                                                <span className="text-[#f5c518]">IMDb</span>
-                                                <span className="text-white">{movie.rating}</span>
+                                                <span className="text-[#f5c518]"><ScoreName source="IMDb" value="" {...bannerScore(movie)} isExclusive={movie.isExclusive} className="h-3.5" /></span>
+                                                <span className="text-white">{bannerScore(movie)?.value ?? '–'}</span>
                                             </span>
                                             <span className="px-2 py-0.5 border border-white rounded text-white text-xs font-bold">
                                                 {movie.quality}
@@ -325,8 +329,8 @@ export default function HeroBanner({ movies, isLoading }: HeroBannerProps) {
                                         <div className="flex flex-col items-start gap-3 mb-6">
                                             <div className="flex flex-wrap items-center gap-2">
                                                 <span className="flex items-center gap-1.5 px-2 py-0.5 border border-[#f5c518] rounded text-sm font-bold bg-black/40">
-                                                    <span className="text-[#f5c518]">IMDb</span>
-                                                    <span className="text-white">{movie.rating}</span>
+                                                    <span className="text-[#f5c518]"><ScoreName source="IMDb" value="" {...bannerScore(movie)} isExclusive={movie.isExclusive} className="h-3.5" /></span>
+                                                    <span className="text-white">{bannerScore(movie)?.value ?? '–'}</span>
                                                 </span>
                                                 <span className="px-2 py-0.5 border border-white rounded text-white text-sm font-bold">
                                                     {movie.quality}

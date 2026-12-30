@@ -13,6 +13,9 @@ import { motion } from 'framer-motion';
 import { PlayerActions } from '@/features/watch/components/hls-video-player';
 import { ReportMovieModal } from '@/features/watch/components/report-movie-modal';
 import { MobileIntroTimelinePanel } from './MobileIntroTimelinePanel';
+import { ageLabel, allScores } from '@/shared/lib/film-info';
+import { FilmInfoLines } from '@/shared/components/ui/movie-meta-badges';
+import { ScoreName } from '@/shared/components/ui/score-name';
 
 interface MobileWatchLayoutProps {
     movie: any;
@@ -220,17 +223,20 @@ export function MobileWatchLayout({
             <div className="px-4 pb-6">
                 {/* Metadata Badges Hierarchy */}
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-zinc-400 mb-4 px-1">
-                    {movie.rating && (
-                        <span className="flex items-center gap-1 text-[#f5c518] font-black">
-                            ★ {movie.rating.toFixed(1)} IMDb
+                    {allScores(movie).map(({ source, value }) => (
+                        <span key={source} className="flex items-center gap-1 text-[#f5c518] font-black">
+                            {movie.isExclusive ? <><ScoreName source={source} value={value} isExclusive className={source === 'TMDB' ? 'h-2' : 'h-3.5'} /> {value}</> : <>★ {value} {source}</>}
                         </span>
-                    )}
+                    ))}
+                    {movie.isExclusive && ageLabel(movie) && <span className="px-1.5 py-0.5 border border-zinc-500 rounded text-zinc-200 font-bold">{ageLabel(movie)}</span>}
                     <span>{movie.releaseDate ? new Date(movie.releaseDate).getFullYear() : (movie.year || '2026')}</span>
                     {movie.duration && <span>{movie.duration} phút</span>}
                     <span className="px-1.5 py-0.5 border border-zinc-700 bg-zinc-900/50 rounded text-[9px] text-zinc-300 font-bold tracking-widest uppercase">
                         {movie.quality || 'FHD'}
                     </span>
                 </div>
+
+                <FilmInfoLines info={movie.info} className="mb-4 px-1" />
 
                 {/* Genre Chips */}
                 <div className="flex flex-wrap gap-2 px-1">

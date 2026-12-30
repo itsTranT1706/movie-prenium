@@ -1,3 +1,4 @@
+import type { FilmInfo } from '@/shared/lib/film-info';
 export type UserTier = 'FREE' | 'PRO';
 
 export interface User {
@@ -50,6 +51,7 @@ export interface Movie {
     year?: number;
     /** We host a copy of it ourselves. */
     isExclusive?: boolean;
+    info?: FilmInfo;
 }
 
 export interface MovieWithSources extends Movie {

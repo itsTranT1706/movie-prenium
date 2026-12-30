@@ -29,7 +29,10 @@ const BROWSABLE = Prisma.sql`NOT "exclusiveOnly"`;
 /** Search and lookups: such a movie counts while its link is active. */
 const VISIBLE = Prisma.sql`(NOT "exclusiveOnly" OR ${HOSTED})`;
 
-const COLUMNS = Prisma.sql`${Prisma.raw(MOVIE_CARD_COLUMNS.map((c) => `"${c}"`).join(', '))}, ${HOSTED} AS "isExclusive"`;
+/** The same shape as the relation has when Prisma reads it. */
+const EXCLUSIVE = Prisma.sql`(SELECT json_build_object('isActive', x."isActive", 'info', x.info) FROM public.exclusive_movies x WHERE x."movieId" = movies.id)`;
+
+const COLUMNS = Prisma.sql`${Prisma.raw(MOVIE_CARD_COLUMNS.map((c) => `"${c}"`).join(', '))}, ${EXCLUSIVE} AS "exclusive"`;
 
 /** Escapes the LIKE wildcards of a user's text so it is matched literally. */
 const likeLiteral = (text: string) => text.replace(/[\\%_]/g, (c) => `\\${c}`);

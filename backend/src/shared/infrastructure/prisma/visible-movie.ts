@@ -1,4 +1,5 @@
 import { Prisma } from '@prisma/client';
+import { FilmInfo, toFilmInfo } from '@/shared/domain';
 
 /** Movies a user may open: all of them except the CMS-only ones whose link to the CMS is missing or switched off. */
 export const VISIBLE_MOVIE = {
@@ -8,9 +9,15 @@ export const VISIBLE_MOVIE = {
 /** For rows that point at a movie, or at none (banners and hand-picked lists). */
 export const POINTS_AT_VISIBLE_MOVIE = { OR: [{ movieId: null }, { movie: VISIBLE_MOVIE }] };
 
-/** Selects what `isExclusiveRow` needs. */
-export const EXCLUSIVE_SELECT = { exclusive: { select: { isActive: true } } } satisfies Prisma.MovieSelect;
+/** Selects what `exclusiveOf` needs. */
+export const EXCLUSIVE_SELECT = { exclusive: { select: { isActive: true, info: true } } } satisfies Prisma.MovieSelect;
 
-/** True when we host this movie ourselves (the "Đặc quyền" badge). */
-export const isExclusiveRow = (row: { exclusive?: { isActive: boolean } | null } | null | undefined): boolean =>
-  row?.exclusive?.isActive ?? false;
+export interface ExclusiveRow {
+  exclusive?: { isActive: boolean; info?: unknown } | null;
+}
+
+/** Whether we host this movie ourselves (the "Đặc quyền" badge), and what our CMS knows about it. */
+export function exclusiveOf(row: ExclusiveRow | null | undefined): { isExclusive: boolean; info?: FilmInfo } {
+  const isExclusive = row?.exclusive?.isActive ?? false;
+  return { isExclusive, info: (isExclusive && toFilmInfo(row?.exclusive?.info)) || undefined };
+}

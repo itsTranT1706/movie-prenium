@@ -12,6 +12,8 @@ import { useFavorite } from '@/shared/hooks/use-favorite';
 import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
 import { useQuery } from '@tanstack/react-query';
 import { watchHistoryService } from '@/features/movies/api/watch-history.service';
+import { ageLabel, mainScore, type FilmInfo } from '@/shared/lib/film-info';
+import { ScoreName } from '@/shared/components/ui/score-name';
 
 export interface MoviePreviewData {
     id: string;
@@ -25,6 +27,8 @@ export interface MoviePreviewData {
     logoUrl?: string;
     trailerUrl?: string;
     ageRating?: string;
+    isExclusive?: boolean;
+    info?: FilmInfo;
     year?: number;
     season?: number;
     episode?: number;
@@ -182,6 +186,8 @@ export function HoverPreviewCard({
         trailerUrl,
         logoUrl,
     };
+    const score = mainScore(movie);
+    const age = ageLabel(movie, '13+');
 
     // Reveal trailer with delay to allow iframe to buffer behind the backdrop
     const youtubeVideoId = trailerUrl ? getYouTubeVideoId(trailerUrl) : null;
@@ -432,17 +438,19 @@ export function HoverPreviewCard({
                     {/* Metadata Row - IMDb style (Glassmorphism) & Genres */}
                     <div className="animate-in fade-in duration-300">
                         <div className="flex flex-wrap items-center gap-2.5 text-sm font-medium mb-3">
-                            {/* IMDb Badge */}
-                            {displayMovie.rating && displayMovie.rating > 0 && (
+                            {/* Score */}
+                            {score && (
                                 <span className="px-2 py-0.5 bg-transparent text-[#fcf6ba] text-xs font-extrabold rounded-sm border border-[#d4af37] shadow-[0_0_8px_rgba(212,175,55,0.3)]">
-                                    IMDb {displayMovie.rating.toFixed(1)}
+                                    <ScoreName {...score} isExclusive={movie.isExclusive} className="h-3" /> {score.value}
                                 </span>
                             )}
 
                             {/* Age Rating */}
-                            <span className="px-1.5 py-0.5 border border-white/80 bg-transparent text-white text-[11px] font-bold rounded-sm">
-                                {displayMovie.ageRating || '13+'}
-                            </span>
+                            {age && (
+                                <span className="px-1.5 py-0.5 border border-white/80 bg-transparent text-white text-[11px] font-bold rounded-sm">
+                                    {age}
+                                </span>
+                            )}
 
                             {/* Year */}
                             {displayMovie.year && (

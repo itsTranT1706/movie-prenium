@@ -1,5 +1,5 @@
 import { Movie as MovieModel, Prisma } from '@prisma/client';
-import { EXCLUSIVE_SELECT, isExclusiveRow } from '@/shared/infrastructure/prisma/visible-movie';
+import { EXCLUSIVE_SELECT, exclusiveOf, ExclusiveRow } from '@/shared/infrastructure/prisma/visible-movie';
 import { CastMember, Movie } from '../../domain';
 
 /** What a card shows. Lists read only these: `backdrops`, `cast` and the like are tens of KB for a page. */
@@ -45,8 +45,7 @@ export const DETAIL_SELECT = {
 } satisfies Prisma.MovieSelect;
 
 /** A `movies` row, from Prisma or from a raw query: a card at least. */
-export type MovieRow = Pick<MovieModel, CardColumn> &
-  Partial<MovieModel> & { isExclusive?: boolean; exclusive?: { isActive: boolean } | null };
+export type MovieRow = Pick<MovieModel, CardColumn> & Partial<MovieModel> & ExclusiveRow;
 
 export const orUndefined = <T>(value: T | null | undefined): T | undefined => value ?? undefined;
 
@@ -80,7 +79,7 @@ export function rowToMovie(row: MovieRow): Movie {
     status: row.status || undefined,
     viewCount: row.viewCount ?? 0,
     isBilingual: row.isBilingual ?? false,
-    isExclusive: row.isExclusive ?? isExclusiveRow(row),
+    ...exclusiveOf(row),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   });

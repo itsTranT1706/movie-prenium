@@ -5,6 +5,8 @@ model ExclusiveMovie {
   cmsMovieId String   @unique
   isActive   Boolean  @default(true)
   linkedBy   String?
+  /// What the CMS knows beyond the movie's own columns: age rating, scores, awards (FilmInfo).
+  info       Json?
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
   movie      Movie    @relation(fields: [movieId], references: [id], onDelete: Cascade)

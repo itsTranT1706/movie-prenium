@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { AppError } from '@/shared/domain';
+import { AppError, FilmInfo } from '@/shared/domain';
 import { PrismaService } from '@/shared/infrastructure/prisma';
 import { ExclusiveLink, ExclusiveLinkRepositoryPort, MovieRef } from '../../domain';
 
@@ -44,8 +44,22 @@ export class PrismaExclusiveLinkRepository implements ExclusiveLinkRepositoryPor
     });
   }
 
-  create(data: { cmsMovieId: string; movieId: string; linkedBy?: string }): Promise<ExclusiveLink> {
-    return explained(this.prisma.exclusiveMovie.create({ data, select: LINK }));
+  create({
+    info,
+    ...link
+  }: {
+    cmsMovieId: string;
+    movieId: string;
+    linkedBy?: string;
+    info: FilmInfo | null;
+  }): Promise<ExclusiveLink> {
+    return explained(this.prisma.exclusiveMovie.create({ data: { ...link, info: stored(info) }, select: LINK }));
+  }
+
+  async saveInfo(id: string, info: FilmInfo | null): Promise<void> {
+    await explained(
+      this.prisma.exclusiveMovie.update({ where: { id }, data: { info: stored(info) }, select: { id: true } }),
+    );
   }
 
   update(id: string, data: { isActive?: boolean; movieId?: string }): Promise<ExclusiveLink> {
@@ -72,6 +86,8 @@ export class PrismaExclusiveLinkRepository implements ExclusiveLinkRepositoryPor
     return (await this.prisma.movie.count({ where: { id, slug: { not: null } } })) > 0;
   }
 }
+
+const stored = (info: FilmInfo | null) => (info ? { ...info } : Prisma.DbNull);
 
 async function explained<T>(write: Promise<T>): Promise<T> {
   try {

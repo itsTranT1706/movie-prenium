@@ -1,5 +1,6 @@
 import { serverApi } from '@/shared/lib/api/server';
 import AnimeShowcaseSection from './anime-showcase-section';
+import { ageLabel } from '@/shared/lib/film-info';
 
 // Cache anime data for 5 minutes to reduce API calls
 export const revalidate = 300;
@@ -77,7 +78,7 @@ export default async function AnimeShowcaseWrapper() {
             backdropUrl: m.backdropUrl || m.posterUrl || '',
             year: m.releaseDate ? new Date(m.releaseDate).getFullYear() : (m.year || new Date().getFullYear()),
             rating: m.rating || 0,
-            ageRating: '13+',
+            ageRating: ageLabel({ isExclusive: m.isExclusive, info: m.info }, '13+') ?? '',
             quality: m.quality || 'HD',
             episodeCurrent: m.episodeCurrent,
             duration: m.duration,
