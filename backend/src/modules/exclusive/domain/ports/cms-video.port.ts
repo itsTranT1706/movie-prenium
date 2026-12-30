@@ -53,6 +53,8 @@ export interface CmsLicense {
   licenseUrl: string;
   token: string;
   expiresAt: string;
+  /** Best quality (lines) with a key, for Widevine L1 and L3 devices; null when one key opens every quality. */
+  maxQuality?: { l1: number; l3: number } | null;
 }
 
 export interface CmsPlayback {

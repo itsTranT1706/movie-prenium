@@ -3,7 +3,7 @@ import { exclusiveService, type ExclusivePlayback } from '../api/exclusive.servi
 import { NO_AUDIO, pickAudio, savedAudio, type AudioState } from './audio-tracks';
 import { DRM_UNSUPPORTED, ExclusiveRecovery, playbackErrorMessage, type PlaybackFailure } from './exclusive-recovery';
 import { loadPreview, type PreviewTile } from './timeline-preview';
-import { NO_QUALITY, watchQuality, type QualityState } from './video-quality';
+import { levelsAbove, NO_QUALITY, watchQuality, type QualityState } from './video-quality';
 import { openThroughTunnel } from './tunnel';
 
 /** A video on our own servers. */
@@ -136,6 +136,9 @@ export function playExclusive({ video, source, startAt, autoplay, onHls, onReady
         });
         hls = player;
         onHls(player);
+        // The license has no key for these. hls.js opens Widevine in software, so the browser counts as L3 whatever the machine can do.
+        const max = drm?.maxQuality?.l3;
+        if (max) player.on(Hls.Events.MANIFEST_PARSED, () => levelsAbove(player.levels, max).forEach((level) => player.removeLevel(level)));
         watchQuality(player, Hls.Events, onQuality);
         const handle = (failure: PlaybackFailure) => {
             switch (recovery.next(failure)) {

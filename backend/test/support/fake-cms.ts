@@ -31,6 +31,7 @@ export class FakeCms {
         licenseUrl: 'https://drm.example.test/license',
         token: 'license-token',
         expiresAt: inOneHour,
+        maxQuality: { l1: 1080, l3: 720 },
       };
       if (kind === 'playback') {
         return reply(200, {

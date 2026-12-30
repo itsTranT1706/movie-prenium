@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { levelFor, qualityName } from './video-quality.ts';
+import { levelFor, levelsAbove, qualityName } from './video-quality.ts';
 
 const level = (width: number, height: number) => ({ width, height });
 const film = [level(853, 388), level(1275, 580), level(1917, 872)];
@@ -18,4 +18,12 @@ test('a choice finds its level, or the best one below it', () => {
     assert.equal(levelFor(film.slice(1), '480p'), 0);
     assert.equal(levelFor(film, 'auto'), -1);
     assert.equal(levelFor([], '1080p'), -1);
+});
+
+test('levels without a key are removed from the end; the lowest one always stays', () => {
+    assert.deepEqual(levelsAbove(film, 720), [2]);
+    assert.deepEqual(levelsAbove(film, 480), [2, 1]);
+    assert.deepEqual(levelsAbove(film, 1080), []);
+    assert.deepEqual(levelsAbove(film.slice(1), 480), [1]);
+    assert.deepEqual(levelsAbove([...film].reverse(), 480), [1, 0]);
 });
