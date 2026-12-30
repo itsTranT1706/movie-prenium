@@ -1,5 +1,6 @@
 import { WatchTogetherGateway } from '@/modules/watch-together/infrastructure/gateways/watch-together.gateway';
 import request from 'supertest';
+import { RATE_LIMITER, RateLimiterPort } from '@/shared/ports';
 import { API, TestApp, TestUser } from './support/app';
 import { RoomClient, settle, SocketError } from './support/socket';
 
@@ -28,7 +29,9 @@ describe('US2: watch together', () => {
     open.push(client);
     return client;
   };
+  /** The tests make more rooms than one person may. */
   const createRoom = async (body: object = {}, by = owner) => {
+    await app.nest.get<RateLimiterPort>(RATE_LIMITER).reset('room-create', by.id, { limit: 5, windowSec: 60 });
     const res = await by
       .post('/watch-together/rooms', { movieId: 'phim', title: 'Phòng', visibility: 'PRIVATE', ...body })
       .expect(201);
@@ -112,6 +115,35 @@ describe('US2: watch together', () => {
       });
       expect(await (await connect(guest)).join(room.id)).toMatchObject({ joined: true });
       expect(await (await connect(owner)).join(room.id)).toMatchObject({ joined: true });
+    });
+
+    it('hides the inside of a locked room until one has joined', async () => {
+      const room = await createRoom({ password: PASSWORD, movieId: 'phim-bi-mat' });
+      const guest = await app.user('PRO');
+      const client = await connect(guest);
+      const looks = async (user: TestUser) =>
+        Promise.all(
+          [room.id, `code/${room.publicCode}`].map(async (path) =>
+            JSON.stringify((await user.get(`/watch-together/rooms/${path}`).expect(200)).body),
+          ),
+        );
+      await (await connect(owner)).join(room.id);
+      for (const seen of await looks(guest)) {
+        expect(seen).toContain('"hasPassword":true');
+        expect(seen).not.toMatch(/participants"|agoraChannelName|phim-bi-mat|ownerId|syncState/);
+      }
+      expect(await client.join(room.id, PASSWORD)).toMatchObject({ joined: true });
+      for (const user of [guest, owner]) {
+        for (const seen of await looks(user)) expect(seen).toMatch(/phim-bi-mat.*participants"/);
+      }
+    });
+
+    it('limits how many rooms an account makes', async () => {
+      const user = await app.user('PRO');
+      const make = () => user.post('/watch-together/rooms', { movieId: 'p', title: 't', visibility: 'PUBLIC' });
+      for (let i = 0; i < 5; i++) await make().expect(201);
+      expect((await make().expect(429)).body).toMatchObject({ code: 'RATE_LIMITED' });
+      expect(await app.prisma.watchTogetherRoom.count({ where: { ownerId: user.id } })).toBe(5);
     });
 
     it('slows down looking rooms up by code', async () => {
