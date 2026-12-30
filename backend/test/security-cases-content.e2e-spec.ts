@@ -2,6 +2,7 @@ import request from 'supertest';
 import sharp from 'sharp';
 import { API, randomIp, TestApp, TestUser } from './support/app';
 import { RoomClient, settle } from './support/socket';
+import { RATE_LIMITER, RateLimiterPort } from '@/shared/ports';
 import { caseTable, dataOf, http } from './support/case-table';
 
 /** Attacks on watch-together rooms, uploads and search. */
@@ -32,12 +33,15 @@ describe('security cases: content', () => {
     open.push(client);
     return client;
   };
-  const room = async (body: object = {}) =>
-    dataOf<{ id: string; publicCode: string }>(
+  const room = async (body: object = {}) => {
+    // The cases make more rooms than one person may.
+    await app.nest.get<RateLimiterPort>(RATE_LIMITER).reset('room-create', an.id, { limit: 5, windowSec: 60 });
+    return dataOf<{ id: string; publicCode: string }>(
       await an
         .post('/watch-together/rooms', { movieId: 'doc-quyen', title: 'Phòng', visibility: 'PUBLIC', ...body })
         .expect(201),
     );
+  };
 
   describe('PHONG', () => {
     const seats = (roomId: string) => app.prisma.watchTogetherParticipant.count({ where: { roomId } });

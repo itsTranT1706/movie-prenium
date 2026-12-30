@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowLeft, ChevronDown, ChevronRight, Lock, Users as UsersIcon, LogOut } from 'lucide-react';
 import { toast } from 'sonner';
 import { useRouter } from 'next/navigation';
+import { useQuery } from '@tanstack/react-query';
 import { useWatchTogether } from '@/features/watch-together/context/watch-together-context';
 import { WatchPartyControls } from '@/features/watch-together/components/watch-party-controls';
 import { VideoGrid } from '@/features/watch-together/components/video-grid';
@@ -14,6 +15,7 @@ import { PasswordModal } from '@/features/watch-together/components/password-mod
 import { EpisodeListPanel } from '@/features/watch-together/components/episode-list-panel';
 import { useMediaQuery } from '@/shared/hooks/use-media-query';
 import { useAuth } from '@/features/auth';
+import { apiClient } from '@/shared/lib/api/client';
 import { useAudioDucking } from '@/features/watch-together/hooks/use-audio-ducking';
 import { usePlaybackSync } from './hooks/use-playback-sync';
 import { useUnreadMessages } from './hooks/use-unread-messages';
@@ -27,7 +29,7 @@ interface WatchTogetherClientProps {
     movie?: any;
 }
 
-export const WatchTogetherClient = ({ roomId, publicCode, initialRoom, movie }: WatchTogetherClientProps) => {
+export const WatchTogetherClient = ({ roomId, publicCode, initialRoom, movie: initialMovie }: WatchTogetherClientProps) => {
     const {
         joinRoom, isConnected, room: contextRoom, agoraClient, socket,
         sendPlaybackControl, leaveRoom, timelineState, clockOffset,
@@ -91,6 +93,15 @@ export const WatchTogetherClient = ({ roomId, publicCode, initialRoom, movie }: 
     const [currentEpisode, setCurrentEpisode] = useState(initialRoom?.currentEpisode || 1);
     const [serverIdx, setServerIdx] = useState(initialRoom?.serverIndex || 0);
     const [artInstance, setArtInstance] = useState<any>(null);
+
+    // A locked room does not say what is playing until we are in, so the movie and the episode come with joining.
+    const lateMovieId = initialRoom?.movieId ? undefined : contextRoom?.movieId;
+    const { data: lateMovie } = useQuery({
+        queryKey: ['movie', lateMovieId],
+        queryFn: () => apiClient.get<any>(`/movies/${lateMovieId}`),
+        enabled: !!lateMovieId,
+    });
+    const movie = initialMovie ?? (lateMovie?.success ? lateMovie.data : null);
 
     const activeRoom = contextRoom || initialRoom;
     const currentParticipant = activeRoom?.participants?.find((p: any) => p.userId === user?.id);
@@ -157,7 +168,11 @@ export const WatchTogetherClient = ({ roomId, publicCode, initialRoom, movie }: 
     const handlePasswordSubmit = async (password: string) => {
         try {
             setIsJoiningRoom(true);
-            await joinRoom(roomId, password);
+            const joined = await joinRoom(roomId, password);
+            if (!initialRoom?.movieId) {
+                setCurrentEpisode(joined.room?.currentEpisode || 1);
+                setServerIdx(joined.room?.serverIndex || 0);
+            }
             setHasJoined(true);
             setShowPasswordModal(false);
             setPasswordError(false);

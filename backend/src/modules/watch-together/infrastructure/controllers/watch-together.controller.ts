@@ -13,7 +13,7 @@ import {
   RoomCodeParam,
   RoomsQuery,
 } from '../../application';
-import { toRoomCard, toRoomView } from './room.presenter';
+import { toRoomCard, toRoomFor, toRoomView } from './room.presenter';
 
 @UseGuards(TierGuard)
 @Controller('watch-together')
@@ -27,6 +27,7 @@ export class WatchTogetherController {
   ) {}
 
   @Post('rooms')
+  @UserRateLimit('room-create', { limit: 5, windowSec: 60 }, { limit: 50, windowSec: 86_400 })
   async create(@CurrentUser() { userId }: AuthenticatedUser, @Body() dto: CreateRoomDto) {
     return { success: true, data: toRoomView(await this.createRoom.execute(userId, dto)) };
   }
@@ -44,13 +45,13 @@ export class WatchTogetherController {
   /** A code has six digits: without a limit, all of them could be tried to find private rooms. */
   @Get('rooms/code/:publicCode')
   @UserRateLimit('room-code', { limit: 20, windowSec: 60 })
-  async getByCode(@Param() { publicCode }: RoomCodeParam) {
-    return { success: true, data: toRoomView(await this.getRoom.execute({ publicCode })) };
+  async getByCode(@CurrentUser() user: AuthenticatedUser | undefined, @Param() { publicCode }: RoomCodeParam) {
+    return { success: true, data: toRoomFor(user?.userId, await this.getRoom.execute({ publicCode })) };
   }
 
   @Get('rooms/:id')
-  async get(@Param('id') id: string) {
-    return { success: true, data: toRoomView(await this.getRoom.execute({ id })) };
+  async get(@CurrentUser() user: AuthenticatedUser | undefined, @Param('id') id: string) {
+    return { success: true, data: toRoomFor(user?.userId, await this.getRoom.execute({ id })) };
   }
 
   @Delete('rooms/:id')

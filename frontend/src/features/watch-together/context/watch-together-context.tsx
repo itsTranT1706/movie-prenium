@@ -18,7 +18,7 @@ interface WatchTogetherContextType {
     participants: Participant[];
     messages: Message[];
     isConnected: boolean;
-    joinRoom: (roomId: string, password?: string) => Promise<void>;
+    joinRoom: (roomId: string, password?: string) => Promise<{ room?: { currentEpisode?: number; serverIndex?: number } }>;
     leaveRoom: (isIntentionalClose?: boolean, redirectTo?: string) => void;
     sendPlaybackControl: (control: PlaybackControl) => void;
     sendMessage: (content: string, type?: string) => void;
@@ -167,6 +167,7 @@ export const WatchTogetherProvider: React.FC<{ children: React.ReactNode }> = ({
         if (data?.agoraToken && data?.agoraUid && agoraClient) {
             await joinUsers(data.room.agoraChannelName, data.agoraToken, data.agoraUid);
         }
+        return data;
     }, [socketJoinRoom, joinUsers, agoraClient]);
 
     const leaveRoom = useCallback((isIntentionalClose: boolean = false, redirectTo: string = '/watch-together') => {
