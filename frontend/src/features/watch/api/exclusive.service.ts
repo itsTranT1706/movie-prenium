@@ -5,7 +5,13 @@ export interface ExclusivePlayback {
     url: string;
     urlExpiresAt: string;
     protection: 'aes128' | 'drm';
-    drm: { licenseUrl: string; token: string; expiresAt: string } | null;
+    drm: {
+        licenseUrl: string;
+        token: string;
+        expiresAt: string;
+        /** Best quality with a key, by Widevine level; null when one key opens every quality. */
+        maxQuality?: { l1: number; l3: number } | null;
+    } | null;
     watermark: string | null;
 }
 

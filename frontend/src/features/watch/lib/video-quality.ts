@@ -35,6 +35,13 @@ export function levelFor(levels: Level[], choice: string): number {
     return (order.find((level) => level.height <= wanted) ?? order[order.length - 1]).index;
 }
 
+/** The levels above `max`, last first, so that removing one does not move the next. The lowest quality always stays. */
+export function levelsAbove(levels: Level[], max: number): number[] {
+    const heights = levels.map((level) => parseInt(qualityName(level), 10));
+    const limit = Math.max(max, Math.min(...heights));
+    return heights.flatMap((height, index) => (height > limit ? [index] : [])).reverse();
+}
+
 export function savedQuality(): string {
     try {
         return localStorage.getItem(STORAGE_KEY) ?? AUTO_QUALITY;
