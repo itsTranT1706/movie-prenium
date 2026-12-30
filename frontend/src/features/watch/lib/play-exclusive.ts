@@ -3,7 +3,6 @@ import { exclusiveService, type ExclusivePlayback } from '../api/exclusive.servi
 import { NO_AUDIO, pickAudio, savedAudio, type AudioState } from './audio-tracks';
 import { DRM_UNSUPPORTED, ExclusiveRecovery, playbackErrorMessage, type PlaybackFailure } from './exclusive-recovery';
 import { loadPreview, type PreviewTile } from './timeline-preview';
-import { separateAudioKey } from './separate-audio-key';
 import { NO_QUALITY, watchQuality, type QualityState } from './video-quality';
 import { openThroughTunnel } from './tunnel';
 
@@ -121,7 +120,6 @@ export function playExclusive({ video, source, startAt, autoplay, onHls, onReady
             startLevel: -1,
             startPosition: at > 0 ? at : -1,
             xhrSetup: openThroughTunnel,
-            pLoader: separateAudioKey(Hls.DefaultConfig.loader),
             ...(drm && {
                 emeEnabled: true,
                 drmSystems: { [WIDEVINE]: { licenseUrl: drm.licenseUrl } },
