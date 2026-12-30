@@ -1,13 +1,22 @@
-import { Controller, Get, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
 import { CurrentUser } from '@/shared/infrastructure/auth/decorators';
 import type { AuthenticatedUser } from '@/shared/infrastructure/auth/authenticated-user';
 import { TierGuard } from '@/shared/infrastructure/auth/guards';
-import { GetRecommendationsUseCase, RecommendationsQuery } from '../../application';
+import { GetMatchUseCase, GetRecommendationsUseCase, RecommendationsQuery } from '../../application';
 
 @UseGuards(TierGuard)
 @Controller('recommendations')
 export class RecommendationController {
-  constructor(private readonly getMovies: GetRecommendationsUseCase) {}
+  constructor(
+    private readonly getMovies: GetRecommendationsUseCase,
+    private readonly getMatch: GetMatchUseCase,
+  ) {}
+
+  /** How well a movie, by id or slug, fits the user. `data` is null while that cannot be told. */
+  @Get('match/:movie')
+  async match(@CurrentUser() user: AuthenticatedUser, @Param('movie') movie: string) {
+    return { success: true, data: await this.getMatch.execute(user.userId, movie) };
+  }
 
   @Get()
   async getRecommendations(@CurrentUser() user: AuthenticatedUser, @Query() { limit }: RecommendationsQuery) {
