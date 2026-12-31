@@ -46,7 +46,11 @@ export function usePlaybackSync(
     useEffect(() => {
         if (!artInstance || !isOwnerOrModerator) return;
 
+        // A video being loaded, or loaded again with a new link, says 0. Sent, that would take the whole room back to the start.
+        const knowsPosition = () => artInstance.video.readyState >= HTMLMediaElement.HAVE_METADATA;
+
         const onPlay = () => {
+            if (!knowsPosition()) return;
             playStartTimeRef.current = Date.now();
             isStalledRef.current = false;
             sendPlaybackControlRef.current({
@@ -59,6 +63,7 @@ export function usePlaybackSync(
         };
 
         const onPause = () => {
+            if (!knowsPosition()) return;
             sendPlaybackControlRef.current({
                 action: 'PAUSE',
                 state: 'paused',

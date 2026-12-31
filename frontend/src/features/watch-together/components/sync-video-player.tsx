@@ -1,9 +1,12 @@
 'use client';
 
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import Artplayer from 'artplayer';
 import Hls from 'hls.js';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { AccountWatermark } from '@/features/watch/components/player/ui/account-watermark';
+import { playExclusive, type ExclusiveSource } from '@/features/watch/lib/play-exclusive';
 import { 
     PlayIcon, 
     PauseIcon, 
@@ -26,6 +29,10 @@ declare module 'artplayer' {
 
 interface SyncVideoPlayerProps {
     videoUrl: string;
+    /** Set for a video we host; [videoUrl] is empty then. */
+    exclusive?: ExclusiveSource;
+    /** Where the room is now, in seconds. Asked when a hosted video starts loading. */
+    getStartAt?: () => number;
     title: string;
     posterUrl?: string;
     onReady?: (player: Artplayer) => void;
@@ -39,6 +46,8 @@ interface SyncVideoPlayerProps {
 
 export const SyncVideoPlayer: React.FC<SyncVideoPlayerProps> = ({
     videoUrl,
+    exclusive,
+    getStartAt,
     title,
     posterUrl,
     onReady,
@@ -53,13 +62,23 @@ export const SyncVideoPlayer: React.FC<SyncVideoPlayerProps> = ({
     const onReadyRef = useRef(onReady);
     const onPrevRef = useRef(onPrevEpisode);
     const onNextRef = useRef(onNextEpisode);
+    const getStartAtRef = useRef(getStartAt);
+    const videoRef = useRef<HTMLVideoElement | null>(null);
+    // The account code goes inside the player, or it would be missing in full screen.
+    const [playerBox, setPlayerBox] = useState<HTMLElement | null>(null);
+    const [watermark, setWatermark] = useState<string | null>(null);
+    const [problem, setProblem] = useState<string | null>(null);
+    const [attempt, setAttempt] = useState(0);
+    const slug = exclusive?.slug;
+    const sourceId = exclusive?.sourceId;
 
     // Keep onReady ref up-to-date without triggering effect
     useEffect(() => {
         onReadyRef.current = onReady;
         onPrevRef.current = onPrevEpisode;
         onNextRef.current = onNextEpisode;
-    }, [onReady, onPrevEpisode, onNextEpisode]);
+        getStartAtRef.current = getStartAt;
+    }, [onReady, onPrevEpisode, onNextEpisode, getStartAt]);
 
     useEffect(() => {
         if (!artRef.current) return;
@@ -79,7 +98,9 @@ export const SyncVideoPlayer: React.FC<SyncVideoPlayerProps> = ({
             artRef.current.innerHTML = '';
         }
 
-        console.log('Initializing Artplayer with URL:', videoUrl);
+        const hosted = slug && sourceId ? { slug, sourceId } : null;
+        let stopHosted: (() => void) | undefined;
+        let isGone = false;
 
         // Determine if URL is M3U8
         const isM3U8 = videoUrl.includes('.m3u8') || videoUrl.includes('m3u8');
@@ -99,7 +120,8 @@ export const SyncVideoPlayer: React.FC<SyncVideoPlayerProps> = ({
 
         const art = new Artplayer({
             container: artRef.current,
-            url: videoUrl,
+            url: hosted ? hosted.sourceId : videoUrl,
+            ...(hosted && { type: 'hosted' }),
             poster: posterUrl || '',
             volume: 0.5,
             isLive: false,
@@ -108,7 +130,7 @@ export const SyncVideoPlayer: React.FC<SyncVideoPlayerProps> = ({
             pip: false,
             autoSize: false,
             autoMini: !isOwnerOrModerator, // Disable mini player for viewers
-            screenshot: !isMobileDevice, // Hide screenshot on mobile
+            screenshot: !isMobileDevice && !hosted, // Hide screenshot on mobile
             setting: false,
             loop: false,
             flip: isOwnerOrModerator,
@@ -132,7 +154,7 @@ export const SyncVideoPlayer: React.FC<SyncVideoPlayerProps> = ({
                     },
                 },
             ] : [], // Disable context menu
-            airplay: true,
+            airplay: !hosted, // the account code would stay behind
             controls: [
                 ...(isOwnerOrModerator && !isMobileDevice ? [{
                     name: 'backward-10s',
@@ -252,7 +274,27 @@ export const SyncVideoPlayer: React.FC<SyncVideoPlayerProps> = ({
                 crossOrigin: 'anonymous',
             },
             // HLS support for M3U8
-            customType: isM3U8 ? {
+            customType: hosted ? {
+                hosted: (video: HTMLVideoElement) => {
+                    if (isGone) return;
+                    stopHosted?.();
+                    stopHosted = playExclusive({
+                        video,
+                        source: hosted,
+                        startAt: getStartAtRef.current?.() ?? 0,
+                        // The room decides when to play.
+                        autoplay: false,
+                        onHls: () => {},
+                        onReady: () => setProblem(null),
+                        onError: setProblem,
+                        onSuspend: () => {},
+                        onWatermark: setWatermark,
+                        onAudio: () => {},
+                        onPreview: () => {},
+                        onQuality: () => {},
+                    });
+                },
+            } : isM3U8 ? {
                 m3u8: (video: HTMLVideoElement, url: string) => {
                     if (Hls.isSupported()) {
                         const isMobile = window.innerWidth <= 768;
@@ -334,6 +376,8 @@ export const SyncVideoPlayer: React.FC<SyncVideoPlayerProps> = ({
         });
 
         playerRef.current = art;
+        videoRef.current = art.video;
+        setPlayerBox(art.template.$player);
 
         // --- YouTube-style Seek Feedback (Global) ---
         const feedbackLayer = document.createElement('div');
@@ -574,6 +618,9 @@ export const SyncVideoPlayer: React.FC<SyncVideoPlayerProps> = ({
 
         // Cleanup
         return () => {
+            isGone = true;
+            stopHosted?.();
+            setPlayerBox(null);
             if (art && art.destroy) {
                 // Cleanup HLS instance if exists
                 const video = art.video;
@@ -584,12 +631,20 @@ export const SyncVideoPlayer: React.FC<SyncVideoPlayerProps> = ({
             }
         };
         // Only recreate player when URL or role changes — NOT on callback changes
-    }, [videoUrl, isOwnerOrModerator]);
+    }, [videoUrl, slug, sourceId, attempt, isOwnerOrModerator]);
 
     return (
-        <div
-            ref={artRef}
-            className="w-full h-full"
-        />
+        <div className="relative w-full h-full">
+            <div ref={artRef} className="w-full h-full" />
+            {playerBox && createPortal(<AccountWatermark code={watermark} videoRef={videoRef} />, playerBox)}
+            {problem && (
+                <div role="alert" className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-4 bg-black/85 p-6 text-center text-white">
+                    <p className="max-w-md text-sm">{problem}</p>
+                    <button onClick={() => { setProblem(null); setAttempt((n) => n + 1); }} className="rounded-full bg-white px-5 py-2 text-sm font-semibold text-black active:scale-95">
+                        Thử lại
+                    </button>
+                </div>
+            )}
+        </div>
     );
 };

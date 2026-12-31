@@ -4,9 +4,10 @@ import { EpisodeListIcon } from '@/shared/components/icons/phephim-icons';
 import { cn, formatServerName } from '@/shared/lib/utils';
 import { motion, AnimatePresence } from 'framer-motion';
 import { createPortal } from 'react-dom';
+import type { RoomServer } from '../lib/room-servers';
 
 interface EpisodeListPanelProps {
-    sources: any[];
+    sources: RoomServer[];
     currentEpisode: number;
     currentServerIndex: number;
     isOwnerOrModerator: boolean;
@@ -51,7 +52,7 @@ export function EpisodeListPanel({
     const hasMultipleServers = sources.length > 1;
     if (!hasMultipleEpisodes && !hasMultipleServers) return null;
 
-    const currentServer = sources[currentServerIndex] || sources[0];
+    const currentServer = sources.find((s) => s.index === currentServerIndex) || sources[0];
     const episodes = currentServer?.episodes || [];
 
     const filteredEpisodes = React.useMemo(() => {
@@ -151,14 +152,15 @@ export function EpisodeListPanel({
                                         </p>
                                         <div className="grid grid-cols-2 gap-2">
                                             {sources.map((srv, idx) => {
-                                                const isSelected = idx === currentServerIndex;
-                                                const name = formatServerName(srv.serverName || srv.name) || `Server ${idx + 1}`;
+                                                const isSelected = srv.index === currentServerIndex;
+                                                // Ours keep their full name: shortened, they would look like the third-party ones.
+                                                const name = srv.hosted ? srv.serverName : formatServerName(srv.serverName) || `Server ${idx + 1}`;
                                                 return (
                                                     <button
-                                                        key={idx}
+                                                        key={srv.index}
                                                         onClick={() => {
                                                             if (isOwnerOrModerator && !isSelected) {
-                                                                onSelectEpisodeAndServer(currentEpisode, idx);
+                                                                onSelectEpisodeAndServer(currentEpisode, srv.index);
                                                                 setIsOpen(false);
                                                             }
                                                         }}

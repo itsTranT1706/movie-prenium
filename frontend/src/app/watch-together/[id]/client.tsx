@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useCallback, useRef } from 'react';
+import { useEffect, useMemo, useState, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowLeft, ChevronDown, ChevronRight, Lock, Users as UsersIcon, LogOut } from 'lucide-react';
 import { toast } from 'sonner';
@@ -13,6 +13,9 @@ import { MediaControls } from '@/features/watch-together/components/media-contro
 import { SyncVideoPlayer } from '@/features/watch-together/components/sync-video-player';
 import { PasswordModal } from '@/features/watch-together/components/password-modal';
 import { EpisodeListPanel } from '@/features/watch-together/components/episode-list-panel';
+import { computeExpectedTime } from '@/features/watch-together/hooks/use-timeline-sync';
+import { buildRoomServers, findRoomServer } from '@/features/watch-together/lib/room-servers';
+import { exclusiveService } from '@/features/watch/api/exclusive.service';
 import { useMediaQuery } from '@/shared/hooks/use-media-query';
 import { useAuth } from '@/features/auth';
 import { apiClient } from '@/shared/lib/api/client';
@@ -90,8 +93,8 @@ export const WatchTogetherClient = ({ roomId, publicCode, initialRoom, movie: in
         };
     }, []);
 
-    const [currentEpisode, setCurrentEpisode] = useState(initialRoom?.currentEpisode || 1);
-    const [serverIdx, setServerIdx] = useState(initialRoom?.serverIndex || 0);
+    const currentEpisode: number = contextRoom?.currentEpisode ?? initialRoom?.currentEpisode ?? 1;
+    const serverIdx: number = contextRoom?.serverIndex ?? initialRoom?.serverIndex ?? 0;
     const [artInstance, setArtInstance] = useState<any>(null);
 
     // A locked room does not say what is playing until we are in, so the movie and the episode come with joining.
@@ -109,9 +112,35 @@ export const WatchTogetherClient = ({ roomId, publicCode, initialRoom, movie: in
     const isOwnerOrModerator = isOwner || currentParticipant?.role === 'MODERATOR';
     const isPrivateRoom = initialRoom?.visibility === 'PRIVATE';
 
-    const sourceEpisodes = movie?.sources?.[serverIdx]?.episodes || [];
-    const targetEp = sourceEpisodes.find((ep: any) => ep.episodeNumber === currentEpisode) || sourceEpisodes[0];
-    const videoUrl = targetEp?.streamUrl || movie?.streamUrl || '';
+    const slug: string | undefined = movie?.slug;
+    const isExclusive = !!movie?.isExclusive;
+    const { data: hostedEpisodes, isLoading: isLoadingHosted, refetch: reloadHosted } = useQuery({
+        queryKey: ['exclusive-episodes', slug, user?.id],
+        queryFn: () => exclusiveService.getEpisodes(slug!),
+        enabled: isExclusive && !!slug && !!user,
+    });
+    const servers = useMemo(
+        () => buildRoomServers(movie?.sources, isExclusive ? hostedEpisodes ?? { status: 'unavailable' } : null, currentEpisode),
+        [movie?.sources, isExclusive, hostedEpisodes, currentEpisode],
+    );
+    const server = isLoadingHosted ? undefined : findRoomServer(servers, serverIdx);
+    const lacksServer = !!movie && !isLoadingHosted && !server && servers.length > 0;
+    const sourceEpisodes = server?.episodes ?? [];
+    const targetEp = sourceEpisodes.find((ep) => ep.episodeNumber === currentEpisode) || sourceEpisodes[0];
+    const exclusiveSourceId = targetEp?.exclusiveSourceId;
+    const exclusive = useMemo(
+        () => (slug && exclusiveSourceId ? { slug, sourceId: exclusiveSourceId } : undefined),
+        [slug, exclusiveSourceId],
+    );
+    const videoUrl = exclusive || lacksServer || isLoadingHosted ? '' : targetEp?.streamUrl || movie?.streamUrl || '';
+
+    // The timeline of a new episode comes right after the news of the change; until then the known one is for the old episode.
+    const isTimelineOldRef = useRef(false);
+    useEffect(() => { isTimelineOldRef.current = false; }, [timelineState]);
+    const episodeRef = useRef(currentEpisode);
+    useEffect(() => { episodeRef.current = currentEpisode; }, [currentEpisode]);
+    const getStartAt = () =>
+        timelineState && !isTimelineOldRef.current ? Math.max(0, computeExpectedTime(timelineState, Date.now() + clockOffset)) : 0;
 
     const { hasUnread, lastPreview, showPreview } = useUnreadMessages(messages, showChat);
 
@@ -140,9 +169,9 @@ export const WatchTogetherClient = ({ roomId, publicCode, initialRoom, movie: in
     useEffect(() => {
         if (!socket) return;
         const onEpisodeChanged = (data: { currentEpisode: number; serverIndex?: number }) => {
-            setCurrentEpisode(data.currentEpisode);
-            if (data.serverIndex !== undefined) setServerIdx(data.serverIndex);
-            toast.info(`Đang chuyển sang Tập ${data.currentEpisode}...`);
+            if (data.currentEpisode !== episodeRef.current) isTimelineOldRef.current = true;
+            const isSameEpisode = data.currentEpisode === episodeRef.current;
+            toast.info(isSameEpisode ? 'Chủ phòng đổi nguồn phát...' : `Đang chuyển sang Tập ${data.currentEpisode}...`);
         };
         socket.on('episodeChanged', onEpisodeChanged);
         return () => { socket.off('episodeChanged', onEpisodeChanged); };
@@ -168,11 +197,7 @@ export const WatchTogetherClient = ({ roomId, publicCode, initialRoom, movie: in
     const handlePasswordSubmit = async (password: string) => {
         try {
             setIsJoiningRoom(true);
-            const joined = await joinRoom(roomId, password);
-            if (!initialRoom?.movieId) {
-                setCurrentEpisode(joined.room?.currentEpisode || 1);
-                setServerIdx(joined.room?.serverIndex || 0);
-            }
+            await joinRoom(roomId, password);
             setHasJoined(true);
             setShowPasswordModal(false);
             setPasswordError(false);
@@ -258,12 +283,12 @@ export const WatchTogetherClient = ({ roomId, publicCode, initialRoom, movie: in
                             </div>
                         </div>
                         <div className="pointer-events-auto relative z-10 flex items-center gap-2">
-                            {(movie?.sources?.length > 1 || sourceEpisodes.length > 1) && (
+                            {(servers.length > 1 || sourceEpisodes.length > 1) && (
                                 <>
                                     <EpisodeListPanel
-                                        sources={movie?.sources || []}
+                                        sources={servers}
                                         currentEpisode={currentEpisode}
-                                        currentServerIndex={serverIdx}
+                                        currentServerIndex={server?.index ?? serverIdx}
                                         isOwnerOrModerator={!!isOwnerOrModerator}
                                         onSelectEpisodeAndServer={handleSelectMedia}
                                     />
@@ -284,10 +309,12 @@ export const WatchTogetherClient = ({ roomId, publicCode, initialRoom, movie: in
                         <div className="w-full h-full overflow-hidden bg-black relative border-t border-white/5 md:border-t-0 md:border-r">
                             <div className="w-full h-full flex items-center justify-center bg-[#000000]">
                                 <div className="w-full h-full relative z-0">
-                                    {movie && videoUrl && hasJoined ? (
+                                    {movie && (videoUrl || exclusive) && hasJoined ? (
                                         <SyncVideoPlayer
-                                            key={videoUrl}
+                                            key={exclusive?.sourceId ?? videoUrl}
                                             videoUrl={videoUrl}
+                                            exclusive={exclusive}
+                                            getStartAt={getStartAt}
                                             title={movie.title}
                                             posterUrl={movie.backdropUrl || movie.posterUrl}
                                             onReady={handlePlayerReady}
@@ -305,7 +332,14 @@ export const WatchTogetherClient = ({ roomId, publicCode, initialRoom, movie: in
                                             <p className="text-xl font-medium">Phòng này là riêng tư</p>
                                             <p className="text-sm opacity-60">Vui lòng nhập mật khẩu để tham gia và xem phim.</p>
                                         </div>
-                                    ) : movie && !videoUrl ? (
+                                    ) : lacksServer ? (
+                                        <div role="alert" className="flex flex-col items-center justify-center h-full gap-4 p-8 text-center text-white/80">
+                                            <p className="max-w-md text-sm">Phòng đang phát nguồn PhePhim nhưng chưa mở được nguồn này trên tài khoản của bạn.</p>
+                                            <button onClick={() => reloadHosted()} className="rounded-full bg-white px-5 py-2 text-sm font-semibold text-black active:scale-95">
+                                                Thử lại
+                                            </button>
+                                        </div>
+                                    ) : movie && !videoUrl && !exclusive && !isLoadingHosted ? (
                                         <NoStreamPlaceholder />
                                     ) : (
                                         <div className="flex items-center justify-center h-full text-white/30 font-medium">

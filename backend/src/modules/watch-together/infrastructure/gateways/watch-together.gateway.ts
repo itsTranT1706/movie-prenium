@@ -216,10 +216,13 @@ export class WatchTogetherGateway implements OnGatewayConnection, OnGatewayDisco
     const participant = login && event && (await this.seating.resume(event.roomId, login.userId, client.id));
     if (!participant) return { status: 'expired' };
     await this.moveIn(client, participant);
-    const timeline = await this.timelines.current(participant.roomId);
+    const [timeline, playing] = await Promise.all([
+      this.timelines.current(participant.roomId),
+      this.seating.playing(participant.roomId),
+    ]);
     if (timeline) client.emit('timeline-sync', timeline);
     this.announce(participant);
-    return { status: 'success', syncState: timeline };
+    return { status: 'success', syncState: timeline, ...playing };
   }
 
   @SubscribeMessage('leaveRoom')
