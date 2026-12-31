@@ -153,6 +153,13 @@ export class PrismaRoomRepository implements RoomRepositoryPort {
     return row && { ...toTimeline(row), currentEpisode: row.currentEpisode };
   }
 
+  playing(id: string): Promise<{ currentEpisode: number; serverIndex: number } | null> {
+    return this.prisma.watchTogetherRoom.findUnique({
+      where: { id },
+      select: { currentEpisode: true, serverIndex: true },
+    });
+  }
+
   async saveTimeline(id: string, timeline: Timeline, episode?: { currentEpisode: number; serverIndex: number }) {
     await this.prisma.watchTogetherRoom.updateMany({
       where: { id },

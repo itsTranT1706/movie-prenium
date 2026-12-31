@@ -1,4 +1,5 @@
 import BaseApiClient from '@/shared/lib/api/base-client';
+import type { ExclusiveEpisode, ExclusiveEpisodes } from '../lib/exclusive-sources';
 
 export interface ExclusivePlayback {
     /** Signed playlist address, valid for 6 hours. */
@@ -16,6 +17,13 @@ export interface ExclusivePlayback {
 }
 
 class ExclusiveService extends BaseApiClient {
+    /** Episodes we host ourselves, without any playback address. Null when there are none for this account. */
+    async getEpisodes(slug: string): Promise<ExclusiveEpisodes | null> {
+        const result = await this.request<{ episodes: ExclusiveEpisode[] }>(`/movies/${encodeURIComponent(slug)}/exclusive`);
+        if (result.success && result.data) return { status: 'ok', episodes: result.data.episodes };
+        return result.status === 404 ? null : { status: 'unavailable' };
+    }
+
     getPlayback(slug: string, sourceId: string) {
         return this.request<ExclusivePlayback>(`/movies/${encodeURIComponent(slug)}/exclusive/${encodeURIComponent(sourceId)}/playback`, { method: 'POST' });
     }

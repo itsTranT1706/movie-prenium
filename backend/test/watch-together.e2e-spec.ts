@@ -195,6 +195,26 @@ describe('US2: watch together', () => {
       expect(await client.next('pong')).toHaveProperty('serverTime');
     });
 
+    it('moves everyone to the server the owner picks, and tells who was away', async () => {
+      const room = await createRoom();
+      const [host, viewer] = [await connect(owner), await connect(await app.user('PRO'))];
+      await host.join(room.id);
+      await viewer.join(room.id);
+      host.socket.emit('playbackControl', { roomId: room.id, control: control('PLAY') });
+      await settle();
+
+      viewer.events.length = 0;
+      host.socket.emit('changeEpisode', { roomId: room.id, currentEpisode: 1, serverIndex: 25 });
+      expect(await viewer.next('episodeChanged')).toEqual({ currentEpisode: 1, serverIndex: 25 });
+      // The same episode on another server goes on where it was.
+      const timeline = await viewer.next<{ state: string; videoTime: number }>('timeline-sync');
+      expect(timeline.state).toBe('paused');
+      expect(timeline.videoTime).toBeGreaterThanOrEqual(10);
+
+      const answer: unknown = await viewer.socket.emitWithAck('rejoinRoom', { roomId: room.id });
+      expect(answer).toMatchObject({ status: 'success', currentEpisode: 1, serverIndex: 25 });
+    });
+
     it('tells everyone when the owner deletes the room', async () => {
       const room = await createRoom();
       const viewer = await connect(await app.user('PRO'));

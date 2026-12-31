@@ -31,6 +31,8 @@ export interface RoomRepositoryPort {
   roleOf(roomId: string, userId: string): Promise<ParticipantRole | undefined>;
 
   timeline(id: string): Promise<(Timeline & { currentEpisode: number }) | null>;
+  /** The episode and the server the room is on. */
+  playing(id: string): Promise<{ currentEpisode: number; serverIndex: number } | null>;
   /** Does nothing for a room that is gone. */
   saveTimeline(
     id: string,

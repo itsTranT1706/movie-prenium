@@ -8,6 +8,7 @@ import { NavigationLink, ExpandableText, ExclusiveHeading, FilmInfoLines, MovieM
 import { WatchTogetherIcon } from '@/shared/components/icons';
 import { toast } from 'sonner';
 import { RoomCreationModal } from '@/features/watch-together/components/room-creation-modal';
+import { roomIndexOf } from '@/features/watch-together/lib/room-servers';
 import { getWatchUrlId } from '@/shared/lib/utils/movie-url';
 import { getServerShortLabel } from '@/shared/lib/utils/watch-labels';
 import { CommentSection } from '@/features/comments';
@@ -139,9 +140,8 @@ export function WatchPageClient({
     }
     const exclusiveSourceId = episodeData?.exclusiveSourceId;
     const exclusive = useMemo(() => (exclusiveSourceId ? { slug: movie.slug, sourceId: exclusiveSourceId } : undefined), [movie.slug, exclusiveSourceId]);
-    // A room plays the third-party servers only, and its index counts just those.
-    const roomServerIndex = Math.max(0, sourceIndex - exclusiveCount);
-    const canWatchTogether = seasons.length > exclusiveCount;
+    const roomServerIndex = roomIndexOf(seasons[sourceIndex]?.number ?? 1, sourceIndex < exclusiveCount);
+    const canWatchTogether = seasons.length > 0 && exclusiveSourceId !== UNAVAILABLE_SOURCE;
     const m3u8Url = exclusive ? '' : episodeData?.streamUrl || movie.sources?.[sourceIndex]?.episodes?.[0]?.streamUrl || '';
     const embedUrl = exclusive ? '' : episodeData?.embedUrl || movie.sources?.[sourceIndex]?.episodes?.[0]?.embedUrl || 
         'https://media.giphy.com/media/v1.Y2lkPTc5MGI3NjExcGhidWR2ODF5bzl5M2VrMHZxZ2NseXZtcGRjYzA1NXFlcGtsOGJnMiZlcD12MV9naWZzX3NlYXJjaCZjdD1n/WmtTa52BN4zTdDdyV7/giphy.gif';

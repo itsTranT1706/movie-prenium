@@ -72,6 +72,15 @@ export function useSocketRoom(options: UseSocketRoomOptions): UseSocketRoomRetur
   useEffect(() => {
     if (!socket) return;
 
+    // Kept in the room, so whoever reads it sees what the room plays now and not what it played when we joined.
+    const showPlaying = (playing: { currentEpisode?: number; serverIndex?: number }) => {
+      setRoom((known: any) => known && {
+        ...known,
+        currentEpisode: playing.currentEpisode ?? known.currentEpisode,
+        serverIndex: playing.serverIndex ?? known.serverIndex,
+      });
+    };
+
     const onConnect = () => {
       setIsConnected(true);
       setIsReconnecting(false);
@@ -83,6 +92,8 @@ export function useSocketRoom(options: UseSocketRoomOptions): UseSocketRoomRetur
         }, (response: any) => {
           if (response?.status === 'expired') {
             leaveRoomFn();
+          } else if (response) {
+            showPlaying(response);
           }
         });
       }
@@ -97,6 +108,7 @@ export function useSocketRoom(options: UseSocketRoomOptions): UseSocketRoomRetur
 
     socket.on('connect', onConnect);
     socket.on('disconnect', onDisconnect);
+    socket.on('episodeChanged', showPlaying);
 
     if (onParticipantJoined) socket.on('participant-joined', onParticipantJoined);
     if (onParticipantLeft) socket.on('participant-left', onParticipantLeft);
@@ -111,6 +123,7 @@ export function useSocketRoom(options: UseSocketRoomOptions): UseSocketRoomRetur
     return () => {
       socket.off('connect', onConnect);
       socket.off('disconnect', onDisconnect);
+      socket.off('episodeChanged', showPlaying);
       if (onParticipantJoined) socket.off('participant-joined', onParticipantJoined);
       if (onParticipantLeft) socket.off('participant-left', onParticipantLeft);
       if (onChatMessage) socket.off('chat-message', onChatMessage);

@@ -11,6 +11,11 @@ export class RoomSeating {
     return this.rooms.reseat(roomId, userId, socketId);
   }
 
+  /** For someone who comes back: the owner may have changed the episode or the server meanwhile. */
+  playing(roomId: string) {
+    return this.rooms.playing(roomId);
+  }
+
   /** With [heldBy] only if the person has not come back through another connection, maybe on another server. */
   leave(roomId: string, userId: string, heldBy?: string): Promise<boolean> {
     return this.rooms.unseat(roomId, userId, heldBy);
