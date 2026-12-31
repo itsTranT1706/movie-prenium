@@ -56,6 +56,7 @@ const mk = (existing: any = null, src: any = source()) => {
   const enricher: any = { enrich: jest.fn(async () => enrichment) };
   const writer: any = {
     findBySlug: jest.fn(async () => existing),
+    findHosted: jest.fn(async () => null),
     upsert: jest.fn(async (_record: any) => ({ id: existing?.id ?? 'new-id', created: !existing })),
   };
   const images: any = {
@@ -67,6 +68,15 @@ const mk = (existing: any = null, src: any = source()) => {
   return { svc, source: src_, enricher, writer, images, events };
 };
 const saved = (m: any) => m.writer.upsert.mock.calls[0][0];
+
+it('leaves a movie we host alone, pictures included', async () => {
+  const m = mk({ id: 'ours' });
+  m.writer.findHosted.mockResolvedValue('ours');
+  expect(await m.svc.ingest('phim-a')).toEqual({ id: 'ours', created: false });
+  expect(m.source.fetch).not.toHaveBeenCalled();
+  expect(m.images.processExternalImageUrl).not.toHaveBeenCalled();
+  expect(m.writer.upsert).not.toHaveBeenCalled();
+});
 
 describe('MovieIngestService.ingest', () => {
   it('creates a new movie with every field, marks syncedAt and emits movie.saved', async () => {

@@ -17,8 +17,29 @@ export class PrismaMovieCatalogWriter implements MovieCatalogWriterPort {
     return row && rowToRecord(row);
   }
 
+  async findHosted({
+    slug,
+    tmdbId,
+    mediaType,
+    year,
+  }: Pick<MovieRecord, 'slug'> & Partial<MovieRecord>): Promise<string | null> {
+    // The seasons of a show share one TMDB id: the year tells them apart.
+    const sameTitle =
+      tmdbId && year ? [{ externalId: tmdbId, year, mediaType: mediaType === 'tv' ? 'TV' : 'MOVIE' } as const] : [];
+    const movie = await this.prisma.movie.findFirst({
+      where: { exclusive: { isNot: null }, OR: [{ slug }, ...sameTitle] },
+      select: { id: true },
+    });
+    return movie?.id ?? null;
+  }
+
   async upsert(record: MovieRecord): Promise<{ id: string; created: boolean }> {
-    const existing = await this.prisma.movie.findFirst({ where: { slug: record.slug }, select: { id: true } });
+    const existing = await this.prisma.movie.findFirst({
+      where: { slug: record.slug },
+      select: { id: true, exclusive: { select: { id: true } } },
+    });
+    // The details of a movie we host are the editor's.
+    if (existing?.exclusive) return { id: existing.id, created: false };
     // This record comes from KKPhim, so the movie is no longer one that only our CMS has.
     const data = { ...recordToColumns(record), exclusiveOnly: false };
 
@@ -81,7 +102,7 @@ export class PrismaMovieCatalogWriter implements MovieCatalogWriterPort {
 
   async findUnsynced(limit: number): Promise<{ id: string; slug: string }[]> {
     const rows = await this.prisma.movie.findMany({
-      where: { provider: 'kkphim', slug: { not: null }, syncedAt: null },
+      where: { provider: 'kkphim', slug: { not: null }, syncedAt: null, exclusive: { is: null } },
       orderBy: { modifiedAt: { sort: 'desc', nulls: 'last' } },
       take: limit,
       select: { id: true, slug: true },

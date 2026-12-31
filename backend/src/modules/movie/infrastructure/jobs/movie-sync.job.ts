@@ -24,10 +24,15 @@ import {
   mergeMovieRecord,
 } from '../../domain';
 
-const MAX_PAGES = 10;
-/** A run that was down for longer than this catches up only this far back. */
-const MAX_LOOKBACK_MS = 3 * 24 * 60 * 60 * 1000;
+/** About 2400 movies, more than two months of changes. */
+const MAX_PAGES = 100;
+/** How far back the very first run looks. Later runs go back to the last one, however long ago it was. */
+const FIRST_LOOKBACK_MS = 3 * 24 * 60 * 60 * 1000;
+/** Episodes older than this are stored without telling the followers, so catching up does not flood them. */
+const ALERT_MAX_AGE_MS = 3 * 24 * 60 * 60 * 1000;
 const RUN_LOCK_SECONDS = 30 * 60;
+/** Stops well before the lock ends; the next run goes on from there. */
+const CATCH_UP_BUDGET_MS = 20 * 60 * 1000;
 /** Movies still without full metadata that one run fills in (oldest rows were stored before the full ingest existed). */
 const DEFAULT_BACKFILL_PER_RUN = 40;
 const BACKFILL_BUDGET_MS = 10 * 60 * 1000;
@@ -43,8 +48,9 @@ const TV_TYPES = ['series', 'hoathinh', 'tvshows'];
 
 /**
  * The single job that keeps the movie catalog up to date. Every run (1) walks KKPhim's "recently updated" list back to the
- * last watermark and fully ingests every changed movie, sending the new-episode / "now available" notifications, then
- * (2) fills in the full metadata of a batch of stored movies that do not have it yet. Nothing else writes movies.
+ * last watermark and fully ingests every changed movie, oldest first so that a run cut short loses none, sending the
+ * new-episode / "now available" notifications; movies we host are left alone. Then it (2)
+ * fills in the full metadata of a batch of stored movies that do not have it yet. Nothing else writes movies.
  */
 @Injectable()
 export class MovieSyncCronService implements OnApplicationBootstrap {
@@ -109,7 +115,7 @@ export class MovieSyncCronService implements OnApplicationBootstrap {
     }
 
     try {
-      const recent = await this.syncRecentlyUpdated();
+      const recent = await this.syncRecentlyUpdated(startTime);
       const backfilled = await this.backfillMissingMetadata(startTime);
       this.logger.log(
         `✅ [CronJob] Sync completed. ${recent.processed} changed, ${backfilled} filled in, ${recent.alerts} episode alerts.`,
@@ -133,31 +139,43 @@ export class MovieSyncCronService implements OnApplicationBootstrap {
   }
 
   /** Phase 1: ingest every movie KKPhim reports as changed since the last run. */
-  private async syncRecentlyUpdated(): Promise<{ processed: number; alerts: number }> {
+  private async syncRecentlyUpdated(startTime: number): Promise<{ processed: number; alerts: number }> {
     const lastState = await this.prisma.movieSyncState.findFirst({ orderBy: { modifiedTime: 'desc' } });
-    const maxCutoff = new Date(Date.now() - MAX_LOOKBACK_MS);
-    const lastSyncTime =
-      lastState && new Date(lastState.modifiedTime) > maxCutoff ? new Date(lastState.modifiedTime) : maxCutoff;
+    const lastSyncTime = lastState ? new Date(lastState.modifiedTime) : new Date(Date.now() - FIRST_LOOKBACK_MS);
     this.logger.log(`🔍 [CronJob] Last sync watermark: ${lastSyncTime.toISOString()}`);
 
+    const changed = await this.listChangedSince(lastSyncTime);
     const pendingTmdbIds = await this.loadPendingFavorites();
 
     let processed = 0;
     let alerts = 0;
-    for (let page = 1; page <= MAX_PAGES; page++) {
-      const items = await this.source.recentlyUpdated(page);
-      if (items.length === 0) break;
-
-      for (const item of items) {
-        const modifiedTime = item.modifiedAt;
-        // The list is newest first: the first item at or before the watermark ends the walk.
-        if (modifiedTime.getTime() <= lastSyncTime.getTime()) return { processed, alerts };
-        processed++;
-        if (await this.processItem(item, modifiedTime, pendingTmdbIds)) alerts++;
+    for (const item of changed) {
+      if (Date.now() - startTime > CATCH_UP_BUDGET_MS) {
+        this.logger.warn(`[CronJob] Out of time: ${changed.length - processed} changed movies left for the next run.`);
+        break;
       }
-      if (page === MAX_PAGES) this.logger.warn('[CronJob] Pagination safety limit reached. Stopping sync.');
+      processed++;
+      if (await this.writer.findHosted(item.stub.record)) continue;
+      if (await this.processItem(item, item.modifiedAt, pendingTmdbIds)) alerts++;
     }
     return { processed, alerts };
+  }
+
+  /** Oldest first. A movie can show up on two pages when the list moves while it is read. */
+  private async listChangedSince(since: Date): Promise<SourceListItem[]> {
+    const changed = new Map<string, SourceListItem>();
+    const inOrder = () => [...changed.values()].sort((a, b) => a.modifiedAt.getTime() - b.modifiedAt.getTime());
+    for (let page = 1; page <= MAX_PAGES; page++) {
+      const items = await this.source.recentlyUpdated(page);
+      if (items.length === 0) return inOrder();
+      for (const item of items) {
+        // The list is newest first: the first item at or before the watermark ends the walk.
+        if (item.modifiedAt.getTime() <= since.getTime()) return inOrder();
+        if (!changed.has(item.slug)) changed.set(item.slug, item);
+      }
+    }
+    this.logger.warn('[CronJob] Pagination safety limit reached: older changes are left out.');
+    return inOrder();
   }
 
   /** Ingests one changed movie, records the watermark and emits the notifications. True when an episode alert was sent. */
@@ -196,7 +214,8 @@ export class MovieSyncCronService implements OnApplicationBootstrap {
     }
 
     const isNewEpisode = !existingState || existingState.latestEpisode !== latestEpisode;
-    if (before && isNewEpisode && TV_TYPES.includes(item.kind ?? '')) {
+    const isRecent = Date.now() - modifiedTime.getTime() <= ALERT_MAX_AGE_MS;
+    if (before && isNewEpisode && isRecent && TV_TYPES.includes(item.kind ?? '')) {
       const isCompleted =
         item.status === 'completed' || item.status === 'complete' || /hoàn\s*tất|hoan\s*tat|full/i.test(latestEpisode);
       this.logger.log(

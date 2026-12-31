@@ -7,8 +7,11 @@ import { MovieRecord } from '../entities/movie-record';
  */
 export interface MovieCatalogWriterPort {
   findBySlug(slug: string): Promise<MovieRecord | null>;
+  /** Leaves a movie we host untouched. */
   upsert(record: MovieRecord): Promise<{ id: string; created: boolean }>;
-  /** Stores a movie that only our own CMS has: it stays out of the ordinary lists until KKPhim gets the same slug. Returns its id. */
+  /** Id of the movie we host that this is: the same slug, or the same TMDB title and year. Null when we host none. */
+  findHosted(movie: Pick<MovieRecord, 'slug'> & Partial<MovieRecord>): Promise<string | null>;
+  /** Stores a movie that only our own CMS has: it stays out of the ordinary lists. Returns its id. */
   createExclusive(record: MovieRecord): Promise<string>;
   /** Writes new details to a movie that only our own CMS has. False when it is no longer one. */
   updateExclusive(id: string, record: MovieRecord): Promise<boolean>;
@@ -16,7 +19,7 @@ export interface MovieCatalogWriterPort {
   updateHostedVideo(id: string, video: { quality?: string; episodeCurrent: string }): Promise<boolean>;
   /** Works out again which languages such a movie has, from its sound tracks and subtitles. False when nothing changed. */
   refreshLanguages(id: string): Promise<boolean>;
-  /** Stored movies that still need the full ingest (syncedAt empty), newest KKPhim update first. */
+  /** Stored movies that still need the full ingest (syncedAt empty) and that we do not host, newest KKPhim update first. */
   findUnsynced(limit: number): Promise<{ id: string; slug: string }[]>;
   /** A "notify me" placeholder (a movie somebody favourited before its release) takes its real slug, so the next upsert fills that row. */
   assignSlug(id: string, slug: string): Promise<void>;

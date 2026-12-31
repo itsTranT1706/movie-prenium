@@ -91,11 +91,34 @@ describe('exclusive movies in the catalog', () => {
     expect(await catalog.listExclusive(2, 1)).toMatchObject({ total: all.total, page: 2, totalPages: all.total });
   });
 
-  it('becomes an ordinary movie when KKPhim gets it, and keeps its link', async () => {
-    const record = (await writer.findBySlug(`${tag}-only`)) as MovieRecord;
-    expect((await writer.upsert({ ...record, provider: 'kkphim' })).id).toBe(ids.only);
-    const row = await prisma.movie.findUnique({ where: { id: ids.only }, include: { exclusive: true } });
-    expect(row).toMatchObject({ exclusiveOnly: false, exclusive: { isActive: true } });
+  it.each(['only', 'both', 'off'])('changes nothing of a movie we host (%s) when KKPhim has it', async (name) => {
+    const before = await prisma.movie.findUnique({ where: { id: ids[name] } });
+    const record = (await writer.findBySlug(`${tag}-${name}`)) as MovieRecord;
+    const theirs = { ...record, provider: 'kkphim', title: 'Theirs', lang: 'Vietsub', castNames: ['Bo'] };
+    expect(await writer.upsert(theirs)).toEqual({ id: ids[name], created: false });
+    expect(await prisma.movie.findUnique({ where: { id: ids[name] } })).toEqual(before);
+  });
+
+  it('becomes an ordinary movie when KKPhim gets it and we no longer host it', async () => {
+    const record = (await writer.findBySlug(`${tag}-unlinked`)) as MovieRecord;
+    expect((await writer.upsert({ ...record, provider: 'kkphim' })).id).toBe(ids.unlinked);
+    expect(await prisma.movie.findUnique({ where: { id: ids.unlinked } })).toMatchObject({ exclusiveOnly: false });
+  });
+
+  it('knows a movie we host by its slug, or by its TMDB title and year', async () => {
+    await prisma.movie.update({ where: { id: ids.only }, data: { externalId: tag, mediaType: 'TV', year: 2026 } });
+    const same = { slug: `${tag}-other`, tmdbId: tag, mediaType: 'tv' as const, year: 2026 };
+    expect(await writer.findHosted({ slug: `${tag}-only` })).toBe(ids.only);
+    expect(await writer.findHosted({ slug: `${tag}-plain` })).toBeNull();
+    expect(await writer.findHosted(same)).toBe(ids.only);
+    expect(await writer.findHosted({ ...same, year: 2027 })).toBeNull();
+    expect(await writer.findHosted({ ...same, mediaType: 'movie' })).toBeNull();
+  });
+
+  it('never picks a movie we host for the full ingest', async () => {
+    const waiting = await writer.findUnsynced(1000);
+    expect(waiting.map((m) => m.id)).toContain(ids.plain);
+    expect(waiting.map((m) => m.id)).not.toContain(ids.both);
   });
 
   it('creates a CMS-only movie', async () => {
