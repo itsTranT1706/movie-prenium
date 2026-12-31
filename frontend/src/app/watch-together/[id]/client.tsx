@@ -15,6 +15,7 @@ import { PasswordModal } from '@/features/watch-together/components/password-mod
 import { EpisodeListPanel } from '@/features/watch-together/components/episode-list-panel';
 import { computeExpectedTime } from '@/features/watch-together/hooks/use-timeline-sync';
 import { buildRoomServers, findRoomServer } from '@/features/watch-together/lib/room-servers';
+import type { SubtitleOption } from '@/features/watch/lib/subtitle-choice';
 import { exclusiveService } from '@/features/watch/api/exclusive.service';
 import { useMediaQuery } from '@/shared/hooks/use-media-query';
 import { useAuth } from '@/features/auth';
@@ -132,6 +133,16 @@ export const WatchTogetherClient = ({ roomId, publicCode, initialRoom, movie: in
         () => (slug && exclusiveSourceId ? { slug, sourceId: exclusiveSourceId } : undefined),
         [slug, exclusiveSourceId],
     );
+    // Those of the film's own cut. Third-party servers put ads in the video, which would move every line.
+    const subtitleEpisode = movie?.mediaType === 'movie' ? undefined : targetEp?.episodeNumber;
+    const { data: subtitles } = useQuery({
+        queryKey: ['subtitles', movie?.id, subtitleEpisode],
+        queryFn: async () => {
+            const answer = await apiClient.get<SubtitleOption[]>(`/subtitles/${movie.id}${subtitleEpisode ? `?episodeNumber=${subtitleEpisode}` : ''}`);
+            return Array.isArray(answer.data) ? answer.data : [];
+        },
+        enabled: !!movie?.id && !!exclusive,
+    });
     const videoUrl = exclusive || lacksServer || isLoadingHosted ? '' : targetEp?.streamUrl || movie?.streamUrl || '';
 
     // The timeline of a new episode comes right after the news of the change; until then the known one is for the old episode.
@@ -315,6 +326,8 @@ export const WatchTogetherClient = ({ roomId, publicCode, initialRoom, movie: in
                                             videoUrl={videoUrl}
                                             exclusive={exclusive}
                                             getStartAt={getStartAt}
+                                            subtitles={exclusive ? subtitles ?? [] : undefined}
+                                            subtitleEpisode={subtitleEpisode}
                                             title={movie.title}
                                             posterUrl={movie.backdropUrl || movie.posterUrl}
                                             onReady={handlePlayerReady}

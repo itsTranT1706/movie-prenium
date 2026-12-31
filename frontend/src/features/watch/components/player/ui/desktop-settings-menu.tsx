@@ -21,16 +21,19 @@ interface DesktopSettingsMenuProps {
   secondSubtitleStatus: string;
   setSecondSubtitleStatus: (status: string) => void;
   dbSubtitles: SubtitleTrack[];
+  /** False where subtitles cannot be shown at the right moment. */
+  showSubtitles?: boolean;
   /** Set for a series: the listed subtitles belong to this episode only. */
   subtitleEpisode?: number;
-  playbackRate: number;
-  handleSpeedChange: (rate: number) => void;
+  playbackRate?: number;
+  /** Missing in a room, where everybody plays at the same speed. */
+  handleSpeedChange?: (rate: number) => void;
   audio: AudioState;
   onAudioSelect: (index: number) => void;
   quality: QualityState;
   onQualitySelect: (choice: string) => void;
-  isBilingualSidebarOpen: boolean;
-  setIsBilingualSidebarOpen: (open: boolean) => void;
+  isBilingualSidebarOpen?: boolean;
+  setIsBilingualSidebarOpen?: (open: boolean) => void;
   subtitleInputRef: React.RefObject<HTMLInputElement | null>;
   handleLocalSubtitleUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
   localSubtitleUrl: string | null;
@@ -83,8 +86,9 @@ export const DesktopSettingsMenu = ({
   secondSubtitleStatus,
   setSecondSubtitleStatus,
   dbSubtitles,
+  showSubtitles = true,
   subtitleEpisode,
-  playbackRate,
+  playbackRate = 1,
   handleSpeedChange,
   audio,
   onAudioSelect,
@@ -145,30 +149,32 @@ export const DesktopSettingsMenu = ({
               transition={{ duration: 0.15 }}
               className="flex flex-col"
             >
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setSettingsView('subtitle');
-                }}
-                className="w-full flex items-center justify-between px-4 py-3 text-left rounded-xl text-xs font-bold transition-all cursor-pointer text-zinc-200 hover:bg-white/10 hover:text-white"
-              >
-                <div className="flex items-center gap-3">
-                  <Subtitles size={16} />
-                  <span>Phụ đề</span>
-                </div>
-                <div className="flex items-center gap-1 text-zinc-400">
-                  <span>
-                    {subtitleStatus === 'off'
-                      ? 'Tắt'
-                      : subtitleStatus === 'local'
-                      ? 'Sub tải lên'
-                      : dbSubtitles.find((s) => s.id === subtitleStatus)?.label ||
-                        dbSubtitles.find((s) => s.id === subtitleStatus)?.language ||
-                        'Tắt'}
-                  </span>
-                  <ChevronRight size={16} />
-                </div>
-              </button>
+              {showSubtitles && (
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setSettingsView('subtitle');
+                  }}
+                  className="w-full flex items-center justify-between px-4 py-3 text-left rounded-xl text-xs font-bold transition-all cursor-pointer text-zinc-200 hover:bg-white/10 hover:text-white"
+                >
+                  <div className="flex items-center gap-3">
+                    <Subtitles size={16} />
+                    <span>Phụ đề</span>
+                  </div>
+                  <div className="flex items-center gap-1 text-zinc-400">
+                    <span>
+                      {subtitleStatus === 'off'
+                        ? 'Tắt'
+                        : subtitleStatus === 'local'
+                        ? 'Sub tải lên'
+                        : dbSubtitles.find((s) => s.id === subtitleStatus)?.label ||
+                          dbSubtitles.find((s) => s.id === subtitleStatus)?.language ||
+                          'Tắt'}
+                    </span>
+                    <ChevronRight size={16} />
+                  </div>
+                </button>
+              )}
 
               {audio.tracks.length > 1 && (
                 <button
@@ -208,22 +214,24 @@ export const DesktopSettingsMenu = ({
                 </button>
               )}
 
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setSettingsView('speed');
-                }}
-                className="w-full flex items-center justify-between px-4 py-3 text-left rounded-xl text-xs font-bold transition-all cursor-pointer text-zinc-200 hover:bg-white/10 hover:text-white"
-              >
-                <div className="flex items-center gap-3">
-                  <Gauge size={16} className="text-zinc-400" />
-                  <span>Tốc độ phát</span>
-                </div>
-                <div className="flex items-center gap-1 text-zinc-400">
-                  <span>{playbackRate === 1.0 ? 'Chuẩn' : `${playbackRate}x`}</span>
-                  <ChevronRight size={16} />
-                </div>
-              </button>
+              {handleSpeedChange && (
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setSettingsView('speed');
+                  }}
+                  className="w-full flex items-center justify-between px-4 py-3 text-left rounded-xl text-xs font-bold transition-all cursor-pointer text-zinc-200 hover:bg-white/10 hover:text-white"
+                >
+                  <div className="flex items-center gap-3">
+                    <Gauge size={16} className="text-zinc-400" />
+                    <span>Tốc độ phát</span>
+                  </div>
+                  <div className="flex items-center gap-1 text-zinc-400">
+                    <span>{playbackRate === 1.0 ? 'Chuẩn' : `${playbackRate}x`}</span>
+                    <ChevronRight size={16} />
+                  </div>
+                </button>
+              )}
 
               {showContributeButton && (
                 <button
@@ -320,7 +328,7 @@ export const DesktopSettingsMenu = ({
                 ))}
               </div>
             </motion.div>
-          ) : settingsView === 'speed' ? (
+          ) : settingsView === 'speed' && handleSpeedChange ? (
             <motion.div
               key="speed"
               initial={{ x: 10, opacity: 0 }}
@@ -442,18 +450,20 @@ export const DesktopSettingsMenu = ({
                   >
                     Bật
                   </button>
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setIsBilingualSidebarOpen(!isBilingualSidebarOpen);
-                      setIsSettingsOpen(false);
-                    }}
-                    className={`px-3 py-1 rounded-full text-[10px] font-bold transition-colors cursor-pointer ${
-                      isBilingualSidebarOpen ? 'bg-white text-black shadow-sm' : 'text-white hover:bg-white/20'
-                    }`}
-                  >
-                    Timeline
-                  </button>
+                  {setIsBilingualSidebarOpen && (
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setIsBilingualSidebarOpen(!isBilingualSidebarOpen);
+                        setIsSettingsOpen(false);
+                      }}
+                      className={`px-3 py-1 rounded-full text-[10px] font-bold transition-colors cursor-pointer ${
+                        isBilingualSidebarOpen ? 'bg-white text-black shadow-sm' : 'text-white hover:bg-white/20'
+                      }`}
+                    >
+                      Timeline
+                    </button>
+                  )}
                   <button
                     onClick={(e) => {
                       e.stopPropagation();

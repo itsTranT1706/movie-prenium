@@ -5,6 +5,12 @@ import { createPortal } from 'react-dom';
 import Artplayer from 'artplayer';
 import Hls from 'hls.js';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { NO_AUDIO, saveAudio, watchAudio, type AudioState } from '@/features/watch/lib/audio-tracks';
+import type { SubtitleOption } from '@/features/watch/lib/subtitle-choice';
+import { chooseQuality, NO_QUALITY, watchQuality, type QualityState } from '@/features/watch/lib/video-quality';
+import type { PreviewTile } from '@/features/watch/lib/timeline-preview';
+import { RoomTimelinePreview } from './room-timeline-preview';
+import { RoomPlayerOverlay } from './room-player-overlay';
 import { AccountWatermark } from '@/features/watch/components/player/ui/account-watermark';
 import { playExclusive, type ExclusiveSource } from '@/features/watch/lib/play-exclusive';
 import { 
@@ -33,6 +39,9 @@ interface SyncVideoPlayerProps {
     exclusive?: ExclusiveSource;
     /** Where the room is now, in seconds. Asked when a hosted video starts loading. */
     getStartAt?: () => number;
+    /** Undefined for a server whose timing the subtitles do not follow. */
+    subtitles?: SubtitleOption[];
+    subtitleEpisode?: number;
     title: string;
     posterUrl?: string;
     onReady?: (player: Artplayer) => void;
@@ -48,6 +57,8 @@ export const SyncVideoPlayer: React.FC<SyncVideoPlayerProps> = ({
     videoUrl,
     exclusive,
     getStartAt,
+    subtitles,
+    subtitleEpisode,
     title,
     posterUrl,
     onReady,
@@ -69,6 +80,30 @@ export const SyncVideoPlayer: React.FC<SyncVideoPlayerProps> = ({
     const [watermark, setWatermark] = useState<string | null>(null);
     const [problem, setProblem] = useState<string | null>(null);
     const [attempt, setAttempt] = useState(0);
+    const hlsRef = useRef<Hls | null>(null);
+    const [video, setVideo] = useState<HTMLVideoElement | null>(null);
+    const [audio, setAudio] = useState<AudioState>(NO_AUDIO);
+    const [quality, setQuality] = useState<QualityState>(NO_QUALITY);
+    const [preview, setPreview] = useState<PreviewTile[]>([]);
+    const [timeline, setTimeline] = useState<HTMLElement | null>(null);
+    const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+    const [isSmall, setIsSmall] = useState(false);
+    const handleQualitySelect = (choice: string) => {
+        if (!hlsRef.current) return;
+        chooseQuality(hlsRef.current, choice);
+        setQuality((now) => ({ ...now, chosen: choice }));
+    };
+    const handleAudioSelect = (index: number) => {
+        const track = audio.tracks[index];
+        if (!track || !hlsRef.current) return;
+        saveAudio(track);
+        hlsRef.current.audioTrack = index;
+    };
+    const hasSettings = !!subtitles || audio.tracks.length > 1 || quality.options.length > 0;
+    useEffect(() => {
+        const button = playerBox?.querySelector<HTMLElement>('.art-control-room-settings');
+        if (button) button.style.display = hasSettings ? '' : 'none';
+    }, [playerBox, hasSettings]);
     const slug = exclusive?.slug;
     const sourceId = exclusive?.sourceId;
 
@@ -156,6 +191,17 @@ export const SyncVideoPlayer: React.FC<SyncVideoPlayerProps> = ({
             ] : [], // Disable context menu
             airplay: !hosted, // the account code would stay behind
             controls: [
+                {
+                    name: 'room-settings',
+                    position: 'right',
+                    index: 5,
+                    tooltip: 'Cài đặt',
+                    html: `<span role="button" aria-label="Cài đặt" style="display:flex">${customIcons.setting}</span>`,
+                    click: () => {
+                        setIsSmall(art.template.$player.clientWidth < 640);
+                        setIsSettingsOpen((open) => !open);
+                    },
+                },
                 ...(isOwnerOrModerator && !isMobileDevice ? [{
                     name: 'backward-10s',
                     position: 'left',
@@ -284,14 +330,14 @@ export const SyncVideoPlayer: React.FC<SyncVideoPlayerProps> = ({
                         startAt: getStartAtRef.current?.() ?? 0,
                         // The room decides when to play.
                         autoplay: false,
-                        onHls: () => {},
+                        onHls: (hls) => { hlsRef.current = hls; },
                         onReady: () => setProblem(null),
                         onError: setProblem,
                         onSuspend: () => {},
                         onWatermark: setWatermark,
-                        onAudio: () => {},
-                        onPreview: () => {},
-                        onQuality: () => {},
+                        onAudio: setAudio,
+                        onPreview: setPreview,
+                        onQuality: setQuality,
                     });
                 },
             } : isM3U8 ? {
@@ -328,6 +374,9 @@ export const SyncVideoPlayer: React.FC<SyncVideoPlayerProps> = ({
                                 maxBufferHole: 1.0, // Maximum buffer hole tolerance
                             };
                         const hls = new Hls(hlsConfig);
+                        hlsRef.current = hls;
+                        watchQuality(hls, Hls.Events, setQuality);
+                        watchAudio(hls, Hls.Events, setAudio);
 
                         hls.loadSource(url);
                         hls.attachMedia(video);
@@ -378,6 +427,8 @@ export const SyncVideoPlayer: React.FC<SyncVideoPlayerProps> = ({
         playerRef.current = art;
         videoRef.current = art.video;
         setPlayerBox(art.template.$player);
+        setVideo(art.video);
+        setTimeline(art.template.$progress);
 
         // --- YouTube-style Seek Feedback (Global) ---
         const feedbackLayer = document.createElement('div');
@@ -479,6 +530,9 @@ export const SyncVideoPlayer: React.FC<SyncVideoPlayerProps> = ({
                 .art-video-player .phephim-icon polygon:not([fill]),
                 .art-video-player .phephim-icon line:not([fill]),
                 .art-video-player .phephim-icon polyline:not([fill]) {
+                    fill: none !important;
+                }
+                .art-video-player .room-ui svg[fill="none"] {
                     fill: none !important;
                 }
                 /* Protect elements that explicitly use fill="currentColor" from Artplayer CSS */
@@ -621,6 +675,12 @@ export const SyncVideoPlayer: React.FC<SyncVideoPlayerProps> = ({
             isGone = true;
             stopHosted?.();
             setPlayerBox(null);
+            hlsRef.current = null;
+            setAudio(NO_AUDIO);
+            setQuality(NO_QUALITY);
+            setPreview([]);
+            setTimeline(null);
+            setIsSettingsOpen(false);
             if (art && art.destroy) {
                 // Cleanup HLS instance if exists
                 const video = art.video;
@@ -637,6 +697,23 @@ export const SyncVideoPlayer: React.FC<SyncVideoPlayerProps> = ({
         <div className="relative w-full h-full">
             <div ref={artRef} className="w-full h-full" />
             {playerBox && createPortal(<AccountWatermark code={watermark} videoRef={videoRef} />, playerBox)}
+            {timeline && video && preview.length > 0 && createPortal(<RoomTimelinePreview bar={timeline} video={video} tiles={preview} />, timeline)}
+            {playerBox && video && hasSettings && createPortal(
+                <RoomPlayerOverlay
+                    video={video}
+                    episodeId={sourceId ?? videoUrl}
+                    subtitles={subtitles}
+                    subtitleEpisode={subtitleEpisode}
+                    audio={audio}
+                    onAudioSelect={handleAudioSelect}
+                    quality={quality}
+                    onQualitySelect={handleQualitySelect}
+                    isOpen={isSettingsOpen}
+                    setIsOpen={setIsSettingsOpen}
+                    isMobile={isSmall}
+                />,
+                playerBox,
+            )}
             {problem && (
                 <div role="alert" className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-4 bg-black/85 p-6 text-center text-white">
                     <p className="max-w-md text-sm">{problem}</p>
