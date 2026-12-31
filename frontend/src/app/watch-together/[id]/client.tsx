@@ -139,7 +139,9 @@ export const WatchTogetherClient = ({ roomId, publicCode, initialRoom, movie: in
         queryKey: ['subtitles', movie?.id, subtitleEpisode],
         queryFn: async () => {
             const answer = await apiClient.get<SubtitleOption[]>(`/subtitles/${movie.id}${subtitleEpisode ? `?episodeNumber=${subtitleEpisode}` : ''}`);
-            return Array.isArray(answer.data) ? answer.data : [];
+            // This route answers with the bare list, not inside `data` as the others do.
+            const list: unknown = Array.isArray(answer) ? answer : answer.data;
+            return Array.isArray(list) ? (list as SubtitleOption[]) : [];
         },
         enabled: !!movie?.id && !!exclusive,
     });
