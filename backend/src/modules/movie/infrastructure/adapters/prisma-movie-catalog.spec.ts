@@ -378,7 +378,7 @@ describe('PrismaMovieCatalogWriter', () => {
     prisma.movie.findMany.mockResolvedValue([{ id: 'a', slug: 'sa' }]);
     expect(await cat.findUnsynced(5)).toEqual([{ id: 'a', slug: 'sa' }]);
     expect(prisma.movie.findMany).toHaveBeenCalledWith({
-      where: { provider: 'kkphim', slug: { not: null }, syncedAt: null },
+      where: { provider: 'kkphim', slug: { not: null }, syncedAt: null, exclusive: { is: null } },
       orderBy: { modifiedAt: { sort: 'desc', nulls: 'last' } },
       take: 5,
       select: { id: true, slug: true },

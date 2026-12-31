@@ -37,6 +37,7 @@ function mk(
     enabled?: string;
     lock?: any;
     existingSlugs?: string[];
+    hosted?: string[];
     ingest?: (slug: string) => any;
     pending?: any[];
     backfill?: any[];
@@ -52,6 +53,7 @@ function mk(
   const source: any = { recentlyUpdated };
   const writer: any = {
     findBySlug: jest.fn(async (slug: string) => (existingSlugs.has(slug) ? { id: `row-${slug}`, slug } : null)),
+    findHosted: jest.fn(async ({ slug }: any) => (opts.hosted?.includes(slug) ? `row-${slug}` : null)),
     upsert: jest.fn(async () => ({ id: 'x', created: true })),
     findUnsynced: jest.fn(async () => opts.backfill ?? []),
     assignSlug: jest.fn(async () => undefined),
@@ -134,7 +136,7 @@ describe('MovieSyncCronService.syncLatestMovies', () => {
     expect(m.redis.del).not.toHaveBeenCalled();
   });
 
-  it('walks newest first across pages and stops at the watermark', async () => {
+  it('takes every change since the watermark, oldest first', async () => {
     const m = mk({
       watermarkMinsAgo: 30,
       pages: [
@@ -144,10 +146,47 @@ describe('MovieSyncCronService.syncLatestMovies', () => {
       ],
     });
     const res = await m.svc.syncLatestMovies();
-    expect(m.ingest.ingest.mock.calls.map((c: any[]) => c[0])).toEqual(['new1', 'new2', 'new3']);
+    expect(m.ingest.ingest.mock.calls.map((c: any[]) => c[0])).toEqual(['new3', 'new2', 'new1']);
     expect(m.get).toHaveBeenCalledTimes(2);
     expect(m.prisma.movieSyncState.upsert).toHaveBeenCalledTimes(3);
     expect(res).toMatchObject({ success: true, processed: 3 });
+  });
+
+  it('goes back to the last run even when that was weeks ago', async () => {
+    const day = 24 * 60;
+    const m = mk({
+      watermarkMinsAgo: 18 * day,
+      pages: [[item('today', 1)], [item('today', 1), item('old', 17 * day), item('done', 19 * day)]],
+    });
+    await m.svc.syncLatestMovies();
+    expect(m.ingest.ingest.mock.calls.map((c: any[]) => c[0])).toEqual(['old', 'today']);
+  });
+
+  it('stops when out of time, so that the next run goes on from the last movie stored', async () => {
+    const m = mk({ watermarkMinsAgo: 30, pages: [[item('b', 1), item('a', 2)]] });
+    const clock = jest.spyOn(Date, 'now');
+    m.ingest.ingest.mockImplementation(async () => {
+      clock.mockReturnValue(NOW + 21 * 60_000);
+      return { id: 'x', created: true };
+    });
+    const res = await m.svc.syncLatestMovies();
+    clock.mockRestore();
+    expect(m.prisma.movieSyncState.upsert.mock.calls.map((c: any[]) => c[0].where.movieSlug)).toEqual(['a']);
+    expect(res).toMatchObject({ processed: 1 });
+  });
+
+  it('writes nothing to a movie we host and tells nobody about it', async () => {
+    const m = mk({
+      watermarkMinsAgo: 30,
+      pages: [[item('ours', 1, { kind: 'series', episodeCurrent: 'Tập 2' })]],
+      existingSlugs: ['ours'],
+      hosted: ['ours'],
+    });
+    await m.svc.syncLatestMovies();
+    expect(m.ingest.ingest).not.toHaveBeenCalled();
+    expect(m.writer.upsert).not.toHaveBeenCalled();
+    expect(m.writer.assignSlug).not.toHaveBeenCalled();
+    expect(m.events.emit).not.toHaveBeenCalled();
   });
 
   it('treats an item exactly at the watermark as already synced', async () => {
@@ -210,6 +249,18 @@ describe('MovieSyncCronService.syncLatestMovies', () => {
         isCompleted: false,
       });
       expect(res).toMatchObject({ alerts: 1 });
+    });
+    it('is not emitted for an episode of more than three days ago', async () => {
+      const day = 24 * 60;
+      const m = mk({
+        watermarkMinsAgo: 10 * day,
+        pages: [[item('s', 4 * day, { kind: 'series', episodeCurrent: 'Tập 5' })]],
+        existingSlugs: ['s'],
+        states: { s: { latestEpisode: 'Tập 4' } },
+      });
+      await m.svc.syncLatestMovies();
+      expect(m.ingest.ingest).toHaveBeenCalledWith('s');
+      expect(emitted(m.events, 'episode.released')).toHaveLength(0);
     });
     it('is not emitted for a brand-new movie (no row before the ingest)', async () => {
       const m = mk({ watermarkMinsAgo: 30, pages: [[series('s', 'Tập 1')]], existingSlugs: [] });

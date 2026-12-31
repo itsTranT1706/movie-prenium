@@ -40,8 +40,13 @@ export class MovieIngestService implements MovieIngestPort {
     private readonly events: EventEmitter2,
   ) {}
 
-  /** Returns null when the source no longer has the movie. Throws on a store failure so the caller can retry later. */
+  /**
+   * Returns null when the source no longer has the movie. Throws on a store failure so the caller can retry later.
+   * A movie we host is left as it is, its pictures included.
+   */
   async ingest(slug: string): Promise<IngestResult | null> {
+    const hostedId = await this.writer.findHosted({ slug });
+    if (hostedId) return { id: hostedId, created: false };
     const existing = await this.writer.findBySlug(slug);
     const needImages =
       managedKindOf(existing?.posterUrl ?? '') !== 'poster' ||
