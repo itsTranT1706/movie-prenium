@@ -1,6 +1,6 @@
 import Hls from 'hls.js';
 import { exclusiveService, type ExclusivePlayback } from '../api/exclusive.service';
-import { NO_AUDIO, pickAudio, savedAudio, type AudioState } from './audio-tracks';
+import { NO_AUDIO, watchAudio, type AudioState } from './audio-tracks';
 import { DRM_UNSUPPORTED, ExclusiveRecovery, playbackErrorMessage, type PlaybackFailure } from './exclusive-recovery';
 import { loadPreview, type PreviewTile } from './timeline-preview';
 import { levelsAbove, NO_QUALITY, watchQuality, type QualityState } from './video-quality';
@@ -149,20 +149,7 @@ export function playExclusive({ video, source, startAt, autoplay, onHls, onReady
             }
         };
         player.on(Hls.Events.MANIFEST_PARSED, ready);
-        const showAudio = (current: number) => onAudio({
-            tracks: player.audioTracks.map((track) => ({ name: track.name, lang: track.lang, isDefault: track.default })),
-            current,
-        });
-        // Chosen before any sound is loaded, so the video starts in the right language.
-        player.on(Hls.Events.AUDIO_TRACKS_UPDATED, (_event, { audioTracks }) => {
-            const wanted = pickAudio(
-                audioTracks.map((track) => ({ name: track.name, lang: track.lang, isDefault: track.default })),
-                savedAudio(),
-            );
-            if (wanted >= 0) player.audioTrack = wanted;
-            showAudio(player.audioTrack);
-        });
-        player.on(Hls.Events.AUDIO_TRACK_SWITCHING, (_event, { id }) => showAudio(id));
+        watchAudio(player, Hls.Events, onAudio);
         player.on(Hls.Events.ERROR, (_event, error) => {
             if (stopped || hls !== player) return;
             if (error.details === Hls.ErrorDetails.KEY_SYSTEM_NO_ACCESS) return fail(DRM_UNSUPPORTED);

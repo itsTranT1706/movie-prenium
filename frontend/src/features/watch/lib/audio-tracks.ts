@@ -1,3 +1,5 @@
+import type Hls from 'hls.js';
+
 export interface AudioTrack {
     name: string;
     lang?: string;
@@ -35,6 +37,24 @@ export function savedAudio(): AudioChoice | null {
     } catch {
         return null;
     }
+}
+
+/** Reports the sound tracks of a video and starts it with the one the viewer picked last time. */
+export function watchAudio(hls: Hls, events: typeof Hls.Events, onAudio: (audio: AudioState) => void): void {
+    const report = (current: number) => onAudio({
+        tracks: hls.audioTracks.map((track) => ({ name: track.name, lang: track.lang, isDefault: track.default })),
+        current,
+    });
+    // Chosen before any sound is loaded, so the video starts in the right language.
+    hls.on(events.AUDIO_TRACKS_UPDATED, (_event, { audioTracks }) => {
+        const wanted = pickAudio(
+            audioTracks.map((track) => ({ name: track.name, lang: track.lang, isDefault: track.default })),
+            savedAudio(),
+        );
+        if (wanted >= 0) hls.audioTrack = wanted;
+        report(hls.audioTrack);
+    });
+    hls.on(events.AUDIO_TRACK_SWITCHING, (_event, { id }) => report(id));
 }
 
 export function saveAudio({ name, lang }: AudioChoice): void {

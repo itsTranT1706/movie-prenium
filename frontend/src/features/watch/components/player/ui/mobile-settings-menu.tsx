@@ -10,11 +10,12 @@ import { formatServerName } from '@/shared/lib/utils';
 interface MobileSettingsMenuProps {
   isSettingsOpen: boolean;
   setIsSettingsOpen: (open: boolean) => void;
-  servers: { id: string; name: string }[];
+  servers?: { id: string; name: string }[];
   serverName?: string;
-  onServerSelect: (id: string) => void;
-  playbackRate: number;
-  handleSpeedChange: (rate: number) => void;
+  onServerSelect?: (id: string) => void;
+  playbackRate?: number;
+  /** Missing in a room, where everybody plays at the same speed. */
+  handleSpeedChange?: (rate: number) => void;
   subtitles: SubtitleOption[];
   subtitleStatus: string;
   setSubtitleStatus: (status: string) => void;
@@ -25,10 +26,10 @@ interface MobileSettingsMenuProps {
   onAudioSelect: (index: number) => void;
   quality: QualityState;
   onQualitySelect: (choice: string) => void;
-  isIOS: boolean;
-  useNativeApplePlayer: boolean;
-  setUseNativeApplePlayer: (val: boolean) => void;
-  togglePip: () => void;
+  isIOS?: boolean;
+  useNativeApplePlayer?: boolean;
+  setUseNativeApplePlayer?: (val: boolean) => void;
+  togglePip?: () => void;
   showContributeButton?: boolean;
   onContributeClick?: () => void;
 }
@@ -36,7 +37,7 @@ interface MobileSettingsMenuProps {
 export const MobileSettingsMenu = ({
   isSettingsOpen,
   setIsSettingsOpen,
-  servers,
+  servers = [],
   serverName,
   onServerSelect,
   playbackRate,
@@ -78,7 +79,7 @@ export const MobileSettingsMenu = ({
             initial={{ scale: 0.95, y: 20 }}
             animate={{ scale: 1, y: 0 }}
             exit={{ scale: 0.95, y: 20 }}
-            className="bg-zinc-900 border border-white/10 rounded-2xl p-4 sm:p-6 w-full max-w-md max-h-full shadow-2xl flex flex-col landscape:flex-row gap-4 landscape:max-w-3xl landscape:max-h-[90vh] overflow-y-auto"
+            className={`bg-zinc-900 border border-white/10 rounded-2xl p-4 sm:p-6 w-full max-w-md max-h-full shadow-2xl flex flex-col gap-4 landscape:max-h-[90vh] overflow-y-auto ${servers.length > 0 ? 'landscape:flex-row landscape:max-w-3xl' : ''}`}
             onClick={(e) => e.stopPropagation()}
           >
             {/* Left Column in Landscape, or Top in Portrait */}
@@ -107,7 +108,7 @@ export const MobileSettingsMenu = ({
                           key={srv.id}
                           onClick={(e) => {
                             e.stopPropagation();
-                            onServerSelect(srv.id);
+                            onServerSelect?.(srv.id);
                             setIsSettingsOpen(false);
                           }}
                           className={`flex items-center justify-between px-2.5 py-2 rounded-lg text-[10px] font-black transition-all cursor-pointer ${
@@ -127,7 +128,7 @@ export const MobileSettingsMenu = ({
             </div>
 
             {/* Right Column in Landscape, or Bottom in Portrait */}
-            <div className="flex-1 flex flex-col gap-4 landscape:border-l landscape:border-white/10 landscape:pl-6 justify-between">
+            <div className={`flex-1 flex flex-col gap-4 justify-between ${servers.length > 0 ? 'landscape:border-l landscape:border-white/10 landscape:pl-6' : ''}`}>
               {subtitles.length > 0 && (
                 <div className="flex flex-col gap-2">
                   <span className="text-[10px] font-black uppercase tracking-wider text-zinc-500">
@@ -249,7 +250,7 @@ export const MobileSettingsMenu = ({
               )}
 
               {/* Playback Speed Section */}
-              <div className="flex flex-col gap-2">
+              {handleSpeedChange && <div className="flex flex-col gap-2">
                 <span className="text-[10px] font-black uppercase tracking-wider text-zinc-500">
                   ⏱️ Tốc độ phát
                 </span>
@@ -275,7 +276,7 @@ export const MobileSettingsMenu = ({
                     );
                   })}
                 </div>
-              </div>
+              </div>}
 
               {/* Contribute Skip Intro */}
               {showContributeButton && (
@@ -295,7 +296,7 @@ export const MobileSettingsMenu = ({
               )}
 
               {/* PiP Trigger Section */}
-              <div className="flex flex-col gap-3 border-t border-white/10 pt-3 landscape:border-t-0 landscape:pt-0">
+              {togglePip && <div className="flex flex-col gap-3 border-t border-white/10 pt-3 landscape:border-t-0 landscape:pt-0">
                 {/* Native iOS Player Toggle */}
                 {isIOS && (
                   <div className="flex items-center justify-between">
@@ -306,7 +307,7 @@ export const MobileSettingsMenu = ({
                       onClick={(e) => {
                         e.stopPropagation();
                         const nextVal = !useNativeApplePlayer;
-                        setUseNativeApplePlayer(nextVal);
+                        setUseNativeApplePlayer?.(nextVal);
                         localStorage.setItem('phephim_use_native_apple_player', nextVal.toString());
                       }}
                       className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
@@ -333,7 +334,7 @@ export const MobileSettingsMenu = ({
                   <PipIcon size={14} />
                   <span>Hình trong hình (PiP)</span>
                 </button>
-              </div>
+              </div>}
             </div>
           </motion.div>
         </motion.div>
