@@ -27,4 +27,5 @@ export * from './ports/reaction.repository.port';
 export * from './ports/stream-source.port';
 export * from './ports/text-embedder.port';
 export * from './ports/view-counter.port';
+export * from './rules/language-note';
 export * from './rules/merge-movie-record';

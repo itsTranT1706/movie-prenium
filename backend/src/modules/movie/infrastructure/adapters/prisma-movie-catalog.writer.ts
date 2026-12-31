@@ -1,7 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { PrismaService } from '@/shared/infrastructure/prisma';
-import { CastMember, MovieCatalogWriterPort, MovieRecord } from '../../domain';
+import { toFilmInfo } from '@/shared/domain';
+import { CastMember, languageNote, MovieCatalogWriterPort, MovieRecord } from '../../domain';
 import { RECORD_SELECT, recordToColumns, rowToRecord } from './movie-record.mapper';
 
 @Injectable()
@@ -49,6 +50,33 @@ export class PrismaMovieCatalogWriter implements MovieCatalogWriterPort {
     });
     if (count) await this.linkActors(id, record.cast);
     return count > 0;
+  }
+
+  async updateHostedVideo(id: string, video: { quality?: string; episodeCurrent: string }): Promise<boolean> {
+    const movie = await this.prisma.movie.findFirst({
+      where: { id, exclusiveOnly: true },
+      select: { quality: true, episodeCurrent: true },
+    });
+    const quality = video.quality ?? movie?.quality;
+    if (!movie || (movie.quality === quality && movie.episodeCurrent === video.episodeCurrent)) return false;
+    await this.prisma.movie.update({ where: { id }, data: { quality, episodeCurrent: video.episodeCurrent } });
+    return true;
+  }
+
+  async refreshLanguages(id: string): Promise<boolean> {
+    const movie = await this.prisma.movie.findFirst({
+      where: { id, exclusiveOnly: true },
+      select: { lang: true, subtitles: { select: { language: true } }, exclusive: { select: { info: true } } },
+    });
+    if (!movie) return false;
+    const audio = toFilmInfo(movie.exclusive?.info)?.audio ?? [];
+    const lang = languageNote(
+      audio,
+      movie.subtitles.map((subtitle) => subtitle.language),
+    );
+    if (lang === movie.lang) return false;
+    await this.prisma.movie.update({ where: { id }, data: { lang } });
+    return true;
   }
 
   async findUnsynced(limit: number): Promise<{ id: string; slug: string }[]> {

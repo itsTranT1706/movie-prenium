@@ -63,7 +63,7 @@ export class ExclusiveMovieFactory {
   }
 
   private async recordOf(movie: CmsMovie, slug: string): Promise<MovieRecord> {
-    const isSeries = movie.tmdbType ? movie.tmdbType === 'tv' : !!movie.type && movie.type !== 'single';
+    const isSeries = isSeriesOf(movie);
     const [posterUrl, backdropUrl, logoUrl, { cast, directors }] = await Promise.all([
       this.copyImage(movie.posterUrl, slug, 'poster'),
       this.copyImage(movie.backdropUrl, slug, 'backdrop'),
@@ -82,7 +82,6 @@ export class ExclusiveMovieFactory {
       releaseDate: releaseDateOf(movie),
       duration: movie.runtime ?? undefined,
       rating: movie.voteAverage || undefined,
-      quality: toFilmInfo(movie.info)?.quality,
       posterUrl,
       backdropUrl,
       logoUrl,
@@ -94,7 +93,7 @@ export class ExclusiveMovieFactory {
       cast,
       backdrops: [],
       posters: [],
-      episodeCurrent: isSeries ? `Tập ${movie.hostedEpisodes}` : 'Full',
+      ...hostedVideoOf(movie),
       provider: 'cms',
     };
   }
@@ -132,6 +131,15 @@ export class ExclusiveMovieFactory {
     }
   }
 }
+
+const isSeriesOf = ({ tmdbType, type }: CmsMovie): boolean =>
+  tmdbType ? tmdbType === 'tv' : !!type && type !== 'single';
+
+/** The columns of a movie that change with its videos. */
+export const hostedVideoOf = (movie: CmsMovie) => ({
+  quality: toFilmInfo(movie.info)?.quality,
+  episodeCurrent: isSeriesOf(movie) ? `Tập ${movie.hostedEpisodes}` : 'Full',
+});
 
 /** A copy that exists is reused, so another CMS file needs another name. */
 function imageName(url: string | null, slug: string): string {
