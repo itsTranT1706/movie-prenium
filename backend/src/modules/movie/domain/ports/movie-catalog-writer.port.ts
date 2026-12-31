@@ -12,6 +12,10 @@ export interface MovieCatalogWriterPort {
   createExclusive(record: MovieRecord): Promise<string>;
   /** Writes new details to a movie that only our own CMS has. False when it is no longer one. */
   updateExclusive(id: string, record: MovieRecord): Promise<boolean>;
+  /** Writes what depends on the videos of such a movie, leaving out what is not known. False when nothing changed. */
+  updateHostedVideo(id: string, video: { quality?: string; episodeCurrent: string }): Promise<boolean>;
+  /** Works out again which languages such a movie has, from its sound tracks and subtitles. False when nothing changed. */
+  refreshLanguages(id: string): Promise<boolean>;
   /** Stored movies that still need the full ingest (syncedAt empty), newest KKPhim update first. */
   findUnsynced(limit: number): Promise<{ id: string; slug: string }[]>;
   /** A "notify me" placeholder (a movie somebody favourited before its release) takes its real slug, so the next upsert fills that row. */

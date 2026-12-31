@@ -159,7 +159,7 @@ describe('what users write', () => {
     };
 
     it('are stored under a name of ours, whatever the file is called', async () => {
-      const movie = await app.movie('phim-phu-de');
+      const movie = await app.movie('phim-phu-de', { exclusiveOnly: true });
       const fields = { movieId: 'phim-phu-de', language: 'vi', label: 'Tiếng Việt' };
       const { id, url } = (await upload(Buffer.from(SRT), '../../../evil.html', fields).expect(201)).body as {
         id: string;
@@ -172,10 +172,11 @@ describe('what users write', () => {
       await upload(Buffer.from('<script>alert(1)</script>'), 'a.srt', fields).expect(400);
 
       await upload(Buffer.from(SRT), 'en.srt', { ...fields, language: 'en', label: 'English' }).expect(201);
-      const isBilingual = () => app.prisma.movie.findUnique({ where: { id: movie.id }, select: { isBilingual: true } });
-      expect(await isBilingual()).toEqual({ isBilingual: true });
+      const badges = () =>
+        app.prisma.movie.findUnique({ where: { id: movie.id }, select: { isBilingual: true, lang: true } });
+      expect(await badges()).toEqual({ isBilingual: true, lang: 'Vietsub' });
       await admin.delete(`/subtitles/${id}`).expect(200);
-      expect(await isBilingual()).toEqual({ isBilingual: false });
+      expect(await badges()).toEqual({ isBilingual: false, lang: null });
       await app.anonymous().get(`/subtitles/proxy/${id}`).expect(404);
     });
   });

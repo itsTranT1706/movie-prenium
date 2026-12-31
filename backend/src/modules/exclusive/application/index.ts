@@ -12,5 +12,6 @@ export * from './use-cases/purge-playback-records.use-case';
 export * from './use-cases/refresh-exclusive-movie.use-case';
 export * from './use-cases/remove-exclusive-link.use-case';
 export * from './use-cases/stream-exclusive.use-case';
+export * from './use-cases/sync-exclusive-movies.use-case';
 export * from './use-cases/trace-leak.use-case';
 export * from './use-cases/update-exclusive-link.use-case';

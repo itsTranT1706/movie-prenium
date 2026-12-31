@@ -1,5 +1,5 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { MOVIE_CACHE, MovieCachePort } from '@/modules/movie/domain';
+import { MOVIE_CACHE, MOVIE_CATALOG_WRITER, MovieCachePort, MovieCatalogWriterPort } from '@/modules/movie/domain';
 import { AppError, toFilmInfo } from '@/shared/domain';
 import {
   CMS_VIDEO,
@@ -21,6 +21,7 @@ export class RefreshExclusiveMovieUseCase {
     @Inject(CMS_VIDEO) private readonly cms: CmsVideoPort,
     @Inject(EXCLUSIVE_LINK_REPOSITORY) private readonly links: ExclusiveLinkRepositoryPort,
     @Inject(MOVIE_CACHE) private readonly cache: MovieCachePort,
+    @Inject(MOVIE_CATALOG_WRITER) private readonly catalog: MovieCatalogWriterPort,
     private readonly factory: ExclusiveMovieFactory,
   ) {}
 
@@ -31,6 +32,7 @@ export class RefreshExclusiveMovieUseCase {
     if (!cmsMovie) throw new NotFoundException('Không tìm thấy phim này trong CMS');
     await this.links.saveInfo(link.id, toFilmInfo(cmsMovie.info));
     await this.factory.refresh(link.movieId, link.movie.slug ?? cmsMovie.slug, cmsMovie);
+    await this.catalog.refreshLanguages(link.movieId);
     await this.cache.clear();
     return (await this.links.findById(linkId)) ?? link;
   }

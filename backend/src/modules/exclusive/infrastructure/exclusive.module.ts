@@ -13,6 +13,7 @@ import {
   RefreshExclusiveMovieUseCase,
   RemoveExclusiveLinkUseCase,
   StreamExclusiveUseCase,
+  SyncExclusiveMoviesUseCase,
   TraceLeakUseCase,
   UpdateExclusiveLinkUseCase,
   WatermarkService,
@@ -26,6 +27,7 @@ import { ExclusiveAdminController } from './controllers/exclusive-admin.controll
 import { ExclusiveController } from './controllers/exclusive.controller';
 import { WatermarkController } from './controllers/watermark.controller';
 import { PurgePlaybackRecordsJob } from './jobs/purge-playback-records.job';
+import { SyncExclusiveMoviesJob } from './jobs/sync-exclusive-movies.job';
 
 /** Movies streamed from our own CMS ("Đặc quyền"): linking them to the catalog and handing out their videos. */
 @Module({
@@ -40,6 +42,7 @@ import { PurgePlaybackRecordsJob } from './jobs/purge-playback-records.job';
     UpdateExclusiveLinkUseCase,
     RefreshExclusiveMovieUseCase,
     RemoveExclusiveLinkUseCase,
+    SyncExclusiveMoviesUseCase,
     TraceLeakUseCase,
     PurgePlaybackRecordsUseCase,
     EpisodePictureService,
@@ -47,6 +50,7 @@ import { PurgePlaybackRecordsJob } from './jobs/purge-playback-records.job';
     ExclusiveSourceService,
     WatermarkService,
     PurgePlaybackRecordsJob,
+    SyncExclusiveMoviesJob,
     { provide: CMS_VIDEO, useClass: HttpCmsVideoAdapter },
     { provide: EXCLUSIVE_LINK_REPOSITORY, useClass: PrismaExclusiveLinkRepository },
     { provide: PLAYBACK_RECORD_REPOSITORY, useClass: PrismaPlaybackRecordRepository },

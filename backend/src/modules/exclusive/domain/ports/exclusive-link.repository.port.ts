@@ -6,6 +6,8 @@ export interface ExclusiveLinkRepositoryPort {
   findByCmsMovies(cmsMovieIds: string[]): Promise<ExclusiveLink[]>;
   findById(id: string): Promise<ExclusiveLink | null>;
   findActiveBySlug(slug: string): Promise<{ movieId: string; cmsMovieId: string } | null>;
+  /** Those that are on, with what is stored about each movie. */
+  findActive(): Promise<{ id: string; cmsMovieId: string; movieId: string; info: FilmInfo | null }[]>;
   create(link: {
     cmsMovieId: string;
     movieId: string;

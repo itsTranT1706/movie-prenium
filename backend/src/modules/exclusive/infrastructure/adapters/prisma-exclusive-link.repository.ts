@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { AppError, FilmInfo } from '@/shared/domain';
+import { AppError, FilmInfo, toFilmInfo } from '@/shared/domain';
 import { PrismaService } from '@/shared/infrastructure/prisma';
 import { ExclusiveLink, ExclusiveLinkRepositoryPort, MovieRef } from '../../domain';
 
@@ -42,6 +42,14 @@ export class PrismaExclusiveLinkRepository implements ExclusiveLinkRepositoryPor
       where: { isActive: true, movie: { slug } },
       select: { movieId: true, cmsMovieId: true },
     });
+  }
+
+  async findActive(): Promise<{ id: string; cmsMovieId: string; movieId: string; info: FilmInfo | null }[]> {
+    const links = await this.prisma.exclusiveMovie.findMany({
+      where: { isActive: true },
+      select: { id: true, cmsMovieId: true, movieId: true, info: true },
+    });
+    return links.map((link) => ({ ...link, info: toFilmInfo(link.info) }));
   }
 
   create({
