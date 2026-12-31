@@ -6,6 +6,7 @@ import HeroBanner from './hero-banner';
 import { MobileHeroCarousel } from './mobile-hero-carousel';
 import { ContinueWatchingWrapper } from './continue-watching-wrapper';
 import GenreCardGrid from './genre-card-grid';
+import { ScheduleSection } from '@/features/schedule';
 import { LazySection } from '@/shared/components/ui';
 import { ageLabel } from '@/shared/lib/film-info';
 
@@ -74,6 +75,11 @@ export default function MovieHomeClient({ topBanners, children }: MovieHomeClien
         {/* Continue Watching */}
         <LazySection minHeight="200px">
           <ContinueWatchingWrapper />
+        </LazySection>
+
+        {/* Release schedule */}
+        <LazySection minHeight="200px">
+          <ScheduleSection />
         </LazySection>
 
         {/* Dynamic Curated Sections (passed as children from Server Component parent) */}

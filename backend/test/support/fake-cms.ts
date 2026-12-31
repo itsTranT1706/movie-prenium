@@ -6,6 +6,8 @@ import type { CmsMovie } from '@/modules/exclusive/domain/ports/cms-video.port';
 export class FakeCms {
   readonly movies = new Map<string, CmsMovie>();
   readonly calls: string[] = [];
+  /** Items of `/phephim/schedule`; null is a CMS that does not have that route. */
+  schedule: object[] | null = null;
   private server: Server;
 
   async start(): Promise<string> {
@@ -18,6 +20,9 @@ export class FakeCms {
       }
       const [, , kind, rawId] = (req.url ?? '').split('?')[0].split('/');
       const id = decodeURIComponent(rawId ?? '');
+      if (kind === 'schedule') {
+        return this.schedule ? reply(200, { items: this.schedule }) : reply(404, { error: 'not_found' });
+      }
       if (kind === 'movies' && id) {
         const movie = this.movies.get(id);
         return movie ? reply(200, movie) : reply(404, { error: 'not_found' });

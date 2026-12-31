@@ -79,11 +79,12 @@ export class PrismaNotificationRepository implements NotificationRepositoryPort 
 
   async findFollowers(movieId: string): Promise<string[]> {
     const select = { userId: true } as const;
-    const [favorites, viewers] = await Promise.all([
+    const [favorites, viewers, reminders] = await Promise.all([
       this.prisma.favorite.findMany({ where: { movieId, notifyOnNewEpisode: true }, select }),
       this.prisma.watchHistory.findMany({ where: { movieId, completed: false }, select }),
+      this.findReminders(movieId, 'TV'),
     ]);
-    return [...new Set([...favorites, ...viewers].map((row) => row.userId))];
+    return [...new Set([...favorites, ...viewers, ...reminders].map((row) => row.userId))];
   }
 
   async takeWaiting(movieId: string): Promise<string[]> {
@@ -92,6 +93,21 @@ export class PrismaNotificationRepository implements NotificationRepositoryPort 
       data: { availabilityStatus: 'NOTIFIED' },
       select: { userId: true },
     });
-    return rows.map((row) => row.userId);
+    const reminders = await this.findReminders(movieId, 'MOVIE');
+    await this.prisma.scheduleReminder.deleteMany({ where: { OR: reminders } });
+    return [...new Set([...rows, ...reminders].map((row) => row.userId))];
+  }
+
+  /** Reminders are kept by TMDB id: they are often older than the movie in the catalog. */
+  private async findReminders(movieId: string, mediaType: 'MOVIE' | 'TV') {
+    const movie = await this.prisma.movie.findFirst({
+      where: { id: movieId, mediaType, externalId: { not: null } },
+      select: { externalId: true },
+    });
+    if (!movie) return [];
+    return this.prisma.scheduleReminder.findMany({
+      where: { titleKey: `${mediaType.toLowerCase()}:${movie.externalId}` },
+      select: { userId: true, titleKey: true },
+    });
   }
 }

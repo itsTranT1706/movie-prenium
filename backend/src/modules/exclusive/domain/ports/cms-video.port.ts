@@ -84,6 +84,8 @@ export interface CmsVideoPort {
   readonly enabled: boolean;
   listMovies(query: { search?: string; page?: number }): Promise<CmsPage>;
   getMovie(cmsMovieId: string): Promise<CmsMovie | null>;
+  /** What comes out from one day (YYYY-MM-DD) to another. Null at a CMS that was not updated yet. */
+  schedule(from: string, to: string): Promise<unknown[] | null>;
   playback(sourceId: string): Promise<CmsPlayback | null>;
   /** Null when the source is gone or is not a DRM video. */
   offlineLicense(sourceId: string): Promise<(CmsLicense & { licenseDurationSec: number }) | null>;

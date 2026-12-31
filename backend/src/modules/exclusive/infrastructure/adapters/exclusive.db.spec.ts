@@ -77,6 +77,7 @@ describe('exclusive movies', () => {
             },
       ),
     ),
+    schedule: jest.fn(async () => null),
     offlineLicense: jest.fn(async (id: string) =>
       guard(id.endsWith('aes') ? null : { licenseUrl: 'l', token: 't', expiresAt: 'x', licenseDurationSec: 604800 }),
     ),
@@ -418,9 +419,8 @@ describe('exclusive movies', () => {
       });
       await prisma.exclusivePlayback.createMany({ data: [row(91), row(89)] });
       await new PurgePlaybackRecordsUseCase(records).execute();
-      expect(
-        (await prisma.exclusivePlayback.findMany({ where: { movieId: link.movieId } })).map((r) => r.sourceId),
-      ).toEqual(['d89']);
+      const left = await prisma.exclusivePlayback.findMany({ where: { movieId: link.movieId } });
+      expect(left.map((r) => r.sourceId)).toEqual(['d89']);
     });
   });
 });
