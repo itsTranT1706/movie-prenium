@@ -1,0 +1,44 @@
+/// A copy of the release schedule of the CMS, so that it can be shown while the CMS is off.
+model ScheduleEntry {
+  /// "tv:<tmdb id>:<season>:<episode>" or "movie:<tmdb id>"; "cms:<id>" stands for a title TMDB does not have.
+  id            String    @id
+  /// The title it belongs to: what people ask to be reminded of.
+  titleKey      String
+  kind          String // episode | movie
+  /// In Vietnam for our own movies, else where it is first broadcast.
+  date          DateTime  @db.Date
+  /// "20:00", Vietnamese time. Only when an editor filled it in.
+  time          String?
+  title         String
+  originalTitle String?
+  season        Int?
+  episode       Int?
+  /// Differs from `episode` when several come out on one day.
+  lastEpisode   Int?
+  episodeName   String?
+  posterUrl     String?
+  backdropUrl   String?
+  genres        String[]  @default([])
+  movieId       String?
+  notifiedAt    DateTime?
+  movie         Movie?    @relation(fields: [movieId], references: [id], onDelete: SetNull)
+
+  @@index([date])
+  @@index([titleKey])
+  @@index([movieId])
+  @@map("schedule_entries")
+  @@schema("public")
+}
+
+/// Somebody wants to be told when a title of the schedule comes out.
+model ScheduleReminder {
+  userId    String
+  titleKey  String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, titleKey])
+  @@index([titleKey])
+  @@map("schedule_reminders")
+  @@schema("public")
+}

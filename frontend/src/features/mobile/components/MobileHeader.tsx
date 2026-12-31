@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { usePathname } from 'next/navigation';
-import { Film, Tv, Globe, Layers, Bell, Clapperboard, Users, X } from 'lucide-react';
+import { Film, Tv, Globe, Layers, Bell, Clapperboard, Users, X, CalendarDays } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { NavigationLink, PhePhimTooltip } from '@/shared/components/ui';
 import { useAuth } from '@/features/auth';
@@ -92,6 +92,7 @@ export function MobileHeader() {
         { id: 'series', href: '/movies', label: 'Series', icon: Tv, isPanel: true },
         { id: 'genres', href: '/genres', label: 'Thể Loại', icon: Layers, isPanel: true },
         { id: 'countries', href: '/movies', label: 'Quốc Gia', icon: Globe, isPanel: true },
+        { id: 'schedule', href: '/lich-chieu', label: 'Lịch chiếu', icon: CalendarDays, isPanel: false },
         { id: 'cast-crew', href: '/cast-crew', label: 'Cast & Crew', icon: Users, isPanel: false },
     ];
 

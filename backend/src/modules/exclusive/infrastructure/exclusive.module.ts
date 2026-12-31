@@ -52,5 +52,6 @@ import { PurgePlaybackRecordsJob } from './jobs/purge-playback-records.job';
     { provide: PLAYBACK_RECORD_REPOSITORY, useClass: PrismaPlaybackRecordRepository },
     { provide: WATERMARK_REPOSITORY, useClass: PrismaWatermarkRepository },
   ],
+  exports: [CMS_VIDEO],
 })
 export class ExclusiveModule {}

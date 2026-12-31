@@ -41,6 +41,7 @@ model Movie {
   movieReports        MovieReport[]
   userEvents          UserEvent[]
   viewEvents          ViewEvent[]
+  scheduleEntries     ScheduleEntry[]
   /// Only our own CMS has this movie, so it stays out of the ordinary lists. Not derived from `provider`: the KKPhim cron overwrites that.
   exclusiveOnly       Boolean             @default(false)
   exclusive           ExclusiveMovie?

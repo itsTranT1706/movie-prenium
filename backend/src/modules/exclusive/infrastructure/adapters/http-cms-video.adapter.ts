@@ -41,6 +41,11 @@ export class HttpCmsVideoAdapter implements CmsVideoPort {
     return this.call<CmsMovie>('GET', `movies/${encodeURIComponent(id)}`);
   }
 
+  async schedule(from: string, to: string) {
+    const result = await this.call<{ items?: unknown }>('GET', `schedule?${new URLSearchParams({ from, to })}`);
+    return Array.isArray(result?.items) ? (result.items as unknown[]) : null;
+  }
+
   playback(sourceId: string) {
     return this.call<CmsPlayback>('POST', `playback/${encodeURIComponent(sourceId)}`);
   }

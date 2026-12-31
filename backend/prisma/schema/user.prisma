@@ -21,6 +21,7 @@ model User {
   joinedRooms    WatchTogetherParticipant[]
   hostedRooms    WatchTogetherRoom[]        @relation("RoomOwner")
   notifications  Notification[]
+  scheduleReminders ScheduleReminder[]
   mentions       Comment[]                  @relation("MentionReplies")
   watchlists     Watchlist[]
   skipIntros     SkipIntro[]

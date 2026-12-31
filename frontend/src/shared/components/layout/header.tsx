@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter, usePathname } from 'next/navigation';
-import { Search, ChevronDown, User, Heart, Play, LogOut, Menu, X, Bell, History } from 'lucide-react';
+import { Search, ChevronDown, User, Heart, Play, LogOut, Menu, X, Bell, History, CalendarDays } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/features/auth';
 import { NavigationLink } from '@/shared/components/ui';
@@ -210,6 +210,16 @@ export default function Header() {
                             >
                                 <Search className="w-5 h-5" />
                             </button>
+
+                            {/* Release schedule */}
+                            <NavigationLink
+                                href="/lich-chieu"
+                                className={`p-2 transition-colors ${pathname === '/lich-chieu' ? 'text-white' : 'text-gray-300 hover:text-white'}`}
+                                aria-label="Lịch chiếu"
+                                title="Lịch chiếu"
+                            >
+                                <CalendarDays className="w-5 h-5" />
+                            </NavigationLink>
 
                             {/* PheReviews Experience Entry */}
                             <Link

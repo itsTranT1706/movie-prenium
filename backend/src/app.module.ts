@@ -48,6 +48,7 @@ import { SearchHistoryModule } from './modules/search-history/infrastructure/sea
 import { DashboardModule } from './modules/dashboard/infrastructure/dashboard.module';
 import { AppSettingsModule } from './modules/app-settings/infrastructure/app-settings.module';
 import { ExclusiveModule } from './modules/exclusive/infrastructure/exclusive.module';
+import { ReleaseScheduleModule } from './modules/release-schedule/infrastructure/release-schedule.module';
 import { AnalyticsModule } from './modules/analytics/infrastructure/analytics.module';
 
 @Module({
@@ -104,6 +105,7 @@ import { AnalyticsModule } from './modules/analytics/infrastructure/analytics.mo
     AppSettingsModule,
     AnalyticsModule,
     ExclusiveModule,
+    ReleaseScheduleModule,
   ],
   controllers: [],
   providers: [{ provide: APP_GUARD, useClass: AppThrottlerGuard }],
