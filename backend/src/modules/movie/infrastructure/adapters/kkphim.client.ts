@@ -46,7 +46,7 @@ export interface KkDetail {
 interface KkImages {
   success: boolean;
   data?: {
-    image_sizes?: { backdrop?: { w780?: string }; poster?: { w500?: string } };
+    image_sizes?: { backdrop?: { original?: string }; poster?: { original?: string } };
     images?: { type: string; file_path?: string }[];
   };
 }
@@ -74,14 +74,17 @@ export class KkphimClient {
     return this.loadDetail(`/tmdb/${type}/${encodeURIComponent(tmdbId)}`);
   }
 
-  /** Pictures of higher quality than those in the detail; they come from TMDB. */
+  /** Pictures of higher quality than those in the detail: TMDB's, at their full size. */
   async images(slug: string): Promise<{ backdrops: string[]; posters: string[] } | null> {
     const body = await this.tryGet<KkImages>(`/v1/api/phim/${encodeURIComponent(slug)}/images`);
     if (!body?.success || !body.data) return null;
     const { image_sizes: sizes, images = [] } = body.data;
     const pick = (type: string, base?: string) =>
       base ? images.filter((i) => i.type === type && i.file_path).map((i) => base + i.file_path) : [];
-    return { backdrops: pick('backdrop', sizes?.backdrop?.w780), posters: pick('poster', sizes?.poster?.w500) };
+    return {
+      backdrops: pick('backdrop', sizes?.backdrop?.original),
+      posters: pick('poster', sizes?.poster?.original),
+    };
   }
 
   /** One page of the movies changed last. A network failure is thrown: "nothing new" and "no answer" differ. */
