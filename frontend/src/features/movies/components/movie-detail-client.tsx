@@ -352,7 +352,7 @@ export function MovieDetailClient({
                                         // Netflix-style "Tiếp tục xem" with red progress bar
                                         <NavigationLink
                                             href={continueWatchUrl}
-                                            className="relative flex items-center justify-center gap-2.5 px-6 py-3 md:py-2.5 bg-white text-black font-bold text-sm rounded-lg md:rounded hover:bg-gray-200 transition-colors w-full sm:w-auto overflow-hidden group"
+                                            className="relative flex items-center justify-center gap-2.5 px-6 py-3 md:py-2.5 bg-white text-black font-bold text-sm rounded-full hover:bg-gray-200 transition-colors w-full sm:w-auto overflow-hidden group"
                                         >
                                             {/* Red progress bar at bottom like Netflix */}
                                             <span
@@ -374,7 +374,7 @@ export function MovieDetailClient({
                                     ) : (
                                         <NavigationLink
                                             href={`/watch/${getWatchUrlId(movie)}`}
-                                            className="flex items-center justify-center gap-2 px-6 py-3 md:py-2.5 bg-white text-black font-bold text-sm rounded-lg md:rounded hover:bg-gray-200 transition-colors w-full sm:w-auto"
+                                            className="flex items-center justify-center gap-2 px-6 py-3 md:py-2.5 bg-white text-black font-bold text-sm rounded-full hover:bg-gray-200 transition-colors w-full sm:w-auto"
                                         >
                                             <Play className="w-5 h-5 fill-black" />
                                             <span>Xem ngay</span>
@@ -383,7 +383,7 @@ export function MovieDetailClient({
                                 ) : (
                                     <button
                                         disabled
-                                        className="flex items-center justify-center gap-2 px-6 py-3 md:py-2.5 bg-white/10 text-white/50 font-bold text-sm rounded-lg md:rounded cursor-not-allowed w-full sm:w-auto border border-white/5"
+                                        className="flex items-center justify-center gap-2 px-6 py-3 md:py-2.5 bg-white/10 text-white/50 font-bold text-sm rounded-full cursor-not-allowed w-full sm:w-auto border border-white/5"
                                     >
                                         <Clock className="w-5 h-5" />
                                         <span>Sắp chiếu</span>
