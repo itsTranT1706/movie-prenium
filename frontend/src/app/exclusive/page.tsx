@@ -20,7 +20,7 @@ export default async function ExclusivePage({ searchParams }: { searchParams: Pr
             <p className="mt-2 mb-8 text-sm text-gray-400">Phim do PhePhim tự lưu trữ, chất lượng cao, không quảng cáo.</p>
 
             {movies.length ? (
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3 md:gap-5">
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 2xl:grid-cols-7 min-[112.5rem]:grid-cols-8 gap-3 md:gap-4">
                     {movies.map((movie, index) => <MovieCard key={movie.id} movie={movie as unknown as CardMovie} priority={index < 6} />)}
                 </div>
             ) : (

@@ -96,6 +96,7 @@ export default function MovieRow({ title, href, movies, isLoading, fluid = false
                             1024: { slidesPerView: 5, spaceBetween: 14 },
                             1280: { slidesPerView: 6, spaceBetween: 16 },
                             1536: { slidesPerView: 7, spaceBetween: 16 },
+                            1800: { slidesPerView: 8, spaceBetween: 16 },
                         }}
                         grabCursor
                         slideToClickedSlide={false}
