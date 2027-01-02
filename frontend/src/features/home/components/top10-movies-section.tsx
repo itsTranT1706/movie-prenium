@@ -125,7 +125,7 @@ function Top10Card({ movie, index }: { movie: Top10Movie, index: number }) {
     const maskId = isEven ? 'mask-odd' : 'mask-even';
 
     return (
-        <div className="flex flex-col relative w-36 sm:w-44 md:w-52 lg:w-56 xl:w-64 2xl:w-72">
+        <div className="flex flex-col relative w-36 sm:w-40 md:w-44 lg:w-48 2xl:w-52">
             <div className="relative group/card cursor-pointer">
                 <HoverPreviewCard
                     movie={movie as any}
