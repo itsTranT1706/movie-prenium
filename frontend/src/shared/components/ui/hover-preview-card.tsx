@@ -395,7 +395,7 @@ export function HoverPreviewCard({
                     <div className="flex items-center gap-2 mb-4">
                         <NavigationLink
                             href={watchProgress ? `/watch/${getWatchUrlId(displayMovie as any) || displayMovie.slug || ''}${watchProgress.episodeNumber ? `?ep=${watchProgress.episodeNumber}` : ''}${watchProgress.serverName ? `&sv=${watchProgress.serverName}` : ''}` : `/watch/${getWatchUrlId(displayMovie as any) || displayMovie.slug || ''}`}
-                            className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-white hover:bg-gray-200 text-black font-semibold text-sm rounded transition-colors relative overflow-hidden"
+                            className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-white hover:bg-gray-200 text-black font-semibold text-sm rounded-full transition-colors relative overflow-hidden"
                         >
                             {watchProgress && (
                                 <div className="absolute bottom-0 left-0 right-0 h-1 bg-black/10">
